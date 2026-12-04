@@ -1,0 +1,31 @@
+{
+  "name": "mid",
+  "private": true,
+  "version": "0.1.0",
+  "description": "UI kit and app template for the Mid app family",
+  "author": "Jannik Menzel",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*",
+    "app"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w app",
+    "tauri": "npm run tauri -w app --",
+    "build": "npm run build -w app",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test --workspaces",
+    "prepare": "husky",
+    "notices": "scripts/third_party_notices.sh",
+    "new-app": "node scripts/new-app.mjs"
+  },
+  "devDependencies": {
+    "generate-license-file": "^4.2.5",
+    "husky": "^9.1.7",
+    "typescript": "^5.6.3"
+  }
+}

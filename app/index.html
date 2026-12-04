@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Mid App</title>
+  </head>
+  <body>
+    <div id="splash" data-tauri-drag-region aria-hidden="true">
+      <svg class="mark" viewBox="4 4 16 16" style="width: 56px; height: 56px">
+        <rect x="4" y="4" width="16" height="16" rx="3.5" fill="currentColor" />
+        <rect x="7.625" y="8.6875" width="8.75" height="0.6875" rx="0.34375" fill="var(--splash-bg)" fill-opacity="0.35" />
+        <rect x="7.625" y="14.625" width="8.75" height="0.6875" rx="0.34375" fill="var(--splash-bg)" fill-opacity="0.35" />
+        <circle cx="12" cy="12" r="2" fill="var(--splash-bg)" />
+      </svg>
+      <h1 class="wordmark">Mid App</h1>
+      <div class="loader"></div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

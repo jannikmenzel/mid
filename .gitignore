@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+app/src-tauri/gen/schemas/
+.DS_Store
+*.log
+*.tsbuildinfo
+.env
+.env.*
+THIRD_PARTY_NOTICES.txt
+.idea/
+.vscode/
+!app/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.jar

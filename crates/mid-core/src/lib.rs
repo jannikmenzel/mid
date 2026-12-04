@@ -1,0 +1,36 @@
+extern crate self as mid_core;
+
+pub mod commands;
+pub mod config;
+pub mod db;
+#[cfg(desktop)]
+pub mod desktop;
+pub mod error;
+pub mod i18n;
+pub mod lock;
+pub mod mcp;
+pub mod mcp_setup;
+pub mod runtime;
+pub mod secrets;
+pub mod settings;
+pub mod sync;
+pub mod updater;
+pub mod util;
+
+pub use config::{config, init, Config, Hooks, McpConfig, McpHooks, SyncKind, UpdaterConfig};
+pub use db::{AppState, Migration};
+pub use error::{msg, AppError, AppResult};
+pub use runtime::{builder, on_event, setup};
+
+#[doc(hidden)]
+pub mod __private {
+    pub use schemars;
+    pub use serde;
+    pub use serde_json;
+    pub use tauri;
+}
+
+#[cfg(test)]
+pub(crate) mod testing;
+#[cfg(test)]
+pub(crate) use testing::items;
