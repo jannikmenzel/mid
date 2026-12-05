@@ -1,40 +1,33 @@
 # New app
 
-A new app is a copy of `app/` in its own repository next to `mid`. It uses `mid-core` and `@mid/ui` from the `mid` checkout through relative paths, so a fix in the kit reaches the app with the next build.
+A new app lives in this repository under `apps/<slug>`, next to Midas and Midnight. It is a copy of `app/` and joins the Cargo and npm workspaces, so it builds against the kit in the same checkout.
 
 ```
-RustroverProjects/
-  mid/      kit and template
-  atlas/    the new app
+mid/
+  crates/mid-core/
+  packages/mid-ui/
+  app/            template
+  apps/atlas/     the new app
 ```
 
 ## 1. Create the app
 
 ```sh
-cd mid
-npm run new-app -- ../atlas --name Atlas --identifier app.atlas --repo you/atlas
+npm run new-app -- --name Atlas --identifier app.atlas
+npm install
+npm run tauri -w apps/atlas -- dev
 ```
 
 | Option | Example | Used for |
 | --- | --- | --- |
 | `--name` | `Atlas` | Product name, window title, splash, MCP instructions |
 | `--identifier` | `app.atlas` | Bundle id, Android package, keyring service |
-| `--slug` | `atlas` | Crate, npm package, MCP server name, data folder variable. Derived from the name if left out |
-| `--repo` | `you/atlas` | Updater endpoint, release links, license notice. `OWNER/REPO` stays as placeholder if left out |
+| `--slug` | `atlas` | Folder, crate, npm package, MCP server name, data folder variable, tag prefix and update address. Derived from the name if left out |
 | `--description` | `Maps for trips` | `package.json`, `Cargo.toml` and the bundle description |
 
-The script copies `app/` flat into the new folder, so the app has `src/` and `src-tauri/` at the top. It renames everything listed under "What gets renamed", writes its own Cargo workspace and `package.json` that point at `mid`, and copies the tooling: Git hooks, CI, release workflow, issue and PR templates, license notices, `Cargo.lock`, `.editorconfig`, `rust-toolchain.toml` and `LICENSE`.
+The script copies `app/` to `apps/<slug>`, renames everything listed under "What gets renamed", adds the crate to the workspace in `Cargo.toml` and writes a `CHANGELOG.md` and `README.md` for the app. Git hooks, CI, release workflow, license notices and toolchain come from the repository root.
 
-Then:
-
-```sh
-cd ../atlas
-git init
-npm install
-npm run tauri dev
-```
-
-`npm install` also sets up the Git hooks. Commit `package-lock.json` and `Cargo.lock`, CI installs with `--locked`.
+Paths below are relative to `apps/<slug>`.
 
 ## 2. Look and feel
 
@@ -47,14 +40,16 @@ npm run tauri dev
 
 1. Run `npm run tauri signer generate -- -w ~/.tauri/atlas.key`.
 2. Put the public key into `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`, in place of `REPLACE_WITH_UPDATER_PUBLIC_KEY`.
-3. Store the private key and its password as the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-4. Check `updater` in `CONFIG` in `src-tauri/src/lib.rs`. `latest` must be the same URL as the endpoint in `tauri.conf.json`, Android takes the APK link from `latest.json`, the release workflow adds it there. `apk` with `{version}` as placeholder is only used when that link is missing.
+3. Create a GitHub environment named after the slug and store the private key and its password there as `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+4. The app asks `https://mid.jannikmenzel.me/<slug>/latest.json` for updates. The release workflow writes that file. Android takes the APK link from it, `apk` in `CONFIG.updater` is only used when that link is missing.
 
-The key must stay the same for the lifetime of the app, otherwise installed apps can no longer update. In development, `MID_FAKE_UPDATE=0.2.0 npm run tauri dev` offers a fake version instead of asking GitHub.
+A release starts with a tag `<slug>-v<version>`, for example `atlas-v0.1.0`. The release notes come from the app's `CHANGELOG.md`.
+
+The key must stay the same for the lifetime of the app, otherwise installed apps can no longer update. In development, `MID_FAKE_UPDATE=0.2.0 npm run tauri -w apps/atlas -- dev` offers a fake version instead of asking for updates.
 
 ## 4. Android
 
-The Android project in `src-tauri/gen/android` is part of the template and already renamed. For signed builds, create a keystore and add it as the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEY_PASSWORD`. The release workflow expects the key alias `release`. For local builds, write `src-tauri/gen/android/keystore.properties`, which Git ignores:
+The Android project in `src-tauri/gen/android` is part of the template and already renamed. For signed builds, create a keystore and add it to the app's environment as `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEY_PASSWORD`. The release workflow expects the key alias `release`. For local builds, write `src-tauri/gen/android/keystore.properties`, which Git ignores:
 
 ```properties
 storeFile=/path/to/release.jks
@@ -109,12 +104,12 @@ The script does this. Without it, change these places by hand.
 | Name `Mid App` | `tauri.conf.json` (`productName`, window title), `CONFIG.name`, `APP_NAME` in `src/lib/i18n.ts`, `index.html`, `about.hbs`, Android `strings.xml` |
 | Identifier `app.mid.template` | `tauri.conf.json`, `CONFIG.identifier`, `namespace` and `applicationId` in `gen/android/app/build.gradle.kts`, the package in `MainActivity.kt` and its folder |
 | Slug `mid-app` | `package.json`, crate name, `default-run` and the lib name `mid_app_lib` in `src-tauri/Cargo.toml`, `main.rs`, the MCP binary and its file name, `CONFIG.slug`, Android theme `Theme.mid_app` |
-| Repo `OWNER/REPO` | updater endpoint, `CONFIG.updater`, `about.hbs`. The security link in `.github/ISSUE_TEMPLATE/config.yml` points at `mid` and changes too |
+| Slug in addresses | updater endpoint in `tauri.conf.json` and `CONFIG.updater` |
 
 `CONFIG` must match `tauri.conf.json` in name, identifier and version. A test in `src-tauri/src/lib.rs` checks this.
 
 ## How the app finds the kit
 
-- Rust: `mid-core = { path = "../mid/crates/mid-core" }` in `[workspace.dependencies]` of the app's `Cargo.toml`. The other shared versions are copied from `mid` and should stay in step with it.
-- npm: `"@mid/ui": "file:../mid/packages/mid-ui"`. The kit's own dependencies come from `mid/node_modules`, so run `npm install` in `mid` too. `resolve.dedupe` in `vite.config.ts` and `vitest.config.ts` makes sure there is only one React.
-- CI: the workflows clone `mid` next to the app before installing. Pin a tag there if a release must not pick up kit changes.
+- Rust: `mid-core.workspace = true`. The crate is a member of the workspace in the root `Cargo.toml` and shares its `Cargo.lock`.
+- npm: `"@mid/ui": "*"` resolves to `packages/mid-ui` through the npm workspaces. There is one `package-lock.json` and one `node_modules` at the root.
+- CI checks every app on each push. A change to the kit and its use in the apps go into the same commit.

@@ -29,8 +29,8 @@ pub static CONFIG: Config = Config {
         },
     },
     updater: UpdaterConfig {
-        latest: "https://github.com/OWNER/REPO/releases/latest/download/latest.json",
-        apk: "https://github.com/OWNER/REPO/releases/download/v{version}/Mid-App_{version}_android_aarch64.apk",
+        latest: "https://mid.jannikmenzel.me/mid-app/latest.json",
+        apk: "https://github.com/jannikmenzel/mid/releases/download/mid-app-v{version}/Mid-App_{version}_android_aarch64.apk",
         changelog: include_str!("../../../CHANGELOG.md"),
     },
     hooks: Hooks {
