@@ -2,7 +2,7 @@
 
 <img src="docs/hero.webp" alt="Midas and Midnight side by side: the Midas overview with net worth and cash flow, the Midnight overview with income, expenses and tax forecast" />
 
-# Midas & Midnight
+# Midas | Midnight
 
 **Personal finance and freelance bookkeeping. Local, private, on your own devices.**
 
@@ -13,13 +13,6 @@
 </div>
 
 Two apps for your money, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. Both keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
-
-| | Midas | Midnight |
-| --- | --- | --- |
-| For | Your personal finances | Your freelance business |
-| Platforms | macOS, Windows, Linux, Android | macOS, Windows, Linux |
-| Download | [Releases](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) | [Releases](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) |
-| Details | [apps/midas](apps/midas) | [apps/midnight](apps/midnight) |
 
 ## <img src="apps/midas/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midas
 
