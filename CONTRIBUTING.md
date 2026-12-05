@@ -19,7 +19,7 @@ npm run midnight
 npm run tauri dev
 ```
 
-The last one starts the template app. `npm install` also sets up the Git hooks. Before each commit they run the checks below.
+The last one starts the template app. In RustRover and other JetBrains IDEs the same commands are ready as run configurations from `.run/`. `npm install` also sets up the Git hooks. Before each commit they run the checks below.
 
 Passwords and PINs live in one keychain entry per app. On macOS, debug builds reach it through `/usr/bin/security`, because the keychain ties access to the hash of each build. macOS asks once, and "Always Allow" keeps working across rebuilds.
 
