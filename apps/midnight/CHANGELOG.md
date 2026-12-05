@@ -4,9 +4,17 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-06
+
 ### Changed
 
+- The first start walks through company details, tax and a few settings step by step, like Midas
+- Theme in the settings is chosen with previews instead of a list
+- Pages show their last data right away and update after changes and syncs without reloading the window
 - Updates come from mid.jannikmenzel.me, the source code is now part of the Mid repository
+- Recurring expenses use the same intervals as Midas. Over MCP the frequencies are now called `monthly`, `half_yearly` and `yearly` instead of `monthly_date`, `semi_annual` and `annual`. Existing series are moved on the next start
+- Language, update check and onboarding are stored like in the other Mid apps and are moved on the next start
+- A custom interval of a recurring expense is at most 3660 days
 
 ## [0.3.0] - 2026-12-01
 

@@ -4,9 +4,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-06
+
+### Added
+
+- Contracts can repeat monthly on the last day of the month
+
 ### Changed
 
 - Updates come from mid.jannikmenzel.me, the source code is now part of the Mid repository
+- Lock, updates and MCP in the settings are the same as in the other Mid apps
 
 ## [0.8.3] - 2026-12-04
 
