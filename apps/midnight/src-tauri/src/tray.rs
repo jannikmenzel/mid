@@ -358,8 +358,7 @@ mod menu_bar {
     pub fn init(app: &AppHandle, db: Db) -> tauri::Result<()> {
         let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?;
         let tray = TrayIconBuilder::with_id(TRAY_ID)
-            .icon(icon)
-            .icon_as_template(true)
+            .icon_templated(icon)
             .tooltip("Midnight")
             .show_menu_on_left_click(false)
             .on_menu_event(|app, event| {
