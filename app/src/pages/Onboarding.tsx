@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, OnboardingScreen, OnboardingWelcome, ThemePicker, lang, setLang, t, useSteps, type Lang } from "@mid/ui";
+import { Button, OnboardingScreen, OnboardingWelcome, ThemePicker, t, useSteps } from "@mid/ui";
 import { Mark } from "../components/Mark";
 import { useApp } from "../lib/app";
 import { APP_NAME } from "../lib/i18n";
@@ -17,14 +17,9 @@ export default function Onboarding() {
     setBusy(false);
   };
 
-  const chooseLang = async (next: Lang) => {
-    if (next === lang()) return;
-    await updateSettings({ language: next });
-    setLang(next);
-  };
 
   if (step === "welcome")
-    return <OnboardingWelcome mark={<Mark className="size-16 overflow-visible" />} name={APP_NAME} onStart={() => go("theme")} onSkip={finish} onLanguage={(v) => void chooseLang(v)} busy={busy} />;
+    return <OnboardingWelcome mark={<Mark className="size-16 overflow-visible" />} name={APP_NAME} onStart={() => go("theme")} onSkip={finish} onLanguage={(language) => void updateSettings({ language })} busy={busy} />;
 
   return (
     <OnboardingScreen

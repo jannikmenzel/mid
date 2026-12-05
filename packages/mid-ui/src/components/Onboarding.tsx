@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { LANGUAGES, lang, t, type Lang } from "../lib/i18n";
 import { keepSplashMark } from "../lib/splash";
@@ -144,6 +144,35 @@ export function OnboardingScreen({
           </div>
         </footer>
       )}
+    </div>
+  );
+}
+
+function Stroke({ d, at, ms }: { d: string; at: number; ms: number }) {
+  return <path d={d} pathLength={1} className="moment-draw" style={{ "--at": `${at}ms`, "--ms": `${ms}ms` } as CSSProperties} />;
+}
+
+export function OnboardingDone({ title, onDone, children }: { title: string; onDone: () => void; children?: ReactNode }) {
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    const timer = setTimeout(() => done.current(), 2600);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="relative isolate flex h-full flex-col items-center justify-center px-5">
+      <Backdrop />
+      <div className="flex flex-col items-center gap-7 text-center">
+        <svg viewBox="0 0 64 64" className="size-[88px]" fill="none" stroke="currentColor" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <Stroke d="M32 8a24 24 0 1 1 0 48a24 24 0 1 1 0-48z" at={100} ms={900} />
+          <Stroke d="M32 15a17 17 0 1 1 0 34a17 17 0 1 1 0-34z" at={450} ms={800} />
+          <Stroke d="M25 32.5l5 5 9.5-10.5" at={1000} ms={450} />
+        </svg>
+        <div className="moment-text flex flex-col items-center gap-4">
+          <h1 className="font-serif text-[30px] leading-[1.1] font-normal tracking-tight touch:text-[32px] md:text-[38px]">{title}</h1>
+          {children}
+        </div>
+      </div>
     </div>
   );
 }

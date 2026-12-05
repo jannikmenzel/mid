@@ -61,6 +61,10 @@ export function fieldWidth(className?: string) {
   return /(^|\s)w-/.test(className ?? "") ? "" : "w-full";
 }
 
+export const FIGURE = "tabular text-xl leading-7 font-semibold tracking-tight";
+
+export const FIGURE_LG = `${FIGURE} sm:text-2xl sm:leading-8`;
+
 export const FIELD = "field rounded-md border border-line px-2.5 text-body text-fg outline-none placeholder:text-muted focus:border-muted disabled:opacity-60";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, autoFocus, ...rest }, ref) {

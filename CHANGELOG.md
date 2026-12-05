@@ -10,4 +10,7 @@ First version of the shared core, the UI kit and the app template.
 - `@mid/ui`: the Vite plugin `midUi()` and `mid-render-sky` for the sky images
 - Template app with onboarding, settings, an empty home page, an MCP binary and the Android project
 - Midas and Midnight live in `apps/` with their history. Each app has its own release tags, updates come from `mid.jannikmenzel.me`
+- `mid-core`: shared recurring schedules in `schedule`, date and number parsers in `util`, `db::reset` to wipe all data, `FullWrite` rules and app-specific MCP access options, an optional quit hook for apps that keep running in the background
+- `@mid/ui`: `useAppSettings`, `useAppLock`, `useAppShortcuts`, `useRoutes`, `useSplash` and `LoadError` for the start of an app, `FREQUENCIES` and `nextDue` for schedules. `AppShell` marks its parts for a tour and can be made inert. The theme follows changes in other windows
+- `@mid/ui`: `OnboardingDone` ends the first start and `FIGURE` and `FIGURE_LG` size large numbers
 - Tooling: `scripts/new-app.mjs`, Git hooks, CI, release workflow that adds the APK link to `latest.json` and license notices

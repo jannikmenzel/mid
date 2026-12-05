@@ -14,6 +14,7 @@ export interface CoreSettings {
 
 export interface McpAccess {
   read_only: boolean;
+  [option: string]: boolean;
 }
 
 export interface McpSetup {

@@ -196,24 +196,22 @@ export function McpCard({ options = [] }: { options?: McpOption[] }) {
   );
 }
 
-type Access = McpAccess & Record<string, boolean>;
-
 function McpAccessSection({ options }: { options: McpOption[] }) {
   const toast = useToast();
-  const [access, setAccess] = useState<Access | null>(null);
+  const [access, setAccess] = useState<McpAccess | null>(null);
   useEffect(() => {
     api
       .getMcpAccess()
-      .then((a) => setAccess(a as Access))
+      .then(setAccess)
       .catch((e) => toast.error(errorMessage(e)));
   }, []);
   if (!access) return null;
   const update = async (patch: Record<string, boolean>) => {
     const previous = access;
-    const next: Access = { ...access, ...patch };
+    const next: McpAccess = { ...access, ...patch };
     setAccess(next);
     try {
-      setAccess((await api.saveMcpAccess(next)) as Access);
+      setAccess(await api.saveMcpAccess(next));
     } catch (e) {
       setAccess(previous);
       toast.error(errorMessage(e));

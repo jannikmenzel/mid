@@ -1,7 +1,7 @@
 import "@fontsource/hedvig-letters-serif/400.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 
-export { cx, fieldWidth, FIELD } from "./components/ui-base";
+export { cx, fieldWidth, FIELD, FIGURE, FIGURE_LG } from "./components/ui-base";
 export {
   ActionMenu,
   Amount,
@@ -57,16 +57,17 @@ export { BottomSheet, useBackClose, useEscape, useFocusTrap, useFrozen } from ".
 export { DeleteButton, DeleteIcon } from "./components/DeleteButton";
 
 export { AppShell, type NavItem } from "./components/AppShell";
+export { LoadError, useAppLock, useAppSettings, useAppShortcuts, useRoutes, useSplash } from "./components/Startup";
 export { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 export { MomentProvider, MomentStroke, useMoment, type Moment, type MomentKind } from "./components/ActionMoment";
-export { OnboardingScreen, OnboardingWelcome, useSteps } from "./components/Onboarding";
+export { OnboardingDone, OnboardingScreen, OnboardingWelcome, useSteps } from "./components/Onboarding";
 export { ThemePicker } from "./components/ThemePicker";
 
 export * from "./components/chart";
 export { CashflowChart, type MonthRow } from "./components/Cashflow";
 export { Fact, Facts, Meter, Trend } from "./components/display";
 
-export { LockScreen, PinFlow, PinInput, PinScreen, BIOMETRICS, PIN_CHANGED, PIN_LENGTH, pinDigits, usePinCooldown, type PinMode } from "./components/LockScreen";
+export { LockScreen, PinFlow, PinInput, PinScreen, BIOMETRICS, PIN_LENGTH, pinDigits, usePinCooldown, type PinMode } from "./components/LockScreen";
 export { AppearanceCard, AppLockCard, CopyBlock, McpCard, UpdatesCard, type McpOption } from "./components/SettingsCards";
 export { SyncCard } from "./components/SyncCard";
 export { SyncConflict } from "./components/SyncConflict";
@@ -77,12 +78,13 @@ export * from "./lib/api";
 export { appName, setAppName } from "./lib/app";
 export { dataChanged, notifyUpdateChecked, UPDATE_EVENT, useDataChanged } from "./lib/events";
 export * from "./lib/format";
-export { afterBack, closeOverlay, navigateTo, openOverlay, startHistory, type RouteParams } from "./lib/history";
+export { afterBack, closeOverlay, openOverlay, type RouteParams } from "./lib/history";
 export { prefetch, useAsync, useDebounced, useFileDrop, useQuery, useRetained, useTick, type Query } from "./lib/hooks";
 export { isLang, lang, LANGUAGES, locale, registerMessages, setLang, t, type Lang, type Messages } from "./lib/i18n";
 export { trackKeyboard } from "./lib/keyboard";
 export * from "./lib/platform";
 export { isMasked, MASK, maskMoney, maskName, maskText, setMasked, setMaskedNames, usePrivacy } from "./lib/privacy";
-export { dismissSplash, isRevealed, keepSplashMark, whenRevealed } from "./lib/splash";
+export { dismissSplash, isRevealed, whenRevealed } from "./lib/splash";
+export { FREQUENCIES, frequencyLabel, nextDue, type Frequency } from "./lib/schedule";
 export { afterFirstSync, doneMessage, loadSyncInfo, setSyncInfo, syncError, syncNow, useAutoSync, useSyncStatus, type SyncStatus } from "./lib/sync";
 export { setTheme, useDarkMode, useTheme, type Theme } from "./lib/theme";

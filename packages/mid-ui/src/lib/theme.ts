@@ -44,14 +44,28 @@ export function useDarkMode(): boolean {
   const dark = current === "dark" || (current === "system" && system);
 
   useEffect(() => {
+    const reread = () => {
+      const next = read();
+      if (next === theme) return;
+      theme = next;
+      notify();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEY) reread();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", reread);
     const mq = window.matchMedia?.(DARK_QUERY);
-    if (!mq?.addEventListener) return;
     const onChange = (e: MediaQueryListEvent) => {
       systemDark = e.matches;
       notify();
     };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
+    mq?.addEventListener?.("change", onChange);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", reread);
+      mq?.removeEventListener?.("change", onChange);
+    };
   }, []);
 
   useLayoutEffect(() => {

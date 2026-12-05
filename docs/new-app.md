@@ -73,7 +73,7 @@ The template starts with an empty home page and the settings. A module touches t
 | Migration | a file in `src-tauri/migrations/`, listed in `migrations` in `CONFIG`, for example `Migration::sql(include_str!("../migrations/0.1.0.sql"))` |
 | Rust module | `src-tauri/src/<module>.rs` with its tests |
 | Commands | its lines in `src-tauri/src/commands.rs` |
-| Full writes | `full_writes` in `CONFIG`, for MCP updates that must send the whole record |
+| Full writes | `full_writes` in `CONFIG`, for example `FullWrite::new("save_entry", "entry")`, for MCP updates that must send the whole record |
 | Frontend API | `invoke` wrappers in `src/lib/api.ts` |
 | Page and route | a page in `src/pages/`, `Route` in `src/lib/app.ts`, the rail and palette entries in `src/App.tsx` |
 | Strings | `src/lib/i18n.de.ts` |

@@ -10,10 +10,11 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
-function NavButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: ReactNode; label: string }) {
+function NavButton({ active, onClick, icon, label, tour }: { active: boolean; onClick: () => void; icon: ReactNode; label: string; tour: string }) {
   return (
     <button
       type="button"
+      data-tour={tour}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cx(
@@ -31,7 +32,7 @@ export function AppShell({
   route,
   onNavigate,
   rail,
-  tabs,
+  tabs = [],
   settings,
   tabFor = (r) => r,
   onSearch,
@@ -40,12 +41,13 @@ export function AppShell({
   railFooter,
   dot,
   pageKey,
+  inert = false,
   children,
 }: {
   route: string;
   onNavigate: (route: string) => void;
   rail: NavItem[];
-  tabs: NavItem[];
+  tabs?: NavItem[];
   settings?: NavItem;
   tabFor?: (route: string) => string;
   onSearch: () => void;
@@ -54,16 +56,24 @@ export function AppShell({
   railFooter?: ReactNode;
   dot?: string | null;
   pageKey?: string | number;
+  inert?: boolean;
   children: ReactNode;
 }) {
   const main = useRef<HTMLElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const inRail = rail.some((n) => n.route === route);
+  const railActive = (r: string) => (inRail ? route === r : tabFor(route) === r);
+
+  useEffect(() => {
+    root.current?.toggleAttribute("inert", inert);
+  }, [inert]);
 
   useEffect(() => {
     if (main.current) main.current.scrollTop = 0;
   }, [pageKey]);
 
   return (
-    <div className="relative isolate flex h-full flex-col">
+    <div ref={root} className="relative isolate flex h-full flex-col">
       <div className="sky" aria-hidden />
       <header
         className={cx(
@@ -74,6 +84,7 @@ export function AppShell({
       >
         <button
           type="button"
+          data-tour="search"
           onClick={onSearch}
           className="glass flex h-8 w-full min-w-0 items-center gap-2 rounded-md border px-2.5 text-body text-fg/70 transition-colors duration-150 hover:text-fg md:col-start-2 touch:h-11 touch:gap-2.5 touch:rounded-lg touch:px-3.5"
         >
@@ -88,13 +99,13 @@ export function AppShell({
         <aside data-sync-rail className="rail mb-2 ml-2 hidden w-[224px] shrink-0 flex-col overflow-hidden rounded-[10px] border md:flex">
           <nav className="flex flex-1 flex-col gap-0.5 px-2 pt-2" aria-label={t("Main navigation")}>
             {rail.map((n) => (
-              <NavButton key={n.route} active={route === n.route} onClick={() => onNavigate(n.route)} icon={<n.icon className="size-4" />} label={n.label} />
+              <NavButton key={n.route} tour={n.route} active={railActive(n.route)} onClick={() => onNavigate(n.route)} icon={<n.icon className="size-4" />} label={n.label} />
             ))}
           </nav>
           {railFooter}
           {settings && (
             <div className="border-t border-line p-2">
-              <NavButton active={route === settings.route} onClick={() => onNavigate(settings.route)} icon={<settings.icon className="size-4" />} label={settings.label} />
+              <NavButton tour={settings.route} active={route === settings.route} onClick={() => onNavigate(settings.route)} icon={<settings.icon className="size-4" />} label={settings.label} />
             </div>
           )}
         </aside>
@@ -110,6 +121,7 @@ export function AppShell({
         </main>
       </div>
 
+      {tabs.length > 0 && (
       <nav
         aria-label={t("Main navigation")}
         className="tabbar glass fixed inset-x-0 bottom-0 z-30 grid border-t px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
@@ -143,6 +155,7 @@ export function AppShell({
           );
         })}
       </nav>
+      )}
     </div>
   );
 }

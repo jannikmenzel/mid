@@ -8,7 +8,7 @@ export interface AppContextValue {
   params: RouteParams;
   go: (route: Route, params?: RouteParams) => void;
   settings: CoreSettings;
-  updateSettings: (patch: Partial<CoreSettings>) => Promise<void>;
+  updateSettings: (patch: Partial<CoreSettings>) => Promise<boolean>;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

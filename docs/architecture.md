@@ -15,6 +15,7 @@ The Rust crate holds everything the apps build the same way:
 - Settings, i18n and the updater
 - App lock with PIN and biometrics
 - Tauri setup: plugins, window reveal after load, macOS app menu, sync before quitting
+- Shared domain helpers: recurring schedules in `schedule`, date and number parsers in `util`
 
 Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database` or `Archive` with skipped folders), MCP instructions, tools and hooks, updater URLs and hooks after open and restore. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.
 
@@ -22,9 +23,19 @@ Each app hands over one static `Config` with `mid_core::init`: name, slug, ident
 
 Tools that read-only access or the app's `hidden` hook block do not show up in the MCP tool list. Called anyway, they answer with the reason, so the assistant can tell the user where to allow them.
 
+`full_writes` lists the MCP updates that must send the whole record. `FullWrite::new(tool, arg)` checks updates with an `id`, `.key(...)` names another key, `.always()` checks every call and `.optional(...)` lists fields that may be left out. `access_options` adds switches of the app's own to the MCP access, for example `private` in Midnight. The app reads them with `mid_core::mcp::access(state).is("private")`.
+
+`Hooks.quit` is for apps that keep running in the background. The kit then offers "Quit" and "Quit Completely" in the app menu and calls the hook when the main window closes.
+
 ## mid-ui
 
 The React package holds the design tokens (colors, surfaces, type scale, dark mode) and the building blocks: base elements, fields, overlays, charts, toasts, command palette, lock screen, splash and onboarding.
+
+`App.tsx` of each app starts with the same hooks: `useAppSettings` loads the settings, saves changes one after another with `update` and switches the language, `useAppLock` handles the PIN lock, `useAppShortcuts` adds ⌘K and ⌘⇧H, `useRoutes` keeps route and history and `useSplash` hides the splash once the app is ready. `AppShell` draws the header, rail and tab bar around the page. Apps pass `updateSettings` on in their context, settings pages use it for every change.
+
+The first start is built from `OnboardingWelcome`, `OnboardingScreen` for each step and `OnboardingDone`, with `useSteps` for the order. Settings pages start with `AppearanceCard` and add cards of their own. Large numbers use the classes `FIGURE` and `FIGURE_LG`.
+
+Pages load their data with `useQuery` and the queries in the app's `lib/queries.ts`. After a change the app calls `dataChanged()`, and every open view reloads through `useDataChanged`. A sync that downloads data does the same.
 
 Apps import it as source, there is no build step. The Vite plugin `midUi()` adds the theme script, the font preload and the splash styles to `index.html` and ships the shared assets. The sky images are rendered per app with `mid-render-sky` from the app's `sky.json`.
 
