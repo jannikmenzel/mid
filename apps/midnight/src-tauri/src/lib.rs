@@ -67,7 +67,7 @@ pub static CONFIG: Config = Config {
         },
     },
     updater: UpdaterConfig {
-        latest: "https://github.com/jannikmenzel/midnight/releases/latest/download/latest.json",
+        latest: "https://mid.jannikmenzel.me/midnight/latest.json",
         apk: "",
         changelog: include_str!("../../CHANGELOG.md"),
     },

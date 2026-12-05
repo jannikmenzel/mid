@@ -67,8 +67,8 @@ pub static CONFIG: Config = Config {
         },
     },
     updater: UpdaterConfig {
-        latest: "https://github.com/jannikmenzel/midas/releases/latest/download/latest.json",
-        apk: "https://github.com/jannikmenzel/midas/releases/download/v{version}/Midas_{version}_android_aarch64.apk",
+        latest: "https://mid.jannikmenzel.me/midas/latest.json",
+        apk: "https://github.com/jannikmenzel/mid/releases/download/midas-v{version}/Midas_{version}_android_aarch64.apk",
         changelog: include_str!("../../CHANGELOG.md"),
     },
     hooks: Hooks {

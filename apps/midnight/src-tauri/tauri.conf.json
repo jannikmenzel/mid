@@ -32,7 +32,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYyMDdCMzBGNTk3RjQzMjUKUldRbFEzOVpEN01IWXF1RndFMjVING1URlBXcm4wTyswTHVQM3BBWXFwbGtmT2UyTmRMMTh3NzAK",
-      "endpoints": ["https://github.com/jannikmenzel/midnight/releases/latest/download/latest.json"]
+      "endpoints": ["https://mid.jannikmenzel.me/midnight/latest.json"]
     }
   },
   "bundle": {
@@ -41,7 +41,7 @@
     "category": "Finance",
     "shortDescription": "Local bookkeeping for freelancers in Germany",
     "copyright": "Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0.",
-    "homepage": "https://github.com/jannikmenzel/midnight",
+    "homepage": "https://github.com/jannikmenzel/mid/tree/main/apps/midnight",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
