@@ -65,12 +65,12 @@ export function OnboardingWelcome({
         <Segmented items={LANGUAGES} value={lang()} onChange={onLanguage} />
       </div>
       <div className="pointer-events-none fixed inset-0 flex items-center justify-center">
-        <h1 className="flex flex-col items-center gap-[18px]" aria-label={t("Welcome to {app}", { app: name })}>
+        <h1 className="flex items-center gap-1" aria-label={t("Welcome to {app}", { app: name })}>
           {mark}
-          <span className="font-serif text-[46px] leading-none font-normal tracking-[-0.02em]">{name}</span>
+          <span className="font-serif text-[58px] leading-none font-normal tracking-[-0.02em]">{name}</span>
         </h1>
       </div>
-      <div className="onb-reveal fixed inset-x-0 top-1/2 mt-24 flex flex-col items-center px-6">
+      <div className="onb-reveal fixed inset-x-0 top-1/2 mt-16 flex flex-col items-center px-6">
         <footer className="onb-actions">
           <div className="flex flex-col gap-2 md:w-80">
             <Button variant="primary" className="w-full" onClick={onStart}>

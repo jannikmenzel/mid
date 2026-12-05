@@ -24,7 +24,7 @@ export default function Onboarding() {
   };
 
   if (step === "welcome")
-    return <OnboardingWelcome mark={<Mark className="size-14" />} name={APP_NAME} onStart={() => go("theme")} onSkip={finish} onLanguage={(v) => void chooseLang(v)} busy={busy} />;
+    return <OnboardingWelcome mark={<Mark className="size-16 overflow-visible" />} name={APP_NAME} onStart={() => go("theme")} onSkip={finish} onLanguage={(v) => void chooseLang(v)} busy={busy} />;
 
   return (
     <OnboardingScreen
