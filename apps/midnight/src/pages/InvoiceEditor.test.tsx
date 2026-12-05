@@ -43,14 +43,14 @@ const draft: Invoice = {
 };
 
 const settings = { base_currency: "EUR", default_vat_rate: 0, default_payment_terms: 14, small_business: true, invoice_note: "" } as Settings;
-const context = { route: "invoices" as const, params: {}, go: () => {}, settings, reloadSettings: async () => {}, theme: "light" as const, setTheme: () => {} };
+const context = { route: "invoices" as const, params: {}, go: () => {}, settings, reloadSettings: async () => {}, updateSettings: async () => true };
 
 async function openDraft() {
   render(
     <ToastProvider>
       <MomentProvider>
         <AppContext.Provider value={context}>
-          <InvoiceEditor invoiceId="a" isNew={false} onClose={() => {}} onChanged={() => {}} />
+          <InvoiceEditor invoiceId="a" isNew={false} onClose={() => {}} />
         </AppContext.Provider>
       </MomentProvider>
     </ToastProvider>,

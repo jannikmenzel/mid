@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { AlertTriangle, CalendarClock, Info } from "lucide-react";
-import { errorMessage, date, money, Badge, Button, Card, Empty, InfoDialog, Skeleton, cx, useToast, locale, t, maskName, maskText } from "@mid/ui";
-import { api, type Forecast, type ForecastItem } from "../lib/api";
+import { useQuery, useDataChanged, date, money, Badge, Button, Card, Empty, InfoDialog, Skeleton, cx, useToast, locale, t, maskName, maskText, Fact, FIGURE_LG } from "@mid/ui";
+import type { ForecastItem } from "../lib/api";
 import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
 
 const hrs = (h: number) => `${h.toLocaleString(locale(), { maximumFractionDigits: 1 })} ${t("hrs")}`;
 
@@ -39,30 +40,18 @@ function Line({ label, hint, value, sign: rawSign, total }: { label: string; hin
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-0.5 border-l border-line pl-6">
-      <span className="text-xs text-muted">{label}</span>
-      <span className="tabular text-title font-medium">{value}</span>
-    </div>
-  );
-}
-
 export function TaxForecast({ year }: { year: number }) {
   const { go } = useApp();
   const toast = useToast();
-  const [data, setData] = useState<Forecast | null>(null);
+  const forecast = useQuery(queries.taxForecast(year));
+  useDataChanged(forecast.reload);
 
   useEffect(() => {
-    setData(null);
-    api
-      .taxForecast(year)
-      .then(setData)
-      .catch((e) => toast.error(errorMessage(e)));
-  }, [year]);
+    if (forecast.error) toast.error(forecast.error);
+  }, [forecast.error]);
 
-  if (!data) return <Skeleton rows={6} />;
-  const f = data;
+  const f = forecast.data?.year === year ? forecast.data : null;
+  if (!f) return <Skeleton rows={6} />;
   const o = f.outlook;
   const hasWarning = f.warnings.some((w) => w.level === "warn");
   const flows = [...f.items.map((it) => ({ ...it, out: false })), ...f.expenses.map((it) => ({ ...it, out: true }))].sort((a, b) => a.date.localeCompare(b.date));
@@ -84,13 +73,13 @@ export function TaxForecast({ year }: { year: number }) {
         <div className="flex flex-wrap items-end gap-x-6 gap-y-4 p-5">
           <div className="mr-auto">
             <div className="text-xs text-muted">{o.balance_cents >= 0 ? t("Expected additional payment") : t("Expected refund")}</div>
-            <div className={cx("tabular text-3xl font-semibold", o.balance_cents > 0 ? "text-neg" : o.balance_cents < 0 ? "text-pos" : "")}>{money(Math.abs(o.balance_cents))}</div>
+            <div className={cx(FIGURE_LG, o.balance_cents > 0 ? "text-neg" : o.balance_cents < 0 ? "text-pos" : "")}>{money(Math.abs(o.balance_cents))}</div>
           </div>
           {(o.set_aside_cents > 0 || o.marginal_rate > 0) && (
-            <div className="flex gap-6">
-              {o.set_aside_cents > 0 && <Fact label={t("Set aside per month")} value={money(o.set_aside_cents)} />}
-              {o.marginal_rate > 0 && <Fact label={t("Tax on another {step} profit", { step: money(100_000) })} value={`≈ ${money(Math.round(o.marginal_rate * 100_000))}`} />}
-            </div>
+            <dl className="flex gap-6">
+              {o.set_aside_cents > 0 && <Fact className="border-l border-line pl-6" label={t("Set aside per month")} value={money(o.set_aside_cents)} />}
+              {o.marginal_rate > 0 && <Fact className="border-l border-line pl-6" label={t("Tax on another {step} profit", { step: money(100_000) })} value={`≈ ${money(Math.round(o.marginal_rate * 100_000))}`} />}
+            </dl>
           )}
         </div>
 
@@ -155,25 +144,25 @@ export function TaxForecast({ year }: { year: number }) {
           <table className="w-full table-fixed text-body">
             <thead>
               <tr className="border-b border-line text-left text-xs text-muted">
-                <th className="w-28 px-4 py-2 font-normal">{t("Expected on")}</th>
-                <th className="px-4 py-2 font-normal">{t("Item")}</th>
-                <th className="w-48 px-4 py-2 font-normal">{t("Source")}</th>
-                <th className="w-32 px-4 py-2 text-right font-normal">{t("Amount")}</th>
+                <th className="w-28 px-4 py-2.5 font-medium">{t("Expected on")}</th>
+                <th className="px-4 py-2.5 font-medium">{t("Item")}</th>
+                <th className="w-48 px-4 py-2.5 font-medium">{t("Source")}</th>
+                <th className="w-32 px-4 py-2.5 text-right font-medium">{t("Amount")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {flows.map((it, i) => (
                 <tr key={i} className="align-baseline">
-                  <td className="tabular-nums px-4 py-2 whitespace-nowrap">{date(it.date)}</td>
-                  <td className="px-4 py-2">
+                  <td className="tabular-nums px-4 py-2.5 whitespace-nowrap">{date(it.date)}</td>
+                  <td className="px-4 py-2.5">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="truncate">{it.label}</span>
                       {it.detail && <Badge className="tabular font-normal">{maskText(it.detail)}</Badge>}
                     </div>
                     <div className="truncate text-xs text-muted">{maskName(it.customer)}</div>
                   </td>
-                  <td className="px-4 py-2 text-xs whitespace-nowrap text-muted">{KIND_LABELS[it.kind]}</td>
-                  <td className={cx("tabular px-4 py-2 text-right whitespace-nowrap", it.out ? "text-neg" : "text-pos")}>
+                  <td className="px-4 py-2.5 text-xs whitespace-nowrap text-muted">{KIND_LABELS[it.kind]}</td>
+                  <td className={cx("tabular px-4 py-2.5 text-right whitespace-nowrap", it.out ? "text-neg" : "text-pos")}>
                     {it.out ? "−" : "+"} {money(it.amount_cents)}
                   </td>
                 </tr>
@@ -210,27 +199,27 @@ export function TaxForecast({ year }: { year: number }) {
           <table className="w-full text-body">
             <thead>
               <tr className="border-b border-line text-left text-xs whitespace-nowrap text-muted">
-                <th className="px-4 py-2 font-normal">{t("Project")}</th>
-                <th className="px-4 py-2 text-right font-normal">{t("Remaining")}</th>
-                <th className="px-4 py-2 text-right font-normal">{t("Per week")}</th>
-                <th className="px-4 py-2 font-normal">{t("Planned end")}</th>
-                <th className="px-4 py-2 font-normal">{t("Expected finish")}</th>
+                <th className="px-4 py-2.5 font-medium">{t("Project")}</th>
+                <th className="px-4 py-2.5 text-right font-medium">{t("Remaining")}</th>
+                <th className="px-4 py-2.5 text-right font-medium">{t("Per week")}</th>
+                <th className="px-4 py-2.5 font-medium">{t("Planned end")}</th>
+                <th className="px-4 py-2.5 font-medium">{t("Expected finish")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {f.plans.map((p, i) => (
                 <tr key={i} className="align-baseline">
-                  <td className="w-full max-w-0 px-4 py-2">
+                  <td className="w-full max-w-0 px-4 py-2.5">
                     <div className="truncate">{p.name}</div>
                     <div className="truncate text-xs text-muted">
                       {maskName(p.customer)} · {p.fixed_price ? t("Fixed price") : t("Hourly")}
                       {!p.billable && ` · ${t("not billable")}`}
                     </div>
                   </td>
-                  <td className="tabular px-4 py-2 text-right whitespace-nowrap">{hrs(p.remaining_hours)}</td>
-                  <td className="tabular px-4 py-2 text-right whitespace-nowrap">{p.weekly_hours > 0 ? hrs(p.weekly_hours) : "–"}</td>
-                  <td className="tabular-nums px-4 py-2 whitespace-nowrap text-muted">{p.end ? date(p.end) : "–"}</td>
-                  <td className={cx("tabular-nums px-4 py-2 whitespace-nowrap", p.delayed && "text-warn")}>{p.finish ? date(p.finish) : "–"}</td>
+                  <td className="tabular px-4 py-2.5 text-right whitespace-nowrap">{hrs(p.remaining_hours)}</td>
+                  <td className="tabular px-4 py-2.5 text-right whitespace-nowrap">{p.weekly_hours > 0 ? hrs(p.weekly_hours) : "–"}</td>
+                  <td className="tabular-nums px-4 py-2.5 whitespace-nowrap text-muted">{p.end ? date(p.end) : "–"}</td>
+                  <td className={cx("tabular-nums px-4 py-2.5 whitespace-nowrap", p.delayed && "text-warn")}>{p.finish ? date(p.finish) : "–"}</td>
                 </tr>
               ))}
             </tbody>

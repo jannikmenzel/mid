@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { FileText, Package, Plus } from "lucide-react";
-import { errorMessage, centsToInput, date, money, parseMoney, useAsync, useDebounced, AnimatedMoney, Button, Card, CurrencySelect, Dialog, Empty, ErrorNote, Field, Input, Kpi, PageHeader, Select, Skeleton, Tabs, useToast, t, maskName } from "@mid/ui";
+import { errorMessage, centsToInput, date, money, parseMoney, useQuery, dataChanged, useDataChanged, useDebounced, AnimatedMoney, Button, Card, CurrencySelect, Dialog, Empty, ErrorNote, Field, Input, Kpi, PageHeader, Select, Skeleton, Tabs, useToast, t, maskName } from "@mid/ui";
 import { StatusBadge } from "../components/StatusBadge";
 import { api, type Product, type TrackerInvoiceDraft } from "../lib/api";
 import { HOURS } from "../lib/format";
 import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
 import { InvoiceEditor } from "./InvoiceEditor";
 import { UnitSelect, useUnits } from "../components/fields";
 
@@ -13,7 +14,8 @@ type Tab = "invoices" | "products";
 function ProductsTab() {
   const toast = useToast();
   const { settings } = useApp();
-  const products = useAsync(() => api.listProducts(), []);
+  const products = useQuery(queries.products());
+  useDataChanged(products.reload);
   const units = useUnits();
   const [draft, setDraft] = useState<(Omit<Product, "price_cents" | "tax_rate"> & { price: string; tax: string }) | null>(null);
 
@@ -32,7 +34,7 @@ function ProductsTab() {
         tax_rate: draft.tax ? Number(draft.tax.replace(",", ".")) : null,
       });
       setDraft(null);
-      products.reload();
+      dataChanged();
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -89,7 +91,7 @@ function ProductsTab() {
                 onClick={async () => {
                   await api.deleteProduct(draft.id!);
                   setDraft(null);
-                  products.reload();
+                  dataChanged();
                 }}
               >
                 {t("Delete")}
@@ -140,7 +142,8 @@ export default function Invoices() {
     params.customer ? { customer_id: params.customer, currency: "", lines: [], entry_ids: [] } : null,
   );
   const debounced = useDebounced(search);
-  const list = useAsync(() => api.listInvoices({ status, search: debounced }), [status, debounced]);
+  const list = useQuery(queries.invoices(status, debounced));
+  useDataChanged(list.reload);
 
   useEffect(() => {
     if (params.fromProject) {
@@ -255,7 +258,6 @@ export default function Invoices() {
           setCreating(false);
           setPrefill(null);
         }}
-        onChanged={list.reload}
       />
     </div>
   );

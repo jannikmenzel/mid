@@ -6,7 +6,7 @@ import { tourDone } from "../lib/tour";
 import { Tour } from "./Tour";
 
 function renderTour(go = vi.fn(), onClose = vi.fn()) {
-  const context = { route: "overview" as const, params: {}, go, settings: {} as Settings, reloadSettings: async () => {}, theme: "light" as const, setTheme: () => {} };
+  const context = { route: "overview" as const, params: {}, go, settings: {} as Settings, reloadSettings: async () => {}, updateSettings: async () => true };
   const ui = (open: boolean) => (
     <AppContext.Provider value={context}>
       <button type="button" data-tour="search">

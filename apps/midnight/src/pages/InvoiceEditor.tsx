@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Ban, CheckCircle2, Copy, Download, ExternalLink, FileCode, Plus, Send, Timer, Trash2, X } from "lucide-react";
-import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useAsync, useMoment, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, Section, Select, Sheet, Textarea, useToast, t, maskName, MomentStroke } from "@mid/ui";
+import { errorMessage, dataChanged, addDays, centsToInput, date, money, parseMoney, todayIso, useAsync, useMoment, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, Section, Select, Sheet, Textarea, useToast, t, maskName, MomentStroke } from "@mid/ui";
 import { StatusBadge } from "../components/StatusBadge";
 import { api, type Customer, type Invoice, type InvoiceStatus, type Product, type Project, type TrackerInvoiceDraft } from "../lib/api";
 import { hours, parseQuantity, quantityInput } from "../lib/format";
@@ -31,13 +31,11 @@ export function InvoiceEditor({
   isNew,
   prefill,
   onClose,
-  onChanged,
 }: {
   invoiceId: string | null;
   isNew: boolean;
   prefill?: TrackerInvoiceDraft | null;
   onClose: () => void;
-  onChanged: () => void;
 }) {
   const toast = useToast();
   const moment = useMoment();
@@ -184,7 +182,7 @@ export function InvoiceEditor({
         tracker_entry_ids: entryIds,
       });
       applyInvoice(saved);
-      onChanged();
+      dataChanged();
       return saved;
     } catch (e) {
       toast.error(errorMessage(e));
@@ -209,7 +207,7 @@ export function InvoiceEditor({
     if (!invoice) return;
     try {
       applyInvoice(await api.setInvoiceStatus(invoice.id, status));
-      onChanged();
+      dataChanged();
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -218,7 +216,7 @@ export function InvoiceEditor({
   const markSent = () =>
     withSaved(async (saved) => {
       applyInvoice(await api.setInvoiceStatus(saved.id, "unpaid"));
-      onChanged();
+      dataChanged();
       moment.show({
         icon: () => <SentIcon />,
         title: t("Invoice {number} issued", { number: saved.invoice_number }),
@@ -231,7 +229,7 @@ export function InvoiceEditor({
     if (!invoice) return;
     if (!(await ask(t("Delete invoice {number}? Linked time entries will be marked as unbilled again.", { number: invoice.invoice_number }), { title: t("Delete"), kind: "warning" }))) return;
     await api.deleteInvoice(invoice.id);
-    onChanged();
+    dataChanged();
     onClose();
   };
 
@@ -345,7 +343,7 @@ export function InvoiceEditor({
                     onClick: async () => {
                       const copy = await api.duplicateInvoice(invoice.id);
                       applyInvoice(copy);
-                      onChanged();
+                      dataChanged();
                       toast.success(t("Copy {number} created", { number: copy.invoice_number }));
                     },
                   },
@@ -505,7 +503,7 @@ export function InvoiceEditor({
           onClose={() => setPaidOpen(false)}
           onPaid={(inv) => {
             applyInvoice(inv);
-            onChanged();
+            dataChanged();
           }}
         />
       )}

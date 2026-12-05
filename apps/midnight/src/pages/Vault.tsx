@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Building2, ExternalLink, FileText, FolderLock, Hash, Link2, Trash2, Upload, X } from "lucide-react";
-import { errorMessage, date, fileSize, useAsync, useDebounced, useFileDrop, Badge, Button, Card, DateInput, Empty, Field, Input, MultiSelect, PageHeader, Select, Sheet, Skeleton, Tabs, TagInput, cx, useToast, locale, t, maskName } from "@mid/ui";
+import { errorMessage, date, fileSize, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Badge, Button, Card, DateInput, Empty, Field, Input, MultiSelect, PageHeader, Select, Sheet, Skeleton, Tabs, TagInput, cx, useToast, locale, t, maskName } from "@mid/ui";
 import { api, type Customer, type DocumentItem } from "../lib/api";
 import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
 
 const DEFAULT_TYPES = [t("Contract"), t("Quote"), t("Invoice"), t("Receipt"), t("Tax"), t("Insurance"), t("Correspondence"), t("Other")];
 
@@ -13,14 +14,12 @@ const ALL = "";
 function DocumentSheet({
   doc,
   onClose,
-  onChanged,
   customers,
   typeSuggestions,
   tagSuggestions,
 }: {
   doc: DocumentItem | null;
   onClose: () => void;
-  onChanged: () => void;
   customers: Customer[];
   typeSuggestions: string[];
   tagSuggestions: string[];
@@ -49,7 +48,7 @@ function DocumentSheet({
     try {
       if (!linked && fileName.trim() && fileName.trim() !== doc.name) await api.renameDocument(doc.id, fileName);
       await api.updateDocument({ id: doc.id, title: title || null, date: docDate || null, customer_id: customerId || null, doc_type: docType || null, tags });
-      onChanged();
+      dataChanged();
       onClose();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -72,7 +71,7 @@ function DocumentSheet({
               onClick={async () => {
                 if (doc && (await ask(t("Permanently delete document?"), { title: t("Delete"), kind: "warning" }))) {
                   await api.deleteDocument(doc.id);
-                  onChanged();
+                  dataChanged();
                   onClose();
                 }
               }}
@@ -183,16 +182,21 @@ export default function Vault() {
   const [tag, setTag] = useState(ALL);
   const [openDoc, setOpenDoc] = useState<DocumentItem | null>(null);
   const debounced = useDebounced(search);
-  const docs = useAsync(() => api.listDocuments(debounced), [debounced]);
-  const customers = useAsync(() => api.listCustomers(undefined, true), []);
-  const allTags = useAsync(() => api.listTags(), []);
+  const docs = useQuery(queries.documents(debounced));
+  const customers = useQuery(queries.customers("", true));
+  const allTags = useQuery(queries.tags());
+  useDataChanged(() => {
+    docs.reload();
+    customers.reload();
+    allTags.reload();
+  });
 
   const upload = async (paths: string[]) => {
     if (!paths.length) return;
     try {
       const n = await api.vaultUpload(paths);
       toast.success(t("{n} document(s) added", { n }));
-      docs.reload();
+      dataChanged();
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -344,10 +348,6 @@ export default function Vault() {
       <DocumentSheet
         doc={openDoc}
         onClose={() => setOpenDoc(null)}
-        onChanged={() => {
-          docs.reload();
-          allTags.reload();
-        }}
         customers={customers.data ?? []}
         typeSuggestions={typeSuggestions}
         tagSuggestions={(allTags.data ?? []).map((t) => t.name)}

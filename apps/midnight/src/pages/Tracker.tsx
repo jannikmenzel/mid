@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Download, FileText, Pencil, Play, Plus, Square, Timer, Trash2 } from "lucide-react";
-import { errorMessage, centsToInput, clock, duration, isoDate, money, parseMoney, todayIso, useAsync, useRetained, useTick, useMoment, Badge, Button, Card, cx, DateInput, DateTimeInput, Dialog, Empty, Field, IconButton, Input, PageHeader, Select, Sheet, Skeleton, Textarea, Toggle, useToast, lang, locale, t, maskName } from "@mid/ui";
+import { errorMessage, centsToInput, clock, duration, isoDate, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useRetained, useTick, useMoment, Badge, Button, Card, cx, DateInput, DateTimeInput, Dialog, Empty, Field, IconButton, Input, PageHeader, Select, Sheet, Skeleton, Textarea, Toggle, useToast, lang, locale, t, maskName, FIGURE_LG } from "@mid/ui";
 import { api, type Entry, type Project } from "../lib/api";
 import { hours } from "../lib/format";
-import { notifyTimerChanged, useApp, useMenuBarTimerChanged } from "../lib/nav";
-import { TrackerCalendar, calendarRange } from "../components/TrackerCalendar";
+import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
+import { TrackerCalendar } from "../components/TrackerCalendar";
 import { PastWeeksBanner, WeeklyLimitBar } from "../components/WeeklyLimit";
 
 interface ProjectDraft {
@@ -69,7 +70,6 @@ function monthTitle(yyyyMm: string): string {
 
 function ProjectDetail({
   project: current,
-  version,
   onClose,
   onEdit,
   onNewEntry,
@@ -80,7 +80,6 @@ function ProjectDetail({
   onToggleCompleted,
 }: {
   project: Project | null;
-  version: number;
   onClose: () => void;
   onEdit: (p: Project) => void;
   onNewEntry: (projectId: string) => void;
@@ -91,7 +90,8 @@ function ProjectDetail({
   onToggleCompleted: (p: Project, completed: boolean) => void;
 }) {
   const project = useRetained(current);
-  const entries = useAsync(() => (project ? api.listEntries(project.id) : Promise.resolve([] as Entry[])), [project?.id, version]);
+  const entries = useQuery(queries.projectEntries(project?.id ?? null));
+  useDataChanged(entries.reload);
   const months = useMemo(() => {
     const map = new Map<string, Entry[]>();
     for (const e of entries.data ?? []) {
@@ -209,24 +209,19 @@ export default function Tracker() {
   const { go, params, settings } = useApp();
   const toast = useToast();
   const moment = useMoment();
-  const projects = useAsync(() => api.listProjects(true), []);
-  const customers = useAsync(() => api.listCustomers(), []);
+  const projects = useQuery(queries.projects(true));
+  const customers = useQuery(queries.customers());
   const [calMonth, setCalMonth] = useState(() => todayIso().slice(0, 7));
   const [calDay, setCalDay] = useState(todayIso);
-  const entries = useAsync(async () => {
-    const mondayFirst = settings.week_starts_on_monday;
-    const { from, to } = calendarRange(calMonth, mondayFirst);
-    return { month: calMonth, mondayFirst, list: await api.listEntries(null, from, to) };
-  }, [calMonth, settings.week_starts_on_monday]);
+  const entries = useQuery(queries.calendar(calMonth, settings.week_starts_on_monday));
   const calendar = entries.error ? null : entries.data;
-  const running = useAsync(() => api.runningTimer(), []);
-  const week = useAsync(() => api.weeklyHours(), []);
+  const running = useQuery(queries.running());
+  const week = useQuery(queries.week());
   const [timerProject, setTimerProject] = useState("");
   const [timerNote, setTimerNote] = useState("");
   const [projectDraft, setProjectDraft] = useState<ProjectDraft | null>(null);
   const [entryDraft, setEntryDraft] = useState<{ id?: string; project_id: string; start: string; stop: string; description: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
   const now = useTick(1000, Boolean(running.data));
 
   const active = (projects.data ?? []).filter((p) => p.status === "in_progress");
@@ -246,18 +241,9 @@ export default function Tracker() {
     }
   }, [params.open, projects.data]);
 
-  const reloadAll = () => {
-    setVersion((v) => v + 1);
+  useDataChanged(() => {
     projects.reload();
-    entries.reload();
-    running.reload();
-    week.reload();
-    notifyTimerChanged();
-  };
-
-  useMenuBarTimerChanged(() => {
-    setVersion((v) => v + 1);
-    projects.reload();
+    customers.reload();
     entries.reload();
     running.reload();
     week.reload();
@@ -268,7 +254,7 @@ export default function Tracker() {
     try {
       await api.startTimer(timerProject, timerNote || null);
       setTimerNote("");
-      reloadAll();
+      dataChanged();
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -276,7 +262,7 @@ export default function Tracker() {
 
   const stop = async () => {
     await api.stopTimer();
-    reloadAll();
+    dataChanged();
   };
 
   const editProject = (p?: Project) =>
@@ -317,7 +303,7 @@ export default function Tracker() {
         status: projectDraft.completed ? "completed" : "in_progress",
       });
       setProjectDraft(null);
-      projects.reload();
+      dataChanged();
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -339,7 +325,7 @@ export default function Tracker() {
         end_date: p.end_date,
         status: completed ? "completed" : "in_progress",
       });
-      projects.reload();
+      dataChanged();
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -356,7 +342,7 @@ export default function Tracker() {
         description: entryDraft.description || null,
       });
       setEntryDraft(null);
-      reloadAll();
+      dataChanged();
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -373,7 +359,7 @@ export default function Tracker() {
   const deleteEntry = async (e: Entry) => {
     if (await ask(t("Delete time entry?"), { title: t("Delete"), kind: "warning" })) {
       await api.deleteEntry(e.id);
-      reloadAll();
+      dataChanged();
     }
   };
 
@@ -421,7 +407,7 @@ export default function Tracker() {
     try {
       const inv = await api.invoiceUnbilledForCustomer(p.customer_id);
       toast.success(t("Invoice {number} created as draft", { number: inv.invoice_number }));
-      reloadAll();
+      dataChanged();
       go("invoices", { open: inv.id });
     } catch (e) {
       toast.error(errorMessage(e));
@@ -461,7 +447,7 @@ export default function Tracker() {
                 <div className="text-body font-medium">{running.data.project_name}</div>
                 <div className="text-xs text-muted">{running.data.description ?? t("Running since {time}", { time: time(running.data.start) })}</div>
               </div>
-              <span className="tabular text-2xl font-semibold">{clock(runningSecs)}</span>
+              <span className={FIGURE_LG}>{clock(runningSecs)}</span>
               <Button variant="primary" icon={<Square className="size-3.5" />} onClick={stop}>
                 {t("Stop")}
               </Button>
@@ -595,7 +581,7 @@ export default function Tracker() {
         onHomeOffice={async (day, applies) => {
           try {
             await api.setHomeOffice(day, applies);
-            entries.reload();
+            dataChanged();
           } catch (e) {
             toast.error(errorMessage(e));
           }
@@ -657,7 +643,6 @@ export default function Tracker() {
 
       <ProjectDetail
         project={detail}
-        version={version}
         onClose={() => setDetailId(null)}
         onEdit={editProject}
         onNewEntry={newEntry}
@@ -682,7 +667,7 @@ export default function Tracker() {
                   if (await ask(t("Delete project and all its time entries?"), { title: t("Delete"), kind: "warning" })) {
                     await api.deleteProject(projectDraft.id!);
                     setProjectDraft(null);
-                    reloadAll();
+                    dataChanged();
                   }
                 }}
               >

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, Plus } from "lucide-react";
-import { errorMessage, useAsync, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, Skeleton, useToast, t } from "@mid/ui";
+import { errorMessage, useQuery, dataChanged, useDataChanged, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, Skeleton, useToast, t } from "@mid/ui";
 import { api, type Category } from "../lib/api";
 import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
 
 const PALETTE = ["#C8553D", "#D2803F", "#8A5A3C", "#D3A24A", "#6C9CC4", "#3F5F9E", "#7078BE", "#9470AE", "#C4708E", "#9C4258", "#66728A", "#85786D"];
 
@@ -17,7 +18,8 @@ interface Draft {
 export default function Categories() {
   const { go } = useApp();
   const toast = useToast();
-  const categories = useAsync(() => api.listCategories(), []);
+  const categories = useQuery(queries.categories());
+  useDataChanged(categories.reload);
   const [draft, setDraft] = useState<Draft | null>(null);
 
   const edit = (c?: Category) =>
@@ -28,7 +30,7 @@ export default function Categories() {
     try {
       await api.saveCategory({ slug: draft.slug, name: draft.name, color: draft.color, description: draft.description || null });
       setDraft(null);
-      categories.reload();
+      dataChanged();
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -40,7 +42,7 @@ export default function Categories() {
     try {
       await api.deleteCategory(c.slug);
       setDraft(null);
-      categories.reload();
+      dataChanged();
     } catch (e) {
       toast.error(errorMessage(e));
     }

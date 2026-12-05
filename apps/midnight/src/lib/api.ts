@@ -1,9 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { api as core, type CoreSettings, type McpAccess as CoreMcpAccess } from "@mid/ui";
-
-export interface McpAccess extends CoreMcpAccess {
-  private: boolean;
-}
+import { api as core, type CoreSettings, type Frequency } from "@mid/ui";
 
 export interface Settings extends CoreSettings {
   company_name: string;
@@ -342,7 +338,7 @@ export interface ExpenseRecurring {
   category_name: string | null;
   category_color: string | null;
   note: string | null;
-  frequency: string;
+  frequency: Frequency;
   frequency_interval: number | null;
   end_type: string;
   end_date: string | null;
@@ -358,7 +354,7 @@ export interface ExpenseRecurring {
 
 export interface ExpenseRecurringInput {
   expense_id: string;
-  frequency: string;
+  frequency: Frequency;
   frequency_interval: number | null;
   end_type: string;
   end_date: string | null;
@@ -374,7 +370,7 @@ export interface ExpenseRecurringUpdate {
   category_slug: string | null;
   deductible_percent: number;
   note: string | null;
-  frequency: string;
+  frequency: Frequency;
   frequency_interval: number | null;
   next_scheduled_at: string;
   end_type: string;
@@ -682,8 +678,6 @@ export const api = {
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
   dataLocation: () => invoke<string>("data_location"),
   resetAllData: () => invoke<void>("reset_all_data"),
-  getMcpAccess: () => invoke<McpAccess>("get_mcp_access"),
-  saveMcpAccess: (access: McpAccess) => invoke<McpAccess>("save_mcp_access", { access }),
   refreshMenuBar: () => invoke<void>("refresh_menu_bar"),
   openMainWindow: () => invoke<void>("open_main_window"),
   hideMenuBarPanel: () => invoke<void>("hide_menu_bar_panel"),

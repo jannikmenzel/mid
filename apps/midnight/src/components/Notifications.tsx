@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, Download } from "lucide-react";
-import { relativeTime, maskText, Badge, Button, cx, Sheet, t, type UpdateState } from "@mid/ui";
+import { relativeTime, maskText, Badge, Button, cx, Sheet, t, ToolButton, type UpdateState } from "@mid/ui";
 import { api, type Activity } from "../lib/api";
 
 const HEADINGS: Record<string, string> = {
@@ -41,17 +41,16 @@ type NotificationsState = ReturnType<typeof useNotifications>;
 export function NotificationsButton({ state, update }: { state: NotificationsState; update: UpdateState }) {
   const { open, setOpen, unread } = state;
   return (
-    <button
-      type="button"
+    <ToolButton
       onClick={() => setOpen(!open)}
       aria-expanded={open}
       aria-label={unread ? t("Notifications ({n} new)", { n: unread }) : update.available ? t("Notifications (update available)") : t("Notifications")}
       title={t("Notifications")}
-      className={cx("relative inline-flex size-8 items-center justify-center rounded-md hover:bg-hover hover:text-fg", open ? "bg-hover text-fg" : "text-fg/70")}
+      className={cx("relative", open && "bg-hover text-fg")}
     >
       <Bell className="size-4" />
       {(unread > 0 || update.available) && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-neg" />}
-    </button>
+    </ToolButton>
   );
 }
 

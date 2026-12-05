@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
-import type { RouteParams, Theme } from "@mid/ui";
+import type { RouteParams } from "@mid/ui";
 import type { Settings } from "./api";
 
 export type Route =
@@ -20,8 +20,7 @@ interface AppContextValue {
   go: (route: Route, params?: RouteParams) => void;
   settings: Settings;
   reloadSettings: () => Promise<void>;
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
+  updateSettings: (patch: Partial<Settings>) => Promise<boolean>;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);
@@ -30,11 +29,6 @@ export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error("useApp outside AppContext");
   return ctx;
-}
-
-export const TIMER_EVENT = "midnight:timer-changed";
-export function notifyTimerChanged() {
-  window.dispatchEvent(new Event(TIMER_EVENT));
 }
 
 export function useMenuBarTimerChanged(onChange: () => void) {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { money, MONTHS_SHORT, t, niceStep, PAD, smoothPath, useWidth, YGrid } from "@mid/ui";
+import { money, MONTHS_SHORT, t, niceStep, PAD, smoothPath, useWidth, YGrid, TipRow } from "@mid/ui";
 
 const CURRENT = "var(--pos)";
 const PREVIOUS = "var(--muted)";
@@ -115,18 +115,6 @@ export function YearCompareChart({ current, previous, currency, height = 240 }: 
           </span>
         )}
       </div>
-    </div>
-  );
-}
-
-function TipRow({ label, value, marker, negative }: { label: string; value: string; marker?: React.ReactNode; negative?: boolean }) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <span className="inline-flex items-center gap-1.5 text-muted">
-        {marker}
-        {label}
-      </span>
-      <span className={negative ? "tabular text-neg" : "tabular"}>{value}</span>
     </div>
   );
 }

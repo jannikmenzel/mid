@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { ask, open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { CircleAlert, Download, ExternalLink, FileText, Paperclip, Pause, Play, Plus, Receipt as ReceiptIcon, Repeat, Tags, Trash2, Upload, X } from "lucide-react";
-import { errorMessage, addDays, centsToInput, date, parseMoney, todayIso, useAsync, useDebounced, useFileDrop, Amount, AnimatedMoney, Badge, Button, Card, CategoryBadge, Checkbox, DateInput, Empty, ErrorNote, Field, IconButton, Input, Kpi, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption, t, maskName, maskText } from "@mid/ui";
+import { errorMessage, addDays, centsToInput, date, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Amount, AnimatedMoney, Badge, Button, Card, CategoryBadge, Checkbox, DateInput, Empty, ErrorNote, Field, IconButton, Input, Kpi, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption, t, maskName, maskText, FREQUENCIES, frequencyLabel, nextDue, type Frequency, Placeholder } from "@mid/ui";
 import { api, type Category, type ExpenseRecurring, type ExpenseRecurringUpdate, type LedgerFilter, type Receipt } from "../lib/api";
-import { FREQUENCY_LABELS, nextRepeatDate } from "../lib/format";
 import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
 
 const PAGE = 300;
 const RECEIPT_TYPES = [{ name: t("Receipts"), extensions: ["pdf", "png", "jpg", "jpeg", "heic"] }];
@@ -62,10 +62,8 @@ type SheetTarget = { id: string } | { draft: Draft; files: string[] };
 
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
-const FREQUENCIES = ["weekly", "biweekly", "monthly_date", "monthly_last_day", "quarterly", "semi_annual", "annual", "custom"];
-
 interface Repeat {
-  frequency: string;
+  frequency: Frequency | "";
   interval: string;
   next: string;
   end_type: string;
@@ -75,10 +73,7 @@ interface Repeat {
 
 const noRepeat = (): Repeat => ({ frequency: "", interval: "30", next: "", end_type: "never", end_date: "", end_count: "12" });
 
-const repeatNext = (r: Repeat, from: string) => r.next || (r.frequency && from ? nextRepeatDate(r.frequency, from, Number(r.interval)) : "");
-
-const frequencyLabel = (frequency: string, interval: number | null) =>
-  frequency === "custom" ? t("Every {n} days", { n: interval ?? 0 }) : FREQUENCY_LABELS[frequency];
+const repeatNext = (r: Repeat, from: string) => r.next || (r.frequency && from ? nextDue(r.frequency, from, Number(r.interval)) : "");
 
 function RepeatFields({
   value,
@@ -97,11 +92,11 @@ function RepeatFields({
   return (
     <div className="grid grid-cols-2 gap-4">
       <Field label={t("Repeat")}>
-        <Select value={value.frequency} onChange={(e) => set({ frequency: e.target.value, next: "" })}>
+        <Select value={value.frequency} onChange={(e) => set({ frequency: e.target.value as Repeat["frequency"], next: "" })}>
           {optional && <option value="">{t("Never")}</option>}
-          {FREQUENCIES.map((f) => (
+          {Object.entries(FREQUENCIES).map(([f, label]) => (
             <option key={f} value={f}>
-              {FREQUENCY_LABELS[f]}
+              {label}
             </option>
           ))}
         </Select>
@@ -143,13 +138,11 @@ function ExpenseSheet({
   target,
   categories,
   onClose,
-  onSaved,
   onShowSeries,
 }: {
   target: SheetTarget | null;
   categories: Category[];
   onClose: () => void;
-  onSaved: () => void;
   onShowSeries: () => void;
 }) {
   const toast = useToast();
@@ -196,7 +189,7 @@ function ExpenseSheet({
     if (id) {
       await api.addReceipts(id, paths);
       setReceipts(await api.listReceipts(id));
-      onSaved();
+      dataChanged();
     } else {
       setPending((p) => [...p, ...paths]);
     }
@@ -239,11 +232,11 @@ function ExpenseSheet({
       } else {
         toast.success(id ? t("Expense saved") : t("Expense recorded"));
       }
-      onSaved();
+      dataChanged();
       onClose();
     } catch (e) {
       setError(errorMessage(e));
-      onSaved();
+      dataChanged();
     } finally {
       setBusy(false);
     }
@@ -252,7 +245,7 @@ function ExpenseSheet({
   const remove = async () => {
     if (!id || !(await ask(t("Delete this expense and all its receipts?"), { title: t("Delete"), kind: "warning" }))) return;
     await api.deleteExpense(id);
-    onSaved();
+    dataChanged();
     onClose();
   };
 
@@ -346,7 +339,7 @@ function ExpenseSheet({
                 onClick={async () => {
                   await api.deleteReceipt(r.id);
                   setReceipts((xs) => xs.filter((x) => x.id !== r.id));
-                  onSaved();
+                  dataChanged();
                 }}
               >
                 <X className="size-3.5" />
@@ -374,12 +367,10 @@ function SeriesSheet({
   series,
   categories,
   onClose,
-  onSaved,
 }: {
   series: ExpenseRecurring | null;
   categories: Category[];
   onClose: () => void;
-  onSaved: () => void;
 }) {
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(emptyDraft());
@@ -414,7 +405,8 @@ function SeriesSheet({
   const setCategory = useDraftCategory(setDraft);
 
   const save = async () => {
-    if (!series) return;
+    if (!series || !repeat.frequency) return;
+    const frequency = repeat.frequency;
     const invalid = draftError(draft);
     if (invalid) return setError(invalid);
     setBusy(true);
@@ -428,8 +420,8 @@ function SeriesSheet({
         category_slug: draft.category || null,
         deductible_percent: Number(draft.deductible),
         note: draft.note || null,
-        frequency: repeat.frequency,
-        frequency_interval: repeat.frequency === "custom" ? Number(repeat.interval) : null,
+        frequency,
+        frequency_interval: frequency === "custom" ? Number(repeat.interval) : null,
         next_scheduled_at: repeatNext(repeat, from) || series.next_scheduled_at,
         end_type: repeat.end_type,
         end_date: repeat.end_type === "on_date" ? repeat.end_date : null,
@@ -437,7 +429,7 @@ function SeriesSheet({
       };
       const saved = await api.updateExpenseRecurring(input);
       toast.success(saved.caught_up > 0 ? t("Series saved, {n} past date(s) booked", { n: saved.caught_up }) : t("Series saved"));
-      onSaved();
+      dataChanged();
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -493,7 +485,8 @@ function SeriesSheet({
 
 function RecurringExpenses({ categories }: { categories: Category[] }) {
   const toast = useToast();
-  const series = useAsync(() => api.listExpenseRecurring(), []);
+  const series = useQuery(queries.series());
+  useDataChanged(series.reload);
   const [editing, setEditing] = useState<ExpenseRecurring | null>(null);
   const STATUS: Record<ExpenseRecurring["status"], { label: string; tone: "pos" | "neutral" | "warn" }> = {
     active: { label: t("Active"), tone: "pos" },
@@ -501,7 +494,7 @@ function RecurringExpenses({ categories }: { categories: Category[] }) {
     completed: { label: t("Completed"), tone: "neutral" },
     canceled: { label: t("Ended"), tone: "neutral" },
   };
-  const act = (p: Promise<void>) => p.then(series.reload).catch((e) => toast.error(errorMessage(e)));
+  const act = (p: Promise<void>) => p.then(dataChanged).catch((e) => toast.error(errorMessage(e)));
   return (
     <Card>
       {series.error && (
@@ -580,7 +573,7 @@ function RecurringExpenses({ categories }: { categories: Category[] }) {
           </tbody>
         </table>
       )}
-      <SeriesSheet series={editing} categories={categories} onClose={() => setEditing(null)} onSaved={series.reload} />
+      <SeriesSheet series={editing} categories={categories} onClose={() => setEditing(null)} />
     </Card>
   );
 }
@@ -603,8 +596,12 @@ export default function Ledger() {
   const debounced = useDebounced(search);
 
   const query: LedgerFilter = { ...filter, search: debounced, limit };
-  const page = useAsync(() => api.listLedger(query), [JSON.stringify(query)]);
-  const categories = useAsync(() => api.listCategories(), []);
+  const page = useQuery(queries.ledger(query));
+  const categories = useQuery(queries.categories());
+  useDataChanged(() => {
+    page.reload();
+    categories.reload();
+  });
 
   const startFromReceipts = async (paths: string[]) => {
     const [first, ...rest] = paths;
@@ -679,9 +676,9 @@ export default function Ledger() {
       />
 
       <div className="grid grid-cols-3 gap-4">
-        <Kpi label={t("Income")} value={d ? <AnimatedMoney cents={d.income_cents} currency={settings.base_currency} /> : "…"} tone="pos" />
-        <Kpi label={t("Expenses")} value={d ? <AnimatedMoney cents={d.expense_cents} currency={settings.base_currency} /> : "…"} />
-        <Kpi label={t("Result")} value={d ? <AnimatedMoney cents={d.income_cents - d.expense_cents} currency={settings.base_currency} /> : "…"} tone={d && d.income_cents - d.expense_cents < 0 ? "neg" : undefined} />
+        <Kpi label={t("Income")} value={d ? <AnimatedMoney cents={d.income_cents} currency={settings.base_currency} /> : <Placeholder className="w-[10ch]" />} tone="pos" />
+        <Kpi label={t("Expenses")} value={d ? <AnimatedMoney cents={d.expense_cents} currency={settings.base_currency} /> : <Placeholder className="w-[10ch]" />} />
+        <Kpi label={t("Result")} value={d ? <AnimatedMoney cents={d.income_cents - d.expense_cents} currency={settings.base_currency} /> : <Placeholder className="w-[10ch]" />} tone={d && d.income_cents - d.expense_cents < 0 ? "neg" : undefined} />
       </div>
 
       <Tabs
@@ -807,7 +804,7 @@ export default function Ledger() {
         </>
       )}
 
-      <ExpenseSheet target={target} categories={categories.data ?? []} onClose={closeSheet} onSaved={page.reload} onShowSeries={() => setTab("recurring")} />
+      <ExpenseSheet target={target} categories={categories.data ?? []} onClose={closeSheet} onShowSeries={() => setTab("recurring")} />
     </div>
   );
 }

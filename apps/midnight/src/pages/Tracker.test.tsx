@@ -20,7 +20,7 @@ vi.mock("../lib/api", async (original) => ({
 }));
 
 const settings = { base_currency: "EUR", limits: {} } as unknown as Settings;
-const context = { route: "tracker" as const, params: {}, go: () => {}, settings, reloadSettings: async () => {}, theme: "light" as const, setTheme: () => {} };
+const context = { route: "tracker" as const, params: {}, go: () => {}, settings, reloadSettings: async () => {}, updateSettings: async () => true };
 
 const title = "Export time tracking";
 const dialogState = () => screen.queryByText(title)?.closest("[data-state]")?.getAttribute("data-state");

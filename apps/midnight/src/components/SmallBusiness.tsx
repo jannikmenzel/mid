@@ -1,4 +1,4 @@
-import { money, cx, t } from "@mid/ui";
+import { money, cx, t, FIGURE } from "@mid/ui";
 import { type SmallBusiness } from "../lib/api";
 
 export function SmallBusinessCard({ data, currency, className, projectedCents, bare }: { data: SmallBusiness; currency: string; className?: string; projectedCents?: number | null; bare?: boolean }) {
@@ -24,7 +24,7 @@ export function SmallBusinessCard({ data, currency, className, projectedCents, b
         <span className="text-xs text-muted">{t("Small business limit {year}", { year: data.year })}</span>
         <span className="tabular text-xs text-muted">{Math.round(pct)} %</span>
       </div>
-      <div className="tabular text-xl font-semibold tracking-tight">
+      <div className={FIGURE}>
         {money(data.revenue_cents, currency)} <span className="text-body font-normal text-muted">{t("of")} {money(data.limit_cents, currency)}</span>
       </div>
       <div className="track relative h-1.5 w-full rounded-full bg-line" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>

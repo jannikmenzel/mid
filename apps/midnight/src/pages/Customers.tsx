@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { FileText, Plus, Star, Trash2, Users, X } from "lucide-react";
-import { errorMessage, duration, money, useAsync, useDebounced, Badge, Button, Card, Checkbox, CurrencySelect, Empty, Field, IconButton, Input, PageHeader, Section, Sheet, Skeleton, Textarea, Toggle, useToast, t, maskName } from "@mid/ui";
+import { errorMessage, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, Checkbox, CurrencySelect, Empty, Field, IconButton, Input, PageHeader, Section, Sheet, Skeleton, Textarea, Toggle, useToast, t, maskName } from "@mid/ui";
 import { api, type Customer, type CustomerContact } from "../lib/api";
 import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
 import { CountrySelect, PlaceInput } from "../components/fields";
 
 const EMPTY: Customer = { name: "", is_archived: false, contacts: [] };
@@ -61,7 +62,7 @@ function ContactList({ contacts, onChange }: { contacts: CustomerContact[]; onCh
   );
 }
 
-function CustomerSheet({ customer, onClose, onSaved }: { customer: Customer | null; onClose: () => void; onSaved: () => void }) {
+function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClose: () => void }) {
   const toast = useToast();
   const { go, settings } = useApp();
   const [form, setForm] = useState<Customer>(EMPTY);
@@ -78,7 +79,7 @@ function CustomerSheet({ customer, onClose, onSaved }: { customer: Customer | nu
     try {
       await api.saveCustomer({ ...form, name: form.name ?? "", contacts: (form.contacts ?? []).filter(filled) });
       toast.success(t("Customer saved"));
-      onSaved();
+      dataChanged();
       onClose();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -91,7 +92,7 @@ function CustomerSheet({ customer, onClose, onSaved }: { customer: Customer | nu
     if (!form.id) return;
     if (!(await ask(t("Delete \"{name}\"? Invoices are kept but lose the link.", { name: form.name }), { title: t("Delete"), kind: "warning" }))) return;
     await api.deleteCustomer(form.id);
-    onSaved();
+    dataChanged();
     onClose();
   };
 
@@ -210,7 +211,8 @@ export default function Customers() {
   const [archived, setArchived] = useState(false);
   const [open, setOpen] = useState<Customer | null>(params.new === "1" ? EMPTY : null);
   const debounced = useDebounced(search);
-  const customers = useAsync(() => api.listCustomers(debounced, archived), [debounced, archived]);
+  const customers = useQuery(queries.customers(debounced, archived));
+  useDataChanged(customers.reload);
 
   useEffect(() => {
     if (params.open && customers.data) {
@@ -276,7 +278,7 @@ export default function Customers() {
           </table>
         )}
       </Card>
-      <CustomerSheet customer={open} onClose={() => setOpen(null)} onSaved={customers.reload} />
+      <CustomerSheet customer={open} onClose={() => setOpen(null)} />
     </div>
   );
 }

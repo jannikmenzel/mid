@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderOpen, RotateCcw, Trash2 } from "lucide-react";
-import { errorMessage, centsToInput, money, parseMoney, useAsync, type Theme, Button, Card, CardBody, CurrencySelect, Dialog, Field, Input, PageHeader, PercentInput, Section, Select, Tabs, Textarea, Toggle, useToast, isLang, lang, LANGUAGES, setLang, t, IS_MAC, SyncCard, AppLockCard, McpCard, UpdatesCard } from "@mid/ui";
+import { errorMessage, centsToInput, money, parseMoney, useAsync, useQuery, AppearanceCard, Button, Card, CardBody, CurrencySelect, Dialog, Field, Input, PageHeader, PercentInput, Select, Tabs, Textarea, Toggle, useToast, t, IS_MAC, SyncCard, AppLockCard, McpCard, UpdatesCard } from "@mid/ui";
 import { api, type Limits, type Settings, type TaxOverrides, type TaxParamKey } from "../lib/api";
 import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
 import LatexTemplates from "../components/LatexTemplates";
 import { CountrySelect, PlaceInput } from "../components/fields";
 
 type Tab = "general" | "company" | "invoices" | "latex" | "limits" | "data";
 
 
-function useSettingsForm(afterSave?: () => Promise<void>) {
-  const { settings, reloadSettings } = useApp();
+function useSettingsForm() {
+  const { settings, updateSettings } = useApp();
   const toast = useToast();
   const [form, setForm] = useState<Settings>(settings);
   const [busy, setBusy] = useState(false);
@@ -23,50 +24,11 @@ function useSettingsForm(afterSave?: () => Promise<void>) {
   });
   const save = async () => {
     setBusy(true);
-    try {
-      await api.saveSettings(form);
-      await afterSave?.();
-      if (isLang(form.language) && form.language !== lang()) return setLang(form.language);
-      await reloadSettings();
-      toast.success(t("Settings saved"));
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    if (await updateSettings(form)) toast.success(t("Settings saved"));
+    setBusy(false);
   };
   const dirty = JSON.stringify(form) !== JSON.stringify(settings);
   return { form, set, setMany, text, save, busy, dirty, settings };
-}
-
-function useInstantSettings(afterSave?: () => Promise<void>) {
-  const { settings, reloadSettings } = useApp();
-  const toast = useToast();
-  const [current, setCurrent] = useState<Settings>(settings);
-  const latest = useRef(settings);
-  const pending = useRef(0);
-  useEffect(() => {
-    if (pending.current > 0) return;
-    latest.current = settings;
-    setCurrent(settings);
-  }, [settings]);
-  const update = async (patch: Partial<Settings>) => {
-    const next = { ...latest.current, ...patch };
-    latest.current = next;
-    setCurrent(next);
-    pending.current += 1;
-    try {
-      await api.saveSettings(next);
-      await afterSave?.();
-      if (isLang(next.language) && next.language !== lang()) return setLang(next.language);
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      pending.current -= 1;
-    }
-    if (pending.current === 0) await reloadSettings();
-  };
-  return { settings: current, update };
 }
 
 function SaveBar({ onSave, busy, dirty }: { onSave: () => void; busy: boolean; dirty: boolean }) {
@@ -80,59 +42,37 @@ function SaveBar({ onSave, busy, dirty }: { onSave: () => void; busy: boolean; d
 }
 
 function GeneralTab() {
-  const { theme, setTheme } = useApp();
-  const { settings: form, update } = useInstantSettings(() => api.refreshMenuBar());
+  const { settings, updateSettings } = useApp();
   return (
     <div className="flex flex-col gap-4">
-      <Card title={t("General")}>
-        <div className="flex flex-col gap-6 p-4">
-          <Section title={t("Appearance")}>
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label={t("Language")}>
-                <Select value={form.language} onChange={(e) => update({ language: e.target.value })}>
-                  {LANGUAGES.map((l) => (
-                    <option key={l.value} value={l.value}>
-                      {l.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={t("Theme")}>
-                <Select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
-                  <option value="system">{t("Match system")}</option>
-                  <option value="light">{t("Light")}</option>
-                  <option value="dark">{t("Dark")}</option>
-                </Select>
-              </Field>
-            </div>
-          </Section>
-          {IS_MAC && (
-            <Section title={t("Menu bar")}>
-              <Toggle
-                checked={form.menu_bar_icon}
-                onChange={(v) => update({ menu_bar_icon: v })}
-                label={t("Show icon in the menu bar")}
-                hint={t("Start and stop time tracking for a project right from the menu bar")}
-              />
-              <Toggle
-                checked={form.menu_bar_show_time}
-                onChange={(v) => update({ menu_bar_show_time: v })}
-                label={t("Show running time next to the icon")}
-                hint={t("Shows how long the current timer has been running")}
-              />
-              <Toggle
-                checked={form.menu_bar_keep_running}
-                onChange={(v) => update({ menu_bar_keep_running: v })}
-                label={t("Keep running when the window is closed")}
-                hint={t("Closing the window only hides it. Quit with ⌘Q or from the menu bar.")}
-              />
-            </Section>
-          )}
-        </div>
-      </Card>
+      <AppearanceCard onLanguage={(language) => void updateSettings({ language })} />
+      {IS_MAC && (
+        <Card title={t("Menu bar")}>
+          <CardBody>
+            <Toggle
+              checked={settings.menu_bar_icon}
+              onChange={(v) => updateSettings({ menu_bar_icon: v })}
+              label={t("Show icon in the menu bar")}
+              hint={t("Start and stop time tracking for a project right from the menu bar")}
+            />
+            <Toggle
+              checked={settings.menu_bar_show_time}
+              onChange={(v) => updateSettings({ menu_bar_show_time: v })}
+              label={t("Show running time next to the icon")}
+              hint={t("Shows how long the current timer has been running")}
+            />
+            <Toggle
+              checked={settings.menu_bar_keep_running}
+              onChange={(v) => updateSettings({ menu_bar_keep_running: v })}
+              label={t("Keep running when the window is closed")}
+              hint={t("Closing the window only hides it. Quit with ⌘Q or from the menu bar.")}
+            />
+          </CardBody>
+        </Card>
+      )}
       <AppLockCard />
-      <AutostartCard menuBar={IS_MAC && form.menu_bar_icon} />
-      <UpdatesCard checkUpdates={form.check_updates} onCheckUpdates={(v) => update({ check_updates: v })} />
+      <AutostartCard menuBar={IS_MAC && settings.menu_bar_icon} />
+      <UpdatesCard checkUpdates={settings.check_updates} onCheckUpdates={(v) => updateSettings({ check_updates: v })} />
       <McpCard options={[{ key: "private", label: t("Protect customer data"), hint: t("Customer names, addresses and contact details stay hidden.") }]} />
     </div>
   );
@@ -283,6 +223,7 @@ function InvoicesTab() {
 }
 
 function DataTab() {
+  const { reloadSettings } = useApp();
   const toast = useToast();
   const location = useAsync(() => api.dataLocation(), []);
   const [running, setRunning] = useState(false);
@@ -299,7 +240,7 @@ function DataTab() {
           </Button>
         </CardBody>
       </Card>
-      <SyncCard onDownloaded={() => window.location.reload()} />
+      <SyncCard onDownloaded={reloadSettings} />
       <Card title={t("Background jobs")}>
         <CardBody>
           <p className="text-xs text-muted">{t("Run every 15 minutes: mark overdue invoices and book recurring expenses.")}</p>
@@ -366,7 +307,7 @@ function LimitsTab() {
   const { form, set, save, busy, dirty } = useSettingsForm();
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
-  const knownYears = useAsync(() => api.taxYears(), []);
+  const knownYears = useQuery(queries.taxYears());
   const years = knownYears.data ?? [thisYear];
   useEffect(() => {
     if (years.length > 0 && !years.includes(year)) setYear(years.find((y) => y <= thisYear) ?? years[0]);

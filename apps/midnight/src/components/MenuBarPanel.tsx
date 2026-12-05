@@ -1,42 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { AppWindow, Play, Power, Search, Square } from "lucide-react";
-import { errorMessage, clock, duration, todayIso, useTick, t, cx, maskName, usePrivacy } from "@mid/ui";
+import { errorMessage, clock, duration, todayIso, useTick, t, cx, maskName, useDarkMode, usePrivacy } from "@mid/ui";
 import { api, type Entry, type Project, type WeeklyHours } from "../lib/api";
 import { PastWeeksBanner, WeeklyLimitBar } from "./WeeklyLimit";
 
 const CHANGED = "tracker-changed";
 
-function readDark(): boolean {
-  let theme = "system";
-  try {
-    theme = localStorage.getItem("theme") || "system";
-  } catch {
-  }
-  return theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-}
-
-function useTheme() {
+function useLanguageReload() {
   useEffect(() => {
-    const apply = () => document.documentElement.classList.toggle("dark", readDark());
-    const onStorage = (e: StorageEvent) => (e.key === "language" ? window.location.reload() : apply());
-    apply();
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    media.addEventListener("change", apply);
-    window.addEventListener("storage", onStorage);
-    window.addEventListener("focus", apply);
-    return () => {
-      media.removeEventListener("change", apply);
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener("focus", apply);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "language") window.location.reload();
     };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 }
 
 const elapsed = (entry: Entry, now: number) => Math.max(0, (now - new Date(entry.start).getTime()) / 1000);
 
 export default function MenuBarPanel() {
-  useTheme();
+  useDarkMode();
+  useLanguageReload();
   usePrivacy();
   const [projects, setProjects] = useState<Project[]>([]);
   const [running, setRunning] = useState<Entry | null>(null);

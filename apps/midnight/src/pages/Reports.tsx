@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Download } from "lucide-react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { errorMessage, duration, money, MONTHS_SHORT, PERIODS, pctChange, periodRange, type PeriodKey, useAsync, useMoment, Button, Card, CategoryDot, DateInput, Empty, Kpi, PageHeader, Segmented, Select, Skeleton, Tabs, cx, useToast, t, maskName } from "@mid/ui";
+import { errorMessage, duration, money, MONTHS_SHORT, PERIODS, pctChange, periodRange, type PeriodKey, useQuery, useDataChanged, useMoment, Button, Card, CategoryDot, DateInput, Empty, Kpi, PageHeader, Segmented, Select, Skeleton, Tabs, cx, useToast, t, maskName, FIGURE } from "@mid/ui";
 import { api, type Analysis, type MonthRow } from "../lib/api";
 import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
 import { YearCompareChart, type YearSeries } from "../components/YearCompare";
 import { TaxReturn } from "../components/TaxReturn";
 import { TaxForecast } from "../components/TaxForecast";
@@ -42,7 +43,8 @@ function Change({ current, previous, invert = false }: { current: number; previo
 
 function YearComparison({ year, currency }: { year: number; currency: string }) {
   const [metric, setMetric] = useState<"income" | "profit">("income");
-  const monthly = useAsync(() => api.reportMonthly(`${year - 1}-01-01`, `${year}-12-31`), [year]);
+  const monthly = useQuery(queries.monthly(`${year - 1}-01-01`, `${year}-12-31`));
+  useDataChanged(monthly.reload);
   const now = new Date();
   const untilMonth = year === now.getFullYear() ? now.getMonth() : 11;
   const current = monthly.data ? cumulative(monthly.data, year, metric, untilMonth) : null;
@@ -73,7 +75,7 @@ function YearComparison({ year, currency }: { year: number; currency: string }) 
         ) : (
           <>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className={cx("tabular text-xl font-semibold tracking-tight", (curValue ?? 0) < 0 && "text-neg")}>{money(curValue ?? 0, currency)}</span>
+              <span className={cx(FIGURE, (curValue ?? 0) < 0 && "text-neg")}>{money(curValue ?? 0, currency)}</span>
               <span className="text-body text-muted">
                 {span} {year}
                 {prevValue !== null && prevValue !== 0 && (
@@ -115,12 +117,12 @@ function CustomerTable({ data, currency, onOpen }: { data: Analysis; currency: s
           <table className="w-full min-w-[720px] text-body">
             <thead>
               <tr className="border-b border-line text-left text-xs text-muted">
-                <th className="px-4 py-2 font-normal">{t("Customer")}</th>
-                <th className="w-[26%] px-4 py-2 font-normal">{t("Income")}</th>
-                <th className="px-4 py-2 text-right font-normal">{t("Hours")}</th>
-                <th className="px-4 py-2 text-right font-normal">{t("Per hour")}</th>
-                <th className="px-4 py-2 text-right font-normal">{t("Paid after")}</th>
-                <th className="px-4 py-2 text-right font-normal">{t("Outstanding")}</th>
+                <th className="px-4 py-2.5 font-medium">{t("Customer")}</th>
+                <th className="w-[26%] px-4 py-2.5 font-medium">{t("Income")}</th>
+                <th className="px-4 py-2.5 text-right font-medium">{t("Hours")}</th>
+                <th className="px-4 py-2.5 text-right font-medium">{t("Per hour")}</th>
+                <th className="px-4 py-2.5 text-right font-medium">{t("Paid after")}</th>
+                <th className="px-4 py-2.5 text-right font-medium">{t("Outstanding")}</th>
                 <th className="w-8" />
               </tr>
             </thead>
@@ -340,7 +342,7 @@ export default function Reports() {
   const thisYear = new Date().getFullYear();
   const [taxYear, setTaxYear] = useState(thisYear);
   const [forecastYear, setForecastYear] = useState(thisYear);
-  const knownTaxYears = useAsync(() => api.taxYears(), []);
+  const knownTaxYears = useQuery(queries.taxYears());
   const taxYears = (knownTaxYears.data ?? [thisYear]).filter((y) => y <= thisYear);
   const forecastYears = [thisYear + 1, thisYear, thisYear - 1, thisYear - 2];
 
@@ -348,7 +350,11 @@ export default function Reports() {
     if (taxYears.length > 0 && !taxYears.includes(taxYear)) setTaxYear(taxYears[0]);
   }, [knownTaxYears.data]);
 
-  const analysis = useAsync(() => api.reportAnalysis(range.from, range.to), [range.from, range.to]);
+  const analysis = useQuery(queries.analysis(range.from, range.to));
+  useDataChanged(() => {
+    knownTaxYears.reload();
+    analysis.reload();
+  });
   const compareYear = useMemo(() => Math.min(new Date().getFullYear(), Number(range.to.slice(0, 4))), [range.to]);
   const a = analysis.data;
 

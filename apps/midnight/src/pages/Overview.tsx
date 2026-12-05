@@ -1,20 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { date, duration, money, PERIODS, pctChange, periodRange, todayIso, type PeriodKey, useAsync, CashflowChart, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx, locale, t, maskName, maskText, usePrivacy } from "@mid/ui";
-import { api, type ForecastOutlook, type Summary, type TaxReport } from "../lib/api";
+import { date, duration, money, PERIODS, periodRange, todayIso, type PeriodKey, useQuery, useDataChanged, CashflowChart, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx, locale, t, maskName, maskText, usePrivacy, Meter, Trend, FIGURE, Placeholder, ToolButton } from "@mid/ui";
+import type { ForecastOutlook, Summary, TaxReport } from "../lib/api";
 import { useApp } from "../lib/nav";
+import { queries } from "../lib/queries";
 import { SmallBusinessCard } from "../components/SmallBusiness";
-
-function Trend({ current, previous, invert = false }: { current: number; previous: number; invert?: boolean }) {
-  const p = pctChange(current, previous);
-  if (p === null) return <span>{t("no comparison")}</span>;
-  const good = invert ? p <= 0 : p >= 0;
-  return (
-    <span className={good ? "text-pos" : "text-neg"}>
-      {t("{pct} % vs. previous period", { pct: `${p >= 0 ? "+" : ""}${p.toFixed(0)}` })}
-    </span>
-  );
-}
 
 const clockTime = (ts: string) => new Date(ts).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 
@@ -49,15 +39,6 @@ function Cell({ onClick, children }: { onClick: () => void; children: ReactNode 
   );
 }
 
-function Meter({ solid, faded, color, label }: { solid: number; faded: number; color: string; label: string }) {
-  return (
-    <div className="track relative h-1.5 w-full rounded-full bg-line" role="progressbar" aria-label={label} aria-valuenow={Math.round(solid)} aria-valuemin={0} aria-valuemax={100}>
-      {faded > 0 && <div className={cx("grain-fill absolute inset-y-0 left-0 rounded-full opacity-30", color)} style={{ width: `${Math.min(100, faded)}%` }} />}
-      {solid > 0 && <div className={cx("grain-fill relative h-1.5 rounded-full", color)} style={{ width: `${Math.min(100, solid)}%`, minWidth: 6 }} />}
-    </div>
-  );
-}
-
 function TaxSummary({ year, forecast, report, currency }: { year: number; forecast?: ForecastOutlook; report?: TaxReport; currency: string }) {
   const expected = forecast?.balance_cents;
   const soFar = report?.balance_cents ?? 0;
@@ -74,11 +55,11 @@ function TaxSummary({ year, forecast, report, currency }: { year: number; foreca
           </span>
         )}
       </div>
-      <div className="tabular text-xl font-semibold tracking-tight">
-        <span className={cx(refund && "text-pos")}>{expected !== undefined ? <AnimatedMoney cents={Math.abs(expected)} currency={currency} /> : "…"}</span>{" "}
+      <div className={FIGURE}>
+        <span className={cx(refund && "text-pos")}>{expected !== undefined ? <AnimatedMoney cents={Math.abs(expected)} currency={currency} /> : <Placeholder className="w-[10ch]" />}</span>{" "}
         <span className="text-body font-normal text-muted">{refund ? t("refund") : t("additional payment")}</span>
       </div>
-      <Meter solid={share} faded={expected && expected > 0 ? 100 : 0} color="bg-warn" label={t("Booked so far")} />
+      <Meter value={share} ahead={expected && expected > 0 ? 100 : 0} tone="warn" label={t("Booked so far")} />
       <span className="text-xs text-muted">
         {expected !== undefined && expected > 0 && monthsLeft > 0
           ? t("Set aside {amount} per month until December.", { amount: money(Math.ceil(expected / monthsLeft / 100) * 100, currency) })
@@ -101,7 +82,7 @@ function OutstandingSummary({ s, unbilledCents, currency }: { s?: Summary; unbil
         <span className="text-xs text-muted">{t("Money outstanding")}</span>
         {s && s.open_invoices_count > 0 && <span className="tabular text-xs text-muted">{t("{n} open", { n: s.open_invoices_count })}</span>}
       </div>
-      <div className="tabular text-xl font-semibold tracking-tight">{ready ? <AnimatedMoney cents={total} currency={currency} /> : "…"}</div>
+      <div className={FIGURE}>{ready ? <AnimatedMoney cents={total} currency={currency} /> : <Placeholder className="w-[10ch]" />}</div>
       <div
         className="track flex h-1.5 w-full overflow-hidden rounded-full bg-line"
         role="img"
@@ -113,7 +94,7 @@ function OutstandingSummary({ s, unbilledCents, currency }: { s?: Summary; unbil
       </div>
       <span className={cx("text-xs", s && s.overdue_count > 0 ? "text-neg" : "text-muted")}>
         {!ready
-          ? "…"
+          ? <Placeholder className="w-[14ch]" />
           : s.overdue_count > 0
             ? t("{n} overdue · {amount}", { n: s.overdue_count, amount: money(s.overdue_cents, currency) })
             : unbilled > 0
@@ -146,30 +127,30 @@ export default function Overview() {
   }, [range.from, range.to]);
   const inPeriod = (month: string) => month >= range.from.slice(0, 7) && month <= range.to.slice(0, 7);
 
-  const summary = useAsync(() => api.reportSummary(range.from, range.to), [range.from, range.to]);
-  const monthly = useAsync(() => api.reportMonthly(chartRange.from, chartRange.to), [chartRange.from, chartRange.to]);
-  const recent = useAsync(() => api.listLedger({ limit: 8 }), []);
-  const entries = useAsync(() => api.listEntries(null, null, null), []);
+  const summary = useQuery(queries.summary(range.from, range.to));
+  const monthly = useQuery(queries.monthly(chartRange.from, chartRange.to));
+  const recent = useQuery(queries.ledger({ limit: 8 }));
+  const entries = useQuery(queries.entries());
   const recentEntries = (entries.data ?? []).filter((e) => e.stop).slice(0, 8);
 
   const thisYear = new Date().getFullYear();
-  const taxReport = useAsync(() => api.getTaxReport(thisYear), [thisYear]);
-  const taxForecast = useAsync(() => api.taxForecast(thisYear), [thisYear]);
-  const projects = useAsync(() => api.listProjects(false), []);
+  const taxReport = useQuery(queries.taxReport(thisYear));
+  const taxForecast = useQuery(queries.taxForecast(thisYear));
+  const projects = useQuery(queries.projects(false));
+  useDataChanged(() => {
+    for (const q of [summary, monthly, recent, entries, taxReport, taxForecast, projects]) q.reload();
+  });
   const vatFactor = settings.small_business ? 1 : 1 + settings.default_vat_rate / 100;
   const unbilledCents = projects.data ? Math.round(projects.data.filter((p) => p.billable).reduce((sum, p) => sum + p.unbilled_cents, 0) * vatFactor) : undefined;
-  const firstBooking = useAsync(
-    () => (period === "all" ? api.reportMonthly(range.from, range.to).then((rows) => rows[0]?.month ?? null) : Promise.resolve(null)),
-    [period],
-  );
+  const firstMonth = period === "all" ? monthly.data?.[0]?.month : undefined;
   const monthsElapsed = useMemo(() => {
     const today = todayIso();
-    const from = firstBooking.data ? `${firstBooking.data}-01` : range.from;
+    const from = firstMonth ? `${firstMonth}-01` : range.from;
     const end = range.to < today ? range.to : today;
     const months = (Number(end.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(end.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
     return Math.max(1, months);
-  }, [range.from, range.to, firstBooking.data]);
-  const averageReady = period !== "all" || !firstBooking.loading;
+  }, [range.from, range.to, firstMonth]);
+  const averageReady = period !== "all" || !monthly.loading;
 
   const cur = settings.base_currency;
   const s = summary.data;
@@ -178,22 +159,20 @@ export default function Overview() {
   const projected = sb && progress !== null && progress >= 0.15 ? Math.round(sb.revenue_cents / progress / 10000) * 10000 : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title={settings.company_name ? t("Hello {name}", { name: settings.company_owner ? settings.company_owner.split(" ")[0] : settings.company_name }) : t("Overview")}
         subtitle={t("Income, expenses and open items in the selected period.")}
         actions={
           <>
-            <button
-              type="button"
+            <ToolButton
               onClick={() => setMasked(!masked)}
               aria-pressed={masked}
               aria-label={masked ? t("Show amounts and customer names") : t("Hide amounts and customer names")}
               title={masked ? t("Show amounts and customer names") : t("Hide amounts and customer names")}
-              className="inline-flex size-8 items-center justify-center rounded-md text-fg/70 hover:bg-hover hover:text-fg"
             >
               {masked ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-            </button>
+            </ToolButton>
             <Select value={period} onChange={(e) => setPeriod(e.target.value as PeriodKey)} className="w-44" aria-label={t("Period")}>
               {PERIODS.map((p) => (
                 <option key={p.key} value={p.key}>
@@ -208,19 +187,19 @@ export default function Overview() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Kpi
           label={t("Income")}
-          value={s ? <AnimatedMoney cents={s.revenue_cents} currency={cur} /> : "…"}
-          sub={s ? <Trend current={s.revenue_cents} previous={s.prev_revenue_cents} /> : "…"}
+          value={s ? <AnimatedMoney cents={s.revenue_cents} currency={cur} /> : <Placeholder className="w-[10ch]" />}
+          sub={s ? <Trend current={s.revenue_cents} previous={s.prev_revenue_cents} /> : <Placeholder className="w-[14ch]" />}
           onClick={() => go("ledger", { kind: "income", from: range.from, to: range.to })}
         />
         <Kpi
           label={t("Expenses")}
-          value={s ? <AnimatedMoney cents={s.expenses_cents} currency={cur} /> : "…"}
-          sub={s ? <Trend current={s.expenses_cents} previous={s.prev_expenses_cents} invert /> : "…"}
+          value={s ? <AnimatedMoney cents={s.expenses_cents} currency={cur} /> : <Placeholder className="w-[10ch]" />}
+          sub={s ? <Trend current={s.expenses_cents} previous={s.prev_expenses_cents} invert /> : <Placeholder className="w-[14ch]" />}
           onClick={() => go("ledger", { kind: "expense", from: range.from, to: range.to })}
         />
         <Kpi
           label={t("Profit")}
-          value={s ? <AnimatedMoney cents={s.profit_cents} currency={cur} /> : "…"}
+          value={s ? <AnimatedMoney cents={s.profit_cents} currency={cur} /> : <Placeholder className="w-[10ch]" />}
           tone={s && s.profit_cents < 0 ? "neg" : undefined}
           sub={
             s && averageReady
@@ -230,7 +209,7 @@ export default function Overview() {
                 ]
                   .filter(Boolean)
                   .join(" · ")
-              : "…"
+              : <Placeholder className="w-[14ch]" />
           }
         />
       </div>

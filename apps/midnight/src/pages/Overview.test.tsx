@@ -34,7 +34,7 @@ vi.mock("../lib/api", async (original) => ({
 }));
 
 const settings = { base_currency: "EUR", small_business: false, default_vat_rate: 19, company_name: "", limits: {} } as unknown as Settings;
-const context = { route: "overview" as const, params: {}, go: () => {}, settings, reloadSettings: async () => {}, theme: "light" as const, setTheme: () => {} };
+const context = { route: "overview" as const, params: {}, go: () => {}, settings, reloadSettings: async () => {}, updateSettings: async () => true };
 
 describe("Overview privacy toggle", () => {
   afterEach(() => act(() => setMasked(false)));

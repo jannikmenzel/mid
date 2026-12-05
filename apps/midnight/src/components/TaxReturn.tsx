@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronDown, Plus, X } from "lucide-react";
-import { errorMessage, centsToInput, money, parseMoney, Button, Card, Field, IconButton, Input, Kpi, Select, Skeleton, cx, useToast, t, maskText } from "@mid/ui";
+import { errorMessage, centsToInput, money, parseMoney, Button, Card, Field, IconButton, Input, Kpi, Select, Skeleton, cx, useToast, t, maskText, FIGURE_LG } from "@mid/ui";
 import { api, type TaxInput, type TaxJob, type TaxReport, type TaxVolunteer } from "../lib/api";
 import { useApp } from "../lib/nav";
 
@@ -118,7 +118,7 @@ export function TaxReturn({ year }: { year: number }) {
               <div className="text-xs text-muted">
                 {r.balance_cents > 0 ? t("Current additional payment") : r.balance_cents < 0 ? t("Current refund") : t("Currently nothing to pay")}
               </div>
-              <div className={cx("tabular text-3xl font-semibold", r.balance_cents > 0 ? "text-neg" : r.balance_cents < 0 ? "text-pos" : "")}>{money(Math.abs(r.balance_cents))}</div>
+              <div className={cx(FIGURE_LG, r.balance_cents > 0 ? "text-neg" : r.balance_cents < 0 ? "text-pos" : "")}>{money(Math.abs(r.balance_cents))}</div>
             </div>
             {saving !== "idle" && <span className="text-2xs text-muted">{saving === "saving" ? t("Saving…") : t("Saved")}</span>}
           </div>
