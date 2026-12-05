@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["*-v*"]
 
 permissions:
   contents: write
@@ -10,9 +10,11 @@ permissions:
 jobs:
   create-release:
     name: Create release
-    if: github.repository != 'jannikmenzel/mid'
     runs-on: ubuntu-latest
     outputs:
+      slug: ${{ steps.release.outputs.slug }}
+      dir: ${{ steps.release.outputs.dir }}
+      android: ${{ steps.release.outputs.android }}
       release_id: ${{ steps.release.outputs.id }}
       notes: ${{ steps.release.outputs.notes }}
     steps:
@@ -23,25 +25,34 @@ jobs:
         with:
           script: |
             const fs = require('fs')
-            const { productName } = JSON.parse(fs.readFileSync('app/src-tauri/tauri.conf.json', 'utf8'))
             const tag = context.ref.replace('refs/tags/', '')
-            const changelog = fs.readFileSync('CHANGELOG.md', 'utf8')
-            const section = changelog.split('\n## ').find((s) => s.startsWith(`[${tag.replace(/^v/, '')}]`))
+            const [, slug, version] = tag.match(/^(.+)-v(\d.*)$/) ?? []
+            if (!slug) return core.setFailed(`Tag ${tag} does not look like <app>-v<version>`)
+            const dir = slug === 'mid-app' ? 'app' : `apps/${slug}`
+            const conf = JSON.parse(fs.readFileSync(`${dir}/src-tauri/tauri.conf.json`, 'utf8'))
+            if (conf.version !== version) return core.setFailed(`${dir} is at ${conf.version}, the tag says ${version}`)
+            const changelog = fs.readFileSync(fs.existsSync(`${dir}/CHANGELOG.md`) ? `${dir}/CHANGELOG.md` : 'CHANGELOG.md', 'utf8')
+            const section = changelog.split('\n## ').find((s) => s.startsWith(`[${version}]`))
             const notes = section ? section.slice(section.indexOf('\n') + 1).trim() : ''
             const { data } = await github.rest.repos.createRelease({
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag_name: tag,
-              name: `${productName} ${tag}`,
-              body: notes || `See [CHANGELOG.md](https://github.com/${context.repo.owner}/${context.repo.repo}/blob/main/CHANGELOG.md) for details.`,
+              name: `${conf.productName} v${version}`,
+              body: notes || `See [CHANGELOG.md](https://github.com/${context.repo.owner}/${context.repo.repo}/blob/main/${dir}/CHANGELOG.md) for details.`,
               draft: true,
+              make_latest: 'false',
             })
+            core.setOutput('slug', slug)
+            core.setOutput('dir', dir)
+            core.setOutput('android', String(fs.existsSync(`${dir}/src-tauri/gen/android`)))
             core.setOutput('id', data.id)
             core.setOutput('notes', notes)
 
   build:
     name: Build (${{ matrix.name }})
     needs: create-release
+    environment: ${{ needs.create-release.outputs.slug }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -54,6 +65,8 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      DIR: ${{ needs.create-release.outputs.dir }}
     steps:
       - uses: actions/checkout@v5
 
@@ -86,7 +99,7 @@ jobs:
 
       - name: Generate third-party notices
         run: |
-          scripts/third_party_notices.sh "$RUNNER_TEMP/THIRD_PARTY_NOTICES.txt"
+          scripts/third_party_notices.sh "$RUNNER_TEMP/THIRD_PARTY_NOTICES.txt" "$DIR"
           node -e '
             const [dir] = process.argv.slice(1)
             const notices = require("path").join(dir, "THIRD_PARTY_NOTICES.txt")
@@ -100,8 +113,9 @@ jobs:
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          MIDAS_FINTS_PRODUCT_ID: ${{ secrets.MIDAS_FINTS_PRODUCT_ID }}
         with:
-          projectPath: app
+          projectPath: ${{ env.DIR }}
           releaseId: ${{ needs.create-release.outputs.release_id }}
           releaseBody: ${{ needs.create-release.outputs.notes }}
           args: --target ${{ matrix.target }} --config ${{ runner.temp }}/notices.conf.json
@@ -109,7 +123,11 @@ jobs:
   android:
     name: Build (Android)
     needs: create-release
+    if: needs.create-release.outputs.android == 'true'
+    environment: ${{ needs.create-release.outputs.slug }}
     runs-on: ubuntu-latest
+    env:
+      DIR: ${{ needs.create-release.outputs.dir }}
     steps:
       - uses: actions/checkout@v5
 
@@ -151,7 +169,7 @@ jobs:
 
       - name: Generate third-party notices
         run: |
-          scripts/third_party_notices.sh "$RUNNER_TEMP/THIRD_PARTY_NOTICES.txt"
+          scripts/third_party_notices.sh "$RUNNER_TEMP/THIRD_PARTY_NOTICES.txt" "$DIR"
           node -e '
             const [dir] = process.argv.slice(1)
             const notices = require("path").join(dir, "THIRD_PARTY_NOTICES.txt")
@@ -163,14 +181,16 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'release' }}
         run: |
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          printf 'storeFile=%s\nkeyAlias=release\npassword=%s\n' "$RUNNER_TEMP/release.jks" "$ANDROID_KEY_PASSWORD" > app/src-tauri/gen/android/keystore.properties
+          printf 'storeFile=%s\nkeyAlias=%s\npassword=%s\n' "$RUNNER_TEMP/release.jks" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" > "$DIR/src-tauri/gen/android/keystore.properties"
 
       - name: Build APK
         env:
           NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: npm run tauri android build -- --apk --target aarch64 --config "$RUNNER_TEMP/notices.conf.json"
+          MIDAS_FINTS_PRODUCT_ID: ${{ secrets.MIDAS_FINTS_PRODUCT_ID }}
+        run: npm run tauri -w "$DIR" -- android build --apk --target aarch64 --config "$RUNNER_TEMP/notices.conf.json"
 
       - name: Upload APK
         uses: actions/github-script@v8
@@ -179,8 +199,9 @@ jobs:
         with:
           script: |
             const fs = require('fs')
-            const { productName, version } = JSON.parse(fs.readFileSync('app/src-tauri/tauri.conf.json', 'utf8'))
-            const file = 'app/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk'
+            const dir = process.env.DIR
+            const { productName, version } = JSON.parse(fs.readFileSync(`${dir}/src-tauri/tauri.conf.json`, 'utf8'))
+            const file = `${dir}/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`
             await github.rest.repos.uploadReleaseAsset({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -193,6 +214,7 @@ jobs:
   android-link:
     name: Add Android to latest.json
     needs: [create-release, build, android]
+    if: needs.create-release.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v8
