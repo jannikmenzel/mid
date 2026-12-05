@@ -20,14 +20,15 @@ use crate::templates::LatexFolder;
 use crate::tracker::{Entry, EntryInput, Project, ProjectInput, TrackerInvoiceDraft, WeeklyHours};
 use crate::units::Unit;
 use crate::vault::{Document, DocumentUpdate, TagInfo};
+use mid_core::settings::McpAccess;
 
 mid_core::commands! {
     #[state] read settings::get_settings() -> Settings, "Reads all settings (company, invoices, limits and allowances, notifications, language).";
     #[state] write settings::save_settings(settings: Settings) -> Settings, "Saves the complete settings. Read get_settings first and change only the fields you need.";
     #[state] read settings::data_location() -> String, "Returns the app's data directory.";
     #[state] app settings::reset_all_data() -> (), "Deletes all data.";
-    #[state] app security::get_mcp_access() -> crate::security::McpAccess, "Reads the MCP access settings.";
-    #[state] app security::save_mcp_access(access: crate::security::McpAccess) -> crate::security::McpAccess, "Saves the MCP access settings.";
+    app settings::get_mcp_access() -> McpAccess, "Reads the MCP access settings.";
+    app settings::save_mcp_access(access: McpAccess) -> McpAccess, "Saves the MCP access settings.";
 
     #[state] read ledger::list_ledger(filter: LedgerFilter) -> LedgerPage, "Lists transactions (income from paid invoices and expenses) with filters and totals. For expenses, amount_cents and the totals are the deductible share, full_amount_cents is the invoice amount.";
     #[state] write ledger::export_ledger_csv(filter: LedgerFilter, path: String) -> usize, "Exports filtered transactions as CSV to an absolute file path. Returns the number of rows.";

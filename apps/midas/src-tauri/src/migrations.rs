@@ -57,6 +57,7 @@ pub const ALL: &[Migration] = &[
     Migration::sql(include_str!("../migrations/0.7.1.sql")),
     Migration::sql(include_str!("../migrations/0.8.0.sql")),
     Migration::sql(include_str!("../migrations/0.8.2.sql")),
+    Migration::sql(include_str!("../migrations/1.0.0.sql")),
 ];
 
 #[cfg(test)]
@@ -229,5 +230,44 @@ mod tests {
             )
             .unwrap();
         assert_eq!(currency, "USD");
+    }
+
+    #[test]
+    fn contracts_keep_their_links_and_allow_month_end() {
+        crate::init();
+        let conn = Connection::open_in_memory().unwrap();
+        mid_core::db::migrate(&conn, &ALL[..ALL.len() - 1]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO accounts (id, name, kind, created_at) VALUES ('giro', 'Giro', 'checking', '');
+             INSERT INTO contracts (id, name, account_id, amount_cents, frequency, first_due, created_at, updated_at)
+             VALUES ('rent', 'Miete', 'giro', -90000, 'monthly', '2026-01-01', '', '');
+             INSERT INTO transactions (id, account_id, date, amount_cents, contract_id, created_at, updated_at)
+             VALUES ('t1', 'giro', '2026-01-01', -90000, 'rent', '', '');",
+        )
+        .unwrap();
+        mid_core::db::migrate(&conn, ALL).unwrap();
+        let linked: String = conn
+            .query_row(
+                "SELECT contract_id FROM transactions WHERE id = 't1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(linked, "rent");
+        conn.execute(
+            "UPDATE contracts SET frequency = 'monthly_last_day' WHERE id = 'rent'",
+            [],
+        )
+        .unwrap();
+        conn.execute("DELETE FROM contracts WHERE id = 'rent'", [])
+            .unwrap();
+        let unlinked: Option<String> = conn
+            .query_row(
+                "SELECT contract_id FROM transactions WHERE id = 't1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(unlinked, None, "the foreign key still points at contracts");
     }
 }

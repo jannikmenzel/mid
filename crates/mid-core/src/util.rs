@@ -1,10 +1,14 @@
-use chrono::{Local, NaiveDate, Utc};
+use chrono::{Datelike, Local, NaiveDate, Utc};
 
 use crate::error::{msg, AppResult};
 use crate::tr;
 
-pub fn clean(v: Option<String>) -> Option<String> {
-    v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+pub fn trimmed(s: &str) -> Option<String> {
+    Some(s.trim()).filter(|s| !s.is_empty()).map(String::from)
+}
+
+pub fn clean<S: AsRef<str>>(v: Option<S>) -> Option<String> {
+    v.and_then(|s| trimmed(s.as_ref()))
 }
 
 pub fn required(v: &str, what: &str) -> AppResult<String> {
@@ -41,6 +45,84 @@ pub fn date_arg(s: &str) -> AppResult<NaiveDate> {
 
 pub fn iso(d: NaiveDate) -> String {
     d.format("%Y-%m-%d").to_string()
+}
+
+pub fn parse_date_any(raw: &str) -> Option<NaiveDate> {
+    let s = raw.trim();
+    let day = s.split(['T', ' ']).next().unwrap_or(s);
+    [s, day].into_iter().find_map(|v| {
+        [
+            "%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%Y/%m/%d",
+        ]
+        .iter()
+        .find_map(|f| {
+            NaiveDate::parse_from_str(v, f)
+                .ok()
+                .filter(|d| d.year() >= 1900)
+        })
+    })
+}
+
+pub fn parse_fixed(raw: &str, decimals: u32) -> Option<i64> {
+    parse_decimal(raw, decimals, None)
+}
+
+pub fn parse_decimal(raw: &str, decimals: u32, sep: Option<char>) -> Option<i64> {
+    let mut s: String = raw
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '€' && *c != '\'')
+        .collect();
+    s = s
+        .trim_end_matches("EUR")
+        .trim_start_matches("EUR")
+        .to_string();
+    let mut negative = false;
+    if let Some(rest) = s.strip_prefix(['-', '−']) {
+        negative = true;
+        s = rest.to_string();
+    } else if let Some(rest) = s.strip_suffix('-') {
+        negative = true;
+        s = rest.to_string();
+    }
+    s = s.trim_start_matches('+').to_string();
+    if s.is_empty()
+        || !s
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == ',' || c == '.')
+    {
+        return None;
+    }
+    let (int, frac) = match sep {
+        Some(sep) => match s.rfind(sep) {
+            Some(i) => (s[..i].to_string(), s[i + 1..].to_string()),
+            None => (s.clone(), String::new()),
+        },
+        None => match s.rfind([',', '.']) {
+            Some(i)
+                if s.len() - i - 1 != 3
+                    || s[..i].contains(if &s[i..=i] == "," { '.' } else { ',' }) =>
+            {
+                (s[..i].to_string(), s[i + 1..].to_string())
+            }
+            _ => (s.clone(), String::new()),
+        },
+    };
+    let int: String = int.chars().filter(|c| c.is_ascii_digit()).collect();
+    if frac.len() > 12 || frac.contains([',', '.']) {
+        return None;
+    }
+    let mut frac = frac;
+    while frac.len() < decimals as usize {
+        frac.push('0');
+    }
+    let scaled: i64 = format!(
+        "{}{}",
+        if int.is_empty() { "0" } else { &int },
+        &frac[..decimals as usize]
+    )
+    .parse()
+    .ok()?;
+    Some(if negative { -scaled } else { scaled })
 }
 
 pub fn fold(s: &str) -> String {
@@ -93,9 +175,10 @@ mod tests {
 
     #[test]
     fn clean_trims_and_drops_empty_text() {
-        assert_eq!(clean(Some("  a ".into())).as_deref(), Some("a"));
-        assert_eq!(clean(Some("   ".into())), None);
-        assert_eq!(clean(None), None);
+        assert_eq!(clean(Some("  a ")).as_deref(), Some("a"));
+        assert_eq!(clean(Some("   ")), None);
+        assert_eq!(clean(None::<String>), None);
+        assert_eq!(clean(Some(" b ")).as_deref(), Some("b"));
     }
 
     #[test]
@@ -106,6 +189,44 @@ mod tests {
         );
         assert!(date_arg("04.03.2026").is_err());
         assert_eq!(today_iso(), iso(today()));
+    }
+
+    #[test]
+    fn decimals_parse_in_german_and_english_notation() {
+        assert_eq!(parse_fixed("-1.234,56", 2), Some(-123456));
+        assert_eq!(parse_fixed("1,234.56", 2), Some(123456));
+        assert_eq!(parse_fixed("12,5", 2), Some(1250));
+        assert_eq!(parse_fixed("12.5", 2), Some(1250));
+        assert_eq!(parse_fixed("1.234", 2), Some(123400));
+        assert_eq!(parse_fixed("23,45-", 2), Some(-2345));
+        assert_eq!(parse_fixed("−7,00 €", 2), Some(-700));
+        assert_eq!(parse_fixed("119,00 €", 2), Some(11900));
+        assert_eq!(parse_fixed("1\u{a0}234,56", 2), Some(123456));
+        assert_eq!(parse_fixed("101,123456", 6), Some(101_123_456));
+        assert_eq!(parse_fixed("abc", 2), None);
+        assert_eq!(parse_decimal("11.200000", 2, Some('.')), Some(1120));
+        assert_eq!(parse_fixed("108.000000", 2), Some(10800));
+        assert_eq!(
+            parse_decimal("75.6595140000", 6, Some('.')),
+            Some(75_659_514)
+        );
+    }
+
+    #[test]
+    fn loose_dates_parse_in_common_formats() {
+        let d = NaiveDate::from_ymd_opt(2026, 3, 4).unwrap();
+        for raw in [
+            "04.03.2026",
+            "04.03.26",
+            "2026-03-04",
+            "04/03/2026",
+            "2026/03/04",
+            "2026-03-04T10:00:00",
+        ] {
+            assert_eq!(parse_date_any(raw), Some(d), "{raw}");
+        }
+        assert_eq!(parse_date_any("31.02.2026"), None);
+        assert_eq!(parse_date_any("01.01.0026"), None);
     }
 
     #[test]

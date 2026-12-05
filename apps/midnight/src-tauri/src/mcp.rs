@@ -1,12 +1,11 @@
 use mid_core::commands::unstring_json_args;
 use rusqlite::{params, OptionalExtension};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
-use crate::commands::TOOLS;
 use crate::db::AppState;
 use crate::error::AppResult;
 use crate::i18n::tr;
-use crate::security::{load_mcp_access, McpAccess};
+use mid_core::FullWrite;
 
 const PRIVATE_NOTE: &str = "Customer data is hidden by the user's privacy settings: customer names, addresses and contact details are null, and tools that only return or export customer data are unavailable.";
 
@@ -38,97 +37,34 @@ const CUSTOMER_FIELDS: &[&str] = &[
     "largest_customer",
 ];
 
-struct FullWrite {
-    tool: &'static str,
-    arg: &'static str,
-    key: Option<&'static str>,
-    optional: &'static [&'static str],
-}
-
-const FULL_WRITES: &[FullWrite] = &[
-    FullWrite {
-        tool: "save_settings",
-        arg: "settings",
-        key: None,
-        optional: &[],
-    },
-    FullWrite {
-        tool: "save_tax_input",
-        arg: "input",
-        key: None,
-        optional: &[],
-    },
-    FullWrite {
-        tool: "update_document",
-        arg: "update",
-        key: None,
-        optional: &[],
-    },
-    FullWrite {
-        tool: "save_customer",
-        arg: "customer",
-        key: Some("id"),
-        optional: &[
-            "customer_number",
-            "invoice_count",
-            "paid_cents",
-            "open_cents",
-            "tracked_seconds",
-        ],
-    },
-    FullWrite {
-        tool: "save_project",
-        arg: "project",
-        key: Some("id"),
-        optional: &[],
-    },
-    FullWrite {
-        tool: "save_entry",
-        arg: "entry",
-        key: Some("id"),
-        optional: &[],
-    },
-    FullWrite {
-        tool: "save_expense",
-        arg: "input",
-        key: Some("id"),
-        optional: &["deductible_percent"],
-    },
-    FullWrite {
-        tool: "save_invoice",
-        arg: "input",
-        key: Some("id"),
-        optional: &["invoice_number", "status", "tracker_entry_ids"],
-    },
-    FullWrite {
-        tool: "save_category",
-        arg: "input",
-        key: Some("slug"),
-        optional: &[],
-    },
-    FullWrite {
-        tool: "save_product",
-        arg: "product",
-        key: Some("id"),
-        optional: &["usage_count"],
-    },
-    FullWrite {
-        tool: "update_expense_recurring",
-        arg: "input",
-        key: Some("id"),
-        optional: &[],
-    },
+pub const FULL_WRITES: &[FullWrite] = &[
+    FullWrite::new("save_settings", "settings").always(),
+    FullWrite::new("save_tax_input", "input").always(),
+    FullWrite::new("update_document", "update").always(),
+    FullWrite::new("save_customer", "customer").optional(&[
+        "customer_number",
+        "invoice_count",
+        "paid_cents",
+        "open_cents",
+        "tracked_seconds",
+    ]),
+    FullWrite::new("save_project", "project"),
+    FullWrite::new("save_entry", "entry"),
+    FullWrite::new("save_expense", "input").optional(&["deductible_percent"]),
+    FullWrite::new("save_invoice", "input").optional(&[
+        "invoice_number",
+        "status",
+        "tracker_entry_ids",
+    ]),
+    FullWrite::new("save_category", "input").key("slug"),
+    FullWrite::new("save_product", "product").optional(&["usage_count"]),
+    FullWrite::new("update_expense_recurring", "input"),
 ];
 
-fn access_of(state: &AppState) -> McpAccess {
-    state
-        .conn()
-        .ok()
-        .and_then(|conn| load_mcp_access(&conn).ok())
-        .unwrap_or(McpAccess {
-            read_only: true,
-            private: true,
-        })
+pub const PRIVATE: &str = "private";
+
+fn private(state: &AppState) -> bool {
+    mid_core::mcp::access(state).is(PRIVATE)
 }
 
 fn hide_customer_fields(value: &mut Value) {
@@ -305,45 +241,8 @@ fn locked_invoice(state: &AppState, name: &str, args: &Value) -> Option<String> 
     })
 }
 
-fn missing_fields(schema: &Value, record: &Map<String, Value>, optional: &[&str]) -> Vec<String> {
-    let Some(fields) = schema["properties"].as_object() else {
-        return Vec::new();
-    };
-    fields
-        .iter()
-        .filter(|(field, _)| !optional.contains(&field.as_str()))
-        .flat_map(|(field, nested)| match record.get(field) {
-            None => vec![field.clone()],
-            Some(Value::Object(inner)) => missing_fields(nested, inner, &[])
-                .into_iter()
-                .map(|f| format!("{field}.{f}"))
-                .collect(),
-            Some(_) => Vec::new(),
-        })
-        .collect()
-}
-
-fn incomplete_update(name: &str, args: &Value) -> Option<String> {
-    let rule = FULL_WRITES.iter().find(|r| r.tool == name)?;
-    let record = args[rule.arg].as_object()?;
-    if rule
-        .key
-        .is_some_and(|key| record.get(key).is_none_or(Value::is_null))
-    {
-        return None;
-    }
-    let schema = (TOOLS.iter().find(|t| t.name == name)?.input_schema)();
-    let missing = missing_fields(&schema["properties"][rule.arg], record, rule.optional).join(", ");
-    (!missing.is_empty()).then(|| {
-        tr!(
-            "Incomplete update, missing fields: {missing}. Read the record first and send every field, null clears one.",
-            "Unvollständiges Update, es fehlen: {missing}. Den Datensatz zuerst lesen und alle Felder mitschicken, null leert ein Feld."
-        )
-    })
-}
-
 pub fn hidden(state: &AppState, name: &str) -> Option<String> {
-    (access_of(state).private && PRIVATE_TOOLS.contains(&name)).then(|| {
+    (private(state) && PRIVATE_TOOLS.contains(&name)).then(|| {
         tr!(
             "Customer data is protected. The user can turn this off under Settings → General → MCP server.",
             "Kundendaten sind geschützt. Das lässt sich unter Einstellungen → Allgemein → MCP-Server ausschalten."
@@ -353,27 +252,27 @@ pub fn hidden(state: &AppState, name: &str) -> Option<String> {
 
 pub fn before(state: &AppState, name: &str, args: &mut Value) -> Option<String> {
     let mut parsed = unstring_json_args(args.clone());
-    if access_of(state).private {
+    if private(state) {
         private_args(name, &mut parsed);
         *args = parsed.clone();
     }
-    locked_invoice(state, name, &parsed).or_else(|| incomplete_update(name, &parsed))
+    locked_invoice(state, name, &parsed)
 }
 
 pub fn after(state: &AppState, name: &str, args: &Value, result: &mut Value) -> Result<(), String> {
-    if !access_of(state).private {
+    if !private(state) {
         return Ok(());
     }
     hide_customer_data(state, name, &unstring_json_args(args.clone()), result)
 }
 
 pub fn note(state: &AppState) -> Option<String> {
-    access_of(state).private.then(|| PRIVATE_NOTE.to_string())
+    private(state).then(|| PRIVATE_NOTE.to_string())
 }
 
 pub fn dispatch(state: &AppState, name: &str, input: Value) -> Result<Value, String> {
     crate::commands::dispatch(state, name, input).map_err(|reason| {
-        if !access_of(state).private {
+        if !private(state) {
             return reason;
         }
         let mut text = Value::String(reason);
@@ -387,7 +286,9 @@ pub fn dispatch(state: &AppState, name: &str, input: Value) -> Result<Value, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::TOOLS;
     use mid_core::commands::Access;
+    use mid_core::settings::McpAccess;
     use serde_json::json;
 
     fn state() -> (tempfile::TempDir, AppState) {
@@ -722,7 +623,7 @@ mod tests {
         call_json(
             &s,
             "save_expense_recurring",
-            json!({ "input": { "expense_id": expense["id"], "frequency": "monthly_date", "end_type": "never" } }),
+            json!({ "input": { "expense_id": expense["id"], "frequency": "monthly", "end_type": "never" } }),
         );
         let series = call_json(&s, "list_expense_recurring", json!({}))[0].clone();
         call_json(&s, "update_expense_recurring", json!({ "input": series }));
@@ -876,8 +777,12 @@ mod tests {
     }
 
     fn set_access(s: &AppState, read_only: bool, private: bool) {
-        let access = crate::security::McpAccess { read_only, private };
-        tauri::async_runtime::block_on(crate::security::save_mcp_access(s, access)).unwrap();
+        let mut access = McpAccess {
+            read_only,
+            ..McpAccess::default()
+        };
+        access.options.insert(PRIVATE.into(), private);
+        mid_core::settings::save_mcp_access(&s.conn().unwrap(), access).unwrap();
     }
 
     fn tool_names(s: &AppState) -> Vec<String> {

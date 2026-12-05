@@ -19,6 +19,7 @@ pub static CONFIG: Config = Config {
         tools: commands::TOOLS,
         dispatch: commands::dispatch,
         full_writes: &[],
+        access_options: &[],
         hooks: McpHooks {
             hidden: None,
             before: None,
@@ -34,6 +35,7 @@ pub static CONFIG: Config = Config {
     hooks: Hooks {
         after_open: None,
         after_restore: None,
+        quit: None,
     },
 };
 

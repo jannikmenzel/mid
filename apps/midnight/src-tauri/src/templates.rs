@@ -9,7 +9,7 @@ use crate::error::{msg, AppResult, Context};
 use crate::i18n::tr;
 use crate::invoices::{compute_totals, Invoice, LineItem};
 use crate::latex::{self, TimesheetEntry, INVOICE_PLACEHOLDERS, TIMESHEET_PLACEHOLDERS};
-use crate::util::{iso, today_date};
+use crate::util::{iso, today};
 
 pub const INVOICE: &str = "invoice.tex";
 pub const TIMESHEET: &str = "timesheet.tex";
@@ -417,7 +417,7 @@ pub async fn latex_preview(state: &AppState, template: String) -> AppResult<Stri
                 .iter()
                 .filter_map(|e| crate::util::parse_date(&e.date))
                 .min()
-                .unwrap_or_else(today_date);
+                .unwrap_or_else(today);
             latex::render_timesheet(
                 &tc,
                 &entries,
@@ -471,7 +471,7 @@ fn sample_customer(s: &Settings) -> Customer {
 }
 
 fn sample_invoice(s: &Settings) -> Invoice {
-    let today = today_date();
+    let today = today();
     let line_items = vec![
         LineItem {
             name: tr!(
@@ -515,7 +515,7 @@ fn sample_invoice(s: &Settings) -> Invoice {
 }
 
 fn sample_entries() -> Vec<TimesheetEntry> {
-    let today = today_date();
+    let today = today();
     [
         (9, "Kick-off & briefing", 5400),
         (8, "Wireframes", 10800),

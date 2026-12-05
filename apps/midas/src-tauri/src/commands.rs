@@ -72,7 +72,7 @@ mid_core::commands! {
     app import::rollback_import(id: String) -> usize, "Deletes all bookings and orders from one import and returns how many were removed.";
 
     read contracts::list_contracts() -> Vec<Contract>, "Lists contracts such as subscriptions, fixed costs and regular income, with frequency, next due date and monthly amount. amount_cents is negative for costs.";
-    write contracts::save_contract(input: ContractInput) -> String, "Creates a contract (without id) or updates it (with id) and returns its id. frequency is weekly, biweekly, monthly, quarterly, half_yearly, yearly or custom with interval_days. status is active, paused or cancelled. notice_unit is days, weeks or months. Transactions whose counterparty contains match_counterparty belong to the contract.";
+    write contracts::save_contract(input: ContractInput) -> String, "Creates a contract (without id) or updates it (with id) and returns its id. frequency is weekly, biweekly, monthly, monthly_last_day, quarterly, half_yearly, yearly or custom with interval_days. status is active, paused or cancelled. notice_unit is days, weeks or months. Transactions whose counterparty contains match_counterparty belong to the contract.";
     delete contracts::delete_contract(id: String) -> (), "Deletes a contract.";
     read contracts::contract_overview() -> ContractOverview, "Monthly costs and income of all active contracts, their number, and payments due in the next 30 days.";
     write contracts::link_contract_transactions(id: String) -> usize, "Links existing transactions that match the contract's match_counterparty to it and returns how many were linked.";

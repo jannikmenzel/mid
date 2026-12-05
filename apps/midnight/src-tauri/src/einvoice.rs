@@ -251,9 +251,10 @@ impl<'a> Doc<'a> {
         let phone = trimmed(&s.company_phone);
         let email = trimmed(&s.company_email);
         let iban = trimmed(&s.company_iban).map(|i| i.split_whitespace().collect::<String>());
-        let buyer_mail = customer.and_then(|c| clean(&c.billing_email).or_else(|| clean(&c.email)));
-        let leitweg_id = customer.and_then(|c| clean(&c.leitweg_id));
-        let order_number = clean(&inv.order_number);
+        let buyer_mail = customer
+            .and_then(|c| clean(c.billing_email.as_deref()).or_else(|| clean(c.email.as_deref())));
+        let leitweg_id = customer.and_then(|c| clean(c.leitweg_id.as_deref()));
+        let order_number = clean(inv.order_number.as_deref());
         let buyer_country = customer.map(|c| country_of(c, s));
         let issue = parse_date(&inv.issue_date);
 
@@ -311,7 +312,7 @@ impl<'a> Doc<'a> {
                 missing.push("IBAN");
             }
             if let Some(c) = customer {
-                if clean(&c.zip).is_none() || clean(&c.city).is_none() {
+                if clean(c.zip.as_deref()).is_none() || clean(c.city.as_deref()).is_none() {
                     missing.push(pick(
                         "customer's postcode and town",
                         "PLZ und Ort des Kunden",
@@ -402,7 +403,7 @@ impl<'a> Doc<'a> {
             .leaf("ram:ID", &self.inv.invoice_number)
             .leaf("ram:TypeCode", "380")
             .date("ram:IssueDateTime", self.issue);
-        if let Some(note) = clean(&self.inv.note) {
+        if let Some(note) = clean(self.inv.note.as_deref()) {
             x.wrapped("ram:IncludedNote", "ram:Content", &note);
         }
         x.close("rsm:ExchangedDocument");
@@ -526,18 +527,18 @@ impl<'a> Doc<'a> {
     fn buyer_party(&self, x: &mut Xml) {
         let b = self.buyer;
         x.open("ram:BuyerTradeParty");
-        if let Some(number) = clean(&b.customer_number) {
+        if let Some(number) = clean(b.customer_number.as_deref()) {
             x.leaf("ram:ID", &number);
         }
         x.leaf("ram:Name", b.name.trim());
         let lines: Vec<String> = [&b.address_line1, &b.address_line2]
             .into_iter()
-            .filter_map(clean)
+            .filter_map(|line| clean(line.as_deref()))
             .collect();
         x.address(
-            &clean(&b.zip).unwrap_or_default(),
+            &clean(b.zip.as_deref()).unwrap_or_default(),
             &lines,
-            &clean(&b.city).unwrap_or_default(),
+            &clean(b.city.as_deref()).unwrap_or_default(),
             &self.buyer_country,
         );
         match (&self.leitweg_id, &self.buyer_mail) {
@@ -549,7 +550,9 @@ impl<'a> Doc<'a> {
             }
             (None, None) => {}
         }
-        if let Some(id) = clean(&b.vat_number).filter(|_| self.case != TaxCase::NotTaxable) {
+        if let Some(id) =
+            clean(b.vat_number.as_deref()).filter(|_| self.case != TaxCase::NotTaxable)
+        {
             x.tax_registration("VA", &id);
         }
         x.close("ram:BuyerTradeParty");

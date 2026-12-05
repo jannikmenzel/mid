@@ -32,7 +32,9 @@ impl TaxCase {
         let country = country_of(c, s);
         match country.as_str() {
             home if home == s.company_country => Self::Exempt,
-            eu if EU.contains(&eu) && clean(&c.vat_number).is_some() => Self::ReverseCharge,
+            eu if EU.contains(&eu) && clean(c.vat_number.as_deref()).is_some() => {
+                Self::ReverseCharge
+            }
             eu if EU.contains(&eu) => Self::Exempt,
             _ => Self::NotTaxable,
         }

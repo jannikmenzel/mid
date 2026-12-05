@@ -1,44 +1,14 @@
 use std::path::Path;
 
 use rusqlite::{params, Connection};
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::db::AppState;
 use crate::error::AppResult;
 
-const MCP_KEY: &str = "mcp_access";
 const PIN_KEY: &str = "app_pin";
 const TOUCH_ID_KEY: &str = "touch_id";
 const LOCK_FILE: &str = "lock.json";
-
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
-)]
-#[serde(default)]
-pub struct McpAccess {
-    pub read_only: bool,
-    pub private: bool,
-}
-
-pub fn load_mcp_access(conn: &Connection) -> AppResult<McpAccess> {
-    Ok(match mid_core::settings::get(conn, MCP_KEY)? {
-        None => McpAccess::default(),
-        Some(json) => serde_json::from_str(&json).unwrap_or(McpAccess {
-            read_only: true,
-            private: true,
-        }),
-    })
-}
-
-pub async fn get_mcp_access(state: &AppState) -> AppResult<McpAccess> {
-    load_mcp_access(&*state.conn()?)
-}
-
-pub async fn save_mcp_access(state: &AppState, access: McpAccess) -> AppResult<McpAccess> {
-    mid_core::settings::set(&*state.conn()?, MCP_KEY, &serde_json::to_string(&access)?)?;
-    Ok(access)
-}
 
 pub fn move_lock_to_file(state: &AppState) -> AppResult<()> {
     move_lock(&*state.conn()?, &state.dir)
@@ -70,46 +40,8 @@ fn move_lock(conn: &Connection, dir: &Path) -> AppResult<()> {
 mod tests {
     use super::*;
 
-    fn run<T>(f: impl std::future::Future<Output = T>) -> T {
-        tauri::async_runtime::block_on(f)
-    }
-
     fn lock_file(dir: &Path) -> Value {
         serde_json::from_slice(&std::fs::read(dir.join(LOCK_FILE)).unwrap()).unwrap()
-    }
-
-    #[test]
-    fn mcp_access_defaults_to_full_and_round_trips() {
-        let dir = tempfile::tempdir().unwrap();
-        let s = crate::db::state(dir.path());
-        assert_eq!(run(get_mcp_access(&s)).unwrap(), McpAccess::default());
-        let access = McpAccess {
-            read_only: true,
-            private: true,
-        };
-        run(save_mcp_access(&s, access)).unwrap();
-        assert_eq!(run(get_mcp_access(&s)).unwrap(), access);
-        assert!(
-            mid_core::settings::get_mcp_access(&s.conn().unwrap())
-                .unwrap()
-                .read_only,
-            "the kit reads the same entry"
-        );
-        s.conn()
-            .unwrap()
-            .execute(
-                "UPDATE settings SET value = 'broken' WHERE key = 'mcp_access'",
-                [],
-            )
-            .unwrap();
-        assert_eq!(
-            run(get_mcp_access(&s)).unwrap(),
-            McpAccess {
-                read_only: true,
-                private: true
-            },
-            "a broken entry locks down"
-        );
     }
 
     #[test]

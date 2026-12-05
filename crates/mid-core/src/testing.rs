@@ -115,7 +115,8 @@ pub static CONFIG: Config = Config {
         instructions: "Test App keeps items.",
         tools: commands::TOOLS,
         dispatch: commands::dispatch,
-        full_writes: &[("save_item", "input")],
+        full_writes: &[crate::config::FullWrite::new("save_item", "input")],
+        access_options: &["private"],
         hooks: McpHooks {
             hidden: Some(hide_count),
             before: None,
@@ -131,6 +132,7 @@ pub static CONFIG: Config = Config {
     hooks: Hooks {
         after_open: None,
         after_restore: None,
+        quit: None,
     },
 };
 

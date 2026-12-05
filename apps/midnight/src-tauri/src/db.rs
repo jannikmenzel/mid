@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use rusqlite::config::DbConfig;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
@@ -22,9 +21,7 @@ pub fn state(dir: &Path) -> AppState {
 }
 
 pub fn after_open(conn: &Connection) -> AppResult<()> {
-    let settings = load_settings(conn)?;
-    mirror_core_settings(conn, &settings)?;
-    crate::i18n::set_language(&settings.language);
+    crate::i18n::set_language(&mid_core::settings::language(conn)?);
     localize_default_categories(conn)?;
     if let Some(files_dir) = files_dir_of(conn) {
         ensure_file_dirs(&files_dir)?;
@@ -42,23 +39,6 @@ pub fn after_restore(conn: &Connection, files_dir: &Path) -> AppResult<()> {
 fn files_dir_of(conn: &Connection) -> Option<PathBuf> {
     let path = conn.path().filter(|p| !p.is_empty())?;
     Some(Path::new(path).parent()?.join("files"))
-}
-
-fn mirror_core_settings(conn: &Connection, settings: &Settings) -> AppResult<()> {
-    let language = if settings.language == "de" {
-        "de"
-    } else {
-        "en"
-    };
-    if mid_core::settings::get(conn, "language")?.as_deref() != Some(language) {
-        mid_core::settings::set(conn, "language", language)?;
-    }
-    if mid_core::settings::flag(conn, "check_updates", !settings.check_updates)?
-        != settings.check_updates
-    {
-        mid_core::settings::set_flag(conn, "check_updates", settings.check_updates)?;
-    }
-    Ok(())
 }
 
 pub fn rebase_file_paths(conn: &Connection, files_dir: &Path, always: bool) -> AppResult<()> {
@@ -100,17 +80,6 @@ pub fn ensure_file_dirs(files_dir: &Path) -> AppResult<()> {
         std::fs::create_dir_all(files_dir.join(sub))?;
     }
     Ok(())
-}
-
-pub fn reset(conn: &Connection) -> AppResult<()> {
-    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, true)?;
-    let vacuumed = conn.execute_batch("VACUUM");
-    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, false)?;
-    vacuumed?;
-    conn.execute_batch(
-        "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;",
-    )?;
-    migrate(conn, crate::migrations::ALL)
 }
 
 const DEFAULT_CATEGORIES: &[(&str, &str, &str, &str, &str)] = &[
@@ -341,25 +310,85 @@ pub fn legacy_latex_dir(conn: &Connection) -> AppResult<Option<String>> {
     }))
 }
 
+const CORE_KEYS: &[&str] = &["language", "check_updates", "onboarded"];
+
 pub fn load_settings(conn: &Connection) -> AppResult<Settings> {
     let raw: Option<String> = conn
         .query_row("SELECT value FROM settings WHERE key = 'app'", [], |r| {
             r.get(0)
         })
         .optional()?;
-    Ok(match raw {
-        Some(json) => serde_json::from_str(&json).unwrap_or_default(),
-        None => Settings::default(),
-    })
+    let stored: Option<serde_json::Value> = raw.and_then(|json| serde_json::from_str(&json).ok());
+    let mut settings: Settings = stored
+        .clone()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default();
+    let unmoved = |key: &str| stored.as_ref().is_some_and(|v| v.get(key).is_some());
+    let core = mid_core::settings::get_settings(conn)?;
+    if !unmoved("language") {
+        settings.language = core.language;
+    }
+    if !unmoved("check_updates") {
+        settings.check_updates = core.check_updates;
+    }
+    if !unmoved("onboarded") {
+        settings.onboarded = core.onboarded;
+    }
+    Ok(settings)
 }
 
 pub fn store_settings(conn: &Connection, settings: &Settings) -> AppResult<()> {
+    mid_core::settings::save_settings(
+        conn,
+        mid_core::settings::CoreSettings {
+            language: settings.language.clone(),
+            check_updates: settings.check_updates,
+            onboarded: settings.onboarded,
+        },
+    )?;
+    let mut value = serde_json::to_value(settings)?;
+    if let Some(fields) = value.as_object_mut() {
+        for key in CORE_KEYS {
+            fields.remove(*key);
+        }
+    }
     conn.execute(
         "INSERT INTO settings (key, value) VALUES ('app', ?1)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        params![serde_json::to_string(settings)?],
+        params![value.to_string()],
     )?;
-    mirror_core_settings(conn, settings)
+    Ok(())
+}
+
+pub fn move_core_settings(conn: &Connection) -> AppResult<()> {
+    let raw: Option<String> = conn
+        .query_row("SELECT value FROM settings WHERE key = 'app'", [], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    let Some(mut value) =
+        raw.and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
+    else {
+        return Ok(());
+    };
+    let Some(fields) = value.as_object_mut() else {
+        return Ok(());
+    };
+    if let Some(language) = fields.remove("language") {
+        let language = if language == "de" { "de" } else { "en" };
+        mid_core::settings::set(conn, "language", language)?;
+    }
+    if let Some(on) = fields.remove("check_updates").and_then(|v| v.as_bool()) {
+        mid_core::settings::set_flag(conn, "check_updates", on)?;
+    }
+    if fields.remove("onboarded").and_then(|v| v.as_bool()) == Some(true) {
+        mid_core::settings::set_flag(conn, "onboarded", true)?;
+    }
+    conn.execute(
+        "UPDATE settings SET value = ?1 WHERE key = 'app'",
+        params![value.to_string()],
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -412,7 +441,7 @@ mod tests {
         store_settings(&conn, &s).unwrap();
         conn.execute("DELETE FROM categories", []).unwrap();
 
-        reset(&conn).unwrap();
+        mid_core::db::reset(&conn).unwrap();
 
         let s = load_settings(&conn).unwrap();
         assert!(!s.onboarded);

@@ -115,6 +115,15 @@ pub fn restore(source: &Connection, target: &mut Connection) -> AppResult<()> {
     prepare(target)
 }
 
+pub fn reset(conn: &Connection) -> AppResult<()> {
+    use rusqlite::config::DbConfig;
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, true)?;
+    let vacuumed = conn.execute_batch("VACUUM");
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, false)?;
+    vacuumed?;
+    prepare(conn)
+}
+
 pub fn backup(conn: &Connection, reason: &str, keep: usize) -> AppResult<()> {
     let Some(path) = conn.path().filter(|p| !p.is_empty()) else {
         return Ok(());
@@ -317,6 +326,22 @@ mod tests {
                 .count(),
             2
         );
+    }
+
+    #[test]
+    fn reset_leaves_a_fresh_database() {
+        testing::init();
+        let conn = open_in_memory().unwrap();
+        testing::add_item(&conn, "a");
+        crate::settings::set(&conn, "language", "de").unwrap();
+        reset(&conn).unwrap();
+        assert!(testing::item_names(&conn).is_empty());
+        assert_eq!(crate::settings::get(&conn, "language").unwrap(), None);
+        assert_eq!(version(&conn), testing::MIGRATIONS.len());
+        let seeded: i64 = conn
+            .query_row("SELECT COUNT(*) FROM seeded", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(seeded, 1, "data steps run again");
     }
 
     #[test]

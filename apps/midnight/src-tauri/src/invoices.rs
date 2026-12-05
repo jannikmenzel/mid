@@ -10,7 +10,7 @@ use crate::einvoice::{self, Profile};
 use crate::error::{msg, AppResult};
 use crate::files::remove_file_quietly;
 use crate::i18n::tr;
-use crate::util::{fmt_money, iso, new_id, now_ts, parse_date, safe_file_name, today};
+use crate::util::{fmt_money, iso, new_id, now_ts, parse_date, safe_file_name, today_iso};
 use crate::{activities, latex, units, vault};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
@@ -249,7 +249,7 @@ pub fn upsert_invoice(
     let (status, paid_at) = match (input.status.clone(), existing) {
         (Some(status), existing) => {
             let paid_at =
-                (status == "paid").then(|| existing.and_then(|e| e.2).unwrap_or_else(today));
+                (status == "paid").then(|| existing.and_then(|e| e.2).unwrap_or_else(today_iso));
             (status, paid_at)
         }
         (None, Some((_, status, paid_at))) => (status, paid_at),
@@ -350,7 +350,7 @@ pub async fn next_invoice_number(
     let year = issue_date
         .as_deref()
         .and_then(parse_date)
-        .unwrap_or_else(crate::util::today_date)
+        .unwrap_or_else(crate::util::today)
         .year();
     next_number(&conn, &settings, year)
 }
@@ -390,7 +390,7 @@ pub fn apply_status(
     match status {
         "paid" => conn.execute(
             "UPDATE invoices SET status = 'paid', paid_at = COALESCE(?2, ?3), updated_at = ?4 WHERE id = ?1",
-            params![id, paid_at, today(), now_ts()],
+            params![id, paid_at, today_iso(), now_ts()],
         )?,
         _ => conn.execute(
             "UPDATE invoices SET status = ?2, paid_at = NULL, updated_at = ?3 WHERE id = ?1",
@@ -483,7 +483,7 @@ pub async fn duplicate_invoice(state: &AppState, id: String) -> AppResult<Invoic
     let conn = state.conn()?;
     let settings = load_settings(&conn)?;
     let src = load_invoice(&conn, &id)?;
-    let issue = crate::util::today_date();
+    let issue = crate::util::today();
     let input = InvoiceInput {
         customer_id: src.customer_id,
         issue_date: crate::util::iso(issue),
@@ -663,11 +663,11 @@ pub fn mark_overdue(conn: &Connection) -> AppResult<Vec<String>> {
     let mut stmt = conn
         .prepare("SELECT invoice_number FROM invoices WHERE status = 'unpaid' AND due_date < ?1")?;
     let numbers: Vec<String> = stmt
-        .query_map(params![today()], |r| r.get(0))?
+        .query_map(params![today_iso()], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     conn.execute(
         "UPDATE invoices SET status = 'overdue' WHERE status = 'unpaid' AND due_date < ?1",
-        params![today()],
+        params![today_iso()],
     )?;
     Ok(numbers)
 }

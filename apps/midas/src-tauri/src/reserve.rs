@@ -7,6 +7,7 @@ use crate::error::AppResult;
 use crate::networth::account_values;
 use crate::transactions::cashflow;
 use crate::util::{iso, parse_date, today};
+use mid_core::schedule::first_day_of_month;
 
 const LIQUID: &[&str] = &["checking", "savings", "cash"];
 const WINDOW: u32 = 12;
@@ -39,10 +40,6 @@ pub struct Reserve {
     pub covered_months: Option<f64>,
 }
 
-fn month_start(d: NaiveDate) -> NaiveDate {
-    d.with_day(1).unwrap_or(d)
-}
-
 fn months_between(from: NaiveDate, to: NaiveDate) -> u32 {
     let diff = (to.year() - from.year()) * 12 + to.month() as i32 - from.month() as i32 + 1;
     diff.max(0) as u32
@@ -56,10 +53,10 @@ fn window(conn: &Connection, now: NaiveDate) -> AppResult<Option<(NaiveDate, Nai
     let Some(first) = first.as_deref().and_then(parse_date) else {
         return Ok(None);
     };
-    let current = month_start(now);
+    let current = first_day_of_month(now);
     let end = current.pred_opt().unwrap_or(current);
     let earliest = current - Months::new(WINDOW);
-    let after_first = month_start(first) + Months::new(1);
+    let after_first = first_day_of_month(first) + Months::new(1);
     let start = earliest.max(after_first);
     Ok((start <= end).then_some((start, end)))
 }

@@ -125,12 +125,12 @@ fn store_contacts(
     let mut stmt = conn.prepare("INSERT INTO customer_contacts (id, customer_id, position, name, email, phone) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
     for (i, k) in contacts.iter().enumerate() {
         stmt.execute(params![
-            clean(&k.id).unwrap_or_else(new_id),
+            clean(k.id.as_deref()).unwrap_or_else(new_id),
             customer_id,
             i as i64,
-            clean(&k.name),
-            clean(&k.email),
-            clean(&k.phone)
+            clean(k.name.as_deref()),
+            clean(k.email.as_deref()),
+            clean(k.phone.as_deref())
         ])?;
     }
     Ok(())
@@ -163,7 +163,7 @@ pub fn next_customer_number(conn: &Connection) -> AppResult<String> {
 }
 
 pub fn country_of(c: &Customer, s: &Settings) -> String {
-    clean(&c.country).unwrap_or_else(|| s.company_country.clone())
+    clean(c.country.as_deref()).unwrap_or_else(|| s.company_country.clone())
 }
 
 pub fn address_block(c: &Customer, s: &Settings) -> String {
@@ -224,15 +224,17 @@ pub async fn save_customer(state: &AppState, customer: Customer) -> AppResult<Cu
     let contacts = c.contacts.take().map(|list| {
         list.into_iter()
             .filter(|k| {
-                clean(&k.name).is_some() || clean(&k.email).is_some() || clean(&k.phone).is_some()
+                clean(k.name.as_deref()).is_some()
+                    || clean(k.email.as_deref()).is_some()
+                    || clean(k.phone.as_deref()).is_some()
             })
             .collect::<Vec<_>>()
     });
     if let Some(list) = &contacts {
         let primary = list.first();
-        c.contact = primary.and_then(|k| clean(&k.name));
-        c.email = primary.and_then(|k| clean(&k.email));
-        c.phone = primary.and_then(|k| clean(&k.phone));
+        c.contact = primary.and_then(|k| clean(k.name.as_deref()));
+        c.email = primary.and_then(|k| clean(k.email.as_deref()));
+        c.phone = primary.and_then(|k| clean(k.phone.as_deref()));
     }
     c.country = crate::places::parse_country(c.country.as_deref())?;
     let conn = state.conn()?;
@@ -257,7 +259,7 @@ pub async fn save_customer(state: &AppState, customer: Customer) -> AppResult<Cu
         params![
             id, c.name.trim(), c.contact, c.email, c.billing_email, c.phone, c.website, c.address_line1, c.address_line2,
             c.zip, c.city, c.country, c.vat_number, c.note, c.preferred_currency, c.default_payment_terms, c.is_archived,
-            number, clean(&c.leitweg_id)
+            number, clean(c.leitweg_id.as_deref())
         ],
     )?;
     match contacts {
@@ -275,9 +277,9 @@ pub async fn save_customer(state: &AppState, customer: Customer) -> AppResult<Cu
                 phone: c.phone.clone(),
             };
             if existing == 0
-                && (clean(&legacy.name).is_some()
-                    || clean(&legacy.email).is_some()
-                    || clean(&legacy.phone).is_some())
+                && (clean(legacy.name.as_deref()).is_some()
+                    || clean(legacy.email.as_deref()).is_some()
+                    || clean(legacy.phone.as_deref()).is_some())
             {
                 store_contacts(&conn, &id, &[legacy])?;
             }

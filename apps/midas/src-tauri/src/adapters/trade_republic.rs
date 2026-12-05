@@ -1,9 +1,8 @@
 use super::{header_of, Adapter, Orders};
 use crate::depot_import::{parse_with, TradeMapping};
 use crate::i18n::tr;
-use crate::import::{
-    parse_date_any, parse_fixed, summary, Parsed, RawTransaction, Skipped, MAX_CENTS,
-};
+use crate::import::{summary, Parsed, RawTransaction, Skipped, MAX_CENTS};
+use crate::util::{parse_date_any, parse_fixed};
 
 pub const ADAPTER: Adapter = Adapter {
     id: "trade_republic",

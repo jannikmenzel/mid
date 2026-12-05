@@ -6,7 +6,8 @@ use crate::db::{load_settings, AppState};
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
 use crate::tax::{deductible_cents, DEDUCTIBLE_SQL};
-use crate::util::{iso, parse_date, today_date};
+use crate::util::{iso, parse_date, today};
+use mid_core::schedule::{first_day_of_month, Frequency};
 
 fn revenue(conn: &Connection, from: &str, to: &str) -> AppResult<i64> {
     Ok(conn.query_row(
@@ -18,10 +19,6 @@ fn revenue(conn: &Connection, from: &str, to: &str) -> AppResult<i64> {
 
 fn expenses(conn: &Connection, from: &str, to: &str) -> AppResult<i64> {
     Ok(conn.query_row(&format!("SELECT COALESCE(SUM({DEDUCTIBLE_SQL}), 0) FROM expenses e WHERE e.date BETWEEN ?1 AND ?2"), params![from, to], |r| r.get(0))?)
-}
-
-fn month_start(d: NaiveDate) -> NaiveDate {
-    NaiveDate::from_ymd_opt(d.year(), d.month(), 1).expect("valid")
 }
 
 fn year_bounds(year: i32) -> (String, String) {
@@ -79,7 +76,7 @@ pub fn summary(conn: &Connection, from: &str, to: &str) -> AppResult<Summary> {
         [],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    let year = today_date().year();
+    let year = today().year();
     let (ys, ye) = year_bounds(year);
     let (ps, pe) = year_bounds(year - 1);
 
@@ -145,7 +142,7 @@ pub fn monthly(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<MonthRo
     )?;
     let exp = sums_by_month(conn, &format!("SELECT substr(e.date, 1, 7), SUM({DEDUCTIBLE_SQL}) FROM expenses e WHERE e.date BETWEEN ?1 AND ?2 GROUP BY 1"), from, to)?;
     let mut rows = Vec::new();
-    let mut cursor = month_start(f);
+    let mut cursor = first_day_of_month(f);
     while cursor <= t {
         let key = cursor.format("%Y-%m").to_string();
         let (r, e) = (
@@ -291,15 +288,7 @@ pub struct Analysis {
 }
 
 fn monthly_factor(frequency: &str, interval_days: Option<i64>) -> f64 {
-    match frequency {
-        "weekly" => 52.0 / 12.0,
-        "biweekly" => 26.0 / 12.0,
-        "monthly_date" | "monthly_last_day" => 1.0,
-        "quarterly" => 1.0 / 3.0,
-        "semi_annual" => 1.0 / 6.0,
-        "annual" => 1.0 / 12.0,
-        _ => 365.25 / 12.0 / interval_days.unwrap_or(30).max(1) as f64,
-    }
+    Frequency::parse(frequency, interval_days).map_or(0.0, Frequency::per_month)
 }
 
 fn customer_entry(
@@ -498,7 +487,7 @@ pub fn analysis(conn: &Connection, from: &str, to: &str) -> AppResult<Analysis> 
         fixed_costs_monthly_cents,
         fixed_costs_count,
         tax_year: t.year(),
-        tax_share: crate::forecast::business_tax_share(conn, t.year(), today_date())?,
+        tax_share: crate::forecast::business_tax_share(conn, t.year(), today())?,
     })
 }
 
@@ -564,7 +553,7 @@ mod tests {
                ('y', '2026-09-13', 'NAS', 35999, 'hardware', 70),
                ('z', '2026-08-13', 'Mobilfunk', 1200, 'telecom', 20);
              INSERT INTO expense_recurring (id, name, amount_cents, frequency, next_scheduled_at, status, deductible_percent) VALUES
-               ('r', 'Mobilfunk', 1200, 'monthly_date', '2026-10-01', 'active', 20);",
+               ('r', 'Mobilfunk', 1200, 'monthly', '2026-10-01', 'active', 20);",
         )
         .unwrap();
         let expected = deductible_cents(1222, 20) + deductible_cents(35999, 70);
@@ -617,9 +606,9 @@ mod tests {
              INSERT INTO expenses (id, date, name, amount_cents, category_slug) VALUES
                ('x', '2026-09-12', 'Figma', 2000, 'software'), ('y', '2026-08-12', 'Figma', 1000, 'software'), ('z', '2026-08-02', 'Bahn', 2990, 'travel');
              INSERT INTO expense_recurring (id, name, amount_cents, frequency, next_scheduled_at, status) VALUES
-               ('r1', 'Hosting', 1200, 'monthly_date', '2026-10-01', 'active'),
-               ('r2', 'Domain', 2400, 'annual', '2027-01-01', 'active'),
-               ('r3', 'Alt', 9900, 'monthly_date', '2026-10-01', 'paused');",
+               ('r1', 'Hosting', 1200, 'monthly', '2026-10-01', 'active'),
+               ('r2', 'Domain', 2400, 'yearly', '2027-01-01', 'active'),
+               ('r3', 'Alt', 9900, 'monthly', '2026-10-01', 'paused');",
         )
         .unwrap();
         let a = analysis(&conn, "2026-09-01", "2026-09-30").unwrap();

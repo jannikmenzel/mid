@@ -30,7 +30,7 @@ mod util;
 mod wealthfolio;
 
 use mid_core::{error, secrets};
-use mid_core::{Config, Hooks, McpConfig, McpHooks, SyncKind, UpdaterConfig};
+use mid_core::{Config, FullWrite, Hooks, McpConfig, McpHooks, SyncKind, UpdaterConfig};
 
 const MCP_INSTRUCTIONS: &str = "Midas is a local personal finance app. \
 Money amounts are whole cents (€12.50 = 1250), negative amounts are money going out, dates are YYYY-MM-DD. \
@@ -50,15 +50,16 @@ pub static CONFIG: Config = Config {
         tools: commands::TOOLS,
         dispatch: commands::dispatch,
         full_writes: &[
-            ("save_account", "input"),
-            ("save_category", "input"),
-            ("save_transaction", "input"),
-            ("save_rule", "input"),
-            ("save_contract", "input"),
-            ("save_security", "input"),
-            ("save_trade", "input"),
-            ("save_valuation", "input"),
+            FullWrite::new("save_account", "input"),
+            FullWrite::new("save_category", "input"),
+            FullWrite::new("save_transaction", "input"),
+            FullWrite::new("save_rule", "input"),
+            FullWrite::new("save_contract", "input"),
+            FullWrite::new("save_security", "input"),
+            FullWrite::new("save_trade", "input"),
+            FullWrite::new("save_valuation", "input"),
         ],
+        access_options: &[],
         hooks: McpHooks {
             hidden: None,
             before: None,
@@ -74,6 +75,7 @@ pub static CONFIG: Config = Config {
     hooks: Hooks {
         after_open: Some(refresh_rules),
         after_restore: None,
+        quit: None,
     },
 };
 
@@ -341,7 +343,14 @@ mod tests {
     #[test]
     fn read_only_hides_and_refuses_changes() {
         let s = state();
-        save_mcp_access(&s.conn().unwrap(), McpAccess { read_only: true }).unwrap();
+        save_mcp_access(
+            &s.conn().unwrap(),
+            McpAccess {
+                read_only: true,
+                ..McpAccess::default()
+            },
+        )
+        .unwrap();
         let names = tool_names(&s);
         assert!(names.iter().any(|n| n == "list_accounts"));
         assert!(!names

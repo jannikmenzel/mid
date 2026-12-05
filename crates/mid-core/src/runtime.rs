@@ -8,7 +8,10 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_biometric::init());
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .on_menu_event(crate::desktop::on_menu_event)
+        .on_window_event(crate::desktop::on_window_event);
     builder
 }
 

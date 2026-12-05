@@ -11,6 +11,10 @@ pub const ALL: &[Migration] = &[
     Migration::with_data(include_str!("../migrations/0.1.1.sql"), v0_1_1),
     Migration::with_data(include_str!("../migrations/0.1.4.sql"), v0_1_4),
     Migration::sql(include_str!("../migrations/0.1.6.sql")),
+    Migration::with_data(
+        include_str!("../migrations/1.0.0.sql"),
+        crate::db::move_core_settings,
+    ),
 ];
 
 fn v0_1_4(conn: &Connection) -> AppResult<()> {
@@ -452,5 +456,102 @@ mod tests {
             company("Postfach 12\nBerlin\nGermany"),
             expect("Postfach 12, Berlin, Germany", "", "", "", "DE")
         );
+    }
+
+    #[test]
+    fn moves_frequencies_and_kit_settings_to_1_0_0() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("midnight.db");
+        {
+            crate::init();
+            let conn = Connection::open(&path).unwrap();
+            mid_core::db::migrate(&conn, &ALL[..ALL.len() - 1]).unwrap();
+            let settings = serde_json::json!({
+                "company_name": "Alt GmbH",
+                "language": "de",
+                "check_updates": false,
+                "onboarded": true,
+            });
+            conn.execute(
+                "INSERT OR REPLACE INTO settings (key, value) VALUES ('app', ?1)",
+                [settings.to_string()],
+            )
+            .unwrap();
+            conn.execute_batch(
+                "INSERT INTO expense_recurring (id, name, amount_cents, frequency, frequency_interval, next_scheduled_at) VALUES
+                   ('a', 'Domain', 1200, 'annual', NULL, '2030-01-01'),
+                   ('m', 'Hosting', 500, 'monthly_date', NULL, '2030-01-01'),
+                   ('h', 'Versicherung', 9000, 'semi_annual', NULL, '2030-01-01'),
+                   ('l', 'Miete', 90000, 'monthly_last_day', NULL, '2030-01-31'),
+                   ('c', 'Selten', 100, 'custom', 5000, '2030-01-01');
+                 INSERT INTO expenses (id, date, name, amount_cents, expense_recurring_id)
+                   VALUES ('e', '2026-01-01', 'Domain', 1200, 'a');",
+            )
+            .unwrap();
+        }
+
+        let conn = open(&path).unwrap();
+        assert_eq!(version(&conn), ALL.len());
+        assert_eq!(
+            column(&conn, "SELECT frequency || ':' || COALESCE(frequency_interval, '') FROM expense_recurring ORDER BY id"),
+            [
+                Some("yearly:".into()),
+                Some("custom:3660".into()),
+                Some("half_yearly:".into()),
+                Some("monthly_last_day:".into()),
+                Some("monthly:".into()),
+            ]
+        );
+        assert_eq!(
+            column(&conn, "SELECT expense_recurring_id FROM expenses"),
+            [Some("a".into())]
+        );
+        assert_eq!(
+            mid_core::settings::get(&conn, "language")
+                .unwrap()
+                .as_deref(),
+            Some("de")
+        );
+        assert!(!mid_core::settings::flag(&conn, "check_updates", true).unwrap());
+        assert!(mid_core::settings::flag(&conn, "onboarded", false).unwrap());
+        let stored: serde_json::Value =
+            serde_json::from_str(&mid_core::settings::get(&conn, "app").unwrap().unwrap()).unwrap();
+        assert_eq!(stored["company_name"], "Alt GmbH");
+        for key in ["language", "check_updates", "onboarded"] {
+            assert!(stored.get(key).is_none(), "{key} lives in the kit settings");
+        }
+        let s = load_settings(&conn).unwrap();
+        assert_eq!(s.language, "de");
+        assert!(s.onboarded && !s.check_updates);
+        conn.execute("DELETE FROM expense_recurring WHERE id = 'a'", [])
+            .unwrap();
+        assert_eq!(
+            column(&conn, "SELECT expense_recurring_id FROM expenses"),
+            [None],
+            "the foreign key still points at expense_recurring"
+        );
+        crate::i18n::set_language("en");
+    }
+
+    #[test]
+    fn old_steps_keep_the_language_before_it_moves() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("midnight.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(ALL[0].sql).unwrap();
+            conn.execute_batch("PRAGMA user_version = 1").unwrap();
+            let settings = serde_json::json!({ "language": "de", "onboarded": true, "company_address": "Weg 1\n10115 Berlin" });
+            conn.execute(
+                "INSERT INTO settings (key, value) VALUES ('app', ?1)",
+                [settings.to_string()],
+            )
+            .unwrap();
+        }
+        let conn = open(&path).unwrap();
+        let s = load_settings(&conn).unwrap();
+        assert_eq!((s.language.as_str(), s.onboarded), ("de", true));
+        assert_eq!(s.company_city, "Berlin");
+        crate::i18n::set_language("en");
     }
 }

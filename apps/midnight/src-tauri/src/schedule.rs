@@ -1,38 +1,10 @@
-use chrono::{Datelike, Duration, NaiveDate};
+use chrono::{Datelike, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
-use crate::util::{add_months_anchored, iso, last_day_of_month, parse_date, today_date};
-pub const FREQUENCIES: &[&str] = &[
-    "weekly",
-    "biweekly",
-    "monthly_date",
-    "monthly_last_day",
-    "quarterly",
-    "semi_annual",
-    "annual",
-    "custom",
-];
-
-pub fn next_date(
-    frequency: &str,
-    current: NaiveDate,
-    interval_days: Option<i64>,
-    anchor_day: u32,
-) -> NaiveDate {
-    match frequency {
-        "weekly" => current + Duration::days(7),
-        "biweekly" => current + Duration::days(14),
-        "monthly_date" => add_months_anchored(current, 1, anchor_day),
-        "monthly_last_day" => last_day_of_month(add_months_anchored(current, 1, 1)),
-        "quarterly" => add_months_anchored(current, 3, anchor_day),
-        "semi_annual" => add_months_anchored(current, 6, anchor_day),
-        "annual" => add_months_anchored(current, 12, anchor_day),
-        _ => current + Duration::days(interval_days.unwrap_or(30).max(1)),
-    }
-}
-
+use crate::util::{iso, parse_date, today};
+use mid_core::schedule::Frequency;
 pub fn series_finished(
     end_type: &str,
     end_count: Option<i64>,
@@ -53,21 +25,13 @@ pub fn validate_schedule(
     end_type: &str,
     end_date: Option<&str>,
     end_count: Option<i64>,
-) -> AppResult<()> {
-    if !FREQUENCIES.contains(&frequency) {
-        return Err(msg(tr!("Unknown frequency", "Unbekannte Frequenz")));
-    }
-    if frequency == "custom" && interval.is_none_or(|n| n < 1) {
-        return Err(msg(tr!(
-            "Please enter the number of days between repetitions",
-            "Bitte gib die Anzahl Tage zwischen den Wiederholungen an"
-        )));
-    }
+) -> AppResult<Frequency> {
+    let frequency = Frequency::parse(frequency, interval)?;
     match end_type {
-        "never" => Ok(()),
-        "on_date" if end_date.and_then(parse_date).is_some() => Ok(()),
+        "never" => Ok(frequency),
+        "on_date" if end_date.and_then(parse_date).is_some() => Ok(frequency),
         "on_date" => Err(msg(tr!("Invalid end date", "Ungültiges Enddatum"))),
-        "after_count" if end_count.is_some_and(|n| n >= 1) => Ok(()),
+        "after_count" if end_count.is_some_and(|n| n >= 1) => Ok(frequency),
         "after_count" => Err(msg(tr!(
             "The number must be at least 1",
             "Die Anzahl muss mindestens 1 sein"
@@ -131,9 +95,10 @@ pub fn set_series_status(
     let mut status = status;
     if let (true, Some(mut date)) = (status == "active" && current != "active", parse_date(&next)) {
         let anchor = anchor.unwrap_or(date.day() as i64) as u32;
-        let today = today_date();
+        let frequency = Frequency::parse(&frequency, interval)?;
+        let today = today();
         while date < today {
-            date = next_date(&frequency, date, interval, anchor);
+            date = frequency.next(date, anchor);
         }
         if series_finished(
             &end_type,
@@ -157,38 +122,9 @@ pub fn set_series_status(
 mod tests {
     use super::*;
 
-    fn d(y: i32, m: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, day).unwrap()
-    }
-
-    #[test]
-    fn schedules() {
-        assert_eq!(next_date("weekly", d(2026, 1, 1), None, 1), d(2026, 1, 8));
-        assert_eq!(
-            next_date("monthly_date", d(2026, 1, 31), None, 31),
-            d(2026, 2, 28)
-        );
-        assert_eq!(
-            next_date("monthly_date", d(2026, 2, 28), None, 31),
-            d(2026, 3, 31)
-        );
-        assert_eq!(
-            next_date("monthly_last_day", d(2026, 1, 31), None, 31),
-            d(2026, 2, 28)
-        );
-        assert_eq!(
-            next_date("quarterly", d(2026, 11, 30), None, 30),
-            d(2027, 2, 28)
-        );
-        assert_eq!(
-            next_date("custom", d(2026, 1, 1), Some(10), 1),
-            d(2026, 1, 11)
-        );
-    }
-
     #[test]
     fn rejects_invalid_schedules() {
-        assert!(validate_schedule("monthly_date", None, "never", None, None).is_ok());
+        assert!(validate_schedule("monthly", None, "never", None, None).is_ok());
         assert!(validate_schedule("hourly", None, "never", None, None).is_err());
         assert!(validate_schedule("custom", Some(0), "never", None, None).is_err());
         assert!(validate_schedule("weekly", None, "on_date", Some("2026-02-31"), None).is_err());

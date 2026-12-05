@@ -34,6 +34,38 @@ pub fn page_loaded(app: &AppHandle) {
     reveal(app, true, false);
 }
 
+#[cfg(target_os = "macos")]
+const QUIT: &str = "app-quit";
+#[cfg(target_os = "macos")]
+const QUIT_ALL: &str = "app-quit-all";
+
+pub fn quit(app: &AppHandle) {
+    match crate::config::config().hooks.quit {
+        Some(quit) => quit(app),
+        None => app.exit(0),
+    }
+}
+
+pub fn on_menu_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
+    #[cfg(target_os = "macos")]
+    match event.id().as_ref() {
+        QUIT => quit(app),
+        QUIT_ALL => app.exit(0),
+        _ => {}
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, event);
+}
+
+pub fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
+    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        if window.label() == "main" && crate::config::config().hooks.quit.is_some() {
+            api.prevent_close();
+            quit(window.app_handle());
+        }
+    }
+}
+
 pub fn focus_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -46,7 +78,9 @@ pub fn focus_main(app: &AppHandle) {
 pub fn app_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use crate::config::config;
     use crate::tr;
-    use tauri::menu::{AboutMetadata, Menu, PredefinedMenuItem as P, Submenu};
+    use tauri::menu::{
+        AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem as P, Submenu,
+    };
     let info = app.package_info();
     let about = AboutMetadata {
         name: Some(config().name.into()),
@@ -54,24 +88,46 @@ pub fn app_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>>
         ..Default::default()
     };
     let name = config().name;
+    let quit_label = tr!("Quit {name}", "{name} beenden");
+    let quit: Vec<Box<dyn IsMenuItem<tauri::Wry>>> = if config().hooks.quit.is_some() {
+        vec![
+            Box::new(MenuItem::with_id(
+                app,
+                QUIT,
+                quit_label,
+                true,
+                Some("CmdOrCtrl+Q"),
+            )?),
+            Box::new(MenuItem::with_id(
+                app,
+                QUIT_ALL,
+                tr!("Quit Completely", "Vollständig beenden"),
+                true,
+                Some("Alt+CmdOrCtrl+Q"),
+            )?),
+        ]
+    } else {
+        vec![Box::new(P::quit(app, Some(&quit_label))?)]
+    };
+    let separator = P::separator(app)?;
+    let about = P::about(app, None, Some(about))?;
+    let services = P::services(app, None)?;
+    let hide = P::hide(app, None)?;
+    let hide_others = P::hide_others(app, None)?;
+    let mut first: Vec<&dyn IsMenuItem<tauri::Wry>> = vec![
+        &about,
+        &separator,
+        &services,
+        &separator,
+        &hide,
+        &hide_others,
+        &separator,
+    ];
+    first.extend(quit.iter().map(|item| item.as_ref()));
     Menu::with_items(
         app,
         &[
-            &Submenu::with_items(
-                app,
-                name,
-                true,
-                &[
-                    &P::about(app, None, Some(about))?,
-                    &P::separator(app)?,
-                    &P::services(app, None)?,
-                    &P::separator(app)?,
-                    &P::hide(app, None)?,
-                    &P::hide_others(app, None)?,
-                    &P::separator(app)?,
-                    &P::quit(app, Some(&tr!("Quit {name}", "{name} beenden")))?,
-                ],
-            )?,
+            &Submenu::with_items(app, name, true, &first)?,
             &Submenu::with_items(
                 app,
                 tr!("File", "Ablage"),

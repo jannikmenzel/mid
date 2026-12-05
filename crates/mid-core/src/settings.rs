@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
@@ -78,19 +80,53 @@ pub fn save_settings(conn: &Connection, settings: CoreSettings) -> AppResult<Cor
 
 const MCP_KEY: &str = "mcp_access";
 
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
 pub struct McpAccess {
     pub read_only: bool,
+    #[serde(flatten)]
+    pub options: BTreeMap<String, bool>,
+}
+
+impl McpAccess {
+    pub fn locked() -> Self {
+        Self {
+            read_only: true,
+            options: option_keys()
+                .iter()
+                .map(|key| (key.to_string(), true))
+                .collect(),
+        }
+    }
+
+    pub fn is(&self, option: &str) -> bool {
+        self.options.get(option).copied().unwrap_or(false)
+    }
+
+    fn known(mut self) -> Self {
+        let mut options = BTreeMap::new();
+        for &key in option_keys() {
+            options.insert(key.to_string(), self.options.remove(key).unwrap_or(false));
+        }
+        self.options = options;
+        self
+    }
+}
+
+fn option_keys() -> &'static [&'static str] {
+    crate::config::config().mcp.access_options
 }
 
 pub fn get_mcp_access(conn: &Connection) -> AppResult<McpAccess> {
     Ok(match get(conn, MCP_KEY)? {
-        None => McpAccess::default(),
-        Some(json) => serde_json::from_str(&json).unwrap_or(McpAccess { read_only: true }),
+        None => McpAccess::default().known(),
+        Some(json) => serde_json::from_str::<McpAccess>(&json)
+            .map(McpAccess::known)
+            .unwrap_or_else(|_| McpAccess::locked()),
     })
 }
 
 pub fn save_mcp_access(conn: &Connection, access: McpAccess) -> AppResult<McpAccess> {
+    let access = access.known();
     set(conn, MCP_KEY, &serde_json::to_string(&access)?)?;
     Ok(access)
 }
@@ -138,16 +174,33 @@ mod tests {
     fn mcp_access_defaults_to_full_and_locks_down_when_broken() {
         let state = testing::state();
         let conn = state.conn().unwrap();
-        assert_eq!(get_mcp_access(&conn).unwrap(), McpAccess::default());
-        save_mcp_access(&conn, McpAccess { read_only: true }).unwrap();
-        assert_eq!(
-            get_mcp_access(&conn).unwrap(),
-            McpAccess { read_only: true }
-        );
+        let open = get_mcp_access(&conn).unwrap();
+        assert!(!open.read_only && !open.is("private"));
+        let mut access = McpAccess {
+            read_only: true,
+            ..McpAccess::default()
+        };
+        access.options.insert("private".into(), true);
+        access.options.insert("unknown".into(), true);
+        let saved = save_mcp_access(&conn, access).unwrap();
+        assert!(saved.read_only && saved.is("private"));
+        assert!(!saved.options.contains_key("unknown"), "only known options");
+        assert_eq!(get_mcp_access(&conn).unwrap(), saved);
         set(&conn, MCP_KEY, "broken").unwrap();
+        assert_eq!(get_mcp_access(&conn).unwrap(), McpAccess::locked());
+        assert!(McpAccess::locked().is("private"));
+    }
+
+    #[test]
+    fn mcp_access_is_stored_flat() {
+        let state = testing::state();
+        let conn = state.conn().unwrap();
+        set(&conn, MCP_KEY, r#"{"read_only":false,"private":true}"#).unwrap();
+        let access = get_mcp_access(&conn).unwrap();
+        assert!(access.is("private"));
         assert_eq!(
-            get_mcp_access(&conn).unwrap(),
-            McpAccess { read_only: true }
+            serde_json::to_value(&access).unwrap(),
+            serde_json::json!({ "read_only": false, "private": true })
         );
     }
 }

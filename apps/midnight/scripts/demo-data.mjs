@@ -235,7 +235,7 @@ for (const [id, name, amount, category, dayOfMonth, every] of recurring) {
   for (;;) {
     const date = `${y}-${String(m).padStart(2, "0")}-${String(dayOfMonth).padStart(2, "0")}`;
     if (date > TODAY) {
-      recurringRow.run(id, name, cents(amount), category, every === 12 ? "annual" : "monthly_date", Number(at(date).slice(8)), dates.length, at(date), `${at(dates.at(-1))}T06:00:00Z`);
+      recurringRow.run(id, name, cents(amount), category, every === 12 ? "yearly" : "monthly", Number(at(date).slice(8)), dates.length, at(date), `${at(dates.at(-1))}T06:00:00Z`);
       break;
     }
     dates.push(date);

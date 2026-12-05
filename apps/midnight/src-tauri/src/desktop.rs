@@ -58,10 +58,7 @@ pub fn open_main_window(app: AppHandle) {
     #[cfg(target_os = "macos")]
     crate::tray::show_main(&app);
     #[cfg(not(target_os = "macos"))]
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.set_focus();
-    }
+    mid_core::desktop::focus_main(&app);
 }
 
 #[tauri::command]

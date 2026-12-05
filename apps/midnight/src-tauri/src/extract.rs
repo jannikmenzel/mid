@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use regex::Regex;
 
-use crate::util::{iso, parse_amount, parse_any_date};
+use crate::util::{iso, parse_date_any, parse_fixed};
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Extracted {
@@ -67,7 +67,7 @@ const NOT_TOTAL: &[&str] = &[
 fn amounts_in(line: &str) -> Vec<i64> {
     amount_re()
         .find_iter(line)
-        .filter_map(|m| parse_amount(m.as_str()))
+        .filter_map(|m| parse_fixed(m.as_str(), 2))
         .collect()
 }
 
@@ -98,7 +98,7 @@ fn find_total(lines: &[&str]) -> Option<i64> {
 
 fn find_date(lines: &[&str]) -> Option<String> {
     let valid =
-        |s: &str| parse_any_date(s).filter(|d| (2000..=2100).contains(&chrono::Datelike::year(d)));
+        |s: &str| parse_date_any(s).filter(|d| (2000..=2100).contains(&chrono::Datelike::year(d)));
     for line in lines {
         let lower = line.to_lowercase();
         if [

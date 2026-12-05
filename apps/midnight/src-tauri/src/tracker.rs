@@ -10,7 +10,7 @@ use crate::db::{load_settings, AppState};
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
 use crate::invoices::{load_invoice, upsert_invoice, Invoice, InvoiceInput, LineItem};
-use crate::util::{fmt_money, iso, new_id, now_ts, parse_date, today_date};
+use crate::util::{fmt_money, iso, new_id, now_ts, parse_date, today};
 
 #[derive(Debug, Serialize)]
 pub struct Project {
@@ -452,7 +452,7 @@ pub fn week_bounds(today: NaiveDate, starts_on_monday: bool) -> (NaiveDate, Naiv
 
 fn week_usage(conn: &Connection) -> AppResult<WeeklyHours> {
     let settings = load_settings(conn)?;
-    let (start, end) = week_bounds(today_date(), settings.week_starts_on_monday);
+    let (start, end) = week_bounds(today(), settings.week_starts_on_monday);
     let (week_start, week_end) = (
         start.format("%Y-%m-%d").to_string(),
         end.format("%Y-%m-%d").to_string(),
@@ -871,7 +871,7 @@ pub fn invoice_unbilled(conn: &Connection, customer_id: &str) -> AppResult<Strin
 
     let settings = load_settings(conn)?;
     let customer = get_customer(conn, customer_id)?;
-    let issue = today_date();
+    let issue = today();
     let terms = customer
         .default_payment_terms
         .unwrap_or(settings.default_payment_terms)

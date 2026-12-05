@@ -57,16 +57,16 @@ fn tools() -> &'static [ToolSpec] {
     config().mcp.tools
 }
 
-fn access_of(state: &AppState) -> McpAccess {
+pub fn access(state: &AppState) -> McpAccess {
     state
         .conn()
         .ok()
         .and_then(|conn| settings::get_mcp_access(&conn).ok())
-        .unwrap_or(McpAccess { read_only: true })
+        .unwrap_or_else(McpAccess::locked)
 }
 
-fn refusal(access: McpAccess, tool: &ToolSpec) -> Option<String> {
-    (access.read_only && !matches!(tool.access, Access::Read | Access::AppOnly)).then(|| {
+fn refusal(read_only: bool, tool: &ToolSpec) -> Option<String> {
+    (read_only && !matches!(tool.access, Access::Read | Access::AppOnly)).then(|| {
         let app = config().name;
         tr!(
             "{app} only allows read-only access over MCP. The user can allow changes in the settings under MCP server.",
@@ -76,7 +76,7 @@ fn refusal(access: McpAccess, tool: &ToolSpec) -> Option<String> {
 }
 
 fn blocked(state: &AppState, tool: &ToolSpec) -> Option<String> {
-    refusal(access_of(state), tool).or_else(|| {
+    refusal(access(state).read_only, tool).or_else(|| {
         config()
             .mcp
             .hooks
@@ -114,29 +114,39 @@ fn tool_list(state: &AppState) -> Value {
     json!({ "tools": tools })
 }
 
-fn missing_fields(schema: &Value, record: &Map<String, Value>) -> Vec<String> {
+fn missing_fields(schema: &Value, record: &Map<String, Value>, optional: &[&str]) -> Vec<String> {
     let Some(fields) = schema["properties"].as_object() else {
         return Vec::new();
     };
     fields
-        .keys()
-        .filter(|field| !record.contains_key(*field))
-        .cloned()
+        .iter()
+        .filter(|(field, _)| !optional.contains(&field.as_str()))
+        .flat_map(|(field, nested)| match record.get(field) {
+            None => vec![field.clone()],
+            Some(Value::Object(inner)) => missing_fields(nested, inner, &[])
+                .into_iter()
+                .map(|f| format!("{field}.{f}"))
+                .collect(),
+            Some(_) => Vec::new(),
+        })
         .collect()
 }
 
 fn incomplete_update(name: &str, args: &Value) -> Option<String> {
-    let (_, arg) = config()
+    let rule = config()
         .mcp
         .full_writes
         .iter()
-        .find(|(tool, _)| *tool == name)?;
-    let record = args[arg].as_object()?;
-    if record.get("id").is_none_or(Value::is_null) {
+        .find(|rule| rule.tool == name)?;
+    let record = args[rule.arg].as_object()?;
+    if rule
+        .key
+        .is_some_and(|key| record.get(key).is_none_or(Value::is_null))
+    {
         return None;
     }
     let schema = (tools().iter().find(|t| t.name == name)?.input_schema)();
-    let missing = missing_fields(&schema["properties"][arg], record).join(", ");
+    let missing = missing_fields(&schema["properties"][rule.arg], record, rule.optional).join(", ");
     (!missing.is_empty()).then(|| {
         tr!(
             "Incomplete update, missing fields: {missing}. Read the record first and send every field, null clears one.",
@@ -153,12 +163,12 @@ fn run_tool(state: &AppState, name: &str, args: Value) -> Result<Value, String> 
         .ok_or_else(|| crate::commands::unknown_tool(name))?;
     let mut args = args;
     if let Some(reason) = blocked(state, tool)
-        .or_else(|| incomplete_update(name, &unstring_json_args(args.clone())))
         .or_else(|| {
             hooks
                 .before
                 .and_then(|before| before(state, name, &mut args))
         })
+        .or_else(|| incomplete_update(name, &unstring_json_args(args.clone())))
     {
         return Err(reason);
     }
@@ -189,7 +199,7 @@ fn call_tool(state: &AppState, params: &Value) -> Value {
 
 fn instructions(state: &AppState) -> String {
     let mut text = config().mcp.instructions.to_string();
-    if access_of(state).read_only {
+    if access(state).read_only {
         let app = config().name;
         text.push_str(&format!(
             " Access is read-only: the user turned off changes in the settings of {app}."
@@ -432,7 +442,14 @@ mod tests {
     #[test]
     fn read_only_hides_and_refuses_changes() {
         let s = testing::state();
-        settings::save_mcp_access(&s.conn().unwrap(), McpAccess { read_only: true }).unwrap();
+        settings::save_mcp_access(
+            &s.conn().unwrap(),
+            McpAccess {
+                read_only: true,
+                ..McpAccess::default()
+            },
+        )
+        .unwrap();
         assert_eq!(names(&s), ["list_items", "count_items"]);
         let r = call(
             &s,

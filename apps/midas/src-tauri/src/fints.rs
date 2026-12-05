@@ -17,8 +17,8 @@ use crate::bank::{self, Booking};
 use crate::db::AppState;
 use crate::error::{msg, AppError, AppResult};
 use crate::i18n::tr;
-use crate::import::{parse_decimal, BalanceCheck};
-use crate::util::{new_id, today};
+use crate::import::BalanceCheck;
+use crate::util::{new_id, parse_decimal, today};
 
 pub fn product_id() -> Option<&'static str> {
     option_env!("MIDAS_FINTS_PRODUCT_ID").filter(|id| !id.trim().is_empty())

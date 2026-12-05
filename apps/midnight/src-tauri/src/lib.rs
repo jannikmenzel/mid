@@ -58,7 +58,8 @@ pub static CONFIG: Config = Config {
         instructions: MCP_INSTRUCTIONS,
         tools: commands::TOOLS,
         dispatch: mcp::dispatch,
-        full_writes: &[],
+        full_writes: mcp::FULL_WRITES,
+        access_options: &[mcp::PRIVATE],
         hooks: McpHooks {
             hidden: Some(mcp::hidden),
             before: Some(mcp::before),
@@ -74,6 +75,7 @@ pub static CONFIG: Config = Config {
     hooks: Hooks {
         after_open: Some(db::after_open),
         after_restore: Some(db::after_restore),
+        quit: Some(close_or_quit),
     },
 };
 
@@ -88,92 +90,6 @@ pub fn run_mcp() {
     }
     mid_core::mcp::run(&CONFIG)
 }
-
-#[cfg(target_os = "macos")]
-fn app_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
-    use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem as P, Submenu};
-    let info = app.package_info();
-    let about = AboutMetadata {
-        name: Some(info.name.clone()),
-        version: Some(info.version.to_string()),
-        ..Default::default()
-    };
-    Menu::with_items(
-        app,
-        &[
-            &Submenu::with_items(
-                app,
-                &info.name,
-                true,
-                &[
-                    &P::about(app, None, Some(about))?,
-                    &P::separator(app)?,
-                    &P::services(app, None)?,
-                    &P::separator(app)?,
-                    &P::hide(app, None)?,
-                    &P::hide_others(app, None)?,
-                    &P::separator(app)?,
-                    &MenuItem::with_id(
-                        app,
-                        APP_QUIT,
-                        i18n::pick("Quit Midnight", "Midnight beenden"),
-                        true,
-                        Some("CmdOrCtrl+Q"),
-                    )?,
-                    &MenuItem::with_id(
-                        app,
-                        APP_QUIT_ALL,
-                        i18n::pick("Quit Completely", "Vollständig beenden"),
-                        true,
-                        Some("Alt+CmdOrCtrl+Q"),
-                    )?,
-                ],
-            )?,
-            &Submenu::with_items(
-                app,
-                i18n::pick("File", "Ablage"),
-                true,
-                &[&P::close_window(app, None)?],
-            )?,
-            &Submenu::with_items(
-                app,
-                i18n::pick("Edit", "Bearbeiten"),
-                true,
-                &[
-                    &P::undo(app, None)?,
-                    &P::redo(app, None)?,
-                    &P::separator(app)?,
-                    &P::cut(app, None)?,
-                    &P::copy(app, None)?,
-                    &P::paste(app, None)?,
-                    &P::select_all(app, None)?,
-                ],
-            )?,
-            &Submenu::with_items(
-                app,
-                i18n::pick("View", "Darstellung"),
-                true,
-                &[&P::fullscreen(app, None)?],
-            )?,
-            &Submenu::with_items(
-                app,
-                i18n::pick("Window", "Fenster"),
-                true,
-                &[
-                    &P::minimize(app, None)?,
-                    &P::maximize(app, None)?,
-                    &P::separator(app)?,
-                    &P::close_window(app, None)?,
-                ],
-            )?,
-        ],
-    )
-}
-
-#[cfg(target_os = "macos")]
-const APP_QUIT: &str = "app-quit";
-#[cfg(target_os = "macos")]
-const APP_QUIT_ALL: &str = "app-quit-all";
 
 fn close_or_quit(app: &tauri::AppHandle) {
     let keep = desktop::settings_of(app).is_some_and(|s| desktop::keeps_running_on_close(&s));
@@ -206,10 +122,7 @@ pub fn run() {
             let settings = db::load_settings(&*state.conn()?)?;
             jobs::spawn(state.clone());
             #[cfg(target_os = "macos")]
-            {
-                tray::init(app.handle(), state.db.clone())?;
-                app.set_menu(app_menu(app.handle())?)?;
-            }
+            tray::init(app.handle(), state.db.clone())?;
             let args: Vec<String> = std::env::args().collect();
             if desktop::starts_in_background(&args, &settings) {
                 mid_core::desktop::keep_hidden();
@@ -223,24 +136,6 @@ pub fn run() {
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
             {
                 mid_core::desktop::page_loaded(webview.app_handle());
-            }
-        })
-        .on_menu_event(|app, event| {
-            #[cfg(target_os = "macos")]
-            match event.id().as_ref() {
-                APP_QUIT => close_or_quit(app),
-                APP_QUIT_ALL => app.exit(0),
-                _ => {}
-            }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (app, event);
-        })
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
-                    api.prevent_close();
-                    close_or_quit(window.app_handle());
-                }
             }
         })
         .invoke_handler(commands::handler())
@@ -295,29 +190,22 @@ mod tests {
     }
 
     #[test]
-    fn opening_the_data_prepares_files_and_the_kit_settings() {
+    fn opening_the_data_prepares_files_and_keeps_the_kit_settings() {
         let dir = tempfile::tempdir().unwrap();
         {
             let state = crate::db::state(dir.path());
             let conn = state.conn().unwrap();
             let mut settings = crate::db::load_settings(&conn).unwrap();
             settings.check_updates = false;
+            settings.company_name = "Test GmbH".into();
             crate::db::store_settings(&conn, &settings).unwrap();
-            conn.execute(
-                "DELETE FROM settings WHERE key IN ('language', 'check_updates')",
-                [],
-            )
-            .unwrap();
         }
         let state = crate::db::state(dir.path());
         let conn = state.conn().unwrap();
-        assert_eq!(
-            mid_core::settings::get(&conn, "language")
-                .unwrap()
-                .as_deref(),
-            Some("en")
-        );
         assert!(!mid_core::settings::flag(&conn, "check_updates", true).unwrap());
+        let settings = crate::db::load_settings(&conn).unwrap();
+        assert!(!settings.check_updates);
+        assert_eq!(settings.company_name, "Test GmbH");
         for sub in ["vault", "receipts", "invoices", "previews", "latex"] {
             assert!(state.files_dir().join(sub).is_dir(), "{sub}");
         }

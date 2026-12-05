@@ -1,13 +1,13 @@
 use std::collections::{HashMap, HashSet};
 
-use chrono::{Datelike, Duration, NaiveDate};
+use chrono::{Duration, NaiveDate};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
-use crate::util::{fold, iso, new_id, now_ts};
+use crate::util::{fold, iso, new_id, now_ts, parse_date_any, parse_fixed};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RawTransaction {
@@ -548,84 +548,6 @@ pub(crate) fn read_rows(text: &str, delim: u8) -> Vec<Vec<String>> {
         .collect()
 }
 
-pub fn parse_fixed(raw: &str, decimals: u32) -> Option<i64> {
-    parse_decimal(raw, decimals, None)
-}
-
-pub fn parse_decimal(raw: &str, decimals: u32, sep: Option<char>) -> Option<i64> {
-    let mut s: String = raw
-        .chars()
-        .filter(|c| !c.is_whitespace() && *c != '€' && *c != '\'')
-        .collect();
-    s = s
-        .trim_end_matches("EUR")
-        .trim_start_matches("EUR")
-        .to_string();
-    let mut negative = false;
-    if let Some(rest) = s.strip_prefix(['-', '−']) {
-        negative = true;
-        s = rest.to_string();
-    } else if let Some(rest) = s.strip_suffix('-') {
-        negative = true;
-        s = rest.to_string();
-    }
-    s = s.trim_start_matches('+').to_string();
-    if s.is_empty()
-        || !s
-            .chars()
-            .all(|c| c.is_ascii_digit() || c == ',' || c == '.')
-    {
-        return None;
-    }
-    let (int, frac) = match sep {
-        Some(sep) => match s.rfind(sep) {
-            Some(i) => (s[..i].to_string(), s[i + 1..].to_string()),
-            None => (s.clone(), String::new()),
-        },
-        None => match s.rfind([',', '.']) {
-            Some(i)
-                if s.len() - i - 1 != 3
-                    || s[..i].contains(if &s[i..=i] == "," { '.' } else { ',' }) =>
-            {
-                (s[..i].to_string(), s[i + 1..].to_string())
-            }
-            _ => (s.clone(), String::new()),
-        },
-    };
-    let int: String = int.chars().filter(|c| c.is_ascii_digit()).collect();
-    if frac.len() > 12 || frac.contains([',', '.']) {
-        return None;
-    }
-    let mut frac = frac;
-    while frac.len() < decimals as usize {
-        frac.push('0');
-    }
-    let scaled: i64 = format!(
-        "{}{}",
-        if int.is_empty() { "0" } else { &int },
-        &frac[..decimals as usize]
-    )
-    .parse()
-    .ok()?;
-    Some(if negative { -scaled } else { scaled })
-}
-
-pub fn parse_date_any(raw: &str) -> Option<NaiveDate> {
-    let s = raw.trim();
-    let day = s.split(['T', ' ']).next().unwrap_or(s);
-    [s, day].into_iter().find_map(|v| {
-        [
-            "%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%Y/%m/%d",
-        ]
-        .iter()
-        .find_map(|f| {
-            NaiveDate::parse_from_str(v, f)
-                .ok()
-                .filter(|d| d.year() >= 1900)
-        })
-    })
-}
-
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
 #[serde(default)]
 pub struct CsvMapping {
@@ -1100,24 +1022,6 @@ mod tests {
 \"18.11.26\";\"18.11.26\";\"Gebucht\";\"Arbeitgeber GmbH\";\"Max Mustermann\";\"Gehalt November\";\"Eingang\";\"DE02120300000000202051\";\"2.850,00\"\n\
 \"18.11.26\";\"18.11.26\";\"Gebucht\";\"Max Mustermann\";\"REWE Markt GmbH\";\"Einkauf 4711\";\"Ausgang\";\"DE02120300000000202051\";\"-23,45\"\n\
 \"kaputt\";\"\";\"\";\"\";\"\";\"\";\"\";\"\";\"\"\n";
-
-    #[test]
-    fn parses_amounts_in_both_notations() {
-        assert_eq!(parse_fixed("-1.234,56", 2), Some(-123456));
-        assert_eq!(parse_fixed("1,234.56", 2), Some(123456));
-        assert_eq!(parse_fixed("12,5", 2), Some(1250));
-        assert_eq!(parse_fixed("1.234", 2), Some(123400));
-        assert_eq!(parse_fixed("23,45-", 2), Some(-2345));
-        assert_eq!(parse_fixed("−7,00 €", 2), Some(-700));
-        assert_eq!(parse_fixed("101,123456", 6), Some(101_123_456));
-        assert_eq!(parse_fixed("abc", 2), None);
-        assert_eq!(parse_decimal("11.200000", 2, Some('.')), Some(1120));
-        assert_eq!(parse_fixed("108.000000", 2), Some(10800));
-        assert_eq!(
-            parse_decimal("75.6595140000", 6, Some('.')),
-            Some(75_659_514)
-        );
-    }
 
     #[test]
     fn decodes_windows_1252() {

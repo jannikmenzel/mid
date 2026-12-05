@@ -7,8 +7,9 @@ use crate::db::AppState;
 use crate::error::{msg, AppResult};
 use crate::expenses::{load_expense, upsert_expense, ExpenseInput};
 use crate::i18n::tr;
-use crate::schedule::{next_date, series_finished, set_series_status, validate_schedule};
-use crate::util::{fmt_money, iso, parse_date, today_date};
+use crate::schedule::{series_finished, set_series_status, validate_schedule};
+use crate::util::{fmt_money, iso, parse_date, today};
+use mid_core::schedule::Frequency;
 
 #[derive(Debug, Serialize)]
 pub struct ExpenseRecurring {
@@ -128,7 +129,7 @@ pub struct ExpenseRecurringSaved {
 }
 
 pub fn create_series(conn: &Connection, input: &ExpenseRecurringInput) -> AppResult<String> {
-    validate_schedule(
+    let frequency = validate_schedule(
         &input.frequency,
         input.frequency_interval,
         &input.end_type,
@@ -154,12 +155,7 @@ pub fn create_series(conn: &Connection, input: &ExpenseRecurringInput) -> AppRes
         parse_date(&src.date).ok_or_else(|| msg(tr!("Invalid date", "Ungültiges Datum")))?;
     let next = match input.next_date.as_deref() {
         Some(raw) => next_after(raw, first)?,
-        None => next_date(
-            &input.frequency,
-            first,
-            input.frequency_interval,
-            first.day(),
-        ),
+        None => frequency.next(first, first.day()),
     };
     let anchor = if input.next_date.is_some() {
         next.day()
@@ -230,7 +226,7 @@ pub async fn save_expense_recurring(
     let conn = state.conn()?;
     let tx = conn.unchecked_transaction()?;
     let id = create_series(&tx, &input)?;
-    let caught_up = run_due_on(&tx, today_date())?.len();
+    let caught_up = run_due_on(&tx, today())?.len();
     tx.commit()?;
     Ok(ExpenseRecurringSaved { id, caught_up })
 }
@@ -331,7 +327,7 @@ pub async fn update_expense_recurring(
     let conn = state.conn()?;
     let tx = conn.unchecked_transaction()?;
     update_series(&tx, &input)?;
-    let caught_up = run_due_on(&tx, today_date())?.len();
+    let caught_up = run_due_on(&tx, today())?.len();
     tx.commit()?;
     Ok(ExpenseRecurringSaved {
         id: input.id,
@@ -418,6 +414,7 @@ fn walk(
         return Ok((until, s.generated, true));
     };
     let anchor = s.anchor.unwrap_or(next.day() as i64) as u32;
+    let frequency = Frequency::parse(&s.frequency, s.interval)?;
     let end_date = s.end_date.as_deref().and_then(parse_date);
     let mut generated = s.generated;
     for _ in 0..1000 {
@@ -429,7 +426,7 @@ fn walk(
         }
         f(next)?;
         generated += 1;
-        next = next_date(&s.frequency, next, s.interval, anchor);
+        next = frequency.next(next, anchor);
     }
     let done = series_finished(&s.end_type, s.end_count, end_date, generated, next);
     Ok((next, generated, done))
@@ -491,7 +488,7 @@ fn run_due_on(conn: &Connection, today: NaiveDate) -> AppResult<Vec<String>> {
 }
 
 pub fn run_due(conn: &Connection) -> AppResult<Vec<String>> {
-    run_due_on(conn, today_date())
+    run_due_on(conn, today())
 }
 
 #[derive(Debug, Clone)]
@@ -564,7 +561,7 @@ mod tests {
     #[test]
     fn series_starts_after_the_source_expense_and_links_it() {
         let conn = setup("2026-01-31");
-        let id = create_series(&conn, &input("monthly_date", "never")).unwrap();
+        let id = create_series(&conn, &input("monthly", "never")).unwrap();
         let (next, generated): (String, i64) = conn
             .query_row(
                 "SELECT next_scheduled_at, expenses_generated FROM expense_recurring WHERE id = ?1",
@@ -585,7 +582,7 @@ mod tests {
             1
         );
         assert!(
-            create_series(&conn, &input("monthly_date", "never")).is_err(),
+            create_series(&conn, &input("monthly", "never")).is_err(),
             "an expense joins at most one series"
         );
     }
@@ -593,7 +590,7 @@ mod tests {
     #[test]
     fn books_missed_dates_and_keeps_the_anchor_day() {
         let conn = setup("2026-01-31");
-        create_series(&conn, &input("monthly_date", "never")).unwrap();
+        create_series(&conn, &input("monthly", "never")).unwrap();
         let created = run_due_on(&conn, d(2026, 4, 30)).unwrap();
         assert_eq!(created.len(), 3);
         let dates: Vec<String> = conn
@@ -633,7 +630,7 @@ mod tests {
         assert_eq!(status, "completed");
 
         let conn = setup("2026-01-01");
-        let mut by_date = input("monthly_date", "on_date");
+        let mut by_date = input("monthly", "on_date");
         by_date.end_date = Some("2026-03-15".into());
         create_series(&conn, &by_date).unwrap();
         run_due_on(&conn, d(2026, 12, 31)).unwrap();
@@ -647,7 +644,7 @@ mod tests {
     #[test]
     fn paused_series_book_nothing() {
         let conn = setup("2026-01-01");
-        let id = create_series(&conn, &input("monthly_date", "never")).unwrap();
+        let id = create_series(&conn, &input("monthly", "never")).unwrap();
         conn.execute(
             "UPDATE expense_recurring SET status = 'paused' WHERE id = ?1",
             params![id],
@@ -661,7 +658,7 @@ mod tests {
 
     #[test]
     fn resuming_books_nothing_for_the_paused_weeks() {
-        let today = today_date();
+        let today = today();
         let conn = setup(&iso(today - chrono::Duration::days(69)));
         let id = create_series(&conn, &input("weekly", "never")).unwrap();
         conn.execute(
@@ -707,7 +704,7 @@ mod tests {
     #[test]
     fn deleting_a_series_keeps_its_expenses() {
         let conn = setup("2026-01-01");
-        let id = create_series(&conn, &input("monthly_date", "never")).unwrap();
+        let id = create_series(&conn, &input("monthly", "never")).unwrap();
         run_due_on(&conn, d(2026, 3, 1)).unwrap();
         conn.execute("DELETE FROM expense_recurring WHERE id = ?1", params![id])
             .unwrap();
@@ -726,7 +723,7 @@ mod tests {
         let conn = setup("2026-01-01");
         conn.execute("UPDATE expenses SET deductible_percent = 40", [])
             .unwrap();
-        create_series(&conn, &input("monthly_date", "never")).unwrap();
+        create_series(&conn, &input("monthly", "never")).unwrap();
         let series = load_series(&conn).unwrap();
         assert_eq!(
             (
@@ -743,7 +740,7 @@ mod tests {
         let conn = setup("2026-01-01");
         conn.execute("UPDATE expenses SET deductible_percent = 40", [])
             .unwrap();
-        create_series(&conn, &input("monthly_date", "never")).unwrap();
+        create_series(&conn, &input("monthly", "never")).unwrap();
         conn.execute("UPDATE expenses SET deductible_percent = 90", [])
             .unwrap();
         run_due_on(&conn, d(2026, 3, 1)).unwrap();
@@ -789,7 +786,7 @@ mod tests {
     #[test]
     fn the_second_expense_can_be_set_on_creation() {
         let conn = setup("2026-10-01");
-        let mut yearly = input("annual", "never");
+        let mut yearly = input("yearly", "never");
         yearly.next_date = Some("2026-10-01".into());
         assert!(
             create_series(&conn, &yearly).is_err(),
@@ -806,13 +803,13 @@ mod tests {
     #[test]
     fn moving_the_next_date_keeps_the_series() {
         let conn = setup("2025-10-01");
-        let id = create_series(&conn, &input("annual", "never")).unwrap();
+        let id = create_series(&conn, &input("yearly", "never")).unwrap();
         run_due_on(&conn, d(2026, 11, 18)).unwrap();
         assert!(
-            update_series(&conn, &schedule(&id, "annual", "2026-10-01")).is_err(),
+            update_series(&conn, &schedule(&id, "yearly", "2026-10-01")).is_err(),
             "not on or before the last booked expense"
         );
-        update_series(&conn, &schedule(&id, "annual", "2027-09-01")).unwrap();
+        update_series(&conn, &schedule(&id, "yearly", "2027-09-01")).unwrap();
         assert_eq!(
             future_dates(&conn, d(2026, 11, 18), d(2028, 12, 31)),
             ["2027-09-01", "2028-09-01"]
@@ -832,7 +829,7 @@ mod tests {
     fn a_past_next_date_is_booked_on_the_next_run() {
         let conn = setup("2026-01-15");
         let id = create_series(&conn, &input("quarterly", "never")).unwrap();
-        update_series(&conn, &schedule(&id, "monthly_date", "2026-02-01")).unwrap();
+        update_series(&conn, &schedule(&id, "monthly", "2026-02-01")).unwrap();
         assert_eq!(run_due_on(&conn, d(2026, 3, 10)).unwrap().len(), 2);
         assert_eq!(
             future_dates(&conn, d(2026, 3, 10), d(2026, 5, 31)),
@@ -843,8 +840,8 @@ mod tests {
     #[test]
     fn an_unchanged_next_date_keeps_the_anchor_day() {
         let conn = setup("2026-01-31");
-        let id = create_series(&conn, &input("monthly_date", "never")).unwrap();
-        update_series(&conn, &schedule(&id, "monthly_date", "2026-02-28")).unwrap();
+        let id = create_series(&conn, &input("monthly", "never")).unwrap();
+        update_series(&conn, &schedule(&id, "monthly", "2026-02-28")).unwrap();
         assert_eq!(
             future_dates(&conn, d(2026, 2, 1), d(2026, 3, 31)),
             ["2026-02-28", "2026-03-31"]
@@ -854,7 +851,7 @@ mod tests {
     #[test]
     fn a_new_end_completes_or_reopens_the_series() {
         let conn = setup("2026-01-01");
-        let id = create_series(&conn, &input("monthly_date", "never")).unwrap();
+        let id = create_series(&conn, &input("monthly", "never")).unwrap();
         run_due_on(&conn, d(2026, 3, 1)).unwrap();
         let status = |conn: &Connection| -> String {
             conn.query_row(
@@ -864,7 +861,7 @@ mod tests {
             )
             .unwrap()
         };
-        let mut s = schedule(&id, "monthly_date", "2026-04-01");
+        let mut s = schedule(&id, "monthly", "2026-04-01");
         s.end_type = "after_count".into();
         s.end_count = Some(3);
         update_series(&conn, &s).unwrap();
@@ -896,9 +893,9 @@ mod tests {
     #[test]
     fn the_template_changes_only_later_expenses() {
         let conn = setup("2026-01-01");
-        let id = create_series(&conn, &input("monthly_date", "never")).unwrap();
+        let id = create_series(&conn, &input("monthly", "never")).unwrap();
         run_due_on(&conn, d(2026, 2, 1)).unwrap();
-        let mut s = schedule(&id, "monthly_date", "2026-03-01");
+        let mut s = schedule(&id, "monthly", "2026-03-01");
         s.name = "  ".into();
         assert!(update_series(&conn, &s).is_err(), "a name is required");
         s.name = "Adobe Creative Cloud".into();
@@ -936,7 +933,7 @@ mod tests {
     #[test]
     fn expected_lists_future_dates_until_the_horizon() {
         let conn = setup("2026-09-15");
-        create_series(&conn, &input("monthly_date", "never")).unwrap();
+        create_series(&conn, &input("monthly", "never")).unwrap();
         let future = expected(&conn, d(2026, 10, 6), d(2026, 12, 31)).unwrap();
         let dates: Vec<String> = future.iter().map(|e| iso(e.date)).collect();
         assert_eq!(dates, ["2026-10-15", "2026-11-15", "2026-12-15"]);

@@ -295,9 +295,9 @@ fn stored(conn: &Connection, id: &str) -> AppResult<Option<Stored>> {
                         date: r.get(6)?,
                         value_date: r.get(7)?,
                         amount: r.get(8)?,
-                        counterparty: clean(r.get(9)?),
-                        iban: clean(r.get(10)?),
-                        purpose: clean(r.get(11)?),
+                        counterparty: clean(r.get::<_, Option<String>>(9)?),
+                        iban: clean(r.get::<_, Option<String>>(10)?),
+                        purpose: clean(r.get::<_, Option<String>>(11)?),
                     },
                 })
             },

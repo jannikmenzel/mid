@@ -1,17 +1,16 @@
 use crate::db::{self, load_settings, store_settings, AppState, Settings};
 use crate::error::AppResult;
 
+pub use mid_core::settings::{get_mcp_access, save_mcp_access};
+
 pub async fn reset_all_data(state: &AppState) -> AppResult<()> {
     let conn = state.conn()?;
-    db::reset(&conn)?;
     mid_core::sync::forget_state(&state.dir)?;
     let files_dir = state.files_dir();
     if files_dir.exists() {
         std::fs::remove_dir_all(&files_dir)?;
     }
-    db::ensure_file_dirs(&files_dir)?;
-    crate::i18n::set_language(&Settings::default().language);
-    Ok(())
+    db::reset(&conn)
 }
 
 pub async fn get_settings(state: &AppState) -> AppResult<Settings> {
@@ -24,7 +23,6 @@ pub async fn save_settings(state: &AppState, mut settings: Settings) -> AppResul
         .unwrap_or_else(|| crate::places::HOME_COUNTRY.into());
     let conn = state.conn()?;
     store_settings(&conn, &settings)?;
-    crate::i18n::set_language(&settings.language);
     db::localize_default_categories(&conn)?;
     crate::tracker::check_weekly_limits(&conn)?;
     Ok(settings)

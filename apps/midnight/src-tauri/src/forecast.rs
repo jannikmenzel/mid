@@ -9,7 +9,8 @@ use crate::error::{msg, AppResult};
 use crate::i18n::{fmt_date, is_de, tr};
 use crate::tax::{compute, compute_with, params_for, Adjust, IncomeRow};
 use crate::tracker::{fixed_price_billed, query_projects, week_bounds, Project};
-use crate::util::{fmt_money, iso, last_day_of_month, parse_date, today_date};
+use crate::util::{fmt_money, iso, parse_date, today};
+use mid_core::schedule::last_day_of_month;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ForecastItem {
@@ -706,7 +707,7 @@ pub fn build(conn: &Connection, year: i32, today: NaiveDate) -> AppResult<Foreca
 
 pub async fn tax_forecast(state: &AppState, year: i32) -> AppResult<Forecast> {
     let conn = state.conn()?;
-    build(&conn, year, today_date())
+    build(&conn, year, today())
 }
 
 #[cfg(test)]
@@ -776,7 +777,7 @@ mod tests {
         for id in ["rent", "lunch"] {
             let input = crate::expense_recurring::ExpenseRecurringInput {
                 expense_id: id.into(),
-                frequency: "monthly_date".into(),
+                frequency: "monthly".into(),
                 frequency_interval: None,
                 end_type: "never".into(),
                 end_date: None,
