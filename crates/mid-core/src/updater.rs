@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+#[cfg(any(debug_assertions, mobile))]
 use crate::config::config;
 use crate::db::AppState;
 use crate::error::{msg, AppResult};
