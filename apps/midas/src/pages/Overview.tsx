@@ -1,9 +1,10 @@
 import { useState, type CSSProperties } from "react";
 import { ArrowRight, Plus, RefreshCw, Wallet } from "lucide-react";
-import { errorMessage, date, money, pctChange, useQuery, locale, t, useDataChanged, CashflowChart, type MonthRow, Amount, AnimatedMoney, Button, Card, CategoryBadge, CategoryDot, cx, Empty, Kpi, PageHeader, Placeholder, Skeleton, useToast } from "@mid/ui";
+import { errorMessage, date, money, useQuery, locale, t, useDataChanged, CashflowChart, type MonthRow, Amount, AnimatedMoney, Button, Card, CategoryBadge, CategoryDot, cx, Empty, Kpi, PageHeader, Placeholder, Skeleton, useToast, Trend } from "@mid/ui";
 import { cashflowStart, queries } from "../lib/queries";
 import { translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
+import { APP_NAME } from "../lib/i18n";
 import { requestAllBankSync } from "../components/BankSync";
 import { syncWealthfolio, wealthfolioReady } from "../components/Wealthfolio";
 import { AccountSheet, type AccountTarget } from "../components/AccountSheet";
@@ -12,12 +13,7 @@ function monthKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function Trend({ current, previous, invert = false }: { current: number; previous: number; invert?: boolean }) {
-  const p = pctChange(current, previous);
-  if (p === null) return <span>{t("no comparison")}</span>;
-  const good = invert ? p <= 0 : p >= 0;
-  return <span className={good ? "text-pos" : "text-neg"}>{t("{pct} % vs. last month", { pct: `${p >= 0 ? "+" : ""}${p.toFixed(0)}` })}</span>;
-}
+const lastMonth = (pct: string) => t("{pct} % vs. last month", { pct });
 
 function AllButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -200,7 +196,7 @@ export default function Overview() {
         <Card>
           <Empty
             icon={<Wallet className="size-6" />}
-            title={t("Welcome to Midas")}
+            title={t("Welcome to {app}", { app: APP_NAME })}
             text={t("Start with your first account. Everything stays on this device.")}
             action={
               <Button variant="primary" icon={<Plus className="size-3.5" />} onClick={() => setSheet({ kind: "checking" })}>
@@ -222,13 +218,13 @@ export default function Overview() {
             <Kpi
               label={t("Income this month")}
               value={p ? <AnimatedMoney cents={p.income_cents} /> : <Placeholder className="w-[9ch]" />}
-              sub={p && prev ? <Trend current={p.income_cents} previous={prev.income_cents} /> : <Placeholder className="w-[14ch]" />}
+              sub={p && prev ? <Trend current={p.income_cents} previous={prev.income_cents} text={lastMonth} /> : <Placeholder className="w-[14ch]" />}
               onClick={() => go("transactions", { period: "this_month", direction: "in" })}
             />
             <Kpi
               label={t("Spending this month")}
               value={p ? <AnimatedMoney cents={p.expense_cents} /> : <Placeholder className="w-[9ch]" />}
-              sub={p && prev ? <Trend current={p.expense_cents} previous={prev.expense_cents} invert /> : <Placeholder className="w-[14ch]" />}
+              sub={p && prev ? <Trend current={p.expense_cents} previous={prev.expense_cents} invert text={lastMonth} /> : <Placeholder className="w-[14ch]" />}
               onClick={() => go("transactions", { period: "this_month", direction: "out" })}
             />
           </div>

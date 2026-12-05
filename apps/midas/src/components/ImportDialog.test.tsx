@@ -40,7 +40,7 @@ const skip = (row: number, reason: string) => ({ row, reason, text: "2026-03-05 
 const result = (imported: number) => ({ imported, duplicates: 0, skipped: 0, contracts: 0, transfers: 0, other_currency: 0, balance: null, to_review: 0, new_ids: [] });
 
 function open() {
-  const app = { route: "transactions" as const, params: {}, go: vi.fn(), settings: {} as never, reloadSettings: async () => {}, theme: "system" as const, setTheme: () => {}, openSearch: () => {} };
+  const app = { route: "transactions" as const, params: {}, go: vi.fn(), settings: {} as never, reloadSettings: async () => {}, updateSettings: async () => true };
   render(
     <AppContext.Provider value={app}>
       <ToastProvider>

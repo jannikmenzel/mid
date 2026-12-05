@@ -1,4 +1,4 @@
-import { money, useQuery, locale, t, useDataChanged, Card, cx, Skeleton } from "@mid/ui";
+import { money, useQuery, locale, t, useDataChanged, Card, cx, Skeleton, FIGURE_LG } from "@mid/ui";
 import { type Reserve } from "../lib/api";
 import { queries } from "../lib/queries";
 
@@ -57,13 +57,13 @@ export function EmergencyFund() {
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <span className="text-xs text-muted">{t("Available now")}</span>
-            <div className="tabular mt-0.5 text-xl leading-7 font-semibold tracking-tight sm:text-2xl sm:leading-8">{money(r.liquid_cents)}</div>
+            <div className={cx(FIGURE_LG, "mt-0.5")}>{money(r.liquid_cents)}</div>
             {r.covered_months !== null && <div className="tabular text-xs text-muted sm:text-body">{t("Lasts {months}", { months: months(r.covered_months) })}</div>}
           </div>
           {r.target_cents !== null && r.target_months !== null && (
             <div className="min-w-0 text-right">
               <span className="text-xs text-muted">{t("Target")}</span>
-              <div className="tabular mt-0.5 text-xl leading-7 font-semibold tracking-tight sm:text-2xl sm:leading-8">{money(r.target_cents)}</div>
+              <div className={cx(FIGURE_LG, "mt-0.5")}>{money(r.target_cents)}</div>
               <div className="tabular text-xs text-muted sm:text-body">{months(r.target_months)}</div>
             </div>
           )}

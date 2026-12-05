@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link2, Plus, Unlink } from "lucide-react";
-import { errorMessage, centsToInput, date, parseMoney, todayIso, t, dataChanged, useDataChanged, Amount, Button, DateInput, Field, IconButton, Input, PickSelect, Sheet, useToast, DeleteButton } from "@mid/ui";
+import { errorMessage, centsToInput, date, parseMoney, todayIso, t, dataChanged, useDataChanged, Amount, Button, DateInput, Field, IconButton, Input, PickSelect, Sheet, useToast, DeleteButton, FREQUENCIES } from "@mid/ui";
 import { api, type Account, type Category, type Contract, type ContractInput, type Frequency, type NoticeUnit, type Transaction } from "../lib/api";
-import { categoryOptions, FREQUENCIES } from "../lib/labels";
+import { categoryOptions } from "../lib/labels";
 import { TransactionSheet, type TransactionTarget } from "./TransactionSheet";
 
 export type ContractDraft = Partial<ContractInput> & { name: string };

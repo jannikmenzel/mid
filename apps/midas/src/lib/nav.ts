@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { RouteParams, Theme } from "@mid/ui";
+import type { RouteParams } from "@mid/ui";
 import type { Settings } from "./api";
 
 export type Route = "overview" | "statistics" | "transactions" | "contracts" | "wealth" | "settings";
@@ -10,9 +10,7 @@ interface AppContextValue {
   go: (route: Route, params?: RouteParams) => void;
   settings: Settings;
   reloadSettings: () => Promise<void>;
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
-  openSearch: () => void;
+  updateSettings: (patch: Partial<Settings>) => Promise<boolean>;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);

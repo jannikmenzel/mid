@@ -1,5 +1,5 @@
 import { t, type PickOption } from "@mid/ui";
-import { type AccountKind, type Category, type Frequency, type GroupKey, type SecurityKind, type TradeKind } from "./api";
+import { type AccountKind, type Category, type GroupKey, type SecurityKind, type TradeKind } from "./api";
 import { de } from "./i18n.de";
 import { type MessageKey } from "./i18n";
 
@@ -46,16 +46,6 @@ export const GROUPS: Record<GroupKey, string> = {
   investments: t("Investments"),
   tangible: t("Tangible assets"),
   liabilities: t("Liabilities"),
-};
-
-export const FREQUENCIES: Record<Frequency, string> = {
-  weekly: t("Weekly"),
-  biweekly: t("Every 2 weeks"),
-  monthly: t("Monthly"),
-  quarterly: t("Quarterly"),
-  half_yearly: t("Every 6 months"),
-  yearly: t("Yearly"),
-  custom: t("Every X days"),
 };
 
 export function categoryOptions(categories: Category[], kinds?: Category["kind"][], none?: string): PickOption[] {

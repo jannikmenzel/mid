@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { api as core, type CoreSettings } from "@mid/ui";
+import { api as core, type CoreSettings, type Frequency } from "@mid/ui";
 
 export interface Settings extends CoreSettings {
   quotes_enabled: boolean;
@@ -432,7 +432,7 @@ export interface ReviewDecision {
   ids: string[];
 }
 
-export type Frequency = "weekly" | "biweekly" | "monthly" | "quarterly" | "half_yearly" | "yearly" | "custom";
+export type { Frequency };
 export type ContractStatus = "active" | "paused" | "cancelled";
 export type NoticeUnit = "days" | "weeks" | "months";
 
@@ -802,11 +802,3 @@ export const api = {
   setBenchmark: (key: string | null) => invoke<void>("set_benchmark", { key }),
   refreshBenchmark: (force: boolean) => invoke<boolean>("refresh_benchmark", { force }),
 };
-
-let settingsQueue: Promise<unknown> = Promise.resolve();
-
-export function patchSettings(patch: Partial<Settings>): Promise<Settings> {
-  const run = settingsQueue.then(async () => api.saveSettings({ ...(await api.getSettings()), ...patch }));
-  settingsQueue = run.catch(() => undefined);
-  return run;
-}

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, LineChart, Plus, RefreshCw } from "lucide-react";
-import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast } from "@mid/ui";
+import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE, FIGURE_LG } from "@mid/ui";
 import { api, type Holding, type Point, type Range, type Security, type Trade } from "../lib/api";
 import { queries } from "../lib/queries";
 import { SECURITY_KINDS, TRADE_KINDS } from "../lib/labels";
@@ -76,7 +76,7 @@ function StackBar({ parts }: { parts: { key: string; label: string; value: numbe
               <span className="size-2 shrink-0 rounded-[3px]" style={{ background: p.color }} />
               <span className="truncate">{p.label}</span>
             </dt>
-            <dd className="tabular mt-1 text-xl leading-7 font-semibold tracking-tight">{p.share === null ? money(p.value) : `${p.share} %`}</dd>
+            <dd className={cx(FIGURE, "mt-1")}>{p.share === null ? money(p.value) : `${p.share} %`}</dd>
             {p.share !== null && <dd className="tabular text-xs text-muted">{money(p.value)}</dd>}
           </div>
         ))}
@@ -308,7 +308,7 @@ function Brokerage({ range, onRange, switcher }: { range: Range; onRange: (r: Ra
           <div className="min-w-0">
             <span className="text-xs text-muted">{t("Performance")}</span>
             <div className="mt-0.5 h-8 leading-8 whitespace-nowrap">
-              <span className="tabular text-2xl font-semibold tracking-tight">
+              <span className={FIGURE_LG}>
                 {p ? percent(p.return_pct) : <span className="inline-block h-6 w-[7ch] animate-pulse rounded bg-subtle align-middle" />}
               </span>
               {p && bench !== null && (
@@ -462,7 +462,7 @@ export default function Wealth() {
             <div className="flex items-start justify-between gap-3 px-4 pt-4 md:flex-wrap">
               <div className="min-w-0">
                 <span className="text-xs text-muted">{series === "total" ? t("Net worth") : t("Depot value")}</span>
-                <div className="tabular mt-0.5 h-8 text-2xl leading-8 font-semibold tracking-tight">
+                <div className={cx(FIGURE_LG, "mt-0.5 h-8")}>
                   {w ? (
                     <AnimatedMoney cents={series === "total" ? w.total_cents : w.securities_cents} />
                   ) : (

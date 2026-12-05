@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDownUp, Plus, RefreshCw, Repeat, X } from "lucide-react";
-import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Card, CategoryDot, cx, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, useToast } from "@mid/ui";
+import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Card, CategoryDot, cx, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, useToast, FREQUENCIES } from "@mid/ui";
 import { api, type Contract, type ContractInput, type Suggestion } from "../lib/api";
 import { queries } from "../lib/queries";
 import { type MessageKey } from "../lib/i18n";
-import { categoryName, FREQUENCIES, translated } from "../lib/labels";
+import { categoryName, translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
 import { ContractSheet, type ContractDraft, type ContractTarget } from "../components/ContractSheet";
 
@@ -17,6 +17,7 @@ const FREQUENCY_AMOUNT: Record<keyof typeof FREQUENCIES, MessageKey> = {
   weekly: "{amount} / week",
   biweekly: "{amount} / 2 weeks",
   monthly: "{amount} / month",
+  monthly_last_day: "{amount} / month",
   quarterly: "{amount} / quarter",
   half_yearly: "{amount} / half year",
   yearly: "{amount} / year",

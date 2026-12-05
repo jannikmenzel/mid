@@ -1,9 +1,8 @@
 import "./lib/i18n";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { listen } from "@tauri-apps/api/event";
-import { ArrowLeftRight, ChartColumn, Landmark, LayoutDashboard, Plus, Repeat, Search, Settings as SettingsIcon, Upload, Wallet, type LucideIcon } from "lucide-react";
-import { errorMessage, dataChanged, type RouteParams, cx, useDarkMode, useTheme, ErrorNote, PrivacyToggle, Sheet, ToolButton, isLang, lang, setLang, t, dismissSplash, isMasked, usePrivacy, IS_MAC, isTouch, keys, useCompact, afterBack, navigateTo, startHistory, prefetch, afterFirstSync, useAutoSync, CommandPalette, type PaletteItem, date, money, LockScreen, PIN_CHANGED, SyncConflict, SyncStatusDock, UpdateHint, useInstalledNotice, useUpdate } from "@mid/ui";
-import { api, type Settings } from "./lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeftRight, ChartColumn, Landmark, LayoutDashboard, Plus, Repeat, Settings as SettingsIcon, Upload, Wallet, type LucideIcon } from "lucide-react";
+import { dataChanged, type NavItem, type RouteParams, useDarkMode, AppShell, LoadError, PrivacyToggle, Sheet, ToolButton, t, isTouch, useCompact, afterBack, prefetch, afterFirstSync, useAutoSync, CommandPalette, type PaletteItem, date, money, LockScreen, SyncConflict, SyncStatusDock, UpdateHint, useAppLock, useAppSettings, useAppShortcuts, useInstalledNotice, useRoutes, useSplash, useUpdate } from "@mid/ui";
+import { api } from "./lib/api";
 import { AppContext, type Route } from "./lib/nav";
 import { laterQueries, startQueries } from "./lib/queries";
 import { BankSyncHost, useBankAutoSync } from "./components/BankSync";
@@ -17,7 +16,7 @@ import Wealth from "./pages/Wealth";
 import SettingsPage from "./pages/Settings";
 import Onboarding from "./pages/Onboarding";
 
-const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
+const NAV: (NavItem & { route: Route })[] = [
   { route: "overview", label: t("Overview"), icon: LayoutDashboard },
   { route: "transactions", label: t("Transactions"), icon: ArrowLeftRight },
   { route: "contracts", label: t("Contracts"), icon: Repeat },
@@ -27,42 +26,22 @@ const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
 
 const RAIL = [...NAV.slice(0, 4), { route: "statistics" as const, label: t("Statistics"), icon: ChartColumn }];
 
-const tabFor = (route: Route): Route => (route === "statistics" ? "overview" : route);
+const SETTINGS = NAV[4];
+
+const tabFor = (route: string) => (route === "statistics" ? "overview" : route);
 
 const ADD: { label: string; icon: LucideIcon; params?: RouteParams }[] = [
   { label: t("New transaction"), icon: Plus, params: { new: "1" } },
   { label: t("Import"), icon: Upload },
 ];
 
-const ONE_SHOT = new Set(["new", "open", "draft", "review"]);
-
-const lasting = (params: RouteParams): RouteParams => Object.fromEntries(Object.entries(params).filter(([k]) => !ONE_SHOT.has(k)));
-
-function NavButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: ReactNode; label: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? "page" : undefined}
-      className={cx(
-        "flex h-8 w-full items-center gap-2.5 rounded-md border px-2.5 text-body whitespace-nowrap transition-colors duration-150 touch:h-11",
-        active ? "nav-active font-medium text-fg" : "border-transparent text-fg/70 hover:bg-hover hover:text-fg",
-      )}
-    >
-      {icon}
-      {label}
-    </button>
-  );
-}
+const ONE_SHOT = ["new", "open", "draft", "review"];
 
 export default function App() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { settings, error, reload: reloadSettings, update: updateSettings } = useAppSettings(api.getSettings, api.saveSettings);
+  const { route, params, visit, go } = useRoutes<Route>("overview", ONE_SHOT);
+  const { locked, unlock } = useAppLock();
   const [warm, setWarm] = useState(false);
-  const [route, setRoute] = useState<Route>("overview");
-  const [params, setParams] = useState<RouteParams>({});
-  const [visit, setVisit] = useState(0);
-  const [theme, setTheme] = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const compact = useCompact();
@@ -71,28 +50,10 @@ export default function App() {
     const params = a.params;
     afterBack(params ? () => go("transactions", params) : openImport);
   };
-  const [locked, setLocked] = useState<boolean | null>(null);
-  const pinOn = useRef(false);
-  const [splashGone, setSplashGone] = useState(false);
-  const [, setMasked] = usePrivacy();
-  const mainRef = useRef<HTMLElement>(null);
   const update = useUpdate();
   useInstalledNotice(update.current);
   useDarkMode();
-
-  const reloadSettings = useCallback(async () => {
-    try {
-      const loaded = await api.getSettings();
-      if (isLang(loaded.language) && loaded.language !== lang()) return setLang(loaded.language);
-      setSettings(loaded);
-    } catch (e) {
-      setLoadError(errorMessage(e));
-    }
-  }, []);
-
-  useEffect(() => {
-    reloadSettings();
-  }, [reloadSettings]);
+  useAppShortcuts(() => setPaletteOpen((o) => !o));
 
   useAutoSync(reloadSettings);
 
@@ -113,29 +74,6 @@ export default function App() {
       .catch(() => {});
   }, [quotesOn, reloadSettings]);
 
-  useEffect(() => {
-    api
-      .pinEnabled()
-      .then((on) => {
-        pinOn.current = on === true;
-        setLocked(on === true);
-      })
-      .catch(() => setLocked(false));
-    const changed = (e: Event) => {
-      pinOn.current = (e as CustomEvent<boolean>).detail;
-    };
-    window.addEventListener(PIN_CHANGED, changed);
-    const lock = listen("app-lock", () => {
-      if (pinOn.current) setLocked(true);
-    });
-    return () => {
-      window.removeEventListener(PIN_CHANGED, changed);
-      lock.then((stop) => stop());
-    };
-  }, []);
-
-  const lockKnown = locked !== null;
-
   const ready = Boolean(settings);
   useEffect(() => {
     if (!ready) return;
@@ -149,56 +87,17 @@ export default function App() {
     };
   }, [ready]);
 
+  const splashGone = useSplash((warm && locked !== null) || Boolean(error));
   useEffect(() => {
-    if ((!warm || !lockKnown) && !loadError) return;
-    let live = true;
-    dismissSplash().then(() => {
-      setSplashGone(true);
-      if (live && warm) laterQueries().reduce((chain, query) => chain.then(() => prefetch([query])), Promise.resolve());
-    });
-    return () => {
-      live = false;
-    };
-  }, [warm, lockKnown, loadError]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      const key = e.key.toLowerCase();
-      if (key === "k" && !e.shiftKey) {
-        e.preventDefault();
-        setPaletteOpen((o) => !o);
-      } else if (key === "h" && e.shiftKey) {
-        e.preventDefault();
-        setMasked(!isMasked());
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [setMasked]);
-
-  const show = useCallback((next: Route, nextParams: RouteParams) => {
-    setRoute(next);
-    setParams(nextParams);
-    setVisit((v) => v + 1);
-    if (mainRef.current) mainRef.current.scrollTop = 0;
-  }, []);
-
-  const go = useCallback(
-    (next: Route, nextParams: RouteParams = {}) => {
-      navigateTo(next, lasting(nextParams));
-      show(next, nextParams);
-    },
-    [show],
-  );
-
-  useEffect(() => startHistory("overview", (next, nextParams) => show(next as Route, lasting(nextParams))), [show]);
+    if (!splashGone || !warm) return;
+    laterQueries().reduce((chain, query) => chain.then(() => prefetch([query])), Promise.resolve());
+  }, [splashGone, warm]);
 
   const paletteItems: PaletteItem[] = [
     { id: "a-transaction", group: t("Actions"), title: t("New transaction"), icon: <Plus className="size-4" />, run: () => go("transactions", { new: "1" }) },
     { id: "a-import", group: t("Actions"), title: t("Import"), icon: <Upload className="size-4" />, run: openImport },
     { id: "a-contract", group: t("Actions"), title: t("New contract"), icon: <Plus className="size-4" />, run: () => go("contracts", { new: "1" }) },
-    ...[...RAIL, NAV[4]].map((p) => ({ id: `p-${p.route}`, group: t("Pages"), title: p.label, icon: <p.icon className="size-4" />, run: () => go(p.route) })),
+    ...[...RAIL, SETTINGS].map((p) => ({ id: `p-${p.route}`, group: t("Pages"), title: p.label, icon: <p.icon className="size-4" />, run: () => go(p.route) })),
   ];
 
   const search = useCallback(
@@ -248,17 +147,10 @@ export default function App() {
     [go, compact],
   );
 
-  if (loadError) {
-    return (
-      <div className="mx-auto max-w-md p-6 pt-14">
-        <div className="fixed inset-x-0 top-0 h-12" data-tauri-drag-region />
-        <ErrorNote message={loadError} />
-      </div>
-    );
-  }
+  if (error) return <LoadError message={error} />;
   if (!settings || !warm || locked === null) return null;
-  if (locked) return <LockScreen ready={splashGone} onUnlock={() => setLocked(false)} />;
-  const context = { route, params, go, settings, reloadSettings, theme, setTheme, openSearch: () => setPaletteOpen(true) };
+  if (locked) return <LockScreen ready={splashGone} onUnlock={unlock} />;
+  const context = { route, params, go, settings, reloadSettings, updateSettings };
   if (!settings.onboarded)
     return (
       <AppContext.Provider value={context}>
@@ -285,89 +177,28 @@ export default function App() {
 
   return (
     <AppContext.Provider value={context}>
-      <div className="relative isolate flex h-full flex-col">
-        <div className="sky" aria-hidden />
-        <header
-          className={cx(
-            "grid h-12 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pr-2 md:grid-cols-[1fr_minmax(0,28rem)_1fr] md:gap-4 md:pl-0 touch:h-16 max-md:touch:pr-3",
-            IS_MAC ? "pl-24" : "pl-2 max-md:touch:pl-4",
-          )}
-          data-tauri-drag-region="deep"
-        >
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="glass flex h-8 w-full min-w-0 items-center gap-2 rounded-md border px-2.5 text-body text-fg/70 transition-colors duration-150 hover:text-fg md:col-start-2 touch:h-11 touch:gap-2.5 touch:rounded-lg touch:px-3.5"
-          >
-            <Search className="size-3.5 shrink-0 touch:size-4" />
-            <span className="truncate max-md:hidden">{t("Search or run an action…")}</span>
-            <span className="truncate md:hidden">{t("Search")}</span>
-            <kbd className="ml-auto hidden rounded border border-fg/15 px-1 text-2xs md:inline touch:hidden">{keys("⌘K", "Ctrl+K")}</kbd>
-          </button>
-          <div className="flex items-center justify-end gap-1 md:pr-2">
+      <AppShell
+        route={route}
+        onNavigate={(r) => go(r as Route)}
+        rail={RAIL}
+        tabs={NAV}
+        settings={SETTINGS}
+        tabFor={tabFor}
+        onSearch={() => setPaletteOpen(true)}
+        actions={
+          <>
             <ToolButton onClick={() => (compact ? setAdding(true) : openImport())} aria-label={compact ? t("Add") : t("Import")} title={compact ? undefined : t("Import")}>
               <Plus className="size-4 touch:size-5" />
             </ToolButton>
             <PrivacyToggle />
-          </div>
-        </header>
-        <div className="flex min-h-0 flex-1">
-          <aside data-sync-rail className="rail mb-2 ml-2 hidden w-[224px] shrink-0 flex-col overflow-hidden rounded-[10px] border md:flex">
-            <nav className="flex flex-1 flex-col gap-0.5 px-2 pt-2" aria-label={t("Main navigation")}>
-              {RAIL.map((n) => (
-                <NavButton key={n.route} active={route === n.route} onClick={() => go(n.route)} icon={<n.icon className="size-4" />} label={n.label} />
-              ))}
-            </nav>
-            <UpdateHint update={update} onOpen={() => go("settings")} className="mx-2 mb-2" />
-            <div className="border-t border-line p-2">
-              <NavButton active={route === "settings"} onClick={() => go("settings")} icon={<SettingsIcon className="size-4" />} label={t("Settings")} />
-            </div>
-          </aside>
-
-          <main
-            ref={mainRef}
-            onScroll={(e) => e.currentTarget.toggleAttribute("data-scrolled", e.currentTarget.scrollTop > 0)}
-            className="content relative min-h-0 min-w-0 flex-1 overflow-y-scroll"
-          >
-            <div key={visit} className="anim-page mx-auto w-full max-w-[1240px] px-4 pt-2 pb-28 md:px-6 md:py-6">
-              {page}
-            </div>
-          </main>
-        </div>
-
-        <nav
-          aria-label={t("Main navigation")}
-          className="tabbar glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
-        >
-          {NAV.map((n) => {
-            const active = tabFor(route) === n.route;
-            return (
-              <button
-                key={n.route}
-                type="button"
-                onClick={() => (route === n.route ? mainRef.current?.scrollTo({ top: 0, behavior: "smooth" }) : go(n.route))}
-                aria-current={active ? "page" : undefined}
-                className={cx("group flex min-w-0 flex-col items-center gap-1 pt-2 pb-2 text-[11px] tracking-[-0.01em]", active ? "font-medium text-fg" : "text-fg/60")}
-              >
-                <span
-                  className={cx(
-                    "relative flex h-8 w-14 items-center justify-center rounded-full border transition-[background-color,border-color] duration-200 group-active:scale-95",
-                    active ? "nav-active" : "border-transparent",
-                  )}
-                >
-                  <n.icon className="size-5" strokeWidth={active ? 2 : 1.75} />
-                  {n.route === "settings" && update.hinted && (
-                    <span className="absolute top-1 right-3.5 size-2 rounded-full bg-info">
-                      <span className="sr-only">{t("Update available")}</span>
-                    </span>
-                  )}
-                </span>
-                <span className="max-w-full truncate px-0.5">{n.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
+          </>
+        }
+        railFooter={<UpdateHint update={update} onOpen={() => go("settings")} className="mx-2 mb-2" />}
+        dot={update.hinted ? "settings" : null}
+        pageKey={visit}
+      >
+        {page}
+      </AppShell>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} search={search} />
       <SyncConflict onDownloaded={reloadSettings} />
       <BankSyncHost />

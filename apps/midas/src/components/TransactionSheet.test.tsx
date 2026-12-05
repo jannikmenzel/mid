@@ -31,9 +31,7 @@ const app = {
   go: () => {},
   settings: {},
   reloadSettings: async () => {},
-  theme: "system",
-  setTheme: () => {},
-  openSearch: () => {},
+  updateSettings: async () => true,
 } as never;
 
 function show(target: Transaction) {
