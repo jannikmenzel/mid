@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { LayoutGrid, NotebookPen, Plus, Settings as SettingsIcon } from "lucide-react";
+import { House, Settings as SettingsIcon } from "lucide-react";
 import {
   api,
   AppShell,
@@ -21,7 +21,6 @@ import {
   SyncConflict,
   SyncStatusDock,
   t,
-  ToolButton,
   UpdateHint,
   useAutoSync,
   useDarkMode,
@@ -34,24 +33,17 @@ import {
   type RouteParams,
 } from "@mid/ui";
 import { AppContext, type Route } from "./lib/app";
-import { notes } from "./lib/api";
-import NotesPage from "./pages/Notes";
-import KitPage from "./pages/Kit";
+import HomePage from "./pages/Home";
 import SettingsPage from "./pages/Settings";
 import Onboarding from "./pages/Onboarding";
 
-const HOME: Route = "notes";
+const HOME: Route = "home";
 
 const PAGES: NavItem[] = [
-  { route: "notes", label: t("Notes"), icon: NotebookPen },
-  { route: "kit", label: t("Kit"), icon: LayoutGrid },
+  { route: "home", label: t("Home"), icon: House },
 ];
 
 const SETTINGS: NavItem = { route: "settings", label: t("Settings"), icon: SettingsIcon };
-
-const ONE_SHOT = new Set(["new", "open"]);
-
-const lasting = (params: RouteParams): RouteParams => Object.fromEntries(Object.entries(params).filter(([k]) => !ONE_SHOT.has(k)));
 
 export default function App() {
   const [settings, setSettings] = useState<CoreSettings | null>(null);
@@ -146,31 +138,15 @@ export default function App() {
 
   const go = useCallback(
     (next: Route, nextParams: RouteParams = {}) => {
-      navigateTo(next, lasting(nextParams));
+      navigateTo(next, nextParams);
       show(next, nextParams);
     },
     [show],
   );
 
-  useEffect(() => startHistory(HOME, (next, nextParams) => show(next as Route, lasting(nextParams))), [show]);
+  useEffect(() => startHistory(HOME, (next, nextParams) => show(next as Route, nextParams)), [show]);
 
-  const paletteItems: PaletteItem[] = [
-    { id: "a-note", group: t("Actions"), title: t("New note"), icon: <Plus className="size-4" />, run: () => go("notes", { new: "1" }) },
-    ...[...PAGES, SETTINGS].map((p) => ({ id: `p-${p.route}`, group: t("Pages"), title: p.label, icon: <p.icon className="size-4" />, run: () => go(p.route as Route) })),
-  ];
-
-  const searchNotes = useCallback(
-    async (q: string): Promise<PaletteItem[]> =>
-      (await notes.list(q)).slice(0, 8).map((n) => ({
-        id: `n-${n.id}`,
-        group: t("Notes"),
-        title: n.title,
-        subtitle: n.body || null,
-        icon: <NotebookPen className="size-4" />,
-        run: () => go("notes", { open: String(n.id) }),
-      })),
-    [go],
-  );
+  const paletteItems: PaletteItem[] = [...PAGES, SETTINGS].map((p) => ({ id: `p-${p.route}`, group: t("Pages"), title: p.label, icon: <p.icon className="size-4" />, run: () => go(p.route as Route) }));
 
   if (loadError) {
     return (
@@ -200,23 +176,15 @@ export default function App() {
         tabs={[...PAGES, SETTINGS]}
         settings={SETTINGS}
         onSearch={() => setPaletteOpen(true)}
-        actions={
-          <>
-            <ToolButton onClick={() => go("notes", { new: "1" })} aria-label={t("New note")} title={t("New note")}>
-              <Plus className="size-4 touch:size-5" />
-            </ToolButton>
-            <PrivacyToggle />
-          </>
-        }
+        actions={<PrivacyToggle />}
         railFooter={<UpdateHint update={update} onOpen={() => go("settings")} className="mx-2 mb-2" />}
         dot={update.hinted ? "settings" : null}
         pageKey={visit}
       >
-        {route === "notes" && <NotesPage />}
-        {route === "kit" && <KitPage />}
+        {route === "home" && <HomePage />}
         {route === "settings" && <SettingsPage />}
       </AppShell>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} search={searchNotes} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} />
       <SyncConflict onDownloaded={dataChanged} />
       <SyncStatusDock />
     </AppContext.Provider>

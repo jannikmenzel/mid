@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "sky:render": "mid-render-sky sky.json public"
   },
   "dependencies": {

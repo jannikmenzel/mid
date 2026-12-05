@@ -128,7 +128,7 @@ npm run midnight
 | `apps/midas`, `apps/midnight` | The apps with their own changelog, migrations and pages |
 | `crates/mid-core` | Rust core: SQLite with migrations and backups, Tauri commands and MCP tools from one list, secrets, app lock, WebDAV sync, updater, i18n |
 | `packages/mid-ui` | React kit: design tokens, light and dark theme, app shell, fields, dialogs, charts, command palette, lock screen, onboarding |
-| `app` | Template for a new app, with a Kit page that shows every building block |
+| `app` | Template for a new app |
 | `scripts`, `.github` | New app script, license notices, CI and release workflows |
 
 How the parts fit together is in [docs/architecture.md](docs/architecture.md), how to start another app in [docs/new-app.md](docs/new-app.md).

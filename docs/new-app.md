@@ -64,29 +64,27 @@ password=your-keystore-password
 - `MCP_INSTRUCTIONS` in `src-tauri/src/lib.rs` tells clients what the app is. Rewrite it once the app has its own data.
 - The settings page shows the command for Claude Code and installs the server in Claude Desktop.
 
-## 6. Replace the example
+## 6. Add your first module
 
-The notes module shows every layer once. Keep it as a pattern until your first module works, then remove it.
+The template starts with an empty home page and the settings. A module touches these places:
 
-<img src="screenshots/notes.webp" alt="Notes example of the template app with search and a list of notes in a card" />
-
-| Layer | Notes example |
+| Layer | Where |
 | --- | --- |
-| Migration | `src-tauri/migrations/0.1.0.sql`, listed in `migrations` in `CONFIG` |
-| Rust module | `src-tauri/src/notes.rs` with its tests |
-| Commands | the `notes::` lines in `src-tauri/src/commands.rs` |
+| Migration | a file in `src-tauri/migrations/`, listed in `migrations` in `CONFIG`, for example `Migration::sql(include_str!("../migrations/0.1.0.sql"))` |
+| Rust module | `src-tauri/src/<module>.rs` with its tests |
+| Commands | its lines in `src-tauri/src/commands.rs` |
 | Full writes | `full_writes` in `CONFIG`, for MCP updates that must send the whole record |
-| Frontend API | `notes` in `src/lib/api.ts` |
-| Page and route | `src/pages/Notes.tsx`, `Route` in `src/lib/app.ts`, the rail and palette entries in `src/App.tsx` |
+| Frontend API | `invoke` wrappers in `src/lib/api.ts` |
+| Page and route | a page in `src/pages/`, `Route` in `src/lib/app.ts`, the rail and palette entries in `src/App.tsx` |
 | Strings | `src/lib/i18n.de.ts` |
 
-The `Kit` page is a showcase of the building blocks. Remove its route before the first release.
+Contracts in Midas show a complete module: `apps/midas/src-tauri/src/contracts.rs` and `apps/midas/src/pages/Contracts.tsx`.
 
 Each line in `commands!` becomes a Tauri command and an MCP tool:
 
 ```rust
 mid_core::commands! {
-    read notes::list_notes(search: Option<String>) -> Vec<Note>, "Lists notes.";
+    read entries::list_entries(search: Option<String>) -> Vec<Entry>, "Lists entries.";
     #[state] write files::import(path: String) -> i64, "Imports a file.";
     #[stateless] read places::suggest(query: String) -> Vec<String>, "Suggests places.";
 }

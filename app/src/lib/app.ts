@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { CoreSettings, RouteParams } from "@mid/ui";
 
-export type Route = "notes" | "kit" | "settings";
+export type Route = "home" | "settings";
 
 export interface AppContextValue {
   route: Route;

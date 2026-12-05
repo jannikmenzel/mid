@@ -1,26 +1,24 @@
 mod commands;
-mod notes;
 
 pub use mid_core::settings;
 
-use mid_core::{Config, Hooks, McpConfig, McpHooks, Migration, SyncKind, UpdaterConfig};
+use mid_core::{Config, Hooks, McpConfig, McpHooks, SyncKind, UpdaterConfig};
 
-const MCP_INSTRUCTIONS: &str = "Mid App is a local notes app. \
-save_* tools create a record without id and update it with id; before changing a record, read it and send it back in full. \
-Times are UTC in RFC 3339.";
+const MCP_INSTRUCTIONS: &str =
+    "Mid App is the template for new Mid apps and has no data of its own yet.";
 
 pub static CONFIG: Config = Config {
     name: "Mid App",
     slug: "mid-app",
     identifier: "app.mid.template",
     version: env!("CARGO_PKG_VERSION"),
-    migrations: &[Migration::sql(include_str!("../migrations/0.1.0.sql"))],
+    migrations: &[],
     sync: SyncKind::Database,
     mcp: McpConfig {
         instructions: MCP_INSTRUCTIONS,
         tools: commands::TOOLS,
         dispatch: commands::dispatch,
-        full_writes: &[("save_note", "input")],
+        full_writes: &[],
         hooks: McpHooks {
             hidden: None,
             before: None,

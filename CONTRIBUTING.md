@@ -71,7 +71,7 @@ scripts/third_party_notices.sh THIRD_PARTY_NOTICES.txt apps/midas
 - `apps/` holds Midas and Midnight. Each has its own migrations, commands, pages, `CHANGELOG.md` and `README.md`.
 - `crates/mid-core` is the Rust base. Each app passes its `Config` once through `mid_core::init`, the kit reads name, migrations, sync kind, MCP tools and updater URLs from it.
 - `packages/mid-ui` is the React kit: tokens, styles, components and the Vite plugin `midUi()` that serves the splash, fonts and theme script.
-- `app/` is the template. Its notes module shows a migration, a Rust module, `commands!` entries, an API wrapper and a page. Keep it working, it is what new apps start from.
+- `app/` is the template with onboarding, settings and an empty home page. Keep it working, it is what new apps start from.
 - Kit strings are in `packages/mid-ui/src/lib/i18n.de.ts`. Apps add their own with `registerMessages`.
 
 ## Releases
