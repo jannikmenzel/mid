@@ -4,8 +4,8 @@ version = "0.8.3"
 description = "Local personal finance for phone and desktop"
 license = "AGPL-3.0-only"
 authors = ["Jannik Menzel"]
-repository = "https://github.com/jannikmenzel/midas"
-homepage = "https://github.com/jannikmenzel/midas"
+repository = "https://github.com/jannikmenzel/mid"
+homepage = "https://github.com/jannikmenzel/mid/tree/main/apps/midas"
 readme = "../README.md"
 publish = false
 edition = "2021"
@@ -19,7 +19,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-mid-core = { path = "../../mid/crates/mid-core" }
+mid-core.workspace = true
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -35,4 +35,4 @@ fints-client = "0.1.0"
 tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
-mid-core = { path = "../../mid/crates/mid-core", features = ["memory-secrets"] }
+mid-core = { workspace = true, features = ["memory-secrets"] }

@@ -6,6 +6,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwindcss(), midUi()],
   clearScreen: false,
+  cacheDir: "../../node_modules/.vite/midnight",
   resolve: { dedupe: ["react", "react-dom", "@tauri-apps/api"] },
   server: {
     port: 1420,

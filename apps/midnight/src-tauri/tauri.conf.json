@@ -50,7 +50,7 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "../LICENSE": "LICENSE"
+      "../../../LICENSE": "LICENSE"
     },
     "macOS": {
       "signingIdentity": "-",

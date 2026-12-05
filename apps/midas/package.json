@@ -4,19 +4,17 @@
   "version": "0.8.3",
   "description": "Local personal finance for phone and desktop",
   "author": "Jannik Menzel",
-  "homepage": "https://github.com/jannikmenzel/midas#readme",
+  "homepage": "https://github.com/jannikmenzel/mid/tree/main/apps/midas#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jannikmenzel/midas.git"
+    "url": "git+https://github.com/jannikmenzel/mid.git",
+    "directory": "apps/midas"
   },
   "bugs": {
-    "url": "https://github.com/jannikmenzel/midas/issues"
+    "url": "https://github.com/jannikmenzel/mid/issues"
   },
   "type": "module",
   "license": "AGPL-3.0-only",
-  "engines": {
-    "node": ">=20"
-  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -24,11 +22,10 @@
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "sky:render": "mid-render-sky sky.json public",
-    "prepare": "husky"
+    "sky:render": "mid-render-sky sky.json public"
   },
   "dependencies": {
-    "@mid/ui": "file:../mid/packages/mid-ui",
+    "@mid/ui": "*",
     "@tauri-apps/api": "^2.2.0",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
@@ -42,11 +39,8 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
-    "generate-license-file": "^4.2.5",
-    "husky": "^9.1.7",
     "jsdom": "^30.1.3",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5.6.3",
     "vite": "^6.0.0",
     "vitest": "^5.1.1"
   }

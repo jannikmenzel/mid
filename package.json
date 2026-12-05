@@ -2,7 +2,7 @@
   "name": "mid",
   "private": true,
   "version": "0.1.0",
-  "description": "UI kit and app template for the Mid app family",
+  "description": "Shared core, UI kit, template and the Mid apps",
   "author": "Jannik Menzel",
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -11,12 +11,15 @@
   },
   "workspaces": [
     "packages/*",
-    "app"
+    "app",
+    "apps/*"
   ],
   "scripts": {
     "dev": "npm run dev -w app",
     "tauri": "npm run tauri -w app --",
-    "build": "npm run build -w app",
+    "midas": "npm run tauri -w apps/midas -- dev",
+    "midnight": "npm run tauri -w apps/midnight -- dev",
+    "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspaces",
     "prepare": "husky",

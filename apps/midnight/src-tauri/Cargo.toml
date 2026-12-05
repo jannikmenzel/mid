@@ -4,8 +4,8 @@ version = "0.3.0"
 description = "Local bookkeeping for freelancers in Germany"
 license = "AGPL-3.0-only"
 authors = ["Jannik Menzel"]
-repository = "https://github.com/jannikmenzel/midnight"
-homepage = "https://github.com/jannikmenzel/midnight"
+repository = "https://github.com/jannikmenzel/mid"
+homepage = "https://github.com/jannikmenzel/mid/tree/main/apps/midnight"
 readme = "../README.md"
 publish = false
 edition = "2021"
@@ -19,7 +19,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-mid-core = { path = "../../mid/crates/mid-core" }
+mid-core.workspace = true
 tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
@@ -39,5 +39,5 @@ zip = { version = "4", default-features = false, features = ["deflate-flate2-zli
 tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
-mid-core = { path = "../../mid/crates/mid-core", features = ["memory-secrets"] }
+mid-core = { workspace = true, features = ["memory-secrets"] }
 tempfile = "3"
