@@ -91,7 +91,10 @@ pub fn remove(key: &str) -> AppResult<()> {
     })
 }
 
-#[cfg(any(test, all(debug_assertions, target_os = "macos")))]
+#[cfg(any(
+    test,
+    all(debug_assertions, target_os = "macos", not(feature = "memory-secrets"))
+))]
 fn decode_cli_password(out: &str) -> String {
     let out = out.strip_suffix('\n').unwrap_or(out);
     let hex = out.len().is_multiple_of(2)
@@ -112,7 +115,11 @@ fn decode_cli_password(out: &str) -> String {
     out.to_string()
 }
 
-#[cfg(all(not(test), debug_assertions, target_os = "macos"))]
+#[cfg(all(
+    not(any(test, feature = "memory-secrets")),
+    debug_assertions,
+    target_os = "macos"
+))]
 mod store {
     use std::process::{Command, Output};
 
@@ -167,7 +174,10 @@ mod store {
     }
 }
 
-#[cfg(all(not(test), not(all(debug_assertions, target_os = "macos"))))]
+#[cfg(all(
+    not(any(test, feature = "memory-secrets")),
+    not(all(debug_assertions, target_os = "macos"))
+))]
 mod store {
     use keyring_core::{Entry, Error};
     use std::sync::OnceLock;
@@ -218,7 +228,7 @@ mod store {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "memory-secrets"))]
 mod store {
     use std::collections::HashMap;
     use std::sync::Mutex;

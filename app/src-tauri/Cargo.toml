@@ -27,3 +27,6 @@ schemars.workspace = true
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance.workspace = true
+
+[dev-dependencies]
+mid-core = { workspace = true, features = ["memory-secrets"] }

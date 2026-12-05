@@ -9,6 +9,9 @@ repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
+[features]
+memory-secrets = []
+
 [dependencies]
 tauri.workspace = true
 tauri-plugin-biometric.workspace = true
