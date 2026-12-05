@@ -26,6 +26,11 @@ Tools that read-only access or the app's `hidden` hook block do not show up in t
 
 The React package holds the design tokens (colors, surfaces, type scale, dark mode) and the building blocks: base elements, fields, overlays, charts, toasts, command palette, lock screen, splash and onboarding.
 
+| | |
+| --- | --- |
+| ![Kit page](screenshots/kit.webp) | ![Kit in dark mode](screenshots/kit-dark.webp) |
+| **Kit** - buttons, tool buttons, delete buttons and menus, grouped by purpose | **Kit** - figures in dark mode: KPIs, amounts, trends and meters |
+
 Apps import it as source, there is no build step. The Vite plugin `midUi()` adds the theme script, the font preload and the splash styles to `index.html` and ships the shared assets. The sky images are rendered per app with `mid-render-sky` from the app's `sky.json`.
 
 ## app

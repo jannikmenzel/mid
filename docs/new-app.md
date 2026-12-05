@@ -68,6 +68,8 @@ password=your-keystore-password
 
 The notes module shows every layer once. Keep it as a pattern until your first module works, then remove it.
 
+<img src="screenshots/notes.webp" alt="Notes example of the template app with search and a list of notes in a card" />
+
 | Layer | Notes example |
 | --- | --- |
 | Migration | `src-tauri/migrations/0.1.0.sql`, listed in `migrations` in `CONFIG` |

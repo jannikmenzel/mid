@@ -50,7 +50,7 @@ All downloads are on [Releases](https://github.com/jannikmenzel/mid/releases?q=m
 - **Linux:** make the `.AppImage` executable with `chmod +x`, or install the `.deb` with `sudo apt install ./Midas_*_amd64.deb`.
 - **Android:** open the `android_aarch64.apk` on the phone and allow installs from your browser or file manager once.
 
-Midas offers new versions from GitHub Releases by itself. This can be turned off in **Settings / General / Updates**.
+Midas offers new versions by itself. This can be turned off in **Settings / General / Updates**.
 
 ## Privacy and data
 
@@ -58,7 +58,7 @@ Midas has no account, no server and no tracking. All data is in `midas.db` in th
 
 Midas only goes online for:
 
-- **Updates:** a check on GitHub Releases.
+- **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
 - **Bank sync:** directly to your bank's FinTS server, off until you add a bank. TANs are never stored.
 - **Wealthfolio:** your own server with a read-only API key, off until you connect it.
 - **Prices:** ISINs or tickers to Yahoo Finance, off by default.

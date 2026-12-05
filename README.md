@@ -1,95 +1,150 @@
 <div align="center">
 
-<img src="app/src-tauri/icons/icon.png" alt="Mid" width="112" />
+<img src="docs/hero.webp" alt="Midas and Midnight side by side: the Midas overview with net worth and cash flow, the Midnight overview with income, expenses and tax forecast" />
 
-# Mid
+# Midas & Midnight
 
-**Shared core, UI kit, template and the Mid apps: local-first desktop and phone apps.**
+**Personal finance and freelance bookkeeping. Local, private, on your own devices.**
 
-[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Platform: macOS, Windows, Linux, Android](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-lightgrey.svg)](#development)
+[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Midas](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midas-v*&label=Midas)](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) [![Midnight](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midnight-v*&label=Midnight)](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 <br />
-[![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg?logo=tauri&logoColor=white)](https://tauri.app) [![Rust](https://img.shields.io/badge/Rust-1.95-000000.svg?logo=rust)](https://www.rust-lang.org) [![React 18](https://img.shields.io/badge/React-18-61DAFB.svg?logo=react&logoColor=black)](https://react.dev) [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4.svg?logo=tailwindcss&logoColor=white)](https://tailwindcss.com) [![SQLite](https://img.shields.io/badge/SQLite-local-003B57.svg?logo=sqlite&logoColor=white)](https://www.sqlite.org) [![MCP](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](docs/architecture.md)
+[![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg?logo=tauri&logoColor=white)](https://tauri.app) [![Rust](https://img.shields.io/badge/Rust-1.95-000000.svg?logo=rust)](https://www.rust-lang.org) [![React 18](https://img.shields.io/badge/React-18-61DAFB.svg?logo=react&logoColor=black)](https://react.dev) [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4.svg?logo=tailwindcss&logoColor=white)](https://tailwindcss.com) [![SQLite](https://img.shields.io/badge/SQLite-local-003B57.svg?logo=sqlite&logoColor=white)](https://www.sqlite.org) [![MCP](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](#mcp-servers)
 
 </div>
 
-Mid holds the Mid apps and everything they build the same way: the Rust core, the UI kit and a template to start from. A fix in the kit reaches every app with its next build, and the apps change in the same commit.
+Two apps for your money, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. Both keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
 
-<img src="docs/screenshots/kit.webp" alt="Kit page of the template app with buttons, tool buttons, delete buttons and menus, grouped by purpose" />
+| | Midas | Midnight |
+| --- | --- | --- |
+| For | Your personal finances | Your freelance business |
+| Platforms | macOS, Windows, Linux, Android | macOS, Windows, Linux |
+| Download | [Releases](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) | [Releases](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) |
+| Details | [apps/midas](apps/midas) | [apps/midnight](apps/midnight) |
 
-## Apps
+## <img src="apps/midas/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midas
 
-| App | What it does |
+**Local personal finance for phone and desktop.**
+
+<img src="apps/midas/docs/screenshots/overview.webp" alt="Midas overview with net worth, income and spending this month, cash flow chart, spending by category and upcoming contract payments" />
+
+| Area | What it covers |
 | --- | --- |
-| [Midas](apps/midas) | Personal finance: accounts, spending, contracts and investments |
-| [Midnight](apps/midnight) | Bookkeeping for freelancers: invoices, expenses, time tracking and the tax estimate |
-
-Each app has its own releases with tags like `midas-v0.9.0`.
-
-## What's inside
-
-| Part | What it covers |
-| --- | --- |
-| `mid-core` | SQLite with migrations and backups, `commands!` for Tauri commands and MCP tools in one place, settings, secrets in the system keychain, app lock with PIN and biometrics, WebDAV sync, updater, i18n |
-| `@mid/ui` | Design tokens, light and dark theme with sky and grain, app shell, fields and pickers, dialogs and sheets, charts, KPIs, lock screen, onboarding, command palette, update and sync cards |
-| Template app | Onboarding, settings, a notes example to copy, the Kit page with every building block, an MCP binary and the Android project |
-| Tooling | `new-app` script, Git hooks, CI, release workflow with updater and APK, license notices |
-
-## Screenshots
+| Overview | Net worth, this month's income and spending, cash flow, upcoming contract payments |
+| Statistics | Monthly averages, savings rate, spending and income by category, biggest payees |
+| Transactions | All accounts in one list with search, filters, transfers and bulk edits |
+| Bank sync | Bookings and balances from German banks over FinTS |
+| Import | CSV from banks, PayPal and brokers with column detection, duplicate check and backup |
+| Sorting | Categories, rules and review cards. Every decision becomes a visible rule |
+| Contracts | Fixed costs and regular income, notice periods, price changes, detected from bookings |
+| Wealth | Net worth history, emergency fund, depot with gains and dividends, brokerage return against an index or inflation |
 
 | | |
 | --- | --- |
-| ![Notes](docs/screenshots/notes.webp) | ![Kit in dark mode](docs/screenshots/kit-dark.webp) |
-| **Notes** - the example module, search and list in a card | **Kit** - figures in dark mode: KPIs, amounts, trends and meters |
+| ![Transactions](apps/midas/docs/screenshots/transactions.webp) | ![Import](apps/midas/docs/screenshots/import.webp) |
+| **Transactions** - all accounts in one list, sorted by category | **Import** - a bank CSV with categories assigned and duplicates recognised |
+| ![Contracts](apps/midas/docs/screenshots/contracts.webp) | ![Wealth](apps/midas/docs/screenshots/wealth.webp) |
+| **Contracts** - fixed costs, regular income and detected recurring payments | **Wealth** - net worth history and depot positions with gains |
+
+Importing, bank sync and the data folder are described in the [Midas README](apps/midas/README.md).
+
+## <img src="apps/midnight/src-tauri/icons/app-icon.png" alt="" width="32" align="top" /> Midnight
+
+**Local bookkeeping for freelancers in Germany.**
+
+<img src="apps/midnight/docs/screenshots/overview.webp" alt="Midnight overview with income, expenses, cash flow chart, tax forecast and outstanding invoices" />
+
+| Area | What it covers |
+| --- | --- |
+| Overview | Income, expenses, profit and open items for the selected period, unbilled time |
+| Income & expenses | Paid invoices as income, expenses with receipts, extracting name, amount and date from PDF receipts, CSV export |
+| Invoices | Number sequences, line items, VAT and discounts, small business scheme under § 19 UStG, PDF export via LaTeX, e-invoices (ZUGFeRD/Factur-X EN 16931 and XRechnung 3.0), saved products |
+| Customers | Customer and order numbers, revenue and tracked time per customer, archive |
+| Time tracking | Projects with hourly rate, budget or fixed price, timer, manual entries, billing unbilled time as a draft invoice, timesheet export |
+| Vault | Document storage with document type, customer and tags, full-text search in PDF text |
+| Reports | Monthly trend, margin, categories, forecast for the next three months |
+| Tax | Annual income tax estimate, hints on deadlines and limits, ZIP export with profit statement, lists, invoices and receipts |
+
+| | |
+| --- | --- |
+| ![Invoices](apps/midnight/docs/screenshots/invoices.webp) | ![Invoice editor](apps/midnight/docs/screenshots/invoice-editor.webp) |
+| **Invoices** - status totals and all invoices at a glance | **Invoice editor** - line items from tracked time, VAT and totals |
+| ![Time tracking](apps/midnight/docs/screenshots/time-tracking.webp) | ![Tax forecast](apps/midnight/docs/screenshots/tax-forecast.webp) |
+| **Time tracking** - running timer, weekly limit and project budgets | **Tax forecast** - expected payment, what to set aside and income until year end |
+
+LaTeX setup, the data folder and sync are described in the [Midnight README](apps/midnight/README.md).
+
+## In both apps
+
+- **App lock** with a PIN, plus Touch ID or the fingerprint on the phone
+- **Sync** between devices through a WebDAV folder you choose, for example on your NAS
+- **Search** with ⌘K / Ctrl+K
+- **Light and dark theme**, English and German
+- **Updates** offered by the app itself, can be turned off
 
 All screenshots show fictional demo data.
 
-## Start a new app
+## Installation
 
-```sh
-npm run new-app -- --name Atlas --identifier app.atlas
-npm install
-npm run tauri -w apps/atlas -- dev
+Downloads are on [Releases](https://github.com/jannikmenzel/mid/releases), filtered for [Midas](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) or [Midnight](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true). Older versions are in the former repositories of [Midas](https://github.com/jannikmenzel/midas/releases) and [Midnight](https://github.com/jannikmenzel/midnight/releases).
+
+- **macOS:** open the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag the app into **Applications**. The apps are not notarized, so allow them once under **System Settings / Privacy & Security / Open Anyway**.
+- **Windows:** run the `x64-setup.exe`. The installer is not signed, so click **More info / Run anyway** if SmartScreen warns.
+- **Linux:** make the `.AppImage` executable with `chmod +x`, or install the `.deb` with `sudo apt install ./<App>_*_amd64.deb`.
+- **Android (Midas):** open the `android_aarch64.apk` on the phone and allow installs from your browser or file manager once.
+
+## Privacy
+
+No account, no server, no tracking. Each app keeps its database in its own data folder, for example `~/Library/Application Support/app.midas/` on macOS. Passwords and keys stay in the secure storage of the system.
+
+The apps only go online for:
+
+- **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
+- **Sync:** the WebDAV folder you choose, off by default.
+- **Midas:** your bank's FinTS server, your own Wealthfolio server, prices from Yahoo Finance and inflation from Eurostat. Each is off until you use it.
+
+What each app stores and where is listed in its README.
+
+## MCP servers
+
+`midas-mcp` and `midnight-mcp` offer the apps' features as MCP tools for Claude and other AI assistants. They read and write the same database, also while the app is closed. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
+
+```bash
+claude mcp add midas -- /Applications/Midas.app/Contents/MacOS/midas-mcp
+claude mcp add midnight -- /Applications/Midnight.app/Contents/MacOS/midnight-mcp
 ```
-
-The script copies `app/` to `apps/atlas`, renames it everywhere and adds it to the workspace. Look and feel, data model and release setup are described in [docs/new-app.md](docs/new-app.md).
 
 ## Development
 
+Both apps are built on Mid, a shared Rust core and React kit in the same repository. A fix in the kit reaches both apps with their next build.
+
 ```sh
 npm install
-npm run tauri dev
 npm run midas
 npm run midnight
 ```
 
-Checks, also run by the Git hooks and CI:
+| Folder | What it holds |
+| --- | --- |
+| `apps/midas`, `apps/midnight` | The apps with their own changelog, migrations and pages |
+| `crates/mid-core` | Rust core: SQLite with migrations and backups, Tauri commands and MCP tools from one list, secrets, app lock, WebDAV sync, updater, i18n |
+| `packages/mid-ui` | React kit: design tokens, light and dark theme, app shell, fields, dialogs, charts, command palette, lock screen, onboarding |
+| `app` | Template for a new app, with a Kit page that shows every building block |
+| `scripts`, `.github` | New app script, license notices, CI and release workflows |
 
-```sh
-npm run typecheck
-npm test
-cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-```
-
-```
-crates/mid-core/
-packages/mid-ui/
-app/
-apps/
-scripts/
-docs/
-```
-
-How the parts fit together is in [docs/architecture.md](docs/architecture.md).
+How the parts fit together is in [docs/architecture.md](docs/architecture.md), how to start another app in [docs/new-app.md](docs/new-app.md).
 
 ## Contributing
 
-Setup and checks are described in [CONTRIBUTING.md](CONTRIBUTING.md), notable changes in [CHANGELOG.md](CHANGELOG.md). Changes to `mid-core` or `@mid/ui` reach every app, so note them in the changelog.
+Bug reports, ideas and pull requests are welcome. Branches, commit messages, checks and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md). Please never attach real bank statements, invoices or tax data to issues.
 
 ## License
 
 Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
 
 - **Interface fonts:** Hedvig Letters Serif and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
-- **Libraries:** the Rust crates and npm packages an app ships are listed with their licenses in `THIRD_PARTY_NOTICES.txt`, generated by `scripts/third_party_notices.sh`.
+- **Midnight's invoice fonts:** Inter, Poppins and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
+- **Postal codes:** Midnight's offline suggestions use data from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Prices:** Midas' optional price update uses public Yahoo Finance endpoints. Midas is not affiliated with Yahoo.
+- **Libraries:** the Rust crates and npm packages each app ships are listed with their licenses in `THIRD_PARTY_NOTICES.txt`, bundled with the app.
+
+Midnight was inspired by [Midday](https://github.com/midday-ai/midday). Thanks to the Midday team for sharing their work as open source.

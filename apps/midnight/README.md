@@ -54,7 +54,7 @@ All downloads are on [Releases](https://github.com/jannikmenzel/mid/releases?q=m
 
 Invoices and timesheets are typeset with LaTeX, so PDFs need `xelatex`: [MacTeX](https://www.tug.org/mactex/) on macOS, [MiKTeX](https://miktex.org/) or TeX Live on Windows, `sudo apt install texlive-xetex texlive-latex-extra texlive-lang-german` on Debian or Ubuntu.
 
-Midnight offers new versions from GitHub Releases by itself. This can be turned off in **Settings / General / Updates**. The menu bar timer and Touch ID are only available on macOS.
+Midnight offers new versions by itself. This can be turned off in **Settings / General / Updates**. The menu bar timer and Touch ID are only available on macOS.
 
 ## Privacy and data
 
@@ -62,7 +62,7 @@ Midnight has no account, no server and no tracking. Your data lives in the data 
 
 Midnight only goes online for:
 
-- **Updates:** a check on GitHub Releases.
+- **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
 - **Sync:** off by default. Midnight copies the database and the `files/` folder to a WebDAV folder you choose under **Settings / Data / Sync**, for example on your NAS, and asks which version to keep when both sides changed. Use a server user limited to that folder, and a VPN instead of an open port for access from outside.
 
 Passwords are kept in the secure storage of the system. The optional app lock uses a 5-digit PIN plus Touch ID, applies to each device on its own and cannot be reset when the PIN is forgotten.
