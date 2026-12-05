@@ -40,6 +40,8 @@ impl UpdateState {
 pub struct Release {
     pub version: String,
     pub notes: Vec<NoteSection>,
+    #[serde(skip)]
+    pub download: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -115,8 +117,16 @@ fn newer(candidate: &str, current: &str) -> bool {
 }
 
 #[cfg(any(all(mobile, not(debug_assertions)), test))]
-fn apk_url(template: &str, version: &str) -> String {
-    template.replace("{version}", version)
+fn apk_url(download: Option<&str>, template: &str, version: &str) -> String {
+    download.map_or_else(|| template.replace("{version}", version), str::to_string)
+}
+
+#[cfg(any(all(mobile, not(debug_assertions)), test))]
+fn android_download(latest: &serde_json::Value) -> Option<String> {
+    latest["platforms"]["android-aarch64"]["url"]
+        .as_str()
+        .filter(|url| !url.is_empty())
+        .map(str::to_string)
 }
 
 fn is_new(announced: Option<&Release>, version: &str) -> bool {
@@ -164,6 +174,7 @@ async fn fetch(_app: &AppHandle) -> AppResult<Option<Release>> {
     Ok(Some(Release {
         version,
         notes: parse_notes(latest_changelog_notes(config().updater.changelog)),
+        download: None,
     }))
 }
 
@@ -189,6 +200,7 @@ async fn fetch(app: &AppHandle) -> AppResult<Option<Release>> {
     Ok(update.map(|u| Release {
         notes: parse_notes(u.body.as_deref().unwrap_or_default()),
         version: u.version,
+        download: None,
     }))
 }
 
@@ -227,6 +239,7 @@ async fn fetch(app: &AppHandle) -> AppResult<Option<Release>> {
             .to_string();
         Ok(newer(&version, &current).then(|| Release {
             notes: parse_notes(latest["notes"].as_str().unwrap_or_default()),
+            download: android_download(&latest),
             version,
         }))
     })
@@ -240,7 +253,11 @@ async fn install(app: &AppHandle) -> AppResult<()> {
     let Some(release) = app.state::<UpdateState>().available() else {
         return Err(no_update());
     };
-    let url = apk_url(config().updater.apk, &release.version);
+    let url = apk_url(
+        release.download.as_deref(),
+        config().updater.apk,
+        &release.version,
+    );
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| msg(e.to_string()))
@@ -384,8 +401,33 @@ mod tests {
     #[test]
     fn apk_links_name_the_version() {
         assert_eq!(
-            apk_url("https://example.com/v{version}/App_{version}.apk", "1.2.0"),
+            apk_url(
+                None,
+                "https://example.com/v{version}/App_{version}.apk",
+                "1.2.0"
+            ),
             "https://example.com/v1.2.0/App_1.2.0.apk"
+        );
+    }
+
+    #[test]
+    fn apk_link_comes_from_the_release_file() {
+        let latest = serde_json::json!({
+            "version": "1.2.0",
+            "platforms": { "android-aarch64": { "url": "https://example.com/App_1.2.0.apk" } }
+        });
+        let download = android_download(&latest);
+        assert_eq!(
+            apk_url(
+                download.as_deref(),
+                "https://old.example.com/{version}.apk",
+                "1.2.0"
+            ),
+            "https://example.com/App_1.2.0.apk"
+        );
+        assert_eq!(
+            android_download(&serde_json::json!({ "version": "1.2.0" })),
+            None
         );
     }
 
@@ -397,6 +439,7 @@ mod tests {
         let announced = Release {
             version: "0.2.0".into(),
             notes: Vec::new(),
+            download: None,
         };
         assert!(is_new(None, "0.2.0"));
         assert!(!is_new(Some(&announced), "0.2.0"));

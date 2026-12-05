@@ -189,3 +189,25 @@ jobs:
               data: fs.readFileSync(file),
               headers: { 'content-type': 'application/vnd.android.package-archive', 'content-length': fs.statSync(file).size },
             })
+
+  android-link:
+    name: Add Android to latest.json
+    needs: [create-release, build, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v8
+        env:
+          RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+        with:
+          script: |
+            const { owner, repo } = context.repo
+            const release_id = Number(process.env.RELEASE_ID)
+            const { data: release } = await github.rest.repos.getRelease({ owner, repo, release_id })
+            const apk = release.assets.find((a) => a.name.endsWith('_android_aarch64.apk'))
+            const latest = release.assets.find((a) => a.name === 'latest.json')
+            const { data } = await github.rest.repos.getReleaseAsset({ owner, repo, asset_id: latest.id, headers: { accept: 'application/octet-stream' } })
+            const manifest = JSON.parse(Buffer.from(data).toString())
+            manifest.platforms['android-aarch64'] = { url: `https://github.com/${owner}/${repo}/releases/download/${release.tag_name}/${apk.name}`, signature: '' }
+            const body = JSON.stringify(manifest, null, 2)
+            await github.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: latest.id })
+            await github.rest.repos.uploadReleaseAsset({ owner, repo, release_id, name: 'latest.json', data: body, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } })

@@ -48,7 +48,7 @@ npm run tauri dev
 1. Run `npm run tauri signer generate -- -w ~/.tauri/atlas.key`.
 2. Put the public key into `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`, in place of `REPLACE_WITH_UPDATER_PUBLIC_KEY`.
 3. Store the private key and its password as the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-4. Check `updater` in `CONFIG` in `src-tauri/src/lib.rs`. `latest` must be the same URL as the endpoint in `tauri.conf.json`, `apk` is the Android download with `{version}` as placeholder.
+4. Check `updater` in `CONFIG` in `src-tauri/src/lib.rs`. `latest` must be the same URL as the endpoint in `tauri.conf.json`, Android takes the APK link from `latest.json`, the release workflow adds it there. `apk` with `{version}` as placeholder is only used when that link is missing.
 
 The key must stay the same for the lifetime of the app, otherwise installed apps can no longer update. In development, `MID_FAKE_UPDATE=0.2.0 npm run tauri dev` offers a fake version instead of asking GitHub.
 
