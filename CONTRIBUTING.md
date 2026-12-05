@@ -1,6 +1,6 @@
-# Contributing to Mid
+# Contributing
 
-Mid holds the shared base and the Mid apps. A change to the kit reaches every app with its next build, so change the apps in the same commit and note it in `CHANGELOG.md`.
+Thanks for your interest in Midas and Midnight! Bug reports, ideas and pull requests are welcome. Both apps and their shared kit live in this repository, so one guide covers all of them. App details are in [apps/midas/CONTRIBUTING.md](apps/midas/CONTRIBUTING.md) and [apps/midnight/CONTRIBUTING.md](apps/midnight/CONTRIBUTING.md).
 
 ## Before you start
 
@@ -14,17 +14,42 @@ Requirements: Node 20+ and the [Tauri prerequisites](https://tauri.app/start/pre
 
 ```bash
 npm install
+npm run midas
+npm run midnight
 npm run tauri dev
-npm run tauri android dev
 ```
 
-`npm install` also sets up the Git hooks. Before each commit they run the checks below.
+The last one starts the template app. `npm install` also sets up the Git hooks. Before each commit they run the checks below.
 
 Passwords and PINs live in one keychain entry per app. On macOS, debug builds reach it through `/usr/bin/security`, because the keychain ties access to the hash of each build. macOS asks once, and "Always Allow" keeps working across rebuilds.
 
+In development, `MID_FAKE_UPDATE=0.2.0 npm run midas` offers a fake version at startup and on **Check now** instead of asking for updates. The same works for every app.
+
+## Workflow
+
+`main` is always ready to release. Work happens on short branches, one topic each, and reaches `main` through a pull request.
+
+**Branches** are named `<type>/<scope>-<topic>`, for example `feat/midas-bank-sync`, `fix/midnight-invoice-pdf` or `chore/core-tauri-2-14`.
+
+**Commit messages** follow [Conventional Commits](https://www.conventionalcommits.org): `<type>(<scope>): <what changes>`, short, in English and in the present tense.
+
+| Scope | For changes to | Example |
+| --- | --- | --- |
+| `midas`, `midnight` | One app, optionally with its area | `fix(midas/import): keep the column order of Sparkasse files` |
+| `core` | `crates/mid-core` | `feat(core/sync): retry after a lost connection` |
+| `ui` | `packages/mid-ui` | `fix(ui/charts): round the last bar` |
+| `template` | `app/` | `feat(template): show the sync card` |
+| none | The repository as a whole | `ci: build Android only when it changed` |
+
+Types are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `ci` and `chore`. A change to the kit that needs the apps to follow goes into one commit with both.
+
+**Pull requests** carry a title in the same form, because it becomes the commit message on `main`. CI must be green before merging. Pull requests are squashed into one commit, and the branch is deleted afterwards.
+
+**Changelogs** get a line under `Unreleased` for every change users notice: `apps/<app>/CHANGELOG.md` for an app, `CHANGELOG.md` for the kit.
+
 ## Checks
 
-Please make sure these pass before opening a pull request. CI runs the same checks, plus an Android build.
+Please make sure these pass before opening a pull request. CI runs the same checks, plus the e-invoice validation for Midnight and an Android build of Midas and the template.
 
 ```bash
 npm run typecheck
@@ -34,35 +59,32 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The third-party license notices bundled with the app are generated during the release build. To inspect them locally, install [cargo-about](https://github.com/EmbarkStudios/cargo-about) and run:
+The third-party license notices bundled with each app are generated during the release build. To inspect them locally, install [cargo-about](https://github.com/EmbarkStudios/cargo-about) and pass the app folder:
 
 ```bash
 cargo install cargo-about --locked --features cli
-npm run notices
+scripts/third_party_notices.sh THIRD_PARTY_NOTICES.txt apps/midas
 ```
 
 ## Code layout
 
+- `apps/` holds Midas and Midnight. Each has its own migrations, commands, pages, `CHANGELOG.md` and `README.md`.
 - `crates/mid-core` is the Rust base. Each app passes its `Config` once through `mid_core::init`, the kit reads name, migrations, sync kind, MCP tools and updater URLs from it.
 - `packages/mid-ui` is the React kit: tokens, styles, components and the Vite plugin `midUi()` that serves the splash, fonts and theme script.
-- `apps/` holds Midas and Midnight. Each has its own `CHANGELOG.md`, `README.md` and `CONTRIBUTING.md` with its details.
 - `app/` is the template. Its notes module shows a migration, a Rust module, `commands!` entries, an API wrapper and a page. Keep it working, it is what new apps start from.
 - Kit strings are in `packages/mid-ui/src/lib/i18n.de.ts`. Apps add their own with `registerMessages`.
 
-To run the template's MCP server against a separate data folder:
-
-```bash
-cargo build --release --bin mid-app-mcp
-claude mcp add mid-app -e MID_APP_DATA_DIR=/path/to/data -- "$PWD/target/release/mid-app-mcp"
-```
-
-In development, `MID_FAKE_UPDATE=0.2.0 npm run tauri dev` offers a fake version at startup and on **Check now** instead of asking for updates.
-
 ## Releases
 
-Each app has its own versions and tags: `midas-v0.9.0`, `midnight-v0.4.0`. Pushing such a tag builds that app for macOS, Windows, Linux and, if it has an Android project, Android, and creates a draft release. Publishing the draft puts its `latest.json` on `https://mid.jannikmenzel.me/<slug>/latest.json`, where installed apps look for updates.
+Each app has its own versions and tags: `midas-v0.9.0`, `midnight-v0.4.0`.
 
-The secrets live in a GitHub environment named after the slug:
+1. Raise the version in `apps/<app>/package.json`, `apps/<app>/src-tauri/Cargo.toml` and `apps/<app>/src-tauri/tauri.conf.json`, then run `npm install` and `cargo check` to update the lock files.
+2. Turn `Unreleased` in the app's `CHANGELOG.md` into the new version with today's date.
+3. Commit as `chore(<app>/release): 0.9.0`, tag it as `<app>-v0.9.0` and push both.
+4. The release workflow builds macOS, Windows, Linux and, if the app has an Android project, Android, and creates a draft release with the changelog section as notes.
+5. Check the draft and publish it. Its `latest.json` then goes to `https://mid.jannikmenzel.me/<app>/latest.json`, where installed apps look for updates.
+
+The keys live in a GitHub environment named after the app:
 
 | Name | Kind | Content |
 | --- | --- | --- |
@@ -72,7 +94,7 @@ The secrets live in a GitHub environment named after the slug:
 | `ANDROID_KEY_PASSWORD` | Secret | Password of the keystore and its key |
 | `ANDROID_KEY_ALIAS` | Variable | Alias of the key, `release` if not set |
 
-The public updater key goes into `plugins.updater.pubkey` in `tauri.conf.json`. The template ships a placeholder there. Both keys must stay the same for the lifetime of an app, otherwise installed apps can no longer update.
+The public updater key is in `plugins.updater.pubkey` in the app's `tauri.conf.json`. Both keys must stay the same for the lifetime of an app, otherwise installed apps can no longer update.
 
 ## License
 

@@ -23,11 +23,21 @@ body:
         3. See ...
     validations:
       required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options:
+        - Midas
+        - Midnight
+        - Template or kit
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
-      label: App and version
-      placeholder: "Midas 0.9.0"
+      label: Version
+      placeholder: "0.9.0"
     validations:
       required: true
   - type: input

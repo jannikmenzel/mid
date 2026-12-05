@@ -2,7 +2,7 @@
   "name": "mid",
   "private": true,
   "version": "0.1.0",
-  "description": "Shared core, UI kit, template and the Mid apps",
+  "description": "Midas and Midnight, local-first apps for personal finance and freelance bookkeeping, with their shared kit",
   "author": "Jannik Menzel",
   "type": "module",
   "license": "AGPL-3.0-only",

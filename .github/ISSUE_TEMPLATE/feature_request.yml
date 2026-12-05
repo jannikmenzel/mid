@@ -2,6 +2,16 @@ name: Feature request
 description: Suggest an idea or improvement
 labels: [enhancement]
 body:
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options:
+        - Midas
+        - Midnight
+        - Template or kit
+    validations:
+      required: true
   - type: textarea
     id: problem
     attributes:
