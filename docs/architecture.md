@@ -1,6 +1,6 @@
 # Architecture
 
-Mid is a Cargo and npm workspace. Apps depend on two shared packages and keep only their own domain code.
+Mid is a Cargo and npm workspace with the shared packages, the template and the apps under `apps/`. Apps depend on the two shared packages and keep only their own domain code.
 
 ## mid-core
 
@@ -30,4 +30,8 @@ Apps import it as source, there is no build step. The Vite plugin `midUi()` adds
 
 ## app
 
-The template app wires both packages together. A new app copies `app/`, renames it and adds its own modules, migrations and pages. `scripts/new-app.mjs` does the copy into a repository next to `mid`, see [new-app.md](new-app.md).
+The template app wires both packages together. A new app copies `app/`, renames it and adds its own modules, migrations and pages. `scripts/new-app.mjs` does the copy into `apps/<slug>`, see [new-app.md](new-app.md).
+
+## Releases and updates
+
+Each app is released on its own with a tag `<slug>-v<version>`. The release workflow builds the app from its folder, signs it with the keys of the GitHub environment named after the slug and creates a draft release. Publishing the draft copies its `latest.json` to the `gh-pages` branch, which GitHub Pages serves as `https://mid.jannikmenzel.me/<slug>/latest.json`. Installed apps ask only this address, so the downloads could move without an app update.

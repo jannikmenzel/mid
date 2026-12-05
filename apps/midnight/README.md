@@ -6,13 +6,13 @@
 
 **Local bookkeeping for freelancers in Germany.**
 
-[![CI](https://github.com/jannikmenzel/midnight/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/midnight/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/jannikmenzel/midnight?include_prereleases&sort=semver)](https://github.com/jannikmenzel/midnight/releases) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Platform: macOS, Windows, Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)](#installation)
+[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midnight-v*)](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../../LICENSE) [![Platform: macOS, Windows, Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)](#installation)
 <br />
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg?logo=tauri&logoColor=white)](https://tauri.app) [![Rust](https://img.shields.io/badge/Rust-1.95-000000.svg?logo=rust)](https://www.rust-lang.org) [![React 18](https://img.shields.io/badge/React-18-61DAFB.svg?logo=react&logoColor=black)](https://react.dev) [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![SQLite](https://img.shields.io/badge/SQLite-local-003B57.svg?logo=sqlite&logoColor=white)](https://www.sqlite.org) [![MCP](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](#mcp-server)
 
 </div>
 
-Midnight handles invoices, expenses, time tracking and the tax estimate without a cloud account. It is the bookkeeping sibling of [Midas](https://github.com/jannikmenzel/midas).
+Midnight handles invoices, expenses, time tracking and the tax estimate without a cloud account. It is the bookkeeping sibling of [Midas](../midas).
 
 <img src="docs/screenshots/overview.webp" alt="Midnight overview with income, expenses, cash flow chart, tax forecast and outstanding invoices" />
 
@@ -46,7 +46,7 @@ All screenshots show fictional demo data.
 
 ## Installation
 
-All downloads are on [Releases](https://github.com/jannikmenzel/midnight/releases).
+All downloads are on [Releases](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true). Versions up to 0.3.0 are in the [old repository](https://github.com/jannikmenzel/midnight/releases).
 
 - **macOS:** open the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag Midnight into **Applications**. The app is not notarized, so allow it once under **System Settings / Privacy & Security / Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/Midnight.app`.
 - **Windows:** run the `x64-setup.exe`. It installs for the current user without admin rights. The installer is not signed, so click **More info / Run anyway** if SmartScreen warns.

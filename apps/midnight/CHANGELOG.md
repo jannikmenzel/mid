@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Updates come from mid.jannikmenzel.me, the source code is now part of the Mid repository
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
@@ -154,7 +158,7 @@ All notable changes to this project are documented in this file. The format is b
 - English and German interface
 - `midnight-mcp` server exposing the app's features as MCP tools
 
-[Unreleased]: https://github.com/jannikmenzel/midnight/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/jannikmenzel/mid/compare/midnight-v0.3.0...HEAD
 [0.3.0]: https://github.com/jannikmenzel/midnight/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/jannikmenzel/midnight/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/jannikmenzel/midnight/compare/v0.2.0...v0.2.1

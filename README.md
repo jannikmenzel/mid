@@ -4,7 +4,7 @@
 
 # Mid
 
-**Shared core, UI kit and app template for local-first desktop and phone apps.**
+**Shared core, UI kit, template and the Mid apps: local-first desktop and phone apps.**
 
 [![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Platform: macOS, Windows, Linux, Android](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-lightgrey.svg)](#development)
 <br />
@@ -12,9 +12,18 @@
 
 </div>
 
-Mid holds everything the apps build the same way: the Rust core, the UI kit and a template to start from. New apps begin as a copy of `app/` and use the core and the kit from this checkout, so a fix here reaches every app with its next build.
+Mid holds the Mid apps and everything they build the same way: the Rust core, the UI kit and a template to start from. A fix in the kit reaches every app with its next build, and the apps change in the same commit.
 
 <img src="docs/screenshots/kit.webp" alt="Kit page of the template app with buttons, tool buttons, delete buttons and menus, grouped by purpose" />
+
+## Apps
+
+| App | What it does |
+| --- | --- |
+| [Midas](apps/midas) | Personal finance: accounts, spending, contracts and investments |
+| [Midnight](apps/midnight) | Bookkeeping for freelancers: invoices, expenses, time tracking and the tax estimate |
+
+Each app has its own releases with tags like `midas-v0.9.0`.
 
 ## What's inside
 
@@ -37,19 +46,20 @@ All screenshots show fictional demo data.
 ## Start a new app
 
 ```sh
-npm run new-app -- ../atlas --name Atlas --identifier app.atlas --repo you/atlas
-cd ../atlas
-git init && npm install
-npm run tauri dev
+npm run new-app -- --name Atlas --identifier app.atlas
+npm install
+npm run tauri -w apps/atlas -- dev
 ```
 
-The script copies `app/` into its own folder, renames it everywhere and links `mid-core` and `@mid/ui` from this checkout. Look and feel, data model and release setup are described in [docs/new-app.md](docs/new-app.md).
+The script copies `app/` to `apps/atlas`, renames it everywhere and adds it to the workspace. Look and feel, data model and release setup are described in [docs/new-app.md](docs/new-app.md).
 
 ## Development
 
 ```sh
 npm install
 npm run tauri dev
+npm run midas
+npm run midnight
 ```
 
 Checks, also run by the Git hooks and CI:
@@ -66,6 +76,7 @@ cargo test
 crates/mid-core/
 packages/mid-ui/
 app/
+apps/
 scripts/
 docs/
 ```

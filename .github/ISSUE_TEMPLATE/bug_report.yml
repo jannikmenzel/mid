@@ -27,7 +27,7 @@ body:
     id: version
     attributes:
       label: App and version
-      placeholder: "Mid App 0.1.0"
+      placeholder: "Midas 0.9.0"
     validations:
       required: true
   - type: input

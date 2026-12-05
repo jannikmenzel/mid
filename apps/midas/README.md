@@ -6,13 +6,13 @@
 
 **Local personal finance for phone and desktop.**
 
-[![CI](https://github.com/jannikmenzel/midas/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/midas/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/jannikmenzel/midas?include_prereleases&sort=semver)](https://github.com/jannikmenzel/midas/releases) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Platform: macOS, Windows, Linux, Android](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-lightgrey.svg)](#installation)
+[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midas-v*)](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../../LICENSE) [![Platform: macOS, Windows, Linux, Android](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-lightgrey.svg)](#installation)
 <br />
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg?logo=tauri&logoColor=white)](https://tauri.app) [![Rust](https://img.shields.io/badge/Rust-1.95-000000.svg?logo=rust)](https://www.rust-lang.org) [![React 18](https://img.shields.io/badge/React-18-61DAFB.svg?logo=react&logoColor=black)](https://react.dev) [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4.svg?logo=tailwindcss&logoColor=white)](https://tailwindcss.com) [![SQLite](https://img.shields.io/badge/SQLite-local-003B57.svg?logo=sqlite&logoColor=white)](https://www.sqlite.org)
 
 </div>
 
-Midas keeps track of your accounts, spending, contracts and investments without a cloud account. It is the personal-finance sibling of [Midnight](https://github.com/jannikmenzel/midnight).
+Midas keeps track of your accounts, spending, contracts and investments without a cloud account. It is the personal-finance sibling of [Midnight](../midnight).
 
 <img src="docs/screenshots/overview.webp" alt="Midas overview with net worth, income and spending this month, cash flow chart, spending by category and upcoming contract payments" />
 
@@ -43,7 +43,7 @@ All screenshots show fictional demo data.
 
 ## Installation
 
-All downloads are on [Releases](https://github.com/jannikmenzel/midas/releases).
+All downloads are on [Releases](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true). Versions up to 0.8.3 are in the [old repository](https://github.com/jannikmenzel/midas/releases).
 
 - **macOS:** open the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag Midas into **Applications**. The app is not notarized, so allow it once under **System Settings / Privacy & Security / Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/Midas.app`.
 - **Windows:** run the `x64-setup.exe` or the `.msi`. The installer is not signed, so click **More info / Run anyway** if SmartScreen warns.

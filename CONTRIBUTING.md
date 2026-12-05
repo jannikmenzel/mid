@@ -1,6 +1,6 @@
 # Contributing to Mid
 
-Mid is the shared base of the Mid apps. A change here reaches every app with its next build, so keep changes small and say in `CHANGELOG.md` what apps need to do.
+Mid holds the shared base and the Mid apps. A change to the kit reaches every app with its next build, so change the apps in the same commit and note it in `CHANGELOG.md`.
 
 ## Before you start
 
@@ -45,6 +45,7 @@ npm run notices
 
 - `crates/mid-core` is the Rust base. Each app passes its `Config` once through `mid_core::init`, the kit reads name, migrations, sync kind, MCP tools and updater URLs from it.
 - `packages/mid-ui` is the React kit: tokens, styles, components and the Vite plugin `midUi()` that serves the splash, fonts and theme script.
+- `apps/` holds Midas and Midnight. Each has its own `CHANGELOG.md`, `README.md` and `CONTRIBUTING.md` with its details.
 - `app/` is the template. Its notes module shows a migration, a Rust module, `commands!` entries, an API wrapper and a page. Keep it working, it is what new apps start from.
 - Kit strings are in `packages/mid-ui/src/lib/i18n.de.ts`. Apps add their own with `registerMessages`.
 
@@ -55,18 +56,21 @@ cargo build --release --bin mid-app-mcp
 claude mcp add mid-app -e MID_APP_DATA_DIR=/path/to/data -- "$PWD/target/release/mid-app-mcp"
 ```
 
-In development, `MID_FAKE_UPDATE=0.2.0 npm run tauri dev` offers a fake version at startup and on **Check now** instead of asking GitHub.
+In development, `MID_FAKE_UPDATE=0.2.0 npm run tauri dev` offers a fake version at startup and on **Check now** instead of asking for updates.
 
 ## Releases
 
-`mid` itself is versioned with tags, and apps can pin one. The release workflow builds the template app for macOS, Windows, Linux and Android when a `v*` tag is pushed and creates a draft release. Apps created with `scripts/new-app.mjs` get the same workflow. It needs these repository secrets:
+Each app has its own versions and tags: `midas-v0.9.0`, `midnight-v0.4.0`. Pushing such a tag builds that app for macOS, Windows, Linux and, if it has an Android project, Android, and creates a draft release. Publishing the draft puts its `latest.json` on `https://mid.jannikmenzel.me/<slug>/latest.json`, where installed apps look for updates.
 
-| Secret | Content |
-| --- | --- |
-| `TAURI_SIGNING_PRIVATE_KEY` | Private key that signs the desktop updates, created with `npm run tauri signer generate` |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Its password |
-| `ANDROID_KEYSTORE_BASE64` | The Android keystore, base64 encoded |
-| `ANDROID_KEY_PASSWORD` | Password of the keystore and its key `release` |
+The secrets live in a GitHub environment named after the slug:
+
+| Name | Kind | Content |
+| --- | --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY` | Secret | Private key that signs the desktop updates, created with `npm run tauri signer generate` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret | Its password |
+| `ANDROID_KEYSTORE_BASE64` | Secret | The Android keystore, base64 encoded |
+| `ANDROID_KEY_PASSWORD` | Secret | Password of the keystore and its key |
+| `ANDROID_KEY_ALIAS` | Variable | Alias of the key, `release` if not set |
 
 The public updater key goes into `plugins.updater.pubkey` in `tauri.conf.json`. The template ships a placeholder there. Both keys must stay the same for the lifetime of an app, otherwise installed apps can no longer update.
 

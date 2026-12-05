@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Updates come from mid.jannikmenzel.me, the source code is now part of the Mid repository
+
 ## [0.8.3] - 2026-12-04
 
 ### Fixed

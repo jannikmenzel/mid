@@ -9,11 +9,11 @@ Thanks for your interest in improving Midnight! Bug reports, ideas and pull requ
 
 ## Setup
 
-Requirements: Node 20+ and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system. The Rust version is pinned in `rust-toolchain.toml` and installed automatically by `rustup`. LaTeX (`xelatex` from MacTeX, MiKTeX or TeX Live) is required to create invoice and timesheet PDFs.
+Requirements: Node 20+ and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system. Midnight lives in the Mid repository under `apps/midnight`. Run the commands below from the repository root. The Rust version is pinned in `rust-toolchain.toml` and installed automatically by `rustup`. LaTeX (`xelatex` from MacTeX, MiKTeX or TeX Live) is required to create invoice and timesheet PDFs.
 
 ```bash
 npm install
-npm run tauri dev
+npm run midnight
 ```
 
 `npm install` also sets up the Git hooks. Before each commit they run the checks below.
@@ -23,10 +23,9 @@ npm run tauri dev
 Please make sure these pass before opening a pull request. CI runs the same checks.
 
 ```bash
-npm run build
+npm run typecheck
 npm test
-cd src-tauri
-cargo fmt --check
+cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
@@ -35,10 +34,12 @@ The third-party license notices bundled with the app are generated during the re
 
 ```bash
 cargo install cargo-about --locked --features cli
-scripts/third_party_notices.sh
+scripts/third_party_notices.sh THIRD_PARTY_NOTICES.txt apps/midnight
 ```
 
 ## Code layout
+
+Paths below are relative to `apps/midnight`.
 
 - The database schema lives in `src-tauri/migrations/`. Every schema change goes into a new file named after the version that ships it and is registered in `ALL` in `src-tauri/src/migrations.rs`.
 - Backend commands are registered in `src-tauri/src/commands.rs`. Each entry there becomes both a Tauri command and an MCP tool.
@@ -47,15 +48,15 @@ scripts/third_party_notices.sh
 To run the MCP server from source against a separate data folder:
 
 ```bash
-cd src-tauri && cargo build --release --bin midnight-mcp
+cargo build --release --bin midnight-mcp
 claude mcp add midnight -e MIDNIGHT_DATA_DIR=/path/to/demo -- "$PWD/target/release/midnight-mcp"
 ```
 
-In development, `MIDNIGHT_FAKE_UPDATE=0.2.0 npm run tauri dev` offers a fake version at startup and on **Check now** instead of asking GitHub.
+In development, `MID_FAKE_UPDATE=0.2.0 npm run midnight` offers a fake version at startup and on **Check now** instead of asking for updates.
 
 ## Releases
 
-Pushing a `v*` tag builds macOS, Windows and Linux in GitHub Actions (`.github/workflows/release.yml`) and creates a draft release. Installed apps pick up the update once the draft is published. The workflow needs these repository secrets:
+Pushing a tag `midnight-v<version>` builds macOS, Windows and Linux in GitHub Actions (`.github/workflows/release.yml` in the repository root) and creates a draft release. Once the draft is published, `.github/workflows/updates.yml` puts its `latest.json` on `https://mid.jannikmenzel.me/midnight/latest.json`, where installed apps look for updates. The workflow reads these secrets from the `midnight` environment:
 
 | Secret | Content |
 | --- | --- |
@@ -66,4 +67,4 @@ The public updater key is in `plugins.updater` in `src-tauri/tauri.conf.json`. I
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the [AGPL-3.0](LICENSE).
+By contributing, you agree that your contributions are licensed under the [AGPL-3.0](../../LICENSE).
