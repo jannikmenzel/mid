@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Midas | Midnight",
-    "description": "Private Finanzen und Buchhaltung für Selbstständige. Lokal, privat, auf deinen eigenen Geräten. Open Source unter der AGPL."
+    "description": "Private Finanzen und Buchhaltung für Selbstständige. Lokal auf deinen eigenen Geräten, Open Source unter der AGPL."
   },
   "nav": {
     "download": "Download",
@@ -16,7 +16,7 @@
     "heroAlt": "Midas und Midnight nebeneinander: die Übersicht von Midas mit Vermögen und Cashflow, die Übersicht von Midnight mit Einnahmen, Ausgaben und Steuerprognose",
     "more": "Mehr erfahren",
     "sharedTitle": "In beiden Apps",
-    "privacyTitle": "Deine Daten bleiben bei dir",
+    "privacyTitle": "Deine Daten gehören dir",
     "privacyLead": "Kein Konto, kein Server, kein Tracking.",
     "onlineLabel": "Online nur für",
     "onlineFor": { "updates": "Updates", "sync": "Sync über WebDAV", "bank": "Bank und Kurse in Midas" },
@@ -26,12 +26,12 @@
     "contribute": "Mitmachen"
   },
   "shared": {
-    "lock": { "title": "App-Sperre", "text": "PIN, Touch ID oder Fingerabdruck." },
-    "sync": { "title": "Sync", "text": "Über einen WebDAV-Ordner deiner Wahl, zum Beispiel auf deinem NAS." },
-    "search": { "title": "Suche", "text": "Alles finden mit ⌘K oder Strg+K." },
-    "theme": { "title": "Hell und dunkel", "text": "Auf Deutsch und Englisch." },
-    "updates": { "title": "Updates", "text": "Neue Versionen kommen über die App. Lässt sich abschalten." },
-    "mcp": { "title": "MCP-Server", "text": "Claude und andere KI-Assistenten arbeiten mit deinen Daten, wenn du es erlaubst." }
+    "lock": { "title": "App-Sperre", "text": "Mit PIN, auf dem Mac auch mit Touch ID und auf Android per Fingerabdruck." },
+    "sync": { "title": "Sync", "text": "Zwischen deinen Geräten über einen WebDAV-Ordner deiner Wahl, etwa auf deinem NAS." },
+    "search": { "title": "Suche", "text": "⌘K oder Strg+K durchsucht deine Daten, öffnet jede Seite und legt Neues an." },
+    "theme": { "title": "Design und Sprache", "text": "Helles oder dunkles Design, die Oberfläche auf Deutsch oder Englisch." },
+    "updates": { "title": "Updates", "text": "Die App bietet neue Versionen selbst an. Du kannst das in den Einstellungen abschalten." },
+    "mcp": { "title": "MCP-Server", "text": "Für Claude und andere KI-Assistenten. Auf Wunsch dürfen sie deine Daten nur lesen." }
   },
   "apps": {
     "midas": {
@@ -40,17 +40,17 @@
         "transactions": { "title": "Alle Konten in einer Liste", "text": "Suchen, filtern, mehrere Buchungen auf einmal bearbeiten. Umbuchungen zwischen deinen Konten zählen nicht als Ausgabe." },
         "import": { "title": "Import ohne Fleißarbeit", "text": "Bank-Sync über FinTS oder CSV von Banken, PayPal und Brokern. Duplikate erkennt Midas selbst." },
         "contracts": { "title": "Verträge im Blick", "text": "Fixkosten, Kündigungsfristen und Preisänderungen. Wiederkehrende Zahlungen findet Midas in deinen Buchungen." },
-        "wealth": { "title": "Vermögen im Verlauf", "text": "Vermögensverlauf, Notgroschen und dein Depot mit Gewinnen und Dividenden." }
+        "wealth": { "title": "Vermögen im Verlauf", "text": "Dein Nettovermögen über die Jahre, der Notgroschen und dein Depot mit Gewinnen und Dividenden." }
       },
       "areas": {
         "overview": { "title": "Übersicht", "text": "Vermögen, Einnahmen und Ausgaben, anstehende Zahlungen." },
-        "statistics": { "title": "Statistik", "text": "Sparquote, Kategorien, größte Empfänger." },
-        "transactions": { "title": "Buchungen", "text": "Alle Konten in einer Liste." },
-        "sync": { "title": "Bank-Sync", "text": "Deutsche Banken über FinTS." },
-        "import": { "title": "Import", "text": "CSV mit Duplikatprüfung und Backup." },
-        "sorting": { "title": "Sortieren", "text": "Kategorien und sichtbare Regeln." },
-        "contracts": { "title": "Verträge", "text": "Kündigungsfristen und Preisänderungen." },
-        "wealth": { "title": "Vermögen", "text": "Depot, Dividenden, Rendite gegen einen Index." }
+        "statistics": { "title": "Statistik", "text": "Sparquote, Monatsschnitt, Kategorien und größte Empfänger." },
+        "transactions": { "title": "Buchungen", "text": "Alle Konten in einer Liste, mit Filtern und Umbuchungen." },
+        "sync": { "title": "Bank-Sync", "text": "Umsätze und Kontostände deutscher Banken über FinTS." },
+        "import": { "title": "Import", "text": "CSV mit Spaltenerkennung, Duplikatprüfung und Backup." },
+        "sorting": { "title": "Sortieren", "text": "Jede Entscheidung beim Sortieren wird eine sichtbare Regel." },
+        "contracts": { "title": "Verträge", "text": "Fixkosten und regelmäßige Einnahmen, aus Buchungen erkannt." },
+        "wealth": { "title": "Vermögen", "text": "Depot mit Dividenden, Rendite gegen Index oder Inflation." }
       },
       "platforms": "macOS, Windows, Linux und Android"
     },
@@ -58,18 +58,18 @@
       "tagline": "Lokale Buchhaltung für Selbstständige in Deutschland.",
       "highlights": {
         "invoices": { "title": "Rechnungen und E-Rechnungen", "text": "Umsatzsteuer, Rabatte und Kleinunternehmerregelung. Als PDF, ZUGFeRD oder XRechnung." },
-        "invoice-editor": { "title": "Von der Zeit zur Rechnung", "text": "Offene Stunden werden in einem Schritt zu Rechnungspositionen." },
-        "time-tracking": { "title": "Zeiterfassung", "text": "Projekte mit Stundensatz, Budget oder Festpreis. Timer und Wochenlimit." },
-        "tax-forecast": { "title": "Steuern im Griff", "text": "Eine Schätzung deiner Einkommensteuer und was du monatlich zurücklegen solltest." }
+        "invoice-editor": { "title": "Von der Zeit zur Rechnung", "text": "Nicht abgerechnete Stunden werden in einem Schritt zum Rechnungsentwurf, mit Positionen, Umsatzsteuer und Summen." },
+        "time-tracking": { "title": "Zeiterfassung", "text": "Projekte mit Stundensatz, Budget oder Festpreis. Dazu ein Wochenlimit und ein Timer, auf dem Mac auch in der Menüleiste." },
+        "tax-forecast": { "title": "Steuern im Griff", "text": "Midnight schätzt deine Einkommensteuer samt Homeoffice-Pauschale und Krankenversicherung und sagt dir, was du monatlich zurücklegen solltest." }
       },
       "areas": {
-        "overview": { "title": "Übersicht", "text": "Einnahmen, Ausgaben, Gewinn, offene Posten." },
-        "income": { "title": "Einnahmen & Ausgaben", "text": "Belege aus PDFs gelesen, CSV-Export." },
-        "invoices": { "title": "Rechnungen", "text": "PDF, ZUGFeRD und XRechnung." },
-        "customers": { "title": "Kunden", "text": "Umsatz und Zeit pro Kunde." },
-        "time": { "title": "Zeiterfassung", "text": "Timer, Budgets, Stundenzettel." },
-        "vault": { "title": "Ablage", "text": "Dokumente mit Volltextsuche." },
-        "reports": { "title": "Berichte", "text": "Verlauf, Marge, Prognose." },
+        "overview": { "title": "Übersicht", "text": "Einnahmen, Ausgaben, Gewinn und nicht abgerechnete Zeit." },
+        "income": { "title": "Einnahmen & Ausgaben", "text": "Name, Betrag und Datum liest Midnight aus PDF-Belegen." },
+        "invoices": { "title": "Rechnungen", "text": "Nummernkreise, gespeicherte Produkte, PDFs mit LaTeX gesetzt." },
+        "customers": { "title": "Kunden", "text": "Kunden- und Auftragsnummern, Umsatz und Zeit pro Kunde." },
+        "time": { "title": "Zeiterfassung", "text": "Timer, manuelle Einträge und Stundenzettel als Export." },
+        "vault": { "title": "Ablage", "text": "Dokumente mit Typ, Kunde und Tags, Volltextsuche in PDFs." },
+        "reports": { "title": "Berichte", "text": "Monatsverlauf, Marge und Prognose für drei Monate." },
         "tax": { "title": "Steuer", "text": "Jahresschätzung und ZIP-Export für die Steuerberatung." }
       },
       "platforms": "macOS, Windows und Linux"

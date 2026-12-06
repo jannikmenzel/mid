@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Midas | Midnight",
-    "description": "Personal finance and freelance bookkeeping. Local, private, on your own devices. Open source under the AGPL."
+    "description": "Personal finance and freelance bookkeeping. Local on your own devices, open source under the AGPL."
   },
   "nav": {
     "download": "Download",
@@ -16,7 +16,7 @@
     "heroAlt": "Midas and Midnight side by side: the Midas overview with net worth and cash flow, the Midnight overview with income, expenses and tax forecast",
     "more": "Learn more",
     "sharedTitle": "In both apps",
-    "privacyTitle": "Your data stays with you",
+    "privacyTitle": "Your data stays yours",
     "privacyLead": "No account, no server, no tracking.",
     "onlineLabel": "Online only for",
     "onlineFor": { "updates": "Updates", "sync": "Sync over WebDAV", "bank": "Bank and prices in Midas" },
@@ -26,12 +26,12 @@
     "contribute": "How to contribute"
   },
   "shared": {
-    "lock": { "title": "App lock", "text": "PIN, Touch ID or fingerprint." },
-    "sync": { "title": "Sync", "text": "Through a WebDAV folder you choose, for example on your NAS." },
-    "search": { "title": "Search", "text": "Find anything with ⌘K or Ctrl+K." },
-    "theme": { "title": "Light and dark", "text": "In English and German." },
-    "updates": { "title": "Updates", "text": "New versions come through the app. You can turn that off." },
-    "mcp": { "title": "MCP server", "text": "Claude and other AI assistants work with your data, if you allow it." }
+    "lock": { "title": "App lock", "text": "With a PIN, plus Touch ID on the Mac and fingerprint on Android." },
+    "sync": { "title": "Sync", "text": "Between your devices through a WebDAV folder you choose, for example on your NAS." },
+    "search": { "title": "Search", "text": "⌘K or Ctrl+K searches your data, opens any page and creates new entries." },
+    "theme": { "title": "Theme and language", "text": "Light or dark theme, with the interface in English or German." },
+    "updates": { "title": "Updates", "text": "The app offers new versions by itself. You can turn this off in the settings." },
+    "mcp": { "title": "MCP server", "text": "For Claude and other AI assistants. If you want, they can only read your data." }
   },
   "apps": {
     "midas": {
@@ -40,17 +40,17 @@
         "transactions": { "title": "All accounts in one list", "text": "Search, filter and edit in bulk. Transfers between your accounts don't count as spending." },
         "import": { "title": "Import without busywork", "text": "Bank sync over FinTS or CSV from banks, PayPal and brokers. Midas spots duplicates itself." },
         "contracts": { "title": "Contracts at a glance", "text": "Fixed costs, notice periods and price changes. Midas finds recurring payments in your bookings." },
-        "wealth": { "title": "Wealth over time", "text": "Net worth history, emergency fund and your depot with gains and dividends." }
+        "wealth": { "title": "Wealth over time", "text": "Your net worth over the years, the emergency fund and your depot with gains and dividends." }
       },
       "areas": {
         "overview": { "title": "Overview", "text": "Net worth, income and spending, upcoming payments." },
-        "statistics": { "title": "Statistics", "text": "Savings rate, categories, biggest payees." },
-        "transactions": { "title": "Transactions", "text": "All accounts in one list." },
-        "sync": { "title": "Bank sync", "text": "German banks over FinTS." },
-        "import": { "title": "Import", "text": "CSV with duplicate check and backup." },
-        "sorting": { "title": "Sorting", "text": "Categories and rules you can see." },
-        "contracts": { "title": "Contracts", "text": "Notice periods and price changes." },
-        "wealth": { "title": "Wealth", "text": "Depot, dividends, return against an index." }
+        "statistics": { "title": "Statistics", "text": "Savings rate, monthly averages, categories and biggest payees." },
+        "transactions": { "title": "Transactions", "text": "All accounts in one list, with filters and transfers." },
+        "sync": { "title": "Bank sync", "text": "Bookings and balances from German banks over FinTS." },
+        "import": { "title": "Import", "text": "CSV with column detection, duplicate check and backup." },
+        "sorting": { "title": "Sorting", "text": "Every sorting decision becomes a rule you can see." },
+        "contracts": { "title": "Contracts", "text": "Fixed costs and regular income, detected from bookings." },
+        "wealth": { "title": "Wealth", "text": "Depot with dividends, return against an index or inflation." }
       },
       "platforms": "macOS, Windows, Linux and Android"
     },
@@ -58,18 +58,18 @@
       "tagline": "Local bookkeeping for freelancers in Germany.",
       "highlights": {
         "invoices": { "title": "Invoices and e-invoices", "text": "VAT, discounts and the small business scheme. As PDF, ZUGFeRD or XRechnung." },
-        "invoice-editor": { "title": "From tracked time to invoice", "text": "Unbilled hours become invoice lines in one step." },
-        "time-tracking": { "title": "Time tracking", "text": "Projects with hourly rate, budget or fixed price. Timer and weekly limit." },
-        "tax-forecast": { "title": "Know your taxes", "text": "An estimate of your income tax and what to set aside each month." }
+        "invoice-editor": { "title": "From tracked time to invoice", "text": "Unbilled hours become a draft invoice in one step, with line items, VAT and totals." },
+        "time-tracking": { "title": "Time tracking", "text": "Projects with hourly rate, budget or fixed price. Plus a weekly limit and a timer, on the Mac also in the menu bar." },
+        "tax-forecast": { "title": "Know your taxes", "text": "Midnight estimates your income tax, including the home office allowance and health insurance, and tells you what to set aside each month." }
       },
       "areas": {
-        "overview": { "title": "Overview", "text": "Income, expenses, profit, open items." },
-        "income": { "title": "Income & expenses", "text": "Receipts read from PDFs, CSV export." },
-        "invoices": { "title": "Invoices", "text": "PDF, ZUGFeRD and XRechnung." },
-        "customers": { "title": "Customers", "text": "Revenue and time per customer." },
-        "time": { "title": "Time tracking", "text": "Timer, budgets, timesheets." },
-        "vault": { "title": "Vault", "text": "Documents with full-text search." },
-        "reports": { "title": "Reports", "text": "Trend, margin, forecast." },
+        "overview": { "title": "Overview", "text": "Income, expenses, profit and time you have not billed yet." },
+        "income": { "title": "Income & expenses", "text": "Midnight reads name, amount and date from PDF receipts." },
+        "invoices": { "title": "Invoices", "text": "Number sequences, saved products, typeset with LaTeX." },
+        "customers": { "title": "Customers", "text": "Customer and order numbers, revenue and time per customer." },
+        "time": { "title": "Time tracking", "text": "Timer, manual entries and timesheets as an export." },
+        "vault": { "title": "Vault", "text": "Documents with type, customer and tags, full-text search in PDFs." },
+        "reports": { "title": "Reports", "text": "Monthly trend, margin and a forecast for three months." },
         "tax": { "title": "Tax", "text": "Annual estimate and ZIP export for your tax advisor." }
       },
       "platforms": "macOS, Windows and Linux"
