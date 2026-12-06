@@ -212,9 +212,9 @@ jobs:
             })
 
   android-link:
-    name: Add Android to latest.json
+    name: Pin the links in latest.json
     needs: [create-release, build, android]
-    if: needs.create-release.outputs.android == 'true'
+    if: always() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.android.result)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v8
@@ -229,7 +229,13 @@ jobs:
             const latest = release.assets.find((a) => a.name === 'latest.json')
             const { data } = await github.rest.repos.getReleaseAsset({ owner, repo, asset_id: latest.id, headers: { accept: 'application/octet-stream' } })
             const manifest = JSON.parse(Buffer.from(data).toString())
-            manifest.platforms['android-aarch64'] = { url: `https://github.com/${owner}/${repo}/releases/download/${release.tag_name}/${apk.name}`, signature: '' }
+            const base = `https://github.com/${owner}/${repo}/releases/download/${release.tag_name}/`
+            for (const platform of Object.values(manifest.platforms)) {
+              platform.url = base + platform.url.split('/').pop()
+            }
+            if (apk) {
+              manifest.platforms['android-aarch64'] = { url: base + apk.name, signature: '' }
+            }
             const body = JSON.stringify(manifest, null, 2)
             await github.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: latest.id })
             await github.rest.repos.uploadReleaseAsset({ owner, repo, release_id, name: 'latest.json', data: body, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } })
