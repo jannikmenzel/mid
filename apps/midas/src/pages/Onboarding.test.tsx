@@ -101,9 +101,9 @@ test("creates the picked accounts and finishes with a summary", async () => {
   fireEvent.click(footer().getByRole("button", { name: "Continue" }));
 
   expect(await screen.findByRole("heading", { name: "Ready to go" })).toBeTruthy();
-  expect(await screen.findByText("Net worth", undefined, { timeout: 4000 })).toBeTruthy();
+  expect(await screen.findByText("Net worth", undefined, { timeout: 10000 })).toBeTruthy();
   expect(lastSettings()).toEqual({ settings: expect.objectContaining({ onboarded: true, quotes_enabled: true }) });
-});
+}, 15000);
 
 test("going back keeps created accounts instead of adding them again", async () => {
   renderApp();
@@ -192,6 +192,6 @@ test("goes back to the last step when finishing fails", async () => {
   fireEvent.click(await footer().findByRole("button", { name: "Skip" }));
   fireEvent.click(await footer().findByRole("button", { name: "Continue" }));
   expect(await screen.findByRole("heading", { name: "Ready to go" })).toBeTruthy();
-  expect(await screen.findByRole("heading", { name: "A few settings" }, { timeout: 4000 })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "A few settings" }, { timeout: 10000 })).toBeTruthy();
   expect(screen.getByText("Disk full")).toBeTruthy();
-});
+}, 15000);

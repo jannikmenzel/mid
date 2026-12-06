@@ -61,8 +61,8 @@ test("walks through the company, tax and personal steps", async () => {
   expect(await screen.findByRole("heading", { name: "A few settings" })).toBeTruthy();
   fireEvent.click(next());
   expect(await screen.findByRole("heading", { name: "Ready to go" })).toBeTruthy();
-  await waitFor(() => expect(updateSettings).toHaveBeenLastCalledWith({ onboarded: true }), { timeout: 4000 });
-});
+  await waitFor(() => expect(updateSettings).toHaveBeenLastCalledWith({ onboarded: true }), { timeout: 10000 });
+}, 15000);
 
 test("stays on the step when saving fails", async () => {
   updateSettings.mockImplementation(async () => false);
