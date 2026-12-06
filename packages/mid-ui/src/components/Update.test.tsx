@@ -24,7 +24,7 @@ function Install({ ready }: { ready: boolean }) {
   const update = useUpdate();
   useInstalledNotice(update.current, ready);
   return (
-    <button type="button" onClick={update.install}>
+    <button type="button" data-current={update.current ?? ""} disabled={!update.available} onClick={update.install}>
       install
     </button>
   );
@@ -44,7 +44,12 @@ function setup({ last, available = null, ready = true }: { last: string | null; 
   return { unlock: () => rerender(tree(true)) };
 }
 
-const settled = () => waitFor(() => expect(localStorage.getItem("last-version")).toBe("0.1.5"));
+const settled = () =>
+  waitFor(() => {
+    expect(screen.getByText("install").dataset.current).toBe("0.1.5");
+    expect(localStorage.getItem("last-version")).toBe("0.1.5");
+  });
+const loaded = () => waitFor(() => expect(screen.getByText<HTMLButtonElement>("install").disabled).toBe(false));
 
 describe("release note markup", () => {
   it("renders backticks as code and keeps bold", () => {
@@ -107,7 +112,7 @@ describe("update moment", () => {
   it("covers the screen while installing", async () => {
     mocks.installUpdate.mockReturnValue(new Promise(() => {}));
     setup({ last: "0.1.5", available: release });
-    await settled();
+    await loaded();
     fireEvent.click(screen.getByText("install"));
     expect(await screen.findByText("Installing update")).toBeTruthy();
     expect(screen.getByText("Version 0.2.0, Atlas restarts afterwards")).toBeTruthy();
@@ -116,7 +121,7 @@ describe("update moment", () => {
   it("closes and reports the error when installing fails", async () => {
     mocks.installUpdate.mockRejectedValue(new Error("offline"));
     setup({ last: "0.1.5", available: release });
-    await settled();
+    await loaded();
     fireEvent.click(screen.getByText("install"));
     await waitFor(() => expect(screen.getByText(/offline/)).toBeTruthy());
     expect(document.querySelector(".moment")).toBeNull();
