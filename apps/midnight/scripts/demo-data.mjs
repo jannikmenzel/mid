@@ -25,7 +25,7 @@ const workdays = (from, to) => {
   }
   return list;
 };
-const SHIFT = Math.max(0, Math.floor((Date.parse(iso(new Date())) - Date.parse(TODAY)) / (7 * 86400000)) * 7);
+const SHIFT = 28;
 const at = (date) => (date ? addDays(date, SHIFT) : date);
 const ddmm = (d, m, y) => {
   const [yy, mm, dd] = at(`20${y}-${m}-${d}`).split("-");
@@ -203,7 +203,7 @@ for (const [projectId, from, to, minutes, invoiceId, descriptions] of plan) {
     cursor[date] = start + length + 15;
   }
 }
-const running = new Date(Date.now() - 74 * 60 * 1000).toISOString().slice(0, 19) + "Z";
+const running = "2026-12-01T12:46:00Z";
 db.prepare(
   "INSERT INTO tracker_entries (id, project_id, date, start, duration, description, created_at) VALUES ('running', 'relaunch', ?, ?, 0, 'Page templates', ?)",
 ).run(running.slice(0, 10), running, running);
