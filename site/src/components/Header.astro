@@ -1,0 +1,58 @@
+---
+import { Moon, Sun } from "@lucide/astro";
+import icon from "../../../app/src-tauri/app-icon.svg?url";
+import { apps, slugs } from "../data/apps";
+import { getLocalizedPath, type Lang, t } from "../i18n/ui";
+
+type Props = { lang: Lang };
+const { lang } = Astro.props;
+const other: Lang = lang === "de" ? "en" : "de";
+const path = Astro.url.pathname;
+const item = "inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-sm sm:px-3 text-fg/80 hover:bg-hover hover:text-fg";
+---
+
+<a
+  href="#main"
+  class="sr-only z-50 rounded-md bg-panel px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+>
+  {t(lang, "nav.skip")}
+</a>
+<header data-header class="sticky top-0 z-40 border-b border-transparent transition-colors">
+  <nav class="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4 sm:px-6">
+    <a href={getLocalizedPath(lang, "/")} class="mr-auto flex items-center gap-2.5 rounded-md pr-2">
+      <img src={icon} alt="" width="26" height="26" class="size-[26px]" />
+      <span class="font-serif text-[22px] leading-none tracking-tight max-sm:sr-only">Mid</span>
+    </a>
+    {
+      slugs.map((slug) => {
+        const href = getLocalizedPath(lang, `/${slug}/`);
+        return (
+          <a href={href} class={item} aria-current={path === href ? "page" : undefined}>
+            {apps[slug].name}
+          </a>
+        );
+      })
+    }
+    <a
+      href={getLocalizedPath(other, path)}
+      hreflang={other}
+      lang={other}
+      data-lang={other}
+      class={`${item} font-mono text-xs tracking-wider uppercase`}
+      aria-label={t(lang, "nav.languageLabel")}
+      title={t(lang, "nav.languageLabel")}
+    >
+      {other}
+    </a>
+    <button
+      type="button"
+      data-theme-toggle
+      class={`${item} w-9 justify-center px-0`}
+      aria-label={t(lang, "nav.theme")}
+      title={t(lang, "nav.theme")}
+    >
+      <Moon class="size-4 dark:hidden" aria-hidden="true" />
+      <Sun class="hidden size-4 dark:block" aria-hidden="true" />
+    </button>
+  </nav>
+</header>

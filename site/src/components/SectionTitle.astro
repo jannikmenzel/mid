@@ -1,0 +1,9 @@
+---
+type Props = { title: string; lead?: string; id?: string };
+const { title, lead, id } = Astro.props;
+---
+
+<div class="mx-auto max-w-2xl text-center">
+  <h2 id={id} class="font-serif text-4xl leading-tight font-normal tracking-tight md:text-5xl">{title}</h2>
+  {lead && <p class="mt-4 text-lg text-muted">{lead}</p>}
+</div>

@@ -12,13 +12,15 @@
   "workspaces": [
     "packages/*",
     "app",
-    "apps/*"
+    "apps/*",
+    "site"
   ],
   "scripts": {
     "dev": "npm run dev -w app",
     "tauri": "npm run tauri -w app --",
     "midas": "npm run tauri -w apps/midas -- dev",
     "midnight": "npm run tauri -w apps/midnight -- dev",
+    "site": "npm run dev -w site",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspaces",

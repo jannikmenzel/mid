@@ -1,0 +1,28 @@
+---
+import type { App } from "../data/apps";
+import { type Lang, t } from "../i18n/ui";
+import Screenshot from "./Screenshot.astro";
+import SectionTitle from "./SectionTitle.astro";
+
+type Props = { app: App; lang: Lang };
+const { app, lang } = Astro.props;
+const key = (id: string, field: string) => `apps.${app.slug}.highlights.${id}.${field}`;
+---
+
+<section class="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-28" aria-labelledby="features">
+  <SectionTitle id="features" title={t(lang, "product.featuresTitle")} />
+  <div class="mt-16 flex flex-col gap-20 md:gap-28">
+    {
+      app.highlights.map(({ id, image }, index) => (
+        <article class:list={["grid items-center gap-8 md:gap-14", index % 2 === 1 ? "md:grid-cols-[3fr_2fr]" : "md:grid-cols-[2fr_3fr]"]}>
+          <div class:list={["max-w-md", index % 2 === 1 && "md:order-2"]}>
+            <p class="tabular text-sm text-muted">{String(index + 1).padStart(2, "0")}</p>
+            <h3 class="mt-2 font-serif text-3xl leading-tight font-normal tracking-tight">{t(lang, key(id, "title"))}</h3>
+            <p class="mt-4 text-muted">{t(lang, key(id, "text"))}</p>
+          </div>
+          <Screenshot image={image} alt={t(lang, key(id, "title"))} sizes="(min-width: 72rem) 660px, 100vw" />
+        </article>
+      ))
+    }
+  </div>
+</section>

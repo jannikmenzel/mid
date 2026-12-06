@@ -46,3 +46,11 @@ The template app wires both packages together. A new app copies `app/`, renames 
 ## Releases and updates
 
 Each app is released on its own with a tag `<slug>-v<version>`. The release workflow builds the app from its folder, signs it with the keys of the GitHub environment named after the slug and creates a draft release. Publishing the draft copies its `latest.json` to the `gh-pages` branch, which GitHub Pages serves as `https://mid.jannikmenzel.me/<slug>/latest.json`. Installed apps ask only this address, so the downloads could move without an app update.
+
+## site
+
+The website at `https://mid.jannikmenzel.me` is an Astro site in `site/`. German pages are at `/`, English pages at `/en/`, the texts are in `site/src/i18n`. It uses `@mid/ui/tokens.css` and the `midUi()` Vite plugin for colors, sky, grain and the theme script. Screenshots, sky images and icons come straight from `apps/*`. Each app's page is described in `site/src/data/apps.ts`.
+
+Download buttons first link to the app's releases. A small script then reads `/<slug>/latest.json` and puts in the version and direct links. A release needs no new build of the site.
+
+The workflow `site.yml` builds the site on pushes to `main` and copies it to `gh-pages` with `rsync --delete`. The `latest.json` files are kept. The build job only reads, the job that pushes runs no npm. If `updates.yml` pushed in the meantime, both workflows rebase on `gh-pages` and push again.

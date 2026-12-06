@@ -13,4 +13,6 @@ First version of the shared core, the UI kit and the app template.
 - `mid-core`: shared recurring schedules in `schedule`, date and number parsers in `util`, `db::reset` to wipe all data, `FullWrite` rules and app-specific MCP access options, an optional quit hook for apps that keep running in the background
 - `@mid/ui`: `useAppSettings`, `useAppLock`, `useAppShortcuts`, `useRoutes`, `useSplash` and `LoadError` for the start of an app, `FREQUENCIES` and `nextDue` for schedules. `AppShell` marks its parts for a tour and can be made inert. The theme follows changes in other windows
 - `@mid/ui`: `OnboardingDone` ends the first start and `FIGURE` and `FIGURE_LG` size large numbers
+- Website at mid.jannikmenzel.me in `site/`, in German and English, with feature and download pages for both apps
+- `@mid/ui`: `tokens.css` holds the tokens on their own, for pages outside the apps
 - Tooling: `scripts/new-app.mjs`, Git hooks, CI, release workflow that adds the APK link to `latest.json` and license notices

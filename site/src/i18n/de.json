@@ -1,0 +1,126 @@
+{
+  "meta": {
+    "title": "Midas | Midnight",
+    "description": "Private Finanzen und Buchhaltung für Selbstständige. Lokal, privat, auf deinen eigenen Geräten. Open Source unter der AGPL."
+  },
+  "nav": {
+    "download": "Download",
+    "source": "Quellcode",
+    "languageLabel": "Read in English",
+    "theme": "Design wechseln",
+    "skip": "Zum Inhalt springen"
+  },
+  "home": {
+    "title": "Dein Geld, auf deinen Geräten.",
+    "lead": "Private Finanzen und Buchhaltung für Selbstständige. Ohne Cloud-Konto.",
+    "heroAlt": "Midas und Midnight nebeneinander: die Übersicht von Midas mit Vermögen und Cashflow, die Übersicht von Midnight mit Einnahmen, Ausgaben und Steuerprognose",
+    "more": "Mehr erfahren",
+    "sharedTitle": "In beiden Apps",
+    "privacyTitle": "Deine Daten bleiben bei dir",
+    "privacyLead": "Kein Konto, kein Server, kein Tracking.",
+    "onlineLabel": "Online nur für",
+    "onlineFor": { "updates": "Updates", "sync": "Sync über WebDAV", "bank": "Bank und Kurse in Midas" },
+    "openTitle": "Open Source",
+    "openLead": "Der Code liegt auf GitHub unter der AGPL-3.0.",
+    "openCta": "Zum Repository",
+    "contribute": "Mitmachen"
+  },
+  "shared": {
+    "lock": { "title": "App-Sperre", "text": "PIN, Touch ID oder Fingerabdruck." },
+    "sync": { "title": "Sync", "text": "Über einen WebDAV-Ordner deiner Wahl, zum Beispiel auf deinem NAS." },
+    "search": { "title": "Suche", "text": "Alles finden mit ⌘K oder Strg+K." },
+    "theme": { "title": "Hell und dunkel", "text": "Auf Deutsch und Englisch." },
+    "updates": { "title": "Updates", "text": "Neue Versionen kommen über die App. Lässt sich abschalten." },
+    "mcp": { "title": "MCP-Server", "text": "Claude und andere KI-Assistenten arbeiten mit deinen Daten, wenn du es erlaubst." }
+  },
+  "apps": {
+    "midas": {
+      "tagline": "Private Finanzen, lokal auf Handy und Desktop.",
+      "highlights": {
+        "transactions": { "title": "Alle Konten in einer Liste", "text": "Suchen, filtern, mehrere Buchungen auf einmal bearbeiten. Umbuchungen zwischen deinen Konten zählen nicht als Ausgabe." },
+        "import": { "title": "Import ohne Fleißarbeit", "text": "Bank-Sync über FinTS oder CSV von Banken, PayPal und Brokern. Duplikate erkennt Midas selbst." },
+        "contracts": { "title": "Verträge im Blick", "text": "Fixkosten, Kündigungsfristen und Preisänderungen. Wiederkehrende Zahlungen findet Midas in deinen Buchungen." },
+        "wealth": { "title": "Vermögen im Verlauf", "text": "Vermögensverlauf, Notgroschen und dein Depot mit Gewinnen und Dividenden." }
+      },
+      "areas": {
+        "overview": { "title": "Übersicht", "text": "Vermögen, Einnahmen und Ausgaben, anstehende Zahlungen." },
+        "statistics": { "title": "Statistik", "text": "Sparquote, Kategorien, größte Empfänger." },
+        "transactions": { "title": "Buchungen", "text": "Alle Konten in einer Liste." },
+        "sync": { "title": "Bank-Sync", "text": "Deutsche Banken über FinTS." },
+        "import": { "title": "Import", "text": "CSV mit Duplikatprüfung und Backup." },
+        "sorting": { "title": "Sortieren", "text": "Kategorien und sichtbare Regeln." },
+        "contracts": { "title": "Verträge", "text": "Kündigungsfristen und Preisänderungen." },
+        "wealth": { "title": "Vermögen", "text": "Depot, Dividenden, Rendite gegen einen Index." }
+      },
+      "platforms": "macOS, Windows, Linux und Android"
+    },
+    "midnight": {
+      "tagline": "Lokale Buchhaltung für Selbstständige in Deutschland.",
+      "highlights": {
+        "invoices": { "title": "Rechnungen und E-Rechnungen", "text": "Umsatzsteuer, Rabatte und Kleinunternehmerregelung. Als PDF, ZUGFeRD oder XRechnung." },
+        "invoice-editor": { "title": "Von der Zeit zur Rechnung", "text": "Offene Stunden werden in einem Schritt zu Rechnungspositionen." },
+        "time-tracking": { "title": "Zeiterfassung", "text": "Projekte mit Stundensatz, Budget oder Festpreis. Timer und Wochenlimit." },
+        "tax-forecast": { "title": "Steuern im Griff", "text": "Eine Schätzung deiner Einkommensteuer und was du monatlich zurücklegen solltest." }
+      },
+      "areas": {
+        "overview": { "title": "Übersicht", "text": "Einnahmen, Ausgaben, Gewinn, offene Posten." },
+        "income": { "title": "Einnahmen & Ausgaben", "text": "Belege aus PDFs gelesen, CSV-Export." },
+        "invoices": { "title": "Rechnungen", "text": "PDF, ZUGFeRD und XRechnung." },
+        "customers": { "title": "Kunden", "text": "Umsatz und Zeit pro Kunde." },
+        "time": { "title": "Zeiterfassung", "text": "Timer, Budgets, Stundenzettel." },
+        "vault": { "title": "Ablage", "text": "Dokumente mit Volltextsuche." },
+        "reports": { "title": "Berichte", "text": "Verlauf, Marge, Prognose." },
+        "tax": { "title": "Steuer", "text": "Jahresschätzung und ZIP-Export für die Steuerberatung." }
+      },
+      "platforms": "macOS, Windows und Linux"
+    }
+  },
+  "product": {
+    "featuresTitle": "Was die App kann",
+    "areasTitle": "Alles auf einen Blick",
+    "mcpTitle": "Arbeitet mit deinem KI-Assistenten",
+    "mcpText": "Claude und andere Assistenten nutzen die App über ihren MCP-Server, auch wenn sie geschlossen ist. Den Zugriff kannst du aufs Lesen beschränken.",
+    "readme": "Details in der README"
+  },
+  "download": {
+    "title": "Download",
+    "lead": "Kostenlos und Open Source, ohne Konto und ohne Abo.",
+    "version": "Version",
+    "allReleases": "Alle Releases",
+    "forYou": "Für dein System",
+    "os": {
+      "macos": "macOS",
+      "windows": "Windows",
+      "linux": "Linux",
+      "android": "Android"
+    },
+    "variant": {
+      "apple": "Apple Silicon",
+      "intel": "Intel",
+      "setup": "Installer",
+      "msi": "MSI",
+      "appimage": "AppImage",
+      "deb": ".deb",
+      "rpm": ".rpm",
+      "apk": "APK"
+    },
+    "notes": {
+      "macos": "Die App ist nicht notarisiert. Erlaube sie einmal unter Systemeinstellungen / Datenschutz & Sicherheit / Dennoch öffnen.",
+      "windows": "Der Installer ist nicht signiert. Wenn SmartScreen warnt, klick auf Weitere Informationen / Trotzdem ausführen.",
+      "linux": "Mach das AppImage mit chmod +x ausführbar.",
+      "deb": "Das .deb ist für Debian und Ubuntu.",
+      "rpm": "Das .rpm ist für Fedora und openSUSE.",
+      "android": "Erlaube einmal Installationen aus deinem Browser oder Dateimanager."
+    }
+  },
+  "footer": {
+    "license": "Open Source unter der AGPL-3.0",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "text": "Diese Seite gibt es nicht, oder nicht mehr.",
+    "back": "Zurück zum Start"
+  }
+}

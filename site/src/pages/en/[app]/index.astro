@@ -1,0 +1,12 @@
+---
+import Product from "../../../components/Product.astro";
+import { apps, slugs } from "../../../data/apps";
+
+export function getStaticPaths() {
+  return slugs.map((app) => ({ params: { app } }));
+}
+
+const { app } = Astro.params;
+---
+
+<Product app={apps[app]} lang="en" />

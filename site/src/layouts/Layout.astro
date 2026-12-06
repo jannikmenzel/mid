@@ -1,0 +1,95 @@
+---
+import "../styles/global.css";
+import { getImage } from "astro:assets";
+import icon from "../../../app/src-tauri/app-icon.svg?url";
+import hero from "../../../docs/hero.webp";
+import Footer from "../components/Footer.astro";
+import Header from "../components/Header.astro";
+import { getLocalizedPath, type Lang, t } from "../i18n/ui";
+
+type Props = {
+  lang: Lang;
+  title?: string;
+  description?: string;
+  structuredData?: Record<string, unknown>;
+  noindex?: boolean;
+};
+
+const { lang, title, description, structuredData, noindex = false } = Astro.props;
+const site = Astro.site ?? new URL("https://mid.jannikmenzel.me");
+const path = Astro.url.pathname;
+const canonical = new URL(path, site).href;
+const alternates = {
+  de: new URL(getLocalizedPath("de", path), site).href,
+  en: new URL(getLocalizedPath("en", path), site).href,
+};
+const pageTitle = title ? `${title} | ${t(lang, "meta.title")}` : t(lang, "meta.title");
+const pageDescription = description ?? t(lang, "meta.description");
+const social = await getImage({ src: hero, width: 1600, format: "jpeg" });
+const socialUrl = new URL(social.src, site).href;
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' https://stats.jannikmenzel.me",
+  "connect-src 'self' https://stats.jannikmenzel.me",
+  "img-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join("; ");
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
+    <script is:inline src="/theme-init.js"></script>
+    <script is:inline src="/lang.js"></script>
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f7f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href={icon} type="image/svg+xml" />
+    {
+      noindex ? (
+        <meta name="robots" content="noindex" />
+      ) : (
+        <>
+          <link rel="canonical" href={canonical} />
+          <link rel="alternate" hreflang="de" href={alternates.de} />
+          <link rel="alternate" hreflang="en" href={alternates.en} />
+          <link rel="alternate" hreflang="x-default" href={alternates.de} />
+          <meta property="og:url" content={canonical} />
+        </>
+      )
+    }
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Midas | Midnight" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:image" content={socialUrl} />
+    <meta property="og:locale" content={lang === "de" ? "de_DE" : "en_US"} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {structuredData && <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
+    {
+      import.meta.env.PROD && (
+        <script is:inline defer data-domain="mid.jannikmenzel.me" src="https://stats.jannikmenzel.me/js/script.js" />
+      )
+    }
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <Header lang={lang} />
+    <main id="main" class="-mt-14 flex-1">
+      <slot />
+    </main>
+    <Footer lang={lang} />
+    <script>
+      import "../scripts/site";
+    </script>
+  </body>
+</html>

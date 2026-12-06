@@ -1,0 +1,34 @@
+---
+import icon from "../../../app/src-tauri/app-icon.svg?url";
+import { REPO, apps, slugs } from "../data/apps";
+import { getLocalizedPath, type Lang, t } from "../i18n/ui";
+
+type Props = { lang: Lang };
+const { lang } = Astro.props;
+const personal = lang === "de" ? "https://www.jannikmenzel.me" : "https://www.jannikmenzel.me/en";
+const link = "hover:text-fg";
+---
+
+<footer class="border-t border-line">
+  <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-muted sm:px-6 md:flex-row md:items-center md:justify-between">
+    <div class="flex items-center gap-2.5">
+      <img src={icon} alt="" width="20" height="20" class="size-5" />
+      <a href={`${REPO}/blob/main/LICENSE`} class={link}>{t(lang, "footer.license")}</a>
+    </div>
+    <ul class="flex flex-wrap gap-x-5 gap-y-2">
+      {
+        slugs.map((slug) => (
+          <li>
+            <a href={getLocalizedPath(lang, `/${slug}/`)} class={link}>
+              {apps[slug].name}
+            </a>
+          </li>
+        ))
+      }
+      <li><a href={REPO} class={link}>GitHub</a></li>
+      <li><a href={`${personal}/impressum/`} class={link}>{t(lang, "footer.imprint")}</a></li>
+      <li><a href={`${personal}/datenschutz/`} class={link}>{t(lang, "footer.privacy")}</a></li>
+      <li><a href={`${personal}/`} class={link}>© Jannik Menzel</a></li>
+    </ul>
+  </div>
+</footer>

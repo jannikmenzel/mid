@@ -1,0 +1,30 @@
+---
+import { Image } from "astro:assets";
+import { ArrowRight, Download } from "@lucide/astro";
+import { type App, skyStyle } from "../data/apps";
+import { getLocalizedPath, type Lang, t } from "../i18n/ui";
+
+type Props = { app: App; lang: Lang };
+const { app, lang } = Astro.props;
+const page = getLocalizedPath(lang, `/${app.slug}/`);
+---
+
+<article class="surface relative isolate flex flex-col overflow-hidden rounded-2xl border border-line p-8 md:p-10" style="--sky-height: 100%">
+  <div class="sky sky-app opacity-80" style={skyStyle(app)} aria-hidden="true"></div>
+  <Image src={app.icon} alt="" width={64} height={64} class="size-16 drop-shadow-lg" />
+  <h3 class="mt-6 font-serif text-5xl leading-none font-normal tracking-tight">
+    <a href={page} class="hover:underline hover:decoration-1 hover:underline-offset-8">{app.name}</a>
+  </h3>
+  <p class="mt-4 flex-1 text-lg">{t(lang, `apps.${app.slug}.tagline`)}</p>
+  <p class="mt-5 text-sm text-muted">{t(lang, `apps.${app.slug}.platforms`)}</p>
+  <div class="mt-6 flex flex-wrap gap-3">
+    <a href={page} class="primary inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-medium text-accent-fg hover:opacity-90">
+      {t(lang, "home.more")}
+      <ArrowRight class="size-4" aria-hidden="true" />
+    </a>
+    <a href={`${page}#download`} class="raised inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-panel px-4 text-sm hover:bg-subtle hover:bg-none">
+      <Download class="size-4 text-muted" aria-hidden="true" />
+      {t(lang, "nav.download")}
+    </a>
+  </div>
+</article>

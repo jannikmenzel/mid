@@ -1,0 +1,27 @@
+---
+import { Image } from "astro:assets";
+import type { Shot } from "../data/apps";
+
+type Props = { image: Shot; alt: string; eager?: boolean; sizes?: string; class?: string };
+const { image, alt, eager = false, sizes = "(min-width: 72rem) 1104px, 100vw", class: className } = Astro.props;
+const variants = image.light
+  ? [
+      { src: image.light, theme: "dark:hidden" },
+      { src: image.dark, theme: "hidden dark:block" },
+    ]
+  : [{ src: image.dark, theme: "" }];
+---
+
+{
+  variants.map(({ src, theme }) => (
+    <Image
+      src={src}
+      alt={alt}
+      widths={[640, 1104, 1600, 2208]}
+      sizes={sizes}
+      loading={eager ? "eager" : "lazy"}
+      fetchpriority={eager ? "high" : undefined}
+      class:list={["shot h-auto w-full", theme, className]}
+    />
+  ))
+}

@@ -1,0 +1,126 @@
+{
+  "meta": {
+    "title": "Midas | Midnight",
+    "description": "Personal finance and freelance bookkeeping. Local, private, on your own devices. Open source under the AGPL."
+  },
+  "nav": {
+    "download": "Download",
+    "source": "Source code",
+    "languageLabel": "Auf Deutsch lesen",
+    "theme": "Switch theme",
+    "skip": "Skip to content"
+  },
+  "home": {
+    "title": "Your money, on your devices.",
+    "lead": "Personal finance and freelance bookkeeping. No cloud account.",
+    "heroAlt": "Midas and Midnight side by side: the Midas overview with net worth and cash flow, the Midnight overview with income, expenses and tax forecast",
+    "more": "Learn more",
+    "sharedTitle": "In both apps",
+    "privacyTitle": "Your data stays with you",
+    "privacyLead": "No account, no server, no tracking.",
+    "onlineLabel": "Online only for",
+    "onlineFor": { "updates": "Updates", "sync": "Sync over WebDAV", "bank": "Bank and prices in Midas" },
+    "openTitle": "Open source",
+    "openLead": "The code is on GitHub under the AGPL-3.0.",
+    "openCta": "To the repository",
+    "contribute": "How to contribute"
+  },
+  "shared": {
+    "lock": { "title": "App lock", "text": "PIN, Touch ID or fingerprint." },
+    "sync": { "title": "Sync", "text": "Through a WebDAV folder you choose, for example on your NAS." },
+    "search": { "title": "Search", "text": "Find anything with ⌘K or Ctrl+K." },
+    "theme": { "title": "Light and dark", "text": "In English and German." },
+    "updates": { "title": "Updates", "text": "New versions come through the app. You can turn that off." },
+    "mcp": { "title": "MCP server", "text": "Claude and other AI assistants work with your data, if you allow it." }
+  },
+  "apps": {
+    "midas": {
+      "tagline": "Local personal finance for phone and desktop.",
+      "highlights": {
+        "transactions": { "title": "All accounts in one list", "text": "Search, filter and edit in bulk. Transfers between your accounts don't count as spending." },
+        "import": { "title": "Import without busywork", "text": "Bank sync over FinTS or CSV from banks, PayPal and brokers. Midas spots duplicates itself." },
+        "contracts": { "title": "Contracts at a glance", "text": "Fixed costs, notice periods and price changes. Midas finds recurring payments in your bookings." },
+        "wealth": { "title": "Wealth over time", "text": "Net worth history, emergency fund and your depot with gains and dividends." }
+      },
+      "areas": {
+        "overview": { "title": "Overview", "text": "Net worth, income and spending, upcoming payments." },
+        "statistics": { "title": "Statistics", "text": "Savings rate, categories, biggest payees." },
+        "transactions": { "title": "Transactions", "text": "All accounts in one list." },
+        "sync": { "title": "Bank sync", "text": "German banks over FinTS." },
+        "import": { "title": "Import", "text": "CSV with duplicate check and backup." },
+        "sorting": { "title": "Sorting", "text": "Categories and rules you can see." },
+        "contracts": { "title": "Contracts", "text": "Notice periods and price changes." },
+        "wealth": { "title": "Wealth", "text": "Depot, dividends, return against an index." }
+      },
+      "platforms": "macOS, Windows, Linux and Android"
+    },
+    "midnight": {
+      "tagline": "Local bookkeeping for freelancers in Germany.",
+      "highlights": {
+        "invoices": { "title": "Invoices and e-invoices", "text": "VAT, discounts and the small business scheme. As PDF, ZUGFeRD or XRechnung." },
+        "invoice-editor": { "title": "From tracked time to invoice", "text": "Unbilled hours become invoice lines in one step." },
+        "time-tracking": { "title": "Time tracking", "text": "Projects with hourly rate, budget or fixed price. Timer and weekly limit." },
+        "tax-forecast": { "title": "Know your taxes", "text": "An estimate of your income tax and what to set aside each month." }
+      },
+      "areas": {
+        "overview": { "title": "Overview", "text": "Income, expenses, profit, open items." },
+        "income": { "title": "Income & expenses", "text": "Receipts read from PDFs, CSV export." },
+        "invoices": { "title": "Invoices", "text": "PDF, ZUGFeRD and XRechnung." },
+        "customers": { "title": "Customers", "text": "Revenue and time per customer." },
+        "time": { "title": "Time tracking", "text": "Timer, budgets, timesheets." },
+        "vault": { "title": "Vault", "text": "Documents with full-text search." },
+        "reports": { "title": "Reports", "text": "Trend, margin, forecast." },
+        "tax": { "title": "Tax", "text": "Annual estimate and ZIP export for your tax advisor." }
+      },
+      "platforms": "macOS, Windows and Linux"
+    }
+  },
+  "product": {
+    "featuresTitle": "What it does",
+    "areasTitle": "Everything at a glance",
+    "mcpTitle": "Works with your AI assistant",
+    "mcpText": "Claude and other assistants use the app through its MCP server, even while it is closed. You can limit access to reading.",
+    "readme": "Details in the README"
+  },
+  "download": {
+    "title": "Download",
+    "lead": "Free and open source, no account and no subscription.",
+    "version": "Version",
+    "allReleases": "All releases",
+    "forYou": "For your system",
+    "os": {
+      "macos": "macOS",
+      "windows": "Windows",
+      "linux": "Linux",
+      "android": "Android"
+    },
+    "variant": {
+      "apple": "Apple Silicon",
+      "intel": "Intel",
+      "setup": "Installer",
+      "msi": "MSI",
+      "appimage": "AppImage",
+      "deb": ".deb",
+      "rpm": ".rpm",
+      "apk": "APK"
+    },
+    "notes": {
+      "macos": "The app is not notarized. Allow it once under System Settings / Privacy & Security / Open Anyway.",
+      "windows": "The installer is not signed. If SmartScreen warns, click More info / Run anyway.",
+      "linux": "Make the AppImage executable with chmod +x.",
+      "deb": "The .deb is for Debian and Ubuntu.",
+      "rpm": "The .rpm is for Fedora and openSUSE.",
+      "android": "Allow installs from your browser or file manager once."
+    }
+  },
+  "footer": {
+    "license": "Open source under the AGPL-3.0",
+    "imprint": "Imprint",
+    "privacy": "Privacy"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "This page does not exist, or not anymore.",
+    "back": "Back to the start"
+  }
+}

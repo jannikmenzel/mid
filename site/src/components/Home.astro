@@ -1,0 +1,101 @@
+---
+import { ArrowDown, Bot, Lock, RefreshCw, Search, ShieldCheck, SunMoon, Download as UpdateIcon } from "@lucide/astro";
+import Layout from "../layouts/Layout.astro";
+import { REPO, apps, skyStyle, slugs } from "../data/apps";
+import { type Lang, t } from "../i18n/ui";
+import AppCard from "./AppCard.astro";
+import GitHubIcon from "./GitHubIcon.astro";
+import Hero from "./Hero.astro";
+import Screenshot from "./Screenshot.astro";
+import SectionTitle from "./SectionTitle.astro";
+
+type Props = { lang: Lang };
+const { lang } = Astro.props;
+const shared = [
+  { id: "lock", icon: Lock },
+  { id: "sync", icon: RefreshCw },
+  { id: "search", icon: Search },
+  { id: "theme", icon: SunMoon },
+  { id: "updates", icon: UpdateIcon },
+  { id: "mcp", icon: Bot },
+];
+---
+
+<Layout lang={lang}>
+  <section class="relative isolate overflow-hidden">
+    <div class="sky sky-app" style={skyStyle(apps.midas)} aria-hidden="true"></div>
+    <div class="sky sky-app sky-fade" style={skyStyle(apps.midnight)} aria-hidden="true"></div>
+    <Hero title={t(lang, "home.title")} lead={t(lang, "home.lead")}>
+      <a href="#apps" class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
+        <ArrowDown class="size-4" aria-hidden="true" />
+        {t(lang, "nav.download")}
+      </a>
+      <a href={REPO} class="raised inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-panel px-5 hover:bg-subtle hover:bg-none">
+        <GitHubIcon class="size-4" />
+        {t(lang, "nav.source")}
+      </a>
+    </Hero>
+    <div class="reveal relative mx-auto max-w-6xl px-4 pt-16 pb-8 sm:px-6 md:pt-20 md:pb-32" style="animation-delay: 120ms">
+      <div class="md:w-[78%]">
+        <Screenshot image={apps.midas.overview} alt={t(lang, "home.heroAlt")} eager sizes="(min-width: 72rem) 860px, 100vw" />
+      </div>
+      <div class="relative -mt-[30%] md:absolute md:right-6 md:bottom-12 md:mt-0 md:w-[64%]">
+        <Screenshot image={apps.midnight.overview} alt="" eager sizes="(min-width: 72rem) 710px, 100vw" />
+      </div>
+    </div>
+  </section>
+
+  <section id="apps" class="mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 md:pt-10 md:pb-28">
+    <div class="grid gap-5 md:grid-cols-2">
+      {slugs.map((slug) => <AppCard app={apps[slug]} lang={lang} />)}
+    </div>
+  </section>
+
+  <section class="border-y border-line bg-subtle/50" aria-labelledby="shared">
+    <div class="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-24">
+      <SectionTitle id="shared" title={t(lang, "home.sharedTitle")} />
+      <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {
+          shared.map(({ id, icon: Icon }) => (
+            <li class="surface rounded-xl border border-line p-6">
+              <Icon class="size-5 text-muted" aria-hidden="true" />
+              <h3 class="mt-4 font-medium">{t(lang, `shared.${id}.title`)}</h3>
+              <p class="mt-1.5 text-sm text-muted">{t(lang, `shared.${id}.text`)}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="mx-auto grid max-w-6xl gap-5 px-4 py-20 sm:px-6 md:grid-cols-2 md:py-28">
+    <article class="surface rounded-2xl border border-line p-8 md:p-10" aria-labelledby="privacy">
+      <ShieldCheck class="size-5 text-muted" aria-hidden="true" />
+      <h2 id="privacy" class="mt-4 font-serif text-3xl leading-tight font-normal tracking-tight md:text-4xl">
+        {t(lang, "home.privacyTitle")}
+      </h2>
+      <p class="mt-4 text-muted">{t(lang, "home.privacyLead")}</p>
+      <ul class="mt-5 flex flex-wrap gap-2" aria-label={t(lang, "home.onlineLabel")}>
+        {(["updates", "sync", "bank"] as const).map((key) => (
+          <li class="rounded-full border border-line px-3 py-1 text-sm text-fg/80">{t(lang, `home.onlineFor.${key}`)}</li>
+        ))}
+      </ul>
+    </article>
+    <article class="surface flex flex-col rounded-2xl border border-line p-8 md:p-10" aria-labelledby="open">
+      <GitHubIcon class="size-5 text-muted" />
+      <h2 id="open" class="mt-4 font-serif text-3xl leading-tight font-normal tracking-tight md:text-4xl">
+        {t(lang, "home.openTitle")}
+      </h2>
+      <p class="mt-4 flex-1 text-muted">{t(lang, "home.openLead")}</p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href={REPO} class="primary inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-medium text-accent-fg hover:opacity-90">
+          <GitHubIcon class="size-4" />
+          {t(lang, "home.openCta")}
+        </a>
+        <a href={`${REPO}/blob/main/CONTRIBUTING.md`} class="raised inline-flex h-10 items-center rounded-lg border border-line bg-panel px-4 text-sm hover:bg-subtle hover:bg-none">
+          {t(lang, "home.contribute")}
+        </a>
+      </div>
+    </article>
+  </section>
+</Layout>

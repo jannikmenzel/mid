@@ -1,0 +1,56 @@
+---
+import { Image } from "astro:assets";
+import { Download as DownloadIcon } from "@lucide/astro";
+import Layout from "../layouts/Layout.astro";
+import { REPO, type App, skyStyle } from "../data/apps";
+import { type Lang, t } from "../i18n/ui";
+import Areas from "./Areas.astro";
+import Download from "./Download.astro";
+import Features from "./Features.astro";
+import GitHubIcon from "./GitHubIcon.astro";
+import Hero from "./Hero.astro";
+import Mcp from "./Mcp.astro";
+import Screenshot from "./Screenshot.astro";
+
+type Props = { app: App; lang: Lang };
+const { app, lang } = Astro.props;
+const tagline = t(lang, `apps.${app.slug}.tagline`);
+const site = Astro.site ?? new URL("https://mid.jannikmenzel.me");
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: app.name,
+  description: tagline,
+  url: new URL(Astro.url.pathname, site).href,
+  applicationCategory: "FinanceApplication",
+  operatingSystem: t(lang, `apps.${app.slug}.platforms`),
+  license: "https://www.gnu.org/licenses/agpl-3.0.html",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+---
+
+<Layout lang={lang} title={app.name} description={tagline} structuredData={structuredData}>
+  <section class="relative isolate overflow-hidden">
+    <div class="sky sky-app" style={skyStyle(app)} aria-hidden="true"></div>
+    <Hero title={app.name} lead={tagline}>
+      <Fragment slot="icon">
+        <Image src={app.icon} alt="" width={88} height={88} loading="eager" class="mx-auto mb-6 size-[88px] drop-shadow-xl" />
+      </Fragment>
+      <a href="#download" class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
+        <DownloadIcon class="size-4" aria-hidden="true" />
+        {t(lang, "nav.download")}
+      </a>
+      <a href={`${REPO}/tree/main/apps/${app.slug}`} class="raised inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-panel px-5 hover:bg-subtle hover:bg-none">
+        <GitHubIcon class="size-4" />
+        {t(lang, "nav.source")}
+      </a>
+    </Hero>
+    <div class="reveal mx-auto max-w-6xl px-4 pt-16 pb-6 sm:px-6 md:pt-20" style="animation-delay: 120ms">
+      <Screenshot image={app.overview} alt={`${app.name}: ${tagline}`} eager />
+    </div>
+  </section>
+  <Features app={app} lang={lang} />
+  <Areas app={app} lang={lang} />
+  <Mcp app={app} lang={lang} />
+  <Download app={app} lang={lang} />
+</Layout>

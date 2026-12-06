@@ -114,6 +114,7 @@ Both apps are built on Mid, a shared Rust core and React kit in the same reposit
 npm install
 npm run midas
 npm run midnight
+npm run site
 ```
 
 | Folder | What it holds |
@@ -122,6 +123,7 @@ npm run midnight
 | `crates/mid-core` | Rust core: SQLite with migrations and backups, Tauri commands and MCP tools from one list, secrets, app lock, WebDAV sync, updater, i18n |
 | `packages/mid-ui` | React kit: design tokens, light and dark theme, app shell, fields, dialogs, charts, command palette, lock screen, onboarding |
 | `app` | Template for a new app |
+| `site` | The website at [mid.jannikmenzel.me](https://mid.jannikmenzel.me), built with Astro |
 | `scripts`, `.github` | New app script, license notices, CI and release workflows |
 
 How the parts fit together is in [docs/architecture.md](docs/architecture.md), how to start another app in [docs/new-app.md](docs/new-app.md).

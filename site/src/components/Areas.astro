@@ -1,0 +1,25 @@
+---
+import type { App } from "../data/apps";
+import { type Lang, t } from "../i18n/ui";
+import SectionTitle from "./SectionTitle.astro";
+
+type Props = { app: App; lang: Lang };
+const { app, lang } = Astro.props;
+---
+
+<section class="border-y border-line bg-subtle/50" aria-labelledby="areas">
+  <div class="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-24">
+    <SectionTitle id="areas" title={t(lang, "product.areasTitle")} />
+    <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        app.areas.map(({ id, icon: Icon }) => (
+          <li class="surface rounded-xl border border-line p-5">
+            <Icon class="size-5 text-muted" aria-hidden="true" />
+            <h3 class="mt-4 font-medium">{t(lang, `apps.${app.slug}.areas.${id}.title`)}</h3>
+            <p class="mt-1.5 text-sm text-muted">{t(lang, `apps.${app.slug}.areas.${id}.text`)}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
