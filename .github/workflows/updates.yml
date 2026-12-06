@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  pages: read
 
 concurrency:
   group: updates
@@ -39,3 +40,16 @@ jobs:
           git add "$slug/latest.json"
           git diff --cached --quiet || git commit -m "chore: publish $TAG"
           git push
+
+      - name: Wait for the update site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          for _ in $(seq 60); do
+            build=$(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" -q '"\(.commit) \(.status)"')
+            [ "$build" = "$sha built" ] && exit 0
+            sleep 10
+          done
+          echo "GitHub Pages did not build $sha within 10 minutes: $build"
+          exit 1
