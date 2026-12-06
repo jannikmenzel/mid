@@ -13,6 +13,16 @@ npm run tauri -w apps/midas -- android dev
 
 Bank sync over FinTS needs a product registration number from the [Deutsche Kreditwirtschaft](https://www.fints.org/de/hersteller/produktregistrierung). It is only used for the registered Midas builds and must not be committed. Set it as `MIDAS_FINTS_PRODUCT_ID` when building, the release workflow reads it from the secret of the same name in the `midas` environment. Without it Midas builds and runs as usual, only bank sync is turned off.
 
+Each bank activates the registration on its own, often weeks after the others. To see where it is active yet, run this from `apps/midas/src-tauri` with `MIDAS_FINTS_PRODUCT_ID` set:
+
+```bash
+cargo run --example fints_probe
+cargo run --example fints_probe -- 12030000
+cargo run --example fints_probe -- --all
+```
+
+It opens an anonymous dialog without login and compares the answer with one for a made-up product ID. `registered` and `not registered` are reliable. `not checked` means the bank accepts any product in the anonymous dialog, so only a real login tells. `rejected` usually means the bank has no anonymous dialog, ING for example.
+
 ## Code layout
 
 Paths below are relative to `apps/midas`.
