@@ -37,4 +37,4 @@ fints-client = "0.1.0"
 tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
-mid-core = { workspace = true, features = ["memory-secrets"] }
+mid-core = { workspace = true, features = ["memory-secrets", "thread-language"] }

@@ -11,6 +11,7 @@ publish.workspace = true
 
 [features]
 memory-secrets = []
+thread-language = []
 
 [dependencies]
 tauri.workspace = true

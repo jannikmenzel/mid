@@ -31,4 +31,4 @@ schemars.workspace = true
 tauri-plugin-single-instance.workspace = true
 
 [dev-dependencies]
-mid-core = { workspace = true, features = ["memory-secrets"] }
+mid-core = { workspace = true, features = ["memory-secrets", "thread-language"] }
