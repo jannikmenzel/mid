@@ -134,8 +134,12 @@ pub fn backup(conn: &Connection, reason: &str, keep: usize) -> AppResult<()> {
         .join("backups");
     std::fs::create_dir_all(&dir)?;
     let prefix = format!("{}-before-{reason}-", config().slug);
-    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S%3f");
-    let file = dir.join(format!("{prefix}{stamp}.db"));
+    let mut now = chrono::Utc::now();
+    let mut file = dir.join(format!("{prefix}{}.db", now.format("%Y%m%d-%H%M%S%3f")));
+    while file.exists() {
+        now += chrono::TimeDelta::milliseconds(1);
+        file = dir.join(format!("{prefix}{}.db", now.format("%Y%m%d-%H%M%S%3f")));
+    }
     conn.execute("VACUUM INTO ?1", [file.to_string_lossy()])?;
     let mut old: Vec<_> = std::fs::read_dir(&dir)?
         .filter_map(Result::ok)
@@ -317,7 +321,7 @@ mod tests {
         testing::init();
         let dir = TempDir::new("backups");
         let conn = open(&dir.path().join("app.db")).unwrap();
-        for _ in 0..5 {
+        for _ in 0..50 {
             backup(&conn, "import", 2).unwrap();
         }
         assert_eq!(
