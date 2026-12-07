@@ -96,6 +96,7 @@ export function BankSyncHost() {
   const turn = useRef(0);
   const held = useRef<(() => void) | null>(null);
   const shownAt = useRef(0);
+  const fetched = useRef(0);
   const current = queue[0];
   const background = Boolean(current?.auto);
 
@@ -161,8 +162,7 @@ export function BankSyncHost() {
     }
     dataChanged();
     rememberNew(step.accounts.flatMap((a) => a.new_ids));
-    const imported = step.accounts.reduce((n, a) => n + a.imported, 0);
-    if (imported > 0) toast.success(imported === 1 ? t("{bank}: 1 new booking", { bank: name }) : t("{bank}: {n} new bookings", { bank: name, n: imported }));
+    fetched.current += step.accounts.reduce((n, a) => n + a.imported, 0);
     if (mismatched(step)) toast.warn(`${name}: ${summary(step).join(". ")}`);
     next();
   };
@@ -188,6 +188,13 @@ export function BankSyncHost() {
     if (background) setPhase({ kind: "busy" });
     call(() => api.bankSync(current.connection.id, null, false));
   }, [current, phase.kind]);
+
+  useEffect(() => {
+    if (queue.length || !fetched.current) return;
+    const n = fetched.current;
+    fetched.current = 0;
+    toast.success(n === 1 ? t("1 new booking") : t("{n} new bookings", { n }));
+  }, [queue.length]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 

@@ -1,8 +1,14 @@
+[43;30mWarning:[0m safe-chain is not available to protect you from installing malware. python3 will run without it.
+Install safe-chain by using [36mnpm install -g @aikidosec/safe-chain[0m.
 # Changelog
 
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Changed
+
+- Bank sync reports the new bookings of all banks in one message once it is done
 
 ## [1.0.0] - 2026-12-06
 

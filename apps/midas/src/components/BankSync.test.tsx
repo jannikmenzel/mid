@@ -68,7 +68,7 @@ describe("BankSyncHost", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(mock.bankSyncTan).toHaveBeenCalledWith("r1", "987654"));
 
-    expect(await screen.findByText("Beispielbank: 3 new bookings")).toBeTruthy();
+    expect(await screen.findByText("3 new bookings")).toBeTruthy();
     expect(screen.getByText(/Not linked, no account with this IBAN: DE02120300000000202051/)).toBeTruthy();
     expect([...newBookings()]).toEqual(["a", "b", "c"]);
     clearNewBookings(new Set(["a", "b"]));
@@ -140,7 +140,7 @@ describe("BankSyncHost", () => {
     await waitFor(() => expect(mock.bankSyncPoll).toHaveBeenCalledWith("r6"));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await act(async () => answer(step({ accounts: [{ account_id: "giro", account_name: "Girokonto", imported: 2, duplicates: 0, other_currency: 0, balance: null, new_ids: ["x"] }] })));
-    expect(screen.queryByText("Beispielbank: 2 new bookings")).toBeNull();
+    expect(screen.queryByText("2 new bookings")).toBeNull();
     expect(mock.bankSyncCancel).toHaveBeenCalledWith("r6");
     vi.useRealTimers();
   });
@@ -164,6 +164,21 @@ describe("BankSyncHost", () => {
     expect(screen.queryByText("ING Extrakonto: 0 new bookings")).toBeNull();
   });
 
+  it("reports the bookings of all banks in one message once every fetch is done", async () => {
+    const other: BankConnection = { ...connection, id: "c2", name: "Zweitbank" };
+    const booked = (id: string, imported: number) => step({ accounts: [{ account_id: id, account_name: id, imported, duplicates: 0, other_currency: 0, balance: null, new_ids: [] }] });
+    mock.bankSync.mockResolvedValueOnce(booked("giro", 2)).mockResolvedValueOnce(booked("extra", 3));
+    show();
+    act(() => {
+      requestBankSync(connection, true);
+      requestBankSync(other, true);
+    });
+    expect(await screen.findByText("5 new bookings")).toBeTruthy();
+    expect(mock.bankSync).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("2 new bookings")).toBeNull();
+    expect(screen.queryByText(/Beispielbank|Zweitbank/)).toBeNull();
+  });
+
   it("skips a connection without PIN when fetching on start", async () => {
     mock.bankSync.mockResolvedValueOnce(step({ need_pin: true }));
     show();
@@ -185,7 +200,7 @@ describe("fetching on start", () => {
     expect(await screen.findByText("Beispielbank: approve in your banking app")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(1100));
-    expect(await screen.findByText("Beispielbank: 2 new bookings")).toBeTruthy();
+    expect(await screen.findByText("2 new bookings")).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
     vi.useRealTimers();
   });
