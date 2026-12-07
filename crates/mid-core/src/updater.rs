@@ -15,7 +15,9 @@ const FAKE_UPDATE: &str = "MID_FAKE_UPDATE";
 #[cfg(debug_assertions)]
 const FAKE_INSTALLED: &str = "MID_FAKE_INSTALLED";
 const AVAILABLE_EVENT: &str = "update-available";
-#[cfg(all(desktop, not(debug_assertions)))]
+#[cfg(all(target_os = "android", not(debug_assertions)))]
+const APK_FILE: &str = "update.apk";
+#[cfg(all(any(desktop, target_os = "android"), not(debug_assertions)))]
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Default)]
@@ -42,7 +44,13 @@ pub struct Release {
     pub version: String,
     pub notes: Vec<NoteSection>,
     #[serde(skip)]
-    pub download: Option<String>,
+    pub download: Option<Apk>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Apk {
+    pub url: String,
+    pub sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -55,7 +63,7 @@ pub struct NoteSection {
 pub struct UpdateStatus {
     pub current: String,
     pub available: Option<Release>,
-    pub download: bool,
+    pub restarts: bool,
 }
 
 pub fn parse_notes(markdown: &str) -> Vec<NoteSection> {
@@ -118,16 +126,56 @@ fn newer(candidate: &str, current: &str) -> bool {
 }
 
 #[cfg(any(all(mobile, not(debug_assertions)), test))]
-fn apk_url(download: Option<&str>, template: &str, version: &str) -> String {
-    download.map_or_else(|| template.replace("{version}", version), str::to_string)
+fn apk_url(download: Option<&Apk>, template: &str, version: &str) -> String {
+    download.map_or_else(
+        || template.replace("{version}", version),
+        |apk| apk.url.clone(),
+    )
 }
 
 #[cfg(any(all(mobile, not(debug_assertions)), test))]
-fn android_download(latest: &serde_json::Value) -> Option<String> {
-    latest["platforms"]["android-aarch64"]["url"]
+fn android_download(latest: &serde_json::Value) -> Option<Apk> {
+    let platform = &latest["platforms"]["android-aarch64"];
+    let url = platform["url"]
         .as_str()
-        .filter(|url| !url.is_empty())
-        .map(str::to_string)
+        .filter(|url| url.starts_with("https://"))?;
+    let sha256 = platform["sha256"]
+        .as_str()
+        .map(|hash| hash.trim().to_ascii_lowercase())
+        .filter(|hash| !hash.is_empty());
+    Some(Apk {
+        url: url.to_string(),
+        sha256,
+    })
+}
+
+#[cfg(any(all(target_os = "android", not(debug_assertions)), test))]
+fn copy_checked(
+    mut reader: impl std::io::Read,
+    mut writer: impl std::io::Write,
+    sha256: Option<&str>,
+) -> AppResult<()> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    let mut buf = vec![0; 64 * 1024];
+    loop {
+        let n = reader.read(&mut buf).map_err(|e| msg(e.to_string()))?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buf[..n]);
+        writer
+            .write_all(&buf[..n])
+            .map_err(|e| msg(e.to_string()))?;
+    }
+    writer.flush().map_err(|e| msg(e.to_string()))?;
+    match sha256 {
+        Some(expected) if format!("{:x}", hash.finalize()) != expected => Err(msg(crate::tr!(
+            "The download is damaged. Please try again.",
+            "Der Download ist beschädigt. Bitte versuch es noch mal."
+        ))),
+        _ => Ok(()),
+    }
 }
 
 fn is_new(announced: Option<&Release>, version: &str) -> bool {
@@ -250,18 +298,61 @@ async fn fetch(app: &AppHandle) -> AppResult<Option<Release>> {
 
 #[cfg(all(mobile, not(debug_assertions)))]
 async fn install(app: &AppHandle) -> AppResult<()> {
-    use tauri_plugin_opener::OpenerExt;
     let Some(release) = app.state::<UpdateState>().available() else {
         return Err(no_update());
     };
     let url = apk_url(
-        release.download.as_deref(),
+        release.download.as_ref(),
         config().updater.apk,
         &release.version,
     );
+    #[cfg(target_os = "android")]
+    if app.try_state::<crate::android::Installer>().is_some() {
+        let sha256 = release.download.and_then(|apk| apk.sha256);
+        let path = apk_path(app)?;
+        let app = app.clone();
+        return tauri::async_runtime::spawn_blocking(move || {
+            download_apk(&url, &path, sha256.as_deref())?;
+            app.state::<crate::android::Installer>().install(&path)
+        })
+        .await
+        .map_err(|e| msg(e.to_string()))?;
+    }
+    use tauri_plugin_opener::OpenerExt;
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| msg(e.to_string()))
+}
+
+#[cfg(all(target_os = "android", not(debug_assertions)))]
+fn apk_path(app: &AppHandle) -> AppResult<std::path::PathBuf> {
+    let dir = app.path().app_cache_dir().map_err(|e| msg(e.to_string()))?;
+    std::fs::create_dir_all(&dir).map_err(|e| msg(e.to_string()))?;
+    Ok(dir.join(APK_FILE))
+}
+
+#[cfg(all(target_os = "android", not(debug_assertions)))]
+pub fn remove_apk(app: &AppHandle) {
+    if let Ok(path) = apk_path(app) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+#[cfg(all(target_os = "android", not(debug_assertions)))]
+fn download_apk(url: &str, path: &std::path::Path, sha256: Option<&str>) -> AppResult<()> {
+    let response = ureq::get(url)
+        .timeout(DOWNLOAD_TIMEOUT)
+        .call()
+        .map_err(|e| msg(e.to_string()))?;
+    let file = std::fs::File::create(path).map_err(|e| msg(e.to_string()))?;
+    copy_checked(
+        response.into_reader(),
+        std::io::BufWriter::new(file),
+        sha256,
+    )
+    .inspect_err(|_| {
+        let _ = std::fs::remove_file(path);
+    })
 }
 
 #[cfg(debug_assertions)]
@@ -327,7 +418,7 @@ pub fn update_status(app: AppHandle) -> UpdateStatus {
     UpdateStatus {
         current: current_version(&app),
         available: app.state::<UpdateState>().available(),
-        download: cfg!(mobile),
+        restarts: cfg!(desktop),
     }
 }
 
@@ -420,16 +511,63 @@ mod tests {
         let download = android_download(&latest);
         assert_eq!(
             apk_url(
-                download.as_deref(),
+                download.as_ref(),
                 "https://old.example.com/{version}.apk",
                 "1.2.0"
             ),
             "https://example.com/App_1.2.0.apk"
         );
+        assert_eq!(download.and_then(|apk| apk.sha256), None);
         assert_eq!(
             android_download(&serde_json::json!({ "version": "1.2.0" })),
             None
         );
+    }
+
+    #[test]
+    fn apk_links_without_https_are_ignored() {
+        let latest = serde_json::json!({
+            "version": "1.2.0",
+            "platforms": { "android-aarch64": { "url": "http://example.com/App_1.2.0.apk" } }
+        });
+        assert_eq!(android_download(&latest), None);
+    }
+
+    #[test]
+    fn apk_checksum_comes_from_the_release_file() {
+        let latest = serde_json::json!({
+            "version": "1.2.0",
+            "platforms": { "android-aarch64": {
+                "url": "https://example.com/App_1.2.0.apk",
+                "sha256": " AB12cd "
+            } }
+        });
+        assert_eq!(
+            android_download(&latest),
+            Some(Apk {
+                url: "https://example.com/App_1.2.0.apk".into(),
+                sha256: Some("ab12cd".into()),
+            })
+        );
+    }
+
+    const HELLO_SHA256: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+
+    #[test]
+    fn apk_download_is_checked() {
+        let mut out = Vec::new();
+        copy_checked(&b"hello"[..], &mut out, Some(HELLO_SHA256)).unwrap();
+        assert_eq!(out, b"hello");
+
+        let mut out = Vec::new();
+        copy_checked(&b"hello"[..], &mut out, None).unwrap();
+        assert_eq!(out, b"hello");
+    }
+
+    #[test]
+    fn broken_apk_download_is_refused() {
+        let mut out = Vec::new();
+        assert!(copy_checked(&b"hellO"[..], &mut out, Some(HELLO_SHA256)).is_err());
     }
 
     #[test]

@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- On Android, "Update now" downloads and installs the update in the app. From Android 12 on no dialog is needed after the first permission
+
 ## [1.0.1] - 2026-12-07
 
 ### Changed

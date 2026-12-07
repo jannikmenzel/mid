@@ -41,7 +41,7 @@ export function useUpdate() {
   const moment = useMoment();
   const [available, setAvailable] = useState<Release | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
-  const [download, setDownload] = useState(false);
+  const [restarts, setRestarts] = useState(true);
   const [installing, setInstalling] = useState(false);
   const [dismissed, setDismissed] = useState(readDismissed);
 
@@ -51,7 +51,7 @@ export function useUpdate() {
       .then((s) => {
         setAvailable(s.available);
         setCurrent(s.current);
-        setDownload(s.download);
+        setRestarts(s.restarts);
       })
       .catch(() => {});
     const onChecked = (e: Event) => setAvailable((e as CustomEvent<Release | null>).detail);
@@ -67,16 +67,21 @@ export function useUpdate() {
     if (!available) return;
     setInstalling(true);
     try {
-      if (download) {
-        await api.installUpdate();
-        toast.success(t("Download started. Open the file to install the update."));
+      const vars = { current: available.version, app: appName() };
+      const title = `${appName()} ${available.version}`;
+      if (!restarts) {
+        await moment.run(
+          { kind: "update", title: t("Installing update"), detail: t("Version {current}, {app} closes afterwards", vars) },
+          () => api.installUpdate(),
+          () => ({ kind: "update", title, detail: t("Download started. Open the file to install the update.") }),
+        );
         setInstalling(false);
         return;
       }
       await moment.run(
-        { kind: "update", title: t("Installing update"), detail: t("Version {current}, {app} restarts afterwards", { current: available.version, app: appName() }) },
+        { kind: "update", title: t("Installing update"), detail: t("Version {current}, {app} restarts afterwards", vars) },
         () => api.installUpdate().then(() => new Promise<void>(() => {})),
-        () => ({ kind: "update", title: `${appName()} ${available.version}`, detail: t("Update installed") }),
+        () => ({ kind: "update", title, detail: t("Update installed") }),
       );
     } catch (e) {
       toast.error(errorMessage(e));
@@ -94,7 +99,7 @@ export function useUpdate() {
     setDismissed(available.version);
   };
 
-  return { available, current, download, installing, install, hinted: !!available && dismissed !== available.version, dismiss };
+  return { available, current, installing, install, hinted: !!available && dismissed !== available.version, dismiss };
 }
 
 export type UpdateState = ReturnType<typeof useUpdate>;
@@ -160,7 +165,7 @@ export function UpdateNotes({ update }: { update: UpdateState }) {
       ))}
       <div>
         <Button size="sm" variant="primary" icon={<Download className="size-3.5" />} loading={update.installing} onClick={update.install}>
-          {update.download ? t("Download update") : t("Update now")}
+          {t("Update now")}
         </Button>
       </div>
     </div>

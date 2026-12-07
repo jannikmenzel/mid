@@ -8,10 +8,14 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
+links = "tauri-plugin-mid"
 
 [features]
 memory-secrets = []
 thread-language = []
+
+[build-dependencies]
+tauri-plugin.workspace = true
 
 [dependencies]
 tauri.workspace = true

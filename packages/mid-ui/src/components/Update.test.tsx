@@ -30,9 +30,9 @@ function Install({ ready }: { ready: boolean }) {
   );
 }
 
-function setup({ last, available = null, ready = true }: { last: string | null; available?: Release | null; ready?: boolean }) {
+function setup({ last, available = null, ready = true, restarts = true }: { last: string | null; available?: Release | null; ready?: boolean; restarts?: boolean }) {
   if (last) localStorage.setItem("last-version", last);
-  mocks.updateStatus.mockResolvedValue({ current: "0.1.5", available, download: false });
+  mocks.updateStatus.mockResolvedValue({ current: "0.1.5", available, restarts });
   const tree = (ready: boolean) => (
     <ToastProvider>
       <MomentProvider>
@@ -116,6 +116,23 @@ describe("update moment", () => {
     fireEvent.click(screen.getByText("install"));
     expect(await screen.findByText("Installing update")).toBeTruthy();
     expect(screen.getByText("Version 0.2.0, Atlas restarts afterwards")).toBeTruthy();
+  });
+
+  it("says the app closes when it cannot restart itself, like on Android", async () => {
+    mocks.installUpdate.mockReturnValue(new Promise(() => {}));
+    setup({ last: "0.1.5", available: release, restarts: false });
+    await loaded();
+    fireEvent.click(screen.getByText("install"));
+    expect(await screen.findByText("Installing update")).toBeTruthy();
+    expect(screen.getByText("Version 0.2.0, Atlas closes afterwards")).toBeTruthy();
+  });
+
+  it("points to the downloaded file when the system takes over", async () => {
+    mocks.installUpdate.mockResolvedValue(undefined);
+    setup({ last: "0.1.5", available: release, restarts: false });
+    await loaded();
+    fireEvent.click(screen.getByText("install"));
+    expect(await screen.findByText("Download started. Open the file to install the update.", {}, { timeout: 3000 })).toBeTruthy();
   });
 
   it("closes and reports the error when installing fails", async () => {

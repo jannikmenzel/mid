@@ -61,7 +61,7 @@ export interface Release {
 export interface UpdateStatus {
   current: string;
   available: Release | null;
-  download: boolean;
+  restarts: boolean;
 }
 
 export const api = {

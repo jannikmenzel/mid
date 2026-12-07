@@ -7,4 +7,7 @@ fn main() {
         "cargo:rustc-cfg={}",
         if mobile { "mobile" } else { "desktop" }
     );
+    tauri_plugin::Builder::new(&[])
+        .android_path("android")
+        .build();
 }

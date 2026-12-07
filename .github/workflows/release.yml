@@ -235,7 +235,9 @@ jobs:
               platform.url = base + platform.url.split('/').pop()
             }
             if (apk) {
-              manifest.platforms['android-aarch64'] = { url: base + apk.name, signature: '' }
+              const { data: bytes } = await github.rest.repos.getReleaseAsset({ owner, repo, asset_id: apk.id, headers: { accept: 'application/octet-stream' } })
+              const sha256 = require('crypto').createHash('sha256').update(Buffer.from(bytes)).digest('hex')
+              manifest.platforms['android-aarch64'] = { url: base + apk.name, signature: '', sha256 }
             }
             const body = JSON.stringify(manifest, null, 2)
             await github.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: latest.id })

@@ -7,6 +7,8 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_biometric::init());
+    #[cfg(all(target_os = "android", not(debug_assertions)))]
+    let builder = builder.plugin(crate::android::init());
     #[cfg(desktop)]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -21,6 +23,8 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     i18n::set_language(&settings::language(&*state.conn()?)?);
     app.manage(state);
     app.manage(updater::UpdateState::default());
+    #[cfg(all(target_os = "android", not(debug_assertions)))]
+    updater::remove_apk(app.handle());
     updater::spawn(app.handle().clone());
     #[cfg(desktop)]
     {

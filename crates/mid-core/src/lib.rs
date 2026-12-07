@@ -1,5 +1,7 @@
 extern crate self as mid_core;
 
+#[cfg(all(target_os = "android", not(debug_assertions)))]
+mod android;
 pub mod commands;
 pub mod config;
 pub mod db;
