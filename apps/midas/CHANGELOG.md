@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-07
+
 ### Changed
 
 - Bank sync reports the new bookings of all banks in one message once it is done
