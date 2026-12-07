@@ -84,7 +84,6 @@
   },
   "download": {
     "title": "Download",
-    "lead": "Free and open source, no account and no subscription.",
     "version": "Version",
     "allReleases": "All releases",
     "forYou": "For your system",
@@ -113,7 +112,14 @@
       "android": "Allow installs from your browser or file manager once."
     }
   },
+  "support": {
+    "title": "Thanks for downloading",
+    "text": "Your download is starting. If the app helps you, you can buy me a coffee.",
+    "action": "Buy me a coffee",
+    "close": "Close"
+  },
   "footer": {
+    "support": "Support",
     "license": "Open source under the AGPL-3.0",
     "imprint": "Imprint",
     "privacy": "Privacy"

@@ -90,12 +90,104 @@ button:focus-visible {
   display: block;
 }
 
+.support[open] {
+  animation: support-in 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.support[open]::backdrop {
+  animation: support-fade 300ms ease-out;
+}
+
+.support-draw {
+  stroke-dasharray: 1;
+  animation: support-draw var(--ms) cubic-bezier(0.65, 0, 0.35, 1) var(--at) both;
+}
+
+.support-steam {
+  animation: support-steam 2400ms ease-in-out var(--at) infinite both;
+}
+
+.support-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: support-twinkle 2600ms ease-in-out var(--at) infinite both;
+}
+
+.support-text {
+  animation: support-fade 500ms ease-out 400ms backwards;
+}
+
+@keyframes support-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+}
+
+@keyframes support-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes support-draw {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  1% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes support-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes support-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .reveal {
+  .reveal,
+  .support[open],
+  .support[open]::backdrop,
+  .support-text {
     animation: none;
+  }
+  .support-draw {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  .support-steam,
+  .support-twinkle {
+    animation: none;
+    opacity: 0.6;
   }
 }
 

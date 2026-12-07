@@ -1,8 +1,8 @@
 ---
-import { ArrowRight, Download as DownloadIcon } from "@lucide/astro";
-import type { App } from "../data/apps";
+import { ArrowRight, Coffee, Download as DownloadIcon } from "@lucide/astro";
+import { type App, skyStyle } from "../data/apps";
 import { type Lang, t } from "../i18n/ui";
-import { releasesUrl } from "../lib/downloads";
+import { SUPPORT, releasesUrl } from "../lib/downloads";
 
 type Props = { app: App; lang: Lang };
 const { app, lang } = Astro.props;
@@ -23,11 +23,10 @@ const fallback = releasesUrl(app.slug);
       <h2 id="download-title" class="font-serif text-4xl leading-tight font-normal tracking-tight md:text-5xl">
         {t(lang, "download.title")}
       </h2>
-      <p class="mt-4 text-lg text-muted">{t(lang, "download.lead")}</p>
       <p class="mt-3 min-h-6 text-sm text-muted" aria-live="polite">
         <span data-status="ready" class="hidden">
           {t(lang, "download.version")} <span class="tabular text-fg" data-version></span>
-          <span data-date-wrap class="hidden"> · <time data-date></time></span>
+          <span data-date-wrap class="hidden"> | <time data-date></time></span>
         </span>
       </p>
     </div>
@@ -75,6 +74,52 @@ const fallback = releasesUrl(app.slug);
       </a>
     </p>
   </div>
+  <dialog
+    data-support
+    aria-labelledby="support-title"
+    class="support isolate m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl border border-line bg-panel px-8 pt-12 pb-8 text-center text-fg shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-sm md:max-w-2xl md:px-16 md:pt-14 md:pb-10"
+    style="--sky-height: 100%"
+  >
+    <div class="sky sky-app opacity-80" style={skyStyle(app)} aria-hidden="true"></div>
+    <svg
+      viewBox="0 0 64 64"
+      class="mx-auto size-32"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.25"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path class="support-draw" pathLength="1" style="--at: 100ms; --ms: 900ms" d="M14 30h30v10a13 13 0 0 1-13 13h-4a13 13 0 0 1-13-13z"></path>
+      <path class="support-draw" pathLength="1" style="--at: 800ms; --ms: 450ms" d="M44 33h3a5.5 5.5 0 0 1 0 11h-4"></path>
+      <path class="support-draw" pathLength="1" style="--at: 1000ms; --ms: 500ms" d="M8 58h42"></path>
+      <path class="support-steam" style="--at: 1400ms" d="M22 25c-3-3 3-5 0-9"></path>
+      <path class="support-steam" style="--at: 1800ms" d="M29 25c-3-3 3-5 0-9"></path>
+      <path class="support-steam" style="--at: 2200ms" d="M36 25c-3-3 3-5 0-9"></path>
+      <path class="support-twinkle" style="--at: 1600ms" d="M52 8v8M48 12h8"></path>
+      <path class="support-twinkle" style="--at: 2300ms" d="M58 21v4M56 23h4"></path>
+    </svg>
+    <h2 id="support-title" class="support-text mt-6 font-serif text-4xl leading-tight font-normal tracking-tight">
+      {t(lang, "support.title")}
+    </h2>
+    <p class="support-text mx-auto mt-4 max-w-md text-lg md:max-w-xl text-pretty text-fg/75">{t(lang, "support.text")}</p>
+    <div class="support-text mt-8 flex flex-col-reverse items-center justify-center gap-3 sm:flex-row">
+      <button type="button" data-close class="h-11 rounded-lg px-5 text-muted hover:text-fg">
+        {t(lang, "support.close")}
+      </button>
+      <a
+        href={SUPPORT}
+        target="_blank"
+        rel="noopener"
+        data-close
+        class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90"
+      >
+        <Coffee class="size-4" aria-hidden="true" />
+        {t(lang, "support.action")}
+      </a>
+    </div>
+  </dialog>
 </section>
 
 <script>

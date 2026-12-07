@@ -84,7 +84,6 @@
   },
   "download": {
     "title": "Download",
-    "lead": "Kostenlos und Open Source, ohne Konto und ohne Abo.",
     "version": "Version",
     "allReleases": "Alle Releases",
     "forYou": "Für dein System",
@@ -113,7 +112,14 @@
       "android": "Erlaube einmal Installationen aus deinem Browser oder Dateimanager."
     }
   },
+  "support": {
+    "title": "Danke fürs Herunterladen",
+    "text": "Dein Download startet gleich. Wenn dir die App hilft, kannst du mir einen Kaffee ausgeben.",
+    "action": "Kaffee ausgeben",
+    "close": "Schließen"
+  },
   "footer": {
+    "support": "Unterstützen",
     "license": "Open Source unter der AGPL-3.0",
     "imprint": "Impressum",
     "privacy": "Datenschutz"

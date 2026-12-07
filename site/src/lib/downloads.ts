@@ -7,6 +7,7 @@ export type Download = { os: Os; variant: Variant; file: string; url: string };
 export type Release = { version: string; date: string | null; downloads: Download[] };
 
 export const REPO = "https://github.com/jannikmenzel/mid";
+export const SUPPORT = "https://buymeacoffee.com/jannikmenzel";
 const DOWNLOADS = `${REPO}/releases/download/`;
 const ASSET = /^[\w.+-]+\/[\w.+@-]+$/;
 

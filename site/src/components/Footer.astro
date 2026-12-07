@@ -1,6 +1,7 @@
 ---
 import icon from "../../../app/src-tauri/app-icon.svg?url";
 import { REPO, apps, slugs } from "../data/apps";
+import { SUPPORT } from "../lib/downloads";
 import { getLocalizedPath, type Lang, t } from "../i18n/ui";
 
 type Props = { lang: Lang };
@@ -26,6 +27,7 @@ const link = "hover:text-fg";
         ))
       }
       <li><a href={REPO} class={link}>GitHub</a></li>
+      <li><a href={SUPPORT} class={link}>{t(lang, "footer.support")}</a></li>
       <li><a href={`${personal}/impressum/`} class={link}>{t(lang, "footer.imprint")}</a></li>
       <li><a href={`${personal}/datenschutz/`} class={link}>{t(lang, "footer.privacy")}</a></li>
       <li><a href={`${personal}/`} class={link}>© Jannik Menzel</a></li>

@@ -53,4 +53,23 @@ async function load(root: HTMLElement) {
   root.dataset.state = "ready";
 }
 
-for (const root of document.querySelectorAll<HTMLElement>("[data-downloads]")) load(root);
+function support(root: HTMLElement) {
+  const dialog = root.querySelector<HTMLDialogElement>("[data-support]");
+  if (!dialog) return;
+  for (const link of root.querySelectorAll<HTMLAnchorElement>("[data-variant]")) {
+    link.addEventListener("click", () => {
+      if (root.dataset.state === "ready") dialog.showModal();
+    });
+  }
+  for (const button of dialog.querySelectorAll("[data-close]")) {
+    button.addEventListener("click", () => dialog.close());
+  }
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+}
+
+for (const root of document.querySelectorAll<HTMLElement>("[data-downloads]")) {
+  support(root);
+  load(root);
+}
