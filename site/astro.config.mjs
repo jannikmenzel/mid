@@ -13,6 +13,11 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss(), midUi()],
+    server: {
+      proxy: {
+        "^/[a-z]+/latest\\.json$": { target: "https://mid.jannikmenzel.me", changeOrigin: true },
+      },
+    },
     build: {
       assetsInlineLimit: 0,
     },
