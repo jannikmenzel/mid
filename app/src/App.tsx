@@ -18,6 +18,7 @@ import {
   useAutoSync,
   useDarkMode,
   useInstalledNotice,
+  usePrivacy,
   useRoutes,
   useSplash,
   useUpdate,
@@ -46,6 +47,7 @@ export default function App() {
   const update = useUpdate();
   useInstalledNotice(update.current, splashGone && locked === false);
   useDarkMode();
+  usePrivacy();
   useAppShortcuts(() => setPaletteOpen((o) => !o));
 
   useAutoSync(() => {

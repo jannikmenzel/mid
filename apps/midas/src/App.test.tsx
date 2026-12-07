@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, expect, test, vi } from "vitest";
-import { ToastProvider } from "@mid/ui";
+import { setMasked, ToastProvider } from "@mid/ui";
 import App from "./App";
 import { categoryOptions } from "./lib/labels";
 import { type Category } from "./lib/api";
+import { setReducedMotion } from "./test-setup";
 
 const data: Record<string, unknown> = {};
 
@@ -32,6 +33,7 @@ const account = {
 };
 
 beforeEach(() => {
+  setMasked(false);
   Object.assign(data, {
     get_settings: { language: "en", quotes_enabled: false, quotes_refreshed_at: null, check_updates: true, onboarded: true },
     pin_enabled: false,
@@ -64,6 +66,16 @@ test("welcomes new users without accounts", async () => {
   renderApp();
   expect(await screen.findByRole("heading", { name: "Overview" })).toBeTruthy();
   expect(await screen.findByText("Welcome to Midas")).toBeTruthy();
+});
+
+test("hides amounts right away when the eye is pressed", async () => {
+  setReducedMotion(true);
+  data.list_accounts = [account];
+  data.net_worth = { total_cents: 123456, assets_cents: 123456, liabilities_cents: 0, securities_cents: 0, invested_cents: 0, groups: [], accounts: [] };
+  renderApp();
+  expect((await screen.findAllByText(/1,234\.56/)).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "Hide amounts" }));
+  await waitFor(() => expect(screen.queryAllByText(/1,234\.56/)).toHaveLength(0));
 });
 
 test("updates prices once on start when the price service is on", async () => {

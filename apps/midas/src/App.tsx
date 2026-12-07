@@ -1,7 +1,7 @@
 import "./lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, ChartColumn, Landmark, LayoutDashboard, Plus, Repeat, Settings as SettingsIcon, Upload, Wallet, type LucideIcon } from "lucide-react";
-import { dataChanged, type NavItem, type RouteParams, useDarkMode, AppShell, LoadError, PrivacyToggle, Sheet, ToolButton, t, isTouch, useCompact, afterBack, prefetch, afterFirstSync, useAutoSync, CommandPalette, type PaletteItem, date, money, LockScreen, SyncConflict, SyncStatusDock, UpdateHint, useAppLock, useAppSettings, useAppShortcuts, useInstalledNotice, useRoutes, useSplash, useUpdate } from "@mid/ui";
+import { dataChanged, type NavItem, type RouteParams, useDarkMode, AppShell, LoadError, PrivacyToggle, Sheet, ToolButton, t, isTouch, useCompact, afterBack, prefetch, afterFirstSync, useAutoSync, CommandPalette, type PaletteItem, date, money, LockScreen, SyncConflict, SyncStatusDock, UpdateHint, useAppLock, useAppSettings, useAppShortcuts, useInstalledNotice, usePrivacy, useRoutes, useSplash, useUpdate } from "@mid/ui";
 import { api } from "./lib/api";
 import { AppContext, type Route } from "./lib/nav";
 import { laterQueries, startQueries } from "./lib/queries";
@@ -53,6 +53,7 @@ export default function App() {
   const update = useUpdate();
   useInstalledNotice(update.current);
   useDarkMode();
+  usePrivacy();
   useAppShortcuts(() => setPaletteOpen((o) => !o));
 
   useAutoSync(reloadSettings);
