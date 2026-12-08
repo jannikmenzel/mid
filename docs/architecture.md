@@ -47,7 +47,7 @@ The template app wires both packages together. A new app copies `app/`, renames 
 
 Each app is released on its own with a tag `<slug>-v<version>`. The release workflow builds the app from its folder, signs it with the keys of the GitHub environment named after the slug and creates a draft release. Publishing the draft copies its `latest.json` to the `gh-pages` branch, which GitHub Pages serves as `https://mid.jannikmenzel.me/<slug>/latest.json`. Installed apps ask only this address, so the downloads could move without an app update.
 
-On Android the app downloads the APK named in `latest.json` itself, checks it against the `sha256` next to it and hands it to the system installer. The Kotlin part lives in `crates/mid-core/android` and is linked into every app as the Tauri plugin `mid`. The first time, Android asks to allow installing apps for the app. From Android 12 on, later updates install without asking, older versions show the system dialog. The app closes during the install and is opened again by hand.
+On Android the app downloads the APK named in `latest.json` itself, checks it against the `sha256` next to it and hands it to the system installer. The Kotlin part lives in `crates/mid-core/android` and is linked into every app as the Tauri plugin `mid`. The first time, Android asks to allow installing apps for the app. From Android 12 on, later updates install without asking, older versions show the system dialog. The app closes during the install. Android 17 opens it again afterwards, on older versions it may have to be opened by hand.
 
 ## site
 

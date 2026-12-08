@@ -124,7 +124,7 @@ describe("update moment", () => {
     await loaded();
     fireEvent.click(screen.getByText("install"));
     expect(await screen.findByText("Installing update")).toBeTruthy();
-    expect(screen.getByText("Version 0.2.0, Atlas closes afterwards")).toBeTruthy();
+    expect(screen.getByText("Version 0.2.0, Atlas closes during the install")).toBeTruthy();
   });
 
   it("points to the downloaded file when the system takes over", async () => {

@@ -138,7 +138,7 @@ export const de: Record<string, string> = {
   "{app} is up to date": "{app} ist aktuell",
   "{server} was not found next to the app. In development, build it with: cargo build --bin {server}": "{server} wurde neben der App nicht gefunden. In der Entwicklung bauen mit: cargo build --bin {server}",
   "Version {current}, {app} restarts afterwards": "Version {current}, {app} startet danach neu",
-  "Version {current}, {app} closes afterwards": "Version {current}, {app} schließt sich danach",
+  "Version {current}, {app} closes during the install": "Version {current}, {app} schließt sich während der Installation",
   "Income": "Einnahmen",
   "Expenses": "Ausgaben",
   "Balance": "Saldo",

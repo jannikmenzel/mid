@@ -71,7 +71,7 @@ export function useUpdate() {
       const title = `${appName()} ${available.version}`;
       if (!restarts) {
         await moment.run(
-          { kind: "update", title: t("Installing update"), detail: t("Version {current}, {app} closes afterwards", vars) },
+          { kind: "update", title: t("Installing update"), detail: t("Version {current}, {app} closes during the install", vars) },
           () => api.installUpdate(),
           () => ({ kind: "update", title, detail: t("Download started. Open the file to install the update.") }),
         );
@@ -164,7 +164,7 @@ export function UpdateNotes({ update }: { update: UpdateState }) {
         </section>
       ))}
       <div>
-        <Button size="sm" variant="primary" icon={<Download className="size-3.5" />} loading={update.installing} onClick={update.install}>
+        <Button size="sm" variant="primary" className="w-full sm:w-auto" icon={<Download className="size-3.5" />} loading={update.installing} onClick={update.install}>
           {t("Update now")}
         </Button>
       </div>
