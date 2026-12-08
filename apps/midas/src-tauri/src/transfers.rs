@@ -7,6 +7,7 @@ use crate::transactions::{get_transaction, release, uncategorize_transfer, Trans
 use crate::util::{fold, iso, parse_date};
 
 const WINDOW_DAYS: i64 = 4;
+const FEE_PERCENT: i64 = 2;
 
 struct Own {
     id: String,
@@ -69,7 +70,51 @@ fn booking(r: &rusqlite::Row) -> rusqlite::Result<Booking> {
 const COLUMNS: &str =
     "id, account_id, date, amount_cents, coalesce(counterparty, ''), coalesce(counterparty_iban, '')";
 
+fn max_fee(received: i64) -> i64 {
+    (received * FEE_PERCENT + 99) / 100
+}
+
+fn fee(a: i64, b: i64) -> Option<i64> {
+    let (sent, received) = match (a.signum(), b.signum()) {
+        (-1, 1) => (-a, b),
+        (1, -1) => (-b, a),
+        _ => return None,
+    };
+    let fee = sent - received;
+    (0..=max_fee(received)).contains(&fee).then_some(fee)
+}
+
+fn opposite_range(amount: i64) -> (i64, i64) {
+    if amount < 0 {
+        let sent = -amount;
+        (sent - max_fee(sent), sent)
+    } else {
+        (-(amount + max_fee(amount)), -amount)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Pairs {
+    All,
+    WithFee,
+}
+
 pub fn link_new(conn: &Connection, ids: &[String]) -> AppResult<usize> {
+    link(conn, ids, Pairs::All)
+}
+
+pub fn link_fees(conn: &Connection) -> AppResult<usize> {
+    let ids = conn
+        .prepare(
+            "SELECT id FROM transactions WHERE transfer_peer_id IS NULL AND refund_peer_id IS NULL
+             ORDER BY date, id",
+        )?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    link(conn, &ids, Pairs::WithFee)
+}
+
+fn link(conn: &Connection, ids: &[String], pairs: Pairs) -> AppResult<usize> {
     let accounts = own_accounts(conn)?;
     let own = |id: &str| accounts.iter().find(|a| a.id == id);
     let mut one = conn.prepare(&format!(
@@ -77,9 +122,10 @@ pub fn link_new(conn: &Connection, ids: &[String]) -> AppResult<usize> {
     ))?;
     let mut others = conn.prepare(&format!(
         "SELECT {COLUMNS} FROM transactions
-         WHERE account_id <> ?1 AND amount_cents = ?2 AND transfer_peer_id IS NULL AND refund_peer_id IS NULL
-           AND date BETWEEN ?3 AND ?4
-         ORDER BY abs(julianday(date) - julianday(?5)), id"
+         WHERE account_id <> ?1 AND amount_cents BETWEEN ?2 AND ?3
+           AND transfer_peer_id IS NULL AND refund_peer_id IS NULL
+           AND date BETWEEN ?4 AND ?5
+         ORDER BY abs(julianday(date) - julianday(?6)), id"
     ))?;
     let mut linked = 0;
     for id in ids {
@@ -90,11 +136,13 @@ pub fn link_new(conn: &Connection, ids: &[String]) -> AppResult<usize> {
             continue;
         };
         let span = Duration::days(WINDOW_DAYS);
+        let (low, high) = opposite_range(t.amount);
         let found = others
             .query_map(
                 params![
                     t.account,
-                    -t.amount,
+                    low,
+                    high,
                     iso(day - span),
                     iso(day + span),
                     t.date
@@ -102,21 +150,27 @@ pub fn link_new(conn: &Connection, ids: &[String]) -> AppResult<usize> {
                 booking,
             )?
             .filter_map(Result::ok)
-            .find(|u| {
+            .filter_map(|u| fee(t.amount, u.amount).map(|f| (f > 0, u)))
+            .filter(|(_, u)| {
                 own(&u.account).is_some_and(|there| refers_to(&t, there) || refers_to(u, home))
-            });
-        if let Some(u) = found {
-            for (a, b) in [(&t.id, &u.id), (&u.id, &t.id)] {
-                conn.execute(
-                    "UPDATE transactions SET transfer_peer_id = ?2, contract_id = NULL, rule_id = NULL,
-                         category_id = CASE WHEN category_locked = 1 THEN category_id ELSE 'transfer' END,
-                         category_source = CASE WHEN category_locked = 1 THEN 'manual' ELSE 'transfer' END
-                     WHERE id = ?1",
-                    params![a, b],
-                )?;
-            }
-            linked += 1;
+            })
+            .min_by_key(|(with_fee, _)| *with_fee);
+        let Some((with_fee, u)) = found else {
+            continue;
+        };
+        if pairs == Pairs::WithFee && !with_fee {
+            continue;
         }
+        for (a, b) in [(&t.id, &u.id), (&u.id, &t.id)] {
+            conn.execute(
+                "UPDATE transactions SET transfer_peer_id = ?2, contract_id = NULL, rule_id = NULL,
+                     category_id = CASE WHEN category_locked = 1 THEN category_id ELSE 'transfer' END,
+                     category_source = CASE WHEN category_locked = 1 THEN 'manual' ELSE 'transfer' END
+                 WHERE id = ?1",
+                params![a, b],
+            )?;
+        }
+        linked += 1;
     }
     Ok(linked)
 }
@@ -141,18 +195,20 @@ pub fn transfer_candidates(conn: &Connection, id: String) -> AppResult<Vec<Trans
     let home = iban(&t.account_id)?;
     let paid_to = squash(t.counterparty_iban.as_deref().unwrap_or_default());
     let span = Duration::days(CANDIDATE_DAYS);
+    let (low, high) = opposite_range(t.amount_cents);
     let mut stmt = conn.prepare(
-        "SELECT c.id, coalesce(a.iban, ''), coalesce(c.counterparty_iban, ''), abs(julianday(c.date) - julianday(?5))
+        "SELECT c.id, coalesce(a.iban, ''), coalesce(c.counterparty_iban, ''), abs(julianday(c.date) - julianday(?6)), c.amount_cents
          FROM transactions c JOIN accounts a ON a.id = c.account_id
-         WHERE c.account_id <> ?1 AND c.amount_cents = ?2 AND c.currency = ?6
+         WHERE c.account_id <> ?1 AND c.amount_cents BETWEEN ?2 AND ?3 AND c.currency = ?7
            AND c.transfer_peer_id IS NULL AND c.refund_peer_id IS NULL
-           AND c.date BETWEEN ?3 AND ?4",
+           AND c.date BETWEEN ?4 AND ?5",
     )?;
     let mut found = stmt
         .query_map(
             params![
                 t.account_id,
-                -t.amount_cents,
+                low,
+                high,
                 iso(day - span),
                 iso(day + span),
                 t.date,
@@ -164,23 +220,29 @@ pub fn transfer_candidates(conn: &Connection, id: String) -> AppResult<Vec<Trans
                     squash(&r.get::<_, String>(1)?),
                     squash(&r.get::<_, String>(2)?),
                     r.get::<_, f64>(3)?,
+                    r.get::<_, i64>(4)?,
                 ))
             },
         )?
+        .filter_map(|row| match row {
+            Ok(c) => fee(t.amount_cents, c.4).map(|f| Ok((f > 0, c))),
+            Err(e) => Some(Err(e)),
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let own = |there: &str, back: &str| {
         (!there.is_empty() && there == paid_to) || (!home.is_empty() && back == home)
     };
-    found.sort_by(|a, b| {
+    found.sort_by(|(a_fee, a), (b_fee, b)| {
         own(&b.1, &b.2)
             .cmp(&own(&a.1, &a.2))
+            .then(a_fee.cmp(b_fee))
             .then(a.3.total_cmp(&b.3))
             .then(a.0.cmp(&b.0))
     });
     found
         .into_iter()
         .take(20)
-        .map(|(id, ..)| get_transaction(conn, id))
+        .map(|(_, (id, ..))| get_transaction(conn, id))
         .collect()
 }
 
@@ -210,10 +272,10 @@ pub fn link_transfers(conn: &Connection, first: String, second: String) -> AppRe
             "Buchungen aus zwei verschiedenen Konten wählen"
         )));
     }
-    if *a_amount != -*b_amount {
+    if fee(*a_amount, *b_amount).is_none() {
         return Err(msg(tr!(
-            "The amounts must be equal with opposite signs",
-            "Die Beträge müssen gleich groß sein, mit entgegengesetztem Vorzeichen"
+            "The amounts must have opposite signs and differ by at most a fee of {FEE_PERCENT} %",
+            "Die Beträge brauchen entgegengesetzte Vorzeichen und dürfen sich höchstens um eine Gebühr von {FEE_PERCENT} % unterscheiden"
         )));
     }
     if *a_linked || *b_linked {
@@ -378,6 +440,178 @@ mod tests {
             "found through the IBAN"
         );
         assert_eq!(link_new(&conn, &ids).unwrap(), 0, "linked once");
+    }
+
+    #[test]
+    fn links_transfers_that_lost_a_fee_on_the_way() {
+        let conn = setup();
+        insert(&conn, "tr-a", "depot", "2025-12-23", 2500, "Einzahlung", "");
+        insert(
+            &conn,
+            "pp-a",
+            "paypal",
+            "2025-12-24",
+            -2525,
+            "Trade Republic",
+            "",
+        );
+        insert(&conn, "tr-b", "depot", "2025-06-10", 3500, "Einzahlung", "");
+        insert(
+            &conn,
+            "pp-b",
+            "paypal",
+            "2025-06-11",
+            -3535,
+            "Trade Republic",
+            "",
+        );
+        insert(&conn, "tr-c", "depot", "2025-07-01", 1000, "Einzahlung", "");
+        insert(
+            &conn,
+            "pp-c",
+            "paypal",
+            "2025-07-01",
+            -1100,
+            "Trade Republic",
+            "",
+        );
+        insert(
+            &conn,
+            "pp-d",
+            "paypal",
+            "2025-04-19",
+            850,
+            "Erika Muster",
+            "",
+        );
+        insert(
+            &conn,
+            "g-d",
+            "giro",
+            "2025-04-23",
+            -875,
+            "PayPal Europe S.a.r.l. et Cie",
+            "",
+        );
+        let ids: Vec<String> = ["pp-a", "tr-b", "pp-c", "g-d"].map(String::from).to_vec();
+        assert_eq!(link_new(&conn, &ids).unwrap(), 2);
+        let peer = |id: &str| get_transaction(&conn, id.into()).unwrap().transfer_peer_id;
+        assert_eq!(peer("pp-a").as_deref(), Some("tr-a"));
+        assert_eq!(peer("tr-b").as_deref(), Some("pp-b"));
+        assert_eq!(peer("pp-c"), None, "ten percent is no fee");
+        assert_eq!(peer("g-d"), None, "a payment from a friend is no top-up");
+    }
+
+    #[test]
+    fn prefers_the_exact_amount_over_one_with_a_fee() {
+        let conn = setup();
+        insert(&conn, "fee", "depot", "2026-03-01", 4960, "Einzahlung", "");
+        insert(
+            &conn,
+            "exact",
+            "depot",
+            "2026-03-03",
+            5000,
+            "Einzahlung",
+            "",
+        );
+        insert(
+            &conn,
+            "out",
+            "giro",
+            "2026-03-01",
+            -5000,
+            "Trade Republic",
+            "DE28100123450000000000",
+        );
+        assert_eq!(link_new(&conn, &["out".to_string()]).unwrap(), 1);
+        let out = get_transaction(&conn, "out".into()).unwrap();
+        assert_eq!(out.transfer_peer_id.as_deref(), Some("exact"));
+    }
+
+    #[test]
+    fn never_links_more_arriving_than_leaving() {
+        let conn = setup();
+        insert(&conn, "in", "depot", "2026-03-01", 5050, "Einzahlung", "");
+        insert(
+            &conn,
+            "out",
+            "giro",
+            "2026-03-01",
+            -5000,
+            "Trade Republic",
+            "DE28100123450000000000",
+        );
+        assert_eq!(link_new(&conn, &["out".to_string()]).unwrap(), 0);
+        assert!(transfer_candidates(&conn, "out".into()).unwrap().is_empty());
+        assert!(link_transfers(&conn, "out".into(), "in".into()).is_err());
+    }
+
+    #[test]
+    fn suggests_and_links_a_pair_with_a_fee_by_hand() {
+        let conn = setup();
+        insert(&conn, "out", "paypal", "2025-06-11", -3535, "Irgendwer", "");
+        insert(&conn, "fee", "depot", "2025-06-10", 3500, "Einzahlung", "");
+        insert(&conn, "exact", "giro", "2025-06-12", 3535, "Eingang", "");
+        let ids: Vec<String> = transfer_candidates(&conn, "out".into())
+            .unwrap()
+            .into_iter()
+            .map(|t| t.id)
+            .collect();
+        assert_eq!(ids, ["exact", "fee"]);
+        link_transfers(&conn, "fee".into(), "out".into()).unwrap();
+        let out = get_transaction(&conn, "out".into()).unwrap();
+        assert_eq!(out.transfer_peer_id.as_deref(), Some("fee"));
+    }
+
+    #[test]
+    fn the_catch_up_links_only_pairs_with_a_fee() {
+        let conn = setup();
+        insert(
+            &conn,
+            "tr-fee",
+            "depot",
+            "2025-12-23",
+            2500,
+            "Einzahlung",
+            "",
+        );
+        insert(
+            &conn,
+            "pp-fee",
+            "paypal",
+            "2025-12-24",
+            -2525,
+            "Trade Republic",
+            "",
+        );
+        insert(
+            &conn,
+            "tr-ex",
+            "depot",
+            "2025-05-05",
+            5000,
+            "Einzahlung",
+            "",
+        );
+        insert(
+            &conn,
+            "g-ex",
+            "giro",
+            "2025-05-04",
+            -5000,
+            "Trade Republic",
+            "DE28100123450000000000",
+        );
+        assert_eq!(link_fees(&conn).unwrap(), 1);
+        let peer = |id: &str| get_transaction(&conn, id.into()).unwrap().transfer_peer_id;
+        assert_eq!(peer("pp-fee").as_deref(), Some("tr-fee"));
+        assert_eq!(
+            peer("g-ex"),
+            None,
+            "an exact pair may have been unlinked by hand"
+        );
+        assert_eq!(link_fees(&conn).unwrap(), 0);
     }
 
     #[test]

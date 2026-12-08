@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format is b
 
 - On Android, "Update now" downloads and installs the update in the app. From Android 12 on no dialog is needed after the first permission
 
+### Fixed
+
+- Transfers that lose a fee on the way, such as a PayPal deposit to Trade Republic, are linked. Existing ones are linked once after the update
+
 ## [1.0.1] - 2026-12-07
 
 ### Changed
