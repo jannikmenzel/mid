@@ -1,8 +1,18 @@
 # Changelog
 
-## Unreleased
+## 2026-12-07
 
-First version of the shared core, the UI kit and the app template.
+- `mid-core`: Android apps download and install updates themselves, checked against the `sha256` in `latest.json`
+
+## 2026-12-06
+
+- `mid-core`: backups made within the same millisecond no longer overwrite each other
+- Website at mid.jannikmenzel.me in `site/`, in German and English, with feature and download pages for both apps
+- `@mid/ui`: `tokens.css` holds the tokens on their own, for pages outside the apps
+
+## 2026-12-05
+
+First version of the shared core, the UI kit and the app template, as shipped with Midas 1.0.0 and Midnight 1.0.0.
 
 - `mid-core`: SQLite with migrations and backups, settings, i18n, secrets in the system keychain (in memory for tests with `memory-secrets`), app lock with PIN and biometrics, WebDAV sync, updater and the Tauri setup for desktop and Android
 - `mid-core`: `commands!` declares Tauri commands and MCP tools in one place, with access levels, a read-only mode and hooks for app-specific rules
@@ -13,7 +23,4 @@ First version of the shared core, the UI kit and the app template.
 - `mid-core`: shared recurring schedules in `schedule`, date and number parsers in `util`, `db::reset` to wipe all data, `FullWrite` rules and app-specific MCP access options, an optional quit hook for apps that keep running in the background
 - `@mid/ui`: `useAppSettings`, `useAppLock`, `useAppShortcuts`, `useRoutes`, `useSplash` and `LoadError` for the start of an app, `FREQUENCIES` and `nextDue` for schedules. `AppShell` marks its parts for a tour and can be made inert. The theme follows changes in other windows
 - `@mid/ui`: `OnboardingDone` ends the first start and `FIGURE` and `FIGURE_LG` size large numbers
-- `mid-core`: Android apps download and install updates themselves, checked against the `sha256` in `latest.json`
-- Website at mid.jannikmenzel.me in `site/`, in German and English, with feature and download pages for both apps
-- `@mid/ui`: `tokens.css` holds the tokens on their own, for pages outside the apps
 - Tooling: `scripts/new-app.mjs`, Git hooks, CI, release workflow that adds the APK link to `latest.json` and license notices

@@ -1,7 +1,6 @@
 {
   "name": "@mid/ui",
   "private": true,
-  "version": "0.1.0",
   "description": "Shared tokens and components for Mid apps",
   "type": "module",
   "license": "AGPL-3.0-only",

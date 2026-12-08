@@ -45,7 +45,7 @@ Types are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `
 
 **Pull requests** carry a title in the same form, because it becomes the commit message on `main`. CI must be green before merging. Pull requests are squashed into one commit, and the branch is deleted afterwards.
 
-**Changelogs** get a line under `Unreleased` for every change users notice: `apps/<app>/CHANGELOG.md` for an app, `CHANGELOG.md` for the kit.
+**Changelogs** get a line for every change users notice: under `Unreleased` in `apps/<app>/CHANGELOG.md` for an app, under the day's date in `CHANGELOG.md` for the kit. The kit has no versions, it ships with the next app release.
 
 ## Checks
 
