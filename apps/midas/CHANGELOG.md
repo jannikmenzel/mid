@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
 ### Added
 
 - All bookings can be exported as CSV in the settings under Accounts, with categories, contracts, transfers and refunds
