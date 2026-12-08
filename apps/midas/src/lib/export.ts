@@ -1,10 +1,16 @@
 import { lang, t } from "@mid/ui";
+import { writeFile } from "@tauri-apps/plugin-fs";
 import { api, type Category, type Transaction } from "./api";
 import { translated } from "./labels";
 
 const PAGE = 1000;
 
-export const CAN_EXPORT = !navigator.userAgent.includes("Android");
+const ANDROID = navigator.userAgent.includes("Android");
+
+export async function saveCsv(path: string, csv: string): Promise<void> {
+  if (ANDROID) await writeFile(path, new TextEncoder().encode(`\uFEFF${csv}`));
+  else await api.saveCsv(path, csv);
+}
 
 export async function allTransactions(): Promise<Transaction[]> {
   const items: Transaction[] = [];

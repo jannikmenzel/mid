@@ -566,7 +566,6 @@ export const de = {
   "Open Midnight at login": "Midnight beim Anmelden starten",
   "Starts quietly in the menu bar without opening the window": "Startet unauffällig in der Menüleiste, ohne das Fenster zu öffnen",
   "Opens the window when you log in": "Öffnet das Fenster bei der Anmeldung",
-  "Checks GitHub for new releases at startup and every six hours": "Sucht beim Start und alle sechs Stunden auf GitHub nach neuen Versionen",
   "After a number of expenses": "Nach einer Anzahl Ausgaben",
   "Booked": "Gebucht",
   "Choose \"Repeat\" when recording an expense, e.g. for rent, software or insurance. Following expenses are booked automatically.": "Wähle beim Erfassen einer Ausgabe „Wiederholen“, z. B. für Miete, Software oder Versicherungen. Die folgenden Ausgaben werden automatisch gebucht.",

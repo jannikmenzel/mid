@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- The CSV export works on Android too
+
+### Changed
+
+- The comparison indexes describe what they contain. Next to the performance the comparison shows how far the index is ahead of or behind the depot instead of its own return
+- Settings show the hints for prices, updates and unlocking on phones too. Unlocking says "biometrics" instead of "fingerprint or face"
+- "Fetch" in the Wealthfolio card is the main button. On phones the account group sits on the right
+- On phones the rule search sits at the top of the rule list, below "Apply to all" and "New rule"
+- On phones the language switch in the onboarding spans the full width
+
+### Fixed
+
+- Spending totals no longer subtract a refund between two savings transfers. Last month in the overview showed too little and the comparison was wrong
+- Savings and other transfers are no longer linked as refunds. Existing links like that are removed once after the update
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

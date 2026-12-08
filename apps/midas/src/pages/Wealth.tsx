@@ -5,7 +5,7 @@ import { api, type Holding, type Point, type Range, type Security, type Trade } 
 import { queries } from "../lib/queries";
 import { SECURITY_KINDS, TRADE_KINDS } from "../lib/labels";
 import { useApp } from "../lib/nav";
-import { percent, price, quantity } from "../lib/units";
+import { gap, percent, price, quantity } from "../lib/units";
 import { NetWorthChart, ReturnChart, type Series } from "../components/NetWorthChart";
 import { AccountSheet, type AccountTarget } from "../components/AccountSheet";
 import { SecuritySheet, TradeSheet, type SecurityTarget, type TradeTarget } from "../components/DepotSheets";
@@ -27,11 +27,11 @@ type Tab = "positions" | "orders";
 const SERIES: Series[] = ["total", "depot", "brokerage"];
 const SERIES_LABELS: Record<Series, string> = { total: t("Net worth"), depot: t("Depot"), brokerage: t("Brokerage") };
 const BENCHMARKS = [
-  { value: "msci_world", label: "MSCI World", description: t("ETF in euros, dividends reinvested") },
-  { value: "msci_acwi", label: "MSCI ACWI", description: t("ETF in euros, dividends reinvested") },
-  { value: "msci_acwi_imi", label: "MSCI ACWI IMI", description: t("ETF in euros, dividends reinvested") },
-  { value: "sp500", label: "S&P 500", description: t("ETF in euros, dividends reinvested") },
-  { value: "inflation", label: t("Inflation"), description: t("Consumer prices in Germany, Eurostat") },
+  { value: "msci_world", label: "MSCI World", description: t("Developed markets") },
+  { value: "msci_acwi", label: "MSCI ACWI", description: t("Developed and emerging markets") },
+  { value: "msci_acwi_imi", label: "MSCI ACWI IMI", description: t("Worldwide, small companies too") },
+  { value: "sp500", label: "S&P 500", description: t("500 large US companies") },
+  { value: "inflation", label: t("Inflation"), description: t("Consumer prices in Germany") },
 ];
 
 export function visibleHistory(points: Point[], series: Series): Point[] {
@@ -238,11 +238,12 @@ function Brokerage({ range, onRange, switcher }: { range: Range; onRange: (r: Ra
       .catch(() => {});
   }, [selected]);
   const bench = p?.benchmark?.return_pct ?? null;
-  const versus = p && bench !== null && (
+  const diff = p && bench !== null ? gap(bench, p.return_pct) : null;
+  const versus = diff !== null && (
     <>
-      {bench < p.return_pct && <ArrowDown className="mr-0.5 inline size-3.5 align-[-2px] text-neg" aria-label={t("Worse than your depot")} />}
-      {bench > p.return_pct && <ArrowUp className="mr-0.5 inline size-3.5 align-[-2px] text-pos" aria-label={t("Better than your depot")} />}
-      <span className="tabular">{percent(bench)}</span>
+      {diff < 0 && <ArrowDown className="mr-0.5 inline size-3.5 align-[-2px] text-neg" aria-label={t("Worse than your depot")} />}
+      {diff > 0 && <ArrowUp className="mr-0.5 inline size-3.5 align-[-2px] text-pos" aria-label={t("Better than your depot")} />}
+      <span className="tabular">{percent(diff)}</span>
     </>
   );
   const picker = (className: string) => (

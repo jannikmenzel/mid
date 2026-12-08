@@ -5,6 +5,7 @@ import { appName } from "../lib/app";
 import { notifyUpdateChecked } from "../lib/events";
 import { useAsync } from "../lib/hooks";
 import { LANGUAGES, lang, setLang, t, type Lang } from "../lib/i18n";
+import { IS_MAC } from "../lib/platform";
 import { BIOMETRICS, PinFlow, type PinMode } from "./LockScreen";
 import { ThemePicker } from "./ThemePicker";
 import { UpdateNotes, useUpdate } from "./Update";
@@ -56,7 +57,7 @@ export function AppLockCard() {
         <div className="flex items-start justify-between gap-4 max-sm:flex-col">
           <span className="flex flex-col">
             <span className="text-body">{t("Lock with PIN")}</span>
-            <span className="text-xs text-muted">{t("A forgotten PIN cannot be reset. Keep it somewhere safe.")}</span>
+            <span className="text-xs text-muted">{t("A forgotten PIN cannot be reset")}</span>
           </span>
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             {enabled ? (
@@ -71,7 +72,14 @@ export function AppLockCard() {
             )}
           </div>
         </div>
-        {enabled && bio.data?.available && <Toggle checked={bio.data.enabled} onChange={switchBio} label={t("Unlock with {method}", { method: BIOMETRICS })} />}
+        {enabled && bio.data?.available && (
+          <Toggle
+            checked={bio.data.enabled}
+            onChange={switchBio}
+            label={IS_MAC ? t("Unlock with {method}", { method: BIOMETRICS }) : t("Unlock with biometrics")}
+            hint={t("Instead of entering the PIN")}
+          />
+        )}
       </div>
       {mode && (
         <PinFlow
@@ -110,8 +118,7 @@ export function UpdatesCard({ checkUpdates, onCheckUpdates }: { checkUpdates: bo
           checked={checkUpdates}
           onChange={onCheckUpdates}
           label={t("Check for updates automatically")}
-          hint={t("Checks GitHub for new releases at startup and every six hours")}
-          desktopHint
+          hint={t("At startup and every six hours")}
         />
         <div>
           <Button className="w-full sm:w-auto" loading={checking} onClick={check}>

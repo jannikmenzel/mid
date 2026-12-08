@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-08
+
+- `@mid/ui`: the language switch in the onboarding spans the full width on phones
+- `@mid/ui`: `Toggle` always shows its hint, `desktopHint` is gone. The biometrics switch in the app lock card says "Unlock with biometrics" outside macOS and explains itself. The hints for the PIN and for updates are shorter
+
 ## 2026-12-07
 
 - `mid-core`: Android apps download and install updates themselves, checked against the `sha256` in `latest.json`

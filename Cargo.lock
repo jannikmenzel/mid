@@ -2621,6 +2621,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-biometric",
  "tauri-plugin-dialog",
+ "tauri-plugin-fs",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "ureq",

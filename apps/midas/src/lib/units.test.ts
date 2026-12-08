@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { MICROS, parseDecimal, percent, QTY, toInput } from "./units";
+import { gap, MICROS, parseDecimal, percent, QTY, toInput } from "./units";
 
 describe("parseDecimal", () => {
   test("reads quantities with up to eight decimals", () => {
@@ -29,4 +29,12 @@ test("toInput trims trailing zeros", () => {
 test("percent shows a sign", () => {
   expect(percent(12.345)).toBe("+12.35 %");
   expect(percent(null)).toBe("–");
+});
+
+test("gap is the distance of a benchmark to the depot, rounded like percent", () => {
+  expect(percent(gap(16.21, 10))).toBe("+6.21 %");
+  expect(percent(gap(4.5, 10))).toBe("-5.50 %");
+  expect(gap(10.004, 10)).toBe(0);
+  expect(gap(9.996, 10)).toBe(0);
+  expect(percent(gap(9.996, 10))).toBe("0.00 %");
 });

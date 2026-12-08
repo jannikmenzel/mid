@@ -65,7 +65,7 @@ describe("Wealthfolio", () => {
     fireEvent.change(screen.getByPlaceholderText("accounts:read, activities:read, holdings:read"), { target: { value: "wfp_test" } });
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(mock.saveWealthfolio).toHaveBeenCalledWith("https://wf.example.com/", "wfp_test"));
-    expect(await screen.findByText("Brokerage · Beispielbroker")).toBeTruthy();
+    expect(await screen.findByText("Brokerage")).toBeTruthy();
     expect(screen.getByText("Tagesgeld")).toBeTruthy();
   });
 

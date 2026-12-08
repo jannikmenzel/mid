@@ -54,12 +54,12 @@ export function Section({ title, children, framed }: { title: string; children: 
   );
 }
 
-export function Toggle({ checked, onChange, label, hint, desktopHint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; desktopHint?: boolean }) {
+export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
     <label className="flex cursor-pointer items-start justify-between gap-4">
       <span className="flex flex-col">
         <span className="text-body">{label}</span>
-        {hint && <span className={cx("text-xs text-muted", desktopHint && "max-md:hidden")}>{hint}</span>}
+        {hint && <span className="text-xs text-muted">{hint}</span>}
       </span>
       <button
         type="button"

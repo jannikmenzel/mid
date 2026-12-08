@@ -96,8 +96,9 @@ pub fn run_mcp() {
 pub fn run() {
     init();
     let builder = mid_core::builder();
-    #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_fs::init());
     #[cfg(all(desktop, not(debug_assertions)))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
         mid_core::desktop::focus_main(app)

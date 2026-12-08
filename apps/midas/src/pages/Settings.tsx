@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Download, Plus, Wand2 } from "lucide-react";
+import { Download, Plus, Search, Wand2 } from "lucide-react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { errorMessage, centsToInput, isoDate, money, parseMoney, relativeTime, useQuery, type Query, useDesktop, t, dataChanged, useDataChanged, DeleteButton, SyncCard, AppearanceCard, AppLockCard, McpCard, UpdatesCard, Amount, Badge, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, PickSelect, Section, Tabs, Toggle, useToast } from "@mid/ui";
-import { allTransactions, CAN_EXPORT, transactionsCsv } from "../lib/export";
+import { allTransactions, saveCsv, transactionsCsv } from "../lib/export";
 import { iban } from "../lib/iban";
 import { IbanInput } from "../components/IbanInput";
 import { api, type Account, type Category, type CategoryInput, type CategoryKind, type ImportLogEntry, type Rule, type RuleInput } from "../lib/api";
@@ -41,8 +41,7 @@ export function GeneralCard() {
             checked={settings.quotes_enabled}
             onChange={(v) => void updateSettings({ quotes_enabled: v })}
             label={t("Fetch prices from Yahoo Finance")}
-            hint={t("Daily prices for your securities, looked up by ISIN and updated on every start")}
-            desktopHint
+            hint={t("Daily prices by ISIN")}
           />
         </Section>
         <BankAutoToggle />
@@ -136,7 +135,7 @@ function Accounts({ slot }: { slot: HTMLElement | null }) {
     setExporting(true);
     try {
       const [items, categories] = await Promise.all([allTransactions(), api.listCategories()]);
-      await api.saveCsv(path, transactionsCsv(items, categories));
+      await saveCsv(path, transactionsCsv(items, categories));
       toast.success(t("{n} transactions exported", { n: items.length }));
     } catch (e) {
       toast.error(errorMessage(e));
@@ -169,11 +168,9 @@ function Accounts({ slot }: { slot: HTMLElement | null }) {
     <div className="flex flex-col gap-4">
       <HeaderAction slot={slot}>
         <div className="flex gap-2 max-sm:flex-col">
-          {CAN_EXPORT && (
-            <Button icon={<Download className="size-3.5" />} className="w-full sm:w-auto" loading={exporting} onClick={() => void exportCsv()}>
-              {t("Export CSV")}
-            </Button>
-          )}
+          <Button icon={<Download className="size-3.5" />} className="w-full sm:w-auto" loading={exporting} onClick={() => void exportCsv()}>
+            {t("Export CSV")}
+          </Button>
           <Button variant="primary" icon={<Plus className="size-3.5" />} className="w-full sm:w-auto" onClick={() => setSheet({ kind: "checking" })}>
             {t("Add account")}
           </Button>
@@ -560,7 +557,7 @@ function Rules() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search…")} className="w-full sm:w-auto sm:flex-1" />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search…")} className="flex-1 max-sm:hidden" />
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button className="shrink-0" icon={<Wand2 className="size-3.5" />} onClick={applyAll} disabled={!all.length}>
             {t("Apply to all")}
@@ -571,6 +568,19 @@ function Rules() {
         </div>
       </div>
       <Card>
+        {all.length > 0 && (
+          <label className="flex h-12 items-center gap-3 border-b border-line px-4 focus-within:bg-subtle sm:hidden">
+            <Search className="size-4 shrink-0 text-muted" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("Search…")}
+              aria-label={t("Search")}
+              enterKeyHint="search"
+              className="min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-muted"
+            />
+          </label>
+        )}
         {all.length === 0 ? (
           <Empty title={t("No rules yet")} text={t("Create one here, or sort new bookings in the review after an import.")} />
         ) : list.length === 0 ? (

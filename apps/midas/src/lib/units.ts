@@ -50,3 +50,7 @@ export function percent(value: number | null | undefined, sign = true): string {
   const text = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
   return `${sign && value > 0 ? "+" : ""}${text} %`;
 }
+
+export function gap(value: number, base: number): number {
+  return Math.round((value - base) * 100) / 100 || 0;
+}

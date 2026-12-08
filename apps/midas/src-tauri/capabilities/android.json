@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "android",
+  "description": "Save dialog and file access for the CSV export",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "permissions": ["dialog:allow-save", "fs:allow-write-file"]
+}

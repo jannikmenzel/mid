@@ -129,14 +129,19 @@ function AccountChoice({ info, onInfo }: { info: WealthfolioInfo; onInfo: (info:
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs font-medium text-muted">{t("Accounts")}</span>
-      <span className="text-xs text-muted">{t("Several Wealthfolio accounts can go into the same Midas account.")}</span>
       <ul className="divide-y divide-line">
         {remote.map((wf) => {
           const kinds = holdsSecurities(wf) ? DEPOT_KINDS : MONEY_KINDS;
           const linked = info.links[wf.id] ?? "";
           return (
             <li key={wf.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <span className="min-w-0 truncate text-body">{[wf.name, wf.group].filter(Boolean).join(" · ")}</span>
+              <span className="flex min-w-0 justify-between gap-3 text-body">
+                <span className="truncate">
+                  {wf.name}
+                  {wf.group && <span className="max-sm:hidden"> · {wf.group}</span>}
+                </span>
+                {wf.group && <span className="shrink-0 sm:hidden">{wf.group}</span>}
+              </span>
               <PickSelect
                 className="sm:w-64"
                 aria-label={wf.name}
@@ -242,7 +247,7 @@ export function WealthfolioCard() {
             </Button>
           )}
           {connected && (
-            <Button className="w-full sm:w-auto" icon={<RefreshCw className="size-3.5" />} loading={fetching} disabled={dirty || !linked} onClick={fetchNow}>
+            <Button variant="primary" className="w-full sm:w-auto" icon={<RefreshCw className="size-3.5" />} loading={fetching} disabled={dirty || !linked} onClick={fetchNow}>
               {t("Fetch")}
             </Button>
           )}
