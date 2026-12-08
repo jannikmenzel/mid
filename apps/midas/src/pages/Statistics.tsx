@@ -5,6 +5,7 @@ import { type CounterpartyFlow } from "../lib/api";
 import { queries } from "../lib/queries";
 import { translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
+import { StackBar } from "../components/StackBar";
 import { categoryStats, chartStep, groupFlow, lastMonths, monthKey, monthRange, statsMonths, summarize, type CategoryStat, type Spread } from "../lib/stats";
 
 type Period = { from: string; to: string };
@@ -174,7 +175,7 @@ function CounterpartyCard({ title, items, side, period }: { title: string; items
   const list = (items ?? [])
     .filter((c) => value(c) > 0)
     .sort((a, b) => value(b) - value(a))
-    .slice(0, 10);
+    .slice(0, 5);
   return (
     <Card title={title}>
       {!items ? (
@@ -199,6 +200,28 @@ function CounterpartyCard({ title, items, side, period }: { title: string; items
             </li>
           ))}
         </ul>
+      )}
+    </Card>
+  );
+}
+
+function AccountsCard() {
+  const worth = useQuery(queries.netWorth());
+  const accounts = useQuery(queries.accounts());
+  useDataChanged(worth.reload);
+  useDataChanged(accounts.reload);
+  const archived = new Set(accounts.data?.filter((a) => a.archived).map((a) => a.id));
+  const parts = worth.data && accounts.data ? worth.data.accounts.filter((a) => !archived.has(a.id) && a.value_cents !== 0).map((a) => ({ key: a.id, label: a.name, value: a.value_cents })) : null;
+  return (
+    <Card title={t("Accounts")} meta={<span className="text-xs text-muted">{t("As of today")}</span>}>
+      {!parts ? (
+        <Skeleton rows={2} />
+      ) : parts.some((p) => p.value > 0) ? (
+        <div className="p-4">
+          <StackBar parts={parts} />
+        </div>
+      ) : (
+        <Empty title={t("No accounts yet")} />
       )}
     </Card>
   );
@@ -315,6 +338,8 @@ export default function Statistics() {
           <div role="group" aria-label={t("Time range")} className="flex md:hidden">
             {picker}
           </div>
+
+          <AccountsCard />
 
           <section className="surface overflow-hidden rounded-[10px] border border-line bg-panel" aria-label={t("Income and spending")}>
             <div className="px-4 pt-5 pb-3">{flow.data ? <CashflowChart months={groupFlow(chart, step)} highlight={() => true} currency="EUR" note={step === "quarter" ? t("Monthly average per quarter") : step === "year" ? t("Monthly average per year") : undefined} /> : <Skeleton height={264} />}</div>

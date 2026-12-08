@@ -7,10 +7,12 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - All bookings can be exported as CSV in the settings under Accounts, with categories, contracts, transfers and refunds
+- Statistics show every account with its balance and share
 
 ### Changed
 
 - On Android, "Update now" downloads and installs the update in the app. From Android 12 on no dialog is needed after the first permission
+- Statistics list the five biggest payees and payers instead of ten
 
 ### Fixed
 

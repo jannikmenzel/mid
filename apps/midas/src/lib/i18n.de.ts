@@ -481,4 +481,5 @@ export const de = {
   "Transfer with": "Umbuchung mit",
   "IBAN": "IBAN",
   "ID": "ID",
+  "As of today": "Stand heute",
 } satisfies Record<string, string>;
