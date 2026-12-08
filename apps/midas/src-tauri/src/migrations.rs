@@ -50,6 +50,11 @@ fn migrate_1_1_0(conn: &Connection) -> AppResult<()> {
     Ok(())
 }
 
+fn migrate_1_1_1(conn: &Connection) -> AppResult<()> {
+    crate::refunds::unlink_transfers(conn)?;
+    Ok(())
+}
+
 pub const ALL: &[Migration] = &[
     Migration::sql(include_str!("../migrations/0.1.0.sql")),
     Migration::with_data(include_str!("../migrations/0.5.0.sql"), migrate_0_5_0),
@@ -64,6 +69,7 @@ pub const ALL: &[Migration] = &[
     Migration::sql(include_str!("../migrations/0.8.2.sql")),
     Migration::sql(include_str!("../migrations/1.0.0.sql")),
     Migration::with_data("", migrate_1_1_0),
+    Migration::with_data("", migrate_1_1_1),
 ];
 
 #[cfg(test)]

@@ -6,6 +6,7 @@ use rusqlite::{params, Connection};
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
 use crate::names;
+use crate::transactions::IS_TRANSFER;
 use crate::util::parse_date;
 
 const WINDOW_DAYS: i64 = 365;
@@ -33,7 +34,7 @@ fn bookings(conn: &Connection, positive: bool, ids: Option<&[String]>) -> AppRes
     let sql = format!(
         "SELECT t.id, t.account_id, t.date, t.amount_cents, t.currency, t.counterparty, t.name FROM transactions t
          WHERE t.amount_cents {sign} 0 AND t.refund_peer_id IS NULL
-           AND t.transfer_peer_id IS NULL AND coalesce(t.category_id, '') <> 'transfer' {decided}
+           AND NOT {IS_TRANSFER} {decided}
            AND (json_array_length(?1) = 0 OR t.id IN (SELECT value FROM json_each(?1)))
          ORDER BY t.date, t.id"
     );
@@ -157,6 +158,19 @@ pub fn relink_refunds(conn: &Connection) -> AppResult<usize> {
     link(conn, None)
 }
 
+pub fn unlink_transfers(conn: &Connection) -> AppResult<usize> {
+    Ok(conn.execute(
+        &format!(
+            "UPDATE transactions SET refund_peer_id = NULL,
+                 category_id = CASE WHEN category_id = 'refunds' AND category_locked = 0 THEN NULL ELSE category_id END
+             WHERE id IN (
+                 SELECT t.id FROM transactions t WHERE t.refund_peer_id IS NOT NULL AND {IS_TRANSFER}
+                 UNION SELECT t.refund_peer_id FROM transactions t WHERE t.refund_peer_id IS NOT NULL AND {IS_TRANSFER})"
+        ),
+        [],
+    )?)
+}
+
 pub fn link_refunds(conn: &Connection, first: String, second: String) -> AppResult<()> {
     let mut stmt =
         conn.prepare("SELECT id, amount_cents FROM transactions WHERE id IN (?1, ?2)")?;
@@ -253,6 +267,50 @@ mod tests {
                 .category_id
                 .as_deref(),
             Some("refunds")
+        );
+    }
+
+    #[test]
+    fn savings_transfers_are_never_paired_as_refunds() {
+        let conn = open_in_memory();
+        account(&conn, "depot");
+        let mut out = input("depot", "2026-03-02", -100100, "Übertrag");
+        out.category_id = Some("savings".into());
+        let out = save_transaction(&conn, out).unwrap();
+        let mut back = input("depot", "2026-03-10", 77302, "Übertrag");
+        back.category_id = Some("savings".into());
+        let back = save_transaction(&conn, back).unwrap();
+        link_all(&conn).unwrap();
+        assert_eq!(
+            get_transaction(&conn, back.id.clone())
+                .unwrap()
+                .refund_peer_id,
+            None
+        );
+
+        conn.execute(
+            "UPDATE transactions SET refund_peer_id = CASE id WHEN ?1 THEN ?2 ELSE ?1 END WHERE id IN (?1, ?2)",
+            params![out.id, back.id],
+        )
+        .unwrap();
+        account(&conn, "giro");
+        let payment =
+            save_transaction(&conn, input("giro", "2026-03-01", -700, "Beispiel Shop")).unwrap();
+        let refund =
+            save_transaction(&conn, input("giro", "2026-03-10", 700, "Beispiel Shop")).unwrap();
+        link_all(&conn).unwrap();
+
+        assert_eq!(unlink_transfers(&conn).unwrap(), 2);
+        let back = get_transaction(&conn, back.id).unwrap();
+        assert_eq!(back.refund_peer_id, None);
+        assert_eq!(back.category_id.as_deref(), Some("savings"));
+        assert_eq!(get_transaction(&conn, out.id).unwrap().refund_peer_id, None);
+        assert_eq!(
+            get_transaction(&conn, refund.id)
+                .unwrap()
+                .refund_peer_id
+                .as_deref(),
+            Some(payment.id.as_str())
         );
     }
 

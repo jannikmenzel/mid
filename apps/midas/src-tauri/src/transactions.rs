@@ -211,7 +211,7 @@ pub fn list_transactions(
                     COALESCE(SUM(CASE WHEN {IS_TRANSFER} THEN 1 ELSE 0 END), 0),
                     COALESCE(SUM(CASE WHEN t.amount_cents > 0 AND NOT {IS_TRANSFER} AND NOT {IS_REFUND} THEN t.amount_cents END), 0),
                     COALESCE(SUM(CASE WHEN t.amount_cents < 0 AND NOT {IS_TRANSFER} THEN -t.amount_cents END), 0)
-                    - COALESCE(SUM(CASE WHEN {IS_REFUND} THEN t.amount_cents END), 0)
+                    - COALESCE(SUM(CASE WHEN {IS_REFUND} AND NOT {IS_TRANSFER} THEN t.amount_cents END), 0)
              FROM transactions t{clause}"
         ),
         params_from_iter(args.iter()),
@@ -1176,6 +1176,30 @@ pub mod tests {
         let counterparties = top_counterparties(&conn, from, to).unwrap();
         assert!(counterparties.iter().all(|c| c.income_cents == 0));
         assert!(counterparties.iter().all(|c| c.name != "Andere Erstattung"));
+    }
+
+    #[test]
+    fn a_refund_between_savings_transfers_does_not_reduce_spending() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        account(&conn, "depot");
+        save_transaction(&conn, input("giro", "2026-03-01", -1000, "Bäcker")).unwrap();
+        let mut out = input("depot", "2026-03-02", -100100, "Übertrag");
+        out.category_id = Some("savings".into());
+        let out = save_transaction(&conn, out).unwrap();
+        let mut back = input("depot", "2026-03-10", 77302, "Übertrag");
+        back.category_id = Some("savings".into());
+        let back = save_transaction(&conn, back).unwrap();
+        conn.execute(
+            "UPDATE transactions SET refund_peer_id = CASE id WHEN ?1 THEN ?2 ELSE ?1 END WHERE id IN (?1, ?2)",
+            params![out.id, back.id],
+        )
+        .unwrap();
+
+        let page = list_transactions(&conn, TransactionFilter::default()).unwrap();
+        assert_eq!((page.income_cents, page.expense_cents), (0, 1000));
+        let flow = cashflow(&conn, "2026-03-01".into(), "2026-03-31".into()).unwrap();
+        assert_eq!((flow[0].income_cents, flow[0].expense_cents), (0, 1000));
     }
 
     #[test]
