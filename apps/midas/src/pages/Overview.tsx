@@ -185,7 +185,6 @@ export default function Overview() {
               aria-label={t("Sync all accounts")}
               title={t("Sync all accounts")}
               icon={<RefreshCw className="size-4 touch:size-5" />}
-              className="md:hidden"
               onClick={syncAllAccounts}
             />
           )
