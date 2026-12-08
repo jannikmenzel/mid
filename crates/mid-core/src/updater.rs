@@ -37,6 +37,13 @@ impl UpdateState {
     fn set_available(&self, release: Option<Release>) {
         *self.available.lock().unwrap_or_else(|e| e.into_inner()) = release;
     }
+
+    fn offer(&self, release: Release) -> bool {
+        let mut available = self.available.lock().unwrap_or_else(|e| e.into_inner());
+        let new = is_new(available.as_ref(), &release.version);
+        *available = Some(release);
+        new
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -378,8 +385,7 @@ async fn check(app: &AppHandle) -> AppResult<Option<Release>> {
         state.set_available(None);
         return Ok(None);
     };
-    if is_new(state.available().as_ref(), &release.version) {
-        state.set_available(Some(release.clone()));
+    if state.offer(release.clone()) {
         let _ = app.emit(AVAILABLE_EVENT, &release);
     }
     Ok(Some(release))
@@ -583,5 +589,21 @@ mod tests {
         assert!(is_new(None, "0.2.0"));
         assert!(!is_new(Some(&announced), "0.2.0"));
         assert!(is_new(Some(&announced), "0.2.1"));
+    }
+
+    #[test]
+    fn a_new_check_replaces_the_download_of_the_same_version() {
+        let release = |sha256: &str| Release {
+            version: "0.2.0".into(),
+            notes: Vec::new(),
+            download: Some(Apk {
+                url: "https://example.com/App_0.2.0.apk".into(),
+                sha256: Some(sha256.into()),
+            }),
+        };
+        let state = UpdateState::default();
+        assert!(state.offer(release("aa")));
+        assert!(!state.offer(release("bb")));
+        assert_eq!(state.available(), Some(release("bb")));
     }
 }
