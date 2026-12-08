@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- All bookings can be exported as CSV in the settings under Accounts, with categories, contracts, transfers and refunds
+
 ### Changed
 
 - On Android, "Update now" downloads and installs the update in the app. From Android 12 on no dialog is needed after the first permission

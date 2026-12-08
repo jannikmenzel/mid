@@ -34,6 +34,7 @@ schemars = "1"
 fints-client = "0.1.0"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 
 [dev-dependencies]

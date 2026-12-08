@@ -61,6 +61,7 @@ mid_core::commands! {
     write refunds::relink_refunds() -> usize, "Links refunds that are not linked yet to a matching payment, including bookings created outside an import. Returns the number of new links.";
     write refunds::link_refunds(first: String, second: String) -> (), "Links one income and one expense as a refund pair by id, replacing their previous refund links. Either id may come first.";
     write refunds::unlink_refund(id: String) -> (), "Removes the refund link of a booking and its paired booking.";
+    #[stateless] app export::save_csv(path: String, content: String) -> usize, "Writes an exported CSV to a file the user picked.";
 
     app import::import_preview(bytes: Vec<u8>) -> ImportPreview, "Reads a bank or broker CSV and finds its bookings and orders.";
     app import::csv_import(account_id: String, file_name: Option<String>, bytes: Vec<u8>, mapping: CsvMapping) -> ImportResult, "Imports a bank statement CSV.";

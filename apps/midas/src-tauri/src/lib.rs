@@ -10,6 +10,7 @@ mod contracts;
 mod db;
 mod depot_import;
 mod detect;
+mod export;
 mod fints;
 mod i18n;
 mod import;
@@ -95,6 +96,8 @@ pub fn run_mcp() {
 pub fn run() {
     init();
     let builder = mid_core::builder();
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_dialog::init());
     #[cfg(all(desktop, not(debug_assertions)))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
         mid_core::desktop::focus_main(app)

@@ -475,4 +475,10 @@ export const de = {
   "Connect depots and savings": "Depots und Sparkonten verbinden",
   "If you use Wealthfolio, Midas fetches depots, savings plans and their daily values from there. Otherwise skip this step.": "Wenn du Wealthfolio nutzt, holt Midas Depots, Sparpläne und ihre Tageswerte von dort. Sonst überspring den Schritt.",
   "Starting net worth": "Startvermögen",
+  "Export CSV": "CSV exportieren",
+  "{n} transactions exported": "{n} Buchungen exportiert",
+  "Booked": "Gebucht",
+  "Transfer with": "Umbuchung mit",
+  "IBAN": "IBAN",
+  "ID": "ID",
 } satisfies Record<string, string>;

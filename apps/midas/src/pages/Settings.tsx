@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Wand2 } from "lucide-react";
-import { errorMessage, centsToInput, money, parseMoney, relativeTime, useQuery, type Query, useDesktop, t, dataChanged, useDataChanged, DeleteButton, SyncCard, AppearanceCard, AppLockCard, McpCard, UpdatesCard, Amount, Badge, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, PickSelect, Section, Tabs, Toggle, useToast } from "@mid/ui";
+import { Download, Plus, Wand2 } from "lucide-react";
+import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { errorMessage, centsToInput, isoDate, money, parseMoney, relativeTime, useQuery, type Query, useDesktop, t, dataChanged, useDataChanged, DeleteButton, SyncCard, AppearanceCard, AppLockCard, McpCard, UpdatesCard, Amount, Badge, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, PickSelect, Section, Tabs, Toggle, useToast } from "@mid/ui";
+import { allTransactions, CAN_EXPORT, transactionsCsv } from "../lib/export";
 import { iban } from "../lib/iban";
 import { IbanInput } from "../components/IbanInput";
 import { api, type Account, type Category, type CategoryInput, type CategoryKind, type ImportLogEntry, type Rule, type RuleInput } from "../lib/api";
@@ -97,6 +99,7 @@ function Accounts({ slot }: { slot: HTMLElement | null }) {
   const [sheet, setSheet] = useState<AccountTarget>(null);
   const [olderImports, setOlderImports] = useState<ImportLogEntry[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const desktop = useDesktop();
   const importScroller = useRef<HTMLDivElement>(null);
   const importMore = useRef<HTMLDivElement>(null);
@@ -127,6 +130,21 @@ function Accounts({ slot }: { slot: HTMLElement | null }) {
     }
   }, [hasMoreImports, importLogs.length, toast]);
 
+  const exportCsv = async () => {
+    const path = await saveDialog({ defaultPath: `${t("Transactions")}-${isoDate(new Date())}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }] });
+    if (!path) return;
+    setExporting(true);
+    try {
+      const [items, categories] = await Promise.all([allTransactions(), api.listCategories()]);
+      await api.saveCsv(path, transactionsCsv(items, categories));
+      toast.success(t("{n} transactions exported", { n: items.length }));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const clearImportLog = async () => {
     try {
       await api.clearImportLog();
@@ -150,9 +168,16 @@ function Accounts({ slot }: { slot: HTMLElement | null }) {
   return (
     <div className="flex flex-col gap-4">
       <HeaderAction slot={slot}>
-        <Button variant="primary" icon={<Plus className="size-3.5" />} className="w-full sm:w-auto" onClick={() => setSheet({ kind: "checking" })}>
-          {t("Add account")}
-        </Button>
+        <div className="flex gap-2 max-sm:flex-col">
+          {CAN_EXPORT && (
+            <Button icon={<Download className="size-3.5" />} className="w-full sm:w-auto" loading={exporting} onClick={() => void exportCsv()}>
+              {t("Export CSV")}
+            </Button>
+          )}
+          <Button variant="primary" icon={<Plus className="size-3.5" />} className="w-full sm:w-auto" onClick={() => setSheet({ kind: "checking" })}>
+            {t("Add account")}
+          </Button>
+        </div>
       </HeaderAction>
       <Card>
         {list.length === 0 ? (

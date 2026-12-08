@@ -752,6 +752,7 @@ export const api = {
   reviewDecide: (decision: ReviewDecision) => invoke<number>("review_decide", { decision }),
   linkRefunds: (first: string, second: string) => invoke<void>("link_refunds", { first, second }),
   unlinkRefund: (id: string) => invoke<void>("unlink_refund", { id }),
+  saveCsv: (path: string, content: string) => invoke<number>("save_csv", { path, content }),
   transferCandidates: (id: string) => invoke<Transaction[]>("transfer_candidates", { id }),
   linkTransfers: (first: string, second: string) => invoke<void>("link_transfers", { first, second }),
   unlinkTransfer: (id: string) => invoke<void>("unlink_transfer", { id }),
