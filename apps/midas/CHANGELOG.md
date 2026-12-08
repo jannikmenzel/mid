@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file. The format is b
 - On Android, "Update now" downloads and installs the update in the app. From Android 12 on no dialog is needed after the first permission
 - Statistics list the five biggest payees and payers instead of ten
 - "Sync all accounts" is in the overview on the desktop too
+- The emergency fund shows only the available money, the bar and how long it lasts next to the target
 
 ### Fixed
 

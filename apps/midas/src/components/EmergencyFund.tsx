@@ -22,15 +22,6 @@ export function months(n: number): string {
   return rounded === 1 ? t("1 month") : t("{n} months", { n: text });
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 items-baseline justify-between gap-3 sm:block">
-      <dt className="truncate text-xs text-muted">{label}</dt>
-      <dd className="tabular shrink-0 text-body font-medium sm:mt-0.5">{value}</dd>
-    </div>
-  );
-}
-
 export function EmergencyFund() {
   const query = useQuery(queries.reserve());
   useDataChanged(query.reload);
@@ -49,39 +40,20 @@ export function EmergencyFund() {
   const s = status && STATUS[status];
   const target = r.target_cents ?? 0;
   const share = target > 0 ? Math.min(1, Math.max(0, r.liquid_cents / target)) : 0;
-  const gap = target - r.liquid_cents;
+
+  const lasts = r.covered_months !== null ? t("Lasts {months}", { months: months(r.covered_months) }) : null;
+  const goal = r.target_cents !== null ? t("Target {amount}", { amount: money(r.target_cents) }) : null;
 
   return (
     <Card title={t("Emergency fund")} meta={s && <span className={cx("text-xs", s.tone)}>{s.label}</span>}>
-      <div className="flex flex-col gap-4 p-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <span className="text-xs text-muted">{t("Available now")}</span>
-            <div className={cx(FIGURE_LG, "mt-0.5")}>{money(r.liquid_cents)}</div>
-            {r.covered_months !== null && <div className="tabular text-xs text-muted sm:text-body">{t("Lasts {months}", { months: months(r.covered_months) })}</div>}
-          </div>
-          {r.target_cents !== null && r.target_months !== null && (
-            <div className="min-w-0 text-right">
-              <span className="text-xs text-muted">{t("Target")}</span>
-              <div className={cx(FIGURE_LG, "mt-0.5")}>{money(r.target_cents)}</div>
-              <div className="tabular text-xs text-muted sm:text-body">{months(r.target_months)}</div>
-            </div>
-          )}
-        </div>
-
+      <div className="flex flex-col gap-3 p-4">
+        <div className={FIGURE_LG}>{money(r.liquid_cents)}</div>
         {s ? (
           <>
-            <div className="flex flex-col gap-2">
-              <div className="h-2 overflow-hidden rounded-full bg-subtle" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t("Emergency fund")}>
-                <div className={cx("h-full rounded-full", s.bar)} style={{ width: `${share * 100}%` }} />
-              </div>
-              <p className={cx("tabular text-body", s.tone)}>{gap > 0 ? t("{amount} missing", { amount: money(gap) }) : t("{amount} above target", { amount: money(-gap) })}</p>
+            <div className="h-2 overflow-hidden rounded-full bg-subtle" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t("Emergency fund")}>
+              <div className={cx("h-full rounded-full", s.bar)} style={{ width: `${share * 100}%` }} />
             </div>
-            <dl className="flex flex-col gap-2 border-t border-line pt-3 sm:grid sm:grid-cols-3 sm:gap-4">
-              <Fact label={t("Spending per month")} value={money(r.monthly_expense_cents)} />
-              <Fact label={t("Fixed costs per month")} value={money(r.fixed_cents)} />
-              <Fact label={t("Income swings by")} value={`± ${Math.round(r.income_swing * 100)} %`} />
-            </dl>
+            <p className="tabular text-xs text-muted">{[lasts, goal].filter(Boolean).join(" · ")}</p>
           </>
         ) : (
           <p className="text-body text-muted">{t("Midas works out your target once there are three full months of bookings.")}</p>
