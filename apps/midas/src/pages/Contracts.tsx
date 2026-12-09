@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDownUp, Plus, RefreshCw, Repeat, X } from "lucide-react";
-import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, cx, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, ToolButton, useToast, FREQUENCIES, Meta } from "@mid/ui";
+import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, ToolButton, useToast, FREQUENCIES, Meta, ListGroup, ListRow } from "@mid/ui";
 import { api, type Contract, type ContractInput, type Suggestion } from "../lib/api";
 import { queries } from "../lib/queries";
 import { type MessageKey } from "../lib/i18n";
@@ -84,32 +84,17 @@ function useSeenOnLeave(list: Contract[]) {
 }
 
 function ContractRow({ c, onOpen, groupBy }: { c: Contract; onOpen: () => void; groupBy: GroupBy }) {
-  const tint = c.category_color;
   const subtitle = groupBy === "frequency" && c.next_due ? t("next {date}", { date: date(c.next_due) }) : FREQUENCIES[c.frequency];
   return (
-    <li
-      style={tint ? ({ "--tint": tint } as CSSProperties) : undefined}
-      className={cx(
-        "group relative flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-0 touch:py-3.5",
-        tint
-          ? "bg-[color-mix(in_srgb,var(--tint)_7%,transparent)] hover:bg-[color-mix(in_srgb,var(--tint)_13%,transparent)] active:bg-[color-mix(in_srgb,var(--tint)_13%,transparent)]"
-          : "hover:bg-subtle active:bg-subtle",
-      )}
-    >
-      <span className="flex size-3.5 shrink-0 items-center justify-center touch:size-5">
-        <CategoryDot color={c.category_color} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <button type="button" onClick={onOpen} className="truncate text-left text-body after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-fg/20">
-            {c.name}
-          </button>
-          <Note c={c} />
-        </span>
-        <span className="mt-0.5 block truncate text-xs text-muted">{subtitle}</span>
-      </span>
-      {c.amount_cents === 0 ? <span className="text-right text-body text-muted">{t("Variable")}</span> : <Amount cents={c.amount_cents} className="text-right text-body" />}
-    </li>
+    <ListRow
+      tint={c.category_color}
+      marker={<CategoryDot color={c.category_color} />}
+      title={c.name}
+      badge={<Note c={c} />}
+      meta={[subtitle]}
+      value={c.amount_cents === 0 ? <span className="text-muted">{t("Variable")}</span> : <Amount cents={c.amount_cents} />}
+      onClick={onOpen}
+    />
   );
 }
 
@@ -385,27 +370,25 @@ export default function Contracts() {
           <Empty icon={<Repeat className="size-6" />} title={t("No contracts here yet")} text={t("Add rent, insurance, phone or subscriptions to see your fixed costs.")} />
         ) : (
           groups.map((g) => (
-            <section key={g.name}>
-              <header className="flex items-center justify-between gap-2 border-b border-line bg-subtle px-4 py-1.5 text-xs text-muted">
-                <span>{g.name}</span>
-                {view !== "inactive" && g.items.length > 0 && (
-                  <span className="tabular">
-                    {groupBy === "frequency"
-                      ? t(FREQUENCY_AMOUNT[g.items[0].frequency], { amount: money(Math.abs(g.total)), n: g.items[0].interval_days ?? 1 })
-                      : t("{amount} / month", { amount: money(Math.abs(g.monthly)) })}
-                  </span>
-                )}
-              </header>
-              <ul>
-                {g.rows.map((r) =>
-                  r.found ? (
-                    <SuggestionRow key={r.found.key} s={r.found} color={r.found.category_id ? cats.get(r.found.category_id)?.color ?? null : null} onAccept={accept} onDismiss={dismiss} />
-                  ) : (
-                    <ContractRow key={r.contract.id} c={r.contract} groupBy={groupBy} onOpen={() => setSheet(r.contract)} />
-                  ),
-                )}
-              </ul>
-            </section>
+            <ListGroup
+              key={g.name}
+              title={g.name}
+              aside={
+                view !== "inactive" &&
+                g.items.length > 0 &&
+                (groupBy === "frequency"
+                  ? t(FREQUENCY_AMOUNT[g.items[0].frequency], { amount: money(Math.abs(g.total)), n: g.items[0].interval_days ?? 1 })
+                  : t("{amount} / month", { amount: money(Math.abs(g.monthly)) }))
+              }
+            >
+              {g.rows.map((r) =>
+                r.found ? (
+                  <SuggestionRow key={r.found.key} s={r.found} color={r.found.category_id ? cats.get(r.found.category_id)?.color ?? null : null} onAccept={accept} onDismiss={dismiss} />
+                ) : (
+                  <ContractRow key={r.contract.id} c={r.contract} groupBy={groupBy} onOpen={() => setSheet(r.contract)} />
+                ),
+              )}
+            </ListGroup>
           ))
         )}
       </Card>

@@ -4,6 +4,7 @@
 
 - `@mid/ui`: `CardSearch` is the search row at the top of a card. It moved over from the Midas settings
 - `@mid/ui`: `ActionMenu` takes `size="md"` to match the buttons next to it and opens right below its button, also on touch
+- `@mid/ui`: `ListGroup` and `ListRow` are the grouped list with a header and clickable rows. They moved over from the Midas contracts
 - `@mid/ui`: `TABLE_HEAD` styles the header row of tables and grid lists the same way in both apps
 - `@mid/ui`: `Meta` and `Sep` separate details with a thin line instead of a dot. They moved over from Midas
 - `@mid/ui`: `UpdateDialog` shows the release notes and installs the update. It replaces `UpdateNotes`

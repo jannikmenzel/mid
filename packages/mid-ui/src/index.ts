@@ -67,6 +67,7 @@ export { ThemePicker } from "./components/ThemePicker";
 export * from "./components/chart";
 export { CashflowChart, type MonthRow } from "./components/Cashflow";
 export { Fact, Facts, Meta, Meter, Sep, Trend } from "./components/display";
+export { ListGroup, ListRow } from "./components/list";
 
 export { LockScreen, PinFlow, PinInput, PinScreen, BIOMETRICS, PIN_LENGTH, pinDigits, usePinCooldown, type PinMode } from "./components/LockScreen";
 export { AppearanceCard, AppLockCard, CopyBlock, McpCard, UpdatesCard, type McpOption } from "./components/SettingsCards";
