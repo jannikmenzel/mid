@@ -1,17 +1,60 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Package, Plus } from "lucide-react";
-import { errorMessage, centsToInput, date, money, parseMoney, useQuery, dataChanged, useDataChanged, useDebounced, AnimatedMoney, Button, Card, CurrencySelect, Dialog, Empty, ErrorNote, Field, Input, Kpi, PageHeader, Select, Skeleton, Tabs, useToast, t, maskName } from "@mid/ui";
+import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, AnimatedMoney, Button, CategoryDot, Card, CurrencySelect, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Placeholder, Sheet, Skeleton, Tabs, useToast, t, maskName, ListGroup, ListRow, CardSearch } from "@mid/ui";
 import { StatusBadge } from "../components/StatusBadge";
-import { api, type Product, type TrackerInvoiceDraft } from "../lib/api";
+import { api, type Invoice, type Product, type TrackerInvoiceDraft } from "../lib/api";
 import { HOURS } from "../lib/format";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import { InvoiceEditor } from "./InvoiceEditor";
 import { UnitSelect, useUnits } from "../components/fields";
+import { Focus, groupBy, monthLabel } from "../components/layout";
 
-type Tab = "invoices" | "products";
+type Tab = "open" | "draft" | "paid" | "all";
 
-function ProductsTab() {
+const DOT: Record<string, string> = {
+  draft: "var(--line)",
+  unpaid: "var(--info)",
+  overdue: "var(--neg)",
+  paid: "var(--pos)",
+  scheduled: "var(--warn)",
+  refunded: "var(--warn)",
+  canceled: "var(--line)",
+};
+
+function when(inv: Invoice): string {
+  if (inv.status === "paid" && inv.paid_at) return t("paid {date}", { date: date(inv.paid_at) });
+  if (inv.status === "unpaid" || inv.status === "overdue") return t("due {date}", { date: date(inv.due_date) });
+  return date(inv.issue_date);
+}
+
+function flagged(inv: Invoice, tab: Tab): boolean {
+  if (inv.status === "overdue") return tab !== "open";
+  if (inv.status === "draft") return tab === "all";
+  return inv.status !== "unpaid" && inv.status !== "paid";
+}
+
+function total(items: Invoice[]): string {
+  const currencies = new Set(items.map((i) => i.currency));
+  if (currencies.size !== 1) return items.length === 1 ? t("1 invoice") : t("{n} invoices", { n: items.length });
+  return money(
+    items.reduce((s, i) => s + i.amount_cents, 0),
+    items[0].currency,
+  );
+}
+
+function groups(items: Invoice[], tab: Tab): [string, Invoice[]][] {
+  if (tab === "draft") return [["", items]];
+  if (tab === "open") {
+    const soon = addDays(todayIso(), 7);
+    const bucket = (i: Invoice) => (i.status === "overdue" ? t("Overdue") : i.due_date <= soon ? t("Due within 7 days") : t("Due later"));
+    const order = [t("Overdue"), t("Due within 7 days"), t("Due later")];
+    return groupBy(items, bucket).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
+  }
+  return groupBy(items, (i) => monthLabel(i.issue_date));
+}
+
+function ProductsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
   const { settings } = useApp();
   const products = useQuery(queries.products());
@@ -41,43 +84,35 @@ function ProductsTab() {
   };
 
   return (
-    <Card
+    <Sheet
+      open={open}
+      onClose={onClose}
       title={t("Products & services")}
-      actions={
-        <Button size="sm" icon={<Plus className="size-3" />} onClick={() => setDraft({ name: "", description: "", price: "", currency: settings.base_currency, unit: HOURS, tax: "" })}>
-          {t("New")}
+      footer={
+        <Button variant="primary" icon={<Plus className="size-3.5" />} onClick={() => setDraft({ name: "", description: "", price: "", currency: settings.base_currency, unit: HOURS, tax: "" })}>
+          {t("New product")}
         </Button>
       }
     >
-      {!products.data ? (
-        <Skeleton rows={3} />
-      ) : products.data.length === 0 ? (
-        <Empty icon={<Package className="size-6" />} title={t("No products")} text={t("Create recurring line items such as hourly rates or flat fees once and reuse them in every invoice.")} />
-      ) : (
-        <table className="w-full text-body">
-          <thead>
-            <tr className="border-b border-line text-left text-xs text-muted">
-              <th className="py-2.5 pl-4 font-medium">{t("Name")}</th>
-              <th className="py-2.5 font-medium">{t("Unit")}</th>
-              <th className="py-2.5 text-right font-medium">{t("Price")}</th>
-              <th className="py-2.5 pr-4 text-right font-medium">{t("Used")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {products.data?.map((p) => (
-              <tr key={p.id!} className="cursor-pointer border-b border-line last:border-0 hover:bg-subtle" onClick={() => openProduct(p)}>
-                <td className="py-2.5 pl-4">
-                  {p.name}
-                  {p.description && <div className="text-xs text-muted">{p.description}</div>}
-                </td>
-                <td className="py-2.5 text-muted">{units.find((u) => u.code === p.unit)?.label ?? (p.unit || "–")}</td>
-                <td className="tabular py-2.5 text-right">{money(p.price_cents, p.currency)}</td>
-                <td className="py-2.5 pr-4 text-right text-muted">{p.usage_count}×</td>
-              </tr>
+      <div className="overflow-hidden rounded-lg border border-line">
+        {!products.data ? (
+          <Skeleton rows={3} />
+        ) : products.data.length === 0 ? (
+          <Empty icon={<Package className="size-6" />} title={t("No products")} text={t("Create recurring line items such as hourly rates or flat fees once and reuse them in every invoice.")} />
+        ) : (
+          <ListGroup>
+            {products.data.map((p) => (
+              <ListRow
+                key={p.id!}
+                title={p.name}
+                meta={[units.find((u) => u.code === p.unit)?.label ?? p.unit, p.description, (p.usage_count ?? 0) > 0 && t("used {n}×", { n: p.usage_count ?? 0 })]}
+                value={money(p.price_cents, p.currency)}
+                onClick={() => openProduct(p)}
+              />
             ))}
-          </tbody>
-        </table>
-      )}
+          </ListGroup>
+        )}
+      </div>
       <Dialog
         open={draft !== null}
         onClose={() => setDraft(null)}
@@ -112,7 +147,7 @@ function ProductsTab() {
             <Field label={t("Description")}>
               <Input value={draft.description ?? ""} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
             </Field>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-3">
               <Field label={t("Price")}>
                 <Input value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} placeholder={centsToInput(0)} />
               </Field>
@@ -126,23 +161,24 @@ function ProductsTab() {
           </>
         )}
       </Dialog>
-    </Card>
+    </Sheet>
   );
 }
+
 
 export default function Invoices() {
   const { params, settings } = useApp();
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>("invoices");
-  const [status, setStatus] = useState("all");
+  const [tab, setTab] = useState<Tab>("all");
   const [search, setSearch] = useState("");
+  const [productsOpen, setProductsOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(params.open ?? null);
   const [creating, setCreating] = useState(params.new === "1");
   const [prefill, setPrefill] = useState<TrackerInvoiceDraft | null>(
     params.customer ? { customer_id: params.customer, currency: "", lines: [], entry_ids: [] } : null,
   );
   const debounced = useDebounced(search);
-  const list = useQuery(queries.invoices(status, debounced));
+  const list = useQuery(queries.invoices(tab, debounced));
   useDataChanged(list.reload);
 
   useEffect(() => {
@@ -158,7 +194,18 @@ export default function Invoices() {
   }, [params.fromProject]);
 
   const d = list.data;
+
+  const shown = useRef({ data: d, tab, search: debounced });
+  if (d !== shown.current.data && !list.loading) shown.current = { data: d, tab, search: debounced };
+  const view = shown.current;
+
   const cur = settings.base_currency;
+  const items = view.data?.items ?? [];
+  const sections = useMemo(() => groups(items, view.tab), [items, view.tab]);
+  const newInvoice = () => {
+    setPrefill(null);
+    setCreating(true);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -166,88 +213,74 @@ export default function Invoices() {
         title={t("Invoices")}
         subtitle={t("Create and track invoices.")}
         actions={
-          <Button
-            variant="primary"
-            icon={<Plus className="size-3.5" />}
-            onClick={() => {
-              setPrefill(null);
-              setCreating(true);
-            }}
-          >
-            {t("New invoice")}
+          <Button icon={<Package className="size-3.5" />} onClick={() => setProductsOpen(true)}>
+            {t("Products & services")}
           </Button>
         }
+        primary={{ label: t("New invoice"), icon: <Plus className="size-3.5" />, onClick: newInvoice }}
       />
+
+      <Focus
+        label={t("Outstanding")}
+        value={d ? <AnimatedMoney cents={d.open.cents} currency={cur} /> : <Placeholder className="w-[10ch]" />}
+        note={d && (d.open.count === 1 ? t("1 invoice not paid yet") : t("{n} invoices not paid yet", { n: d.open.count }))}
+        facts={[
+          d && { label: t("Overdue"), value: money(d.overdue.cents, cur), tone: d.overdue.count > 0 ? "neg" : undefined },
+          d && { label: t("Drafts"), value: d.draft.count },
+        ]}
+      />
+
       <Tabs
         items={[
-          { value: "invoices", label: t("Invoices") },
-          { value: "products", label: t("Products") },
+          { value: "all", label: t("All") },
+          { value: "open", label: t("Outstanding"), count: d?.open.count },
+          { value: "draft", label: t("Drafts"), count: d?.draft.count },
+          { value: "paid", label: t("Paid"), count: d?.paid.count },
         ]}
         value={tab}
         onChange={setTab}
       />
 
-      {tab === "products" && <ProductsTab />}
-      {tab === "invoices" && (
-        <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Kpi label={t("Drafts ({n})", { n: d?.draft.count ?? 0 })} value={<AnimatedMoney cents={d?.draft.cents ?? 0} currency={cur} />} onClick={() => setStatus("draft")} />
-            <Kpi label={t("Open ({n})", { n: d?.open.count ?? 0 })} value={<AnimatedMoney cents={d?.open.cents ?? 0} currency={cur} />} onClick={() => setStatus("open")} />
-            <Kpi label={t("Overdue ({n})", { n: d?.overdue.count ?? 0 })} value={<AnimatedMoney cents={d?.overdue.cents ?? 0} currency={cur} />} tone={d && d.overdue.count > 0 ? "neg" : undefined} onClick={() => setStatus("overdue")} />
-            <Kpi label={t("Paid ({n})", { n: d?.paid.count ?? 0 })} value={<AnimatedMoney cents={d?.paid.cents ?? 0} currency={cur} />} tone="pos" onClick={() => setStatus("paid")} />
+      <Card className="overflow-hidden">
+        <CardSearch value={search} onChange={setSearch} />
+        {list.error && (
+          <div className="p-4">
+            <ErrorNote message={list.error} />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Number or customer…")} className="w-64" />
-            <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-40" aria-label={t("Status")}>
-              <option value="all">{t("All statuses")}</option>
-              <option value="draft">{t("Draft")}</option>
-              <option value="open">{t("Open + overdue")}</option>
-              <option value="overdue">{t("Overdue")}</option>
-              <option value="paid">{t("Paid")}</option>
-              <option value="canceled">{t("Canceled")}</option>
-            </Select>
-          </div>
-          <Card>
-            {list.error && <div className="p-4"><ErrorNote message={list.error} /></div>}
-            {list.loading && !d ? (
-              <Skeleton />
-            ) : d?.items.length === 0 ? (
-              <Empty icon={<FileText className="size-6" />} title={t("No invoices")} text={t("Create an invoice or bill tracked time from time tracking.")} />
-            ) : (
-              <table className="w-full text-body">
-                <thead>
-                  <tr className="border-b border-line text-left text-xs text-muted">
-                    <th className="py-2.5 pl-4 font-medium">{t("Number")}</th>
-                    <th className="py-2.5 font-medium">{t("Customer")}</th>
-                    <th className="py-2.5 font-medium">{t("Date")}</th>
-                    <th className="py-2.5 font-medium">{t("Due")}</th>
-                    <th className="py-2.5 font-medium">{t("Status")}</th>
-                    <th className="py-2.5 font-medium">{t("Paid on")}</th>
-                    <th className="py-2.5 pr-4 text-right font-medium">{t("Amount")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d?.items.map((inv) => (
-                    <tr key={inv.id} onClick={() => setOpenId(inv.id)} className="cursor-pointer border-b border-line last:border-0 hover:bg-subtle">
-                      <td className="tabular py-2.5 pl-4">
-                        {inv.invoice_number}
-                      </td>
-                      <td className="py-2.5">{maskName(inv.customer_name) ?? <span className="text-muted">{t("No customer")}</span>}</td>
-                      <td className="tabular-nums py-2.5 text-muted">{date(inv.issue_date)}</td>
-                      <td className="tabular-nums py-2.5 text-muted">{date(inv.due_date)}</td>
-                      <td className="py-2.5">
-                        <StatusBadge status={inv.status} />
-                      </td>
-                      <td className="tabular-nums py-2.5 text-muted">{inv.paid_at ? date(inv.paid_at) : "–"}</td>
-                      <td className="tabular py-2.5 pr-4 text-right">{money(inv.amount_cents, inv.currency)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </Card>
-        </>
-      )}
+        )}
+        {list.loading && !d ? (
+          <Skeleton />
+        ) : items.length === 0 ? (
+          view.search ? (
+            <Empty title={t("No results")} text={t("Adjust your search or filters.")} />
+          ) : (
+            <Empty
+              icon={<FileText className="size-6" />}
+              title={view.tab === "open" ? t("Everything is paid") : view.tab === "draft" ? t("No drafts") : t("No invoices")}
+              text={view.tab === "open" || view.tab === "draft" ? undefined : t("Create an invoice or bill tracked time from time tracking.")}
+              action={view.tab === "all" && <Button onClick={newInvoice}>{t("New invoice")}</Button>}
+            />
+          )
+        ) : (
+          sections.map(([title, group]) => (
+            <ListGroup key={title || "all"} title={title || undefined} aside={title ? total(group) : undefined}>
+              {group.map((inv) => (
+                <ListRow
+                  key={inv.id}
+                  marker={<CategoryDot color={DOT[inv.status]} />}
+                  title={maskName(inv.customer_name) ?? <span className="text-muted">{t("No customer")}</span>}
+                  badge={flagged(inv, view.tab) && <StatusBadge status={inv.status} />}
+                  meta={[inv.invoice_number, when(inv)]}
+                  value={<span className={inv.status === "canceled" ? "text-muted line-through" : undefined}>{money(inv.amount_cents, inv.currency)}</span>}
+                  onClick={() => setOpenId(inv.id)}
+                />
+              ))}
+            </ListGroup>
+          ))
+        )}
+      </Card>
+
+      <ProductsSheet open={productsOpen} onClose={() => setProductsOpen(false)} />
 
       <InvoiceEditor
         invoiceId={openId}

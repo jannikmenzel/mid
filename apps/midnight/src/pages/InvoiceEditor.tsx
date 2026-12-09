@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Ban, CheckCircle2, Copy, Download, ExternalLink, FileCode, Plus, Send, Timer, Trash2, X } from "lucide-react";
-import { errorMessage, dataChanged, addDays, centsToInput, date, money, parseMoney, todayIso, useAsync, useMoment, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, Section, Select, Sheet, Textarea, useToast, t, maskName, MomentStroke } from "@mid/ui";
+import { errorMessage, dataChanged, addDays, centsToInput, date, money, parseMoney, todayIso, useAsync, useMoment, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, Section, Select, Sheet, Textarea, useToast, t, maskName, MomentStroke, cx, TABLE_HEAD } from "@mid/ui";
 import { StatusBadge } from "../components/StatusBadge";
 import { api, type Category, type Customer, type Invoice, type InvoiceStatus, type Product, type Project, type TrackerInvoiceDraft } from "../lib/api";
 import { hours, parseQuantity, quantityInput } from "../lib/format";
@@ -249,7 +249,7 @@ export function InvoiceEditor({
       <Sheet
         open={open}
         onClose={onClose}
-        extraWide
+        wide
         title={
           <span className="flex items-center gap-2">
             {invoice ? t("Invoice {number}", { number: invoice.invoice_number }) : t("New invoice")}
@@ -371,31 +371,28 @@ export function InvoiceEditor({
             </div>
           )}
 
-          <Section title={t("Recipient")}>
-            <Field label={t("Customer")}>
-              <Select value={customerId} onChange={(e) => onCustomer(e.target.value)} disabled={locked}>
-                <option value="">{t("No customer")}</option>
-                {customers.data?.map((c) => (
-                  <option key={c.id!} value={c.id!}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </Section>
-
           <Section title={t("Invoice details")}>
-            <div className="grid grid-cols-6 gap-4">
+            <div className="grid grid-cols-12 gap-3">
+              <Field label={t("Customer")} className="col-span-6">
+                <Select value={customerId} onChange={(e) => onCustomer(e.target.value)} disabled={locked}>
+                  <option value="">{t("No customer")}</option>
+                  {customers.data?.map((c) => (
+                    <option key={c.id!} value={c.id!}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
               <Field label={t("Invoice number")} className="col-span-3">
                 <Input value={number} onChange={(e) => setNumber(e.target.value)} disabled={locked} className="tabular-nums" />
               </Field>
               <Field label={t("Order no.")} className="col-span-3">
                 <Input value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} placeholder={t("optional")} disabled={locked} />
               </Field>
-              <Field label={t("Invoice date")} className="col-span-2">
+              <Field label={t("Invoice date")} className="col-span-3">
                 <DateInput value={issueDate} onChange={changeIssueDate} disabled={locked} />
               </Field>
-              <Field label={t("Due on")} className="col-span-2">
+              <Field label={t("Due on")} className="col-span-3">
                 <DateInput value={dueDate} onChange={(v) => setDueDate(v)} disabled={locked} />
               </Field>
               <Field label={t("Category")} className="col-span-4">
@@ -409,7 +406,7 @@ export function InvoiceEditor({
 
           <Section title={t("Line items")}>
             <div className="overflow-hidden rounded-lg border border-line">
-              <div className="grid grid-cols-[minmax(0,1fr)_72px_72px_104px_104px_32px] gap-2 border-b border-line bg-subtle px-3 py-2 text-xs font-medium text-muted">
+              <div className={cx("grid grid-cols-[minmax(0,1fr)_72px_72px_104px_104px_32px] gap-2 px-3", TABLE_HEAD)}>
                 <span>{t("Description")}</span>
                 <span className="text-right">{t("Qty")}</span>
                 <span>{t("Unit")}</span>
@@ -468,9 +465,9 @@ export function InvoiceEditor({
             </div>
           </Section>
 
-          <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-6">
+          <div className="grid grid-cols-[minmax(0,1fr)_19rem] items-start gap-6">
             <Section title={t("Texts")}>
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3">
                 <Field label={t("Note on the invoice")}>
                   <Textarea value={note} onChange={(e) => setNote(e.target.value)} disabled={locked} />
                 </Field>
@@ -502,7 +499,7 @@ export function InvoiceEditor({
                   <span className="font-medium">{t("Total")}</span>
                   <span className="tabular text-lg font-semibold">{money(sum.total, currency)}</span>
                 </div>
-                {settings.small_business && Number(vatRate.replace(",", ".")) === 0 &&<span className="text-xs text-muted">{t("The § 19 UStG notice is printed on the PDF.")}</span>}
+                {settings.small_business && Number(vatRate.replace(",", ".")) === 0 && <span className="text-xs whitespace-nowrap text-muted">{t("The § 19 UStG notice is printed on the PDF.")}</span>}
               </div>
             </Section>
           </div>
