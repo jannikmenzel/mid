@@ -56,7 +56,7 @@ export function CountrySelect({ value, onChange }: { value: string; onChange: (c
 export function PlaceInput({ zip, city, onChange }: { zip: string; city: string; onChange: (place: { zip: string; city: string; country?: string }) => void }) {
   const [text, setText] = useState([zip, city].filter(Boolean).join(" "));
   const suggest = async (query: string) =>
-    (await api.suggestPlaces(query)).map((p) => ({ key: `${p.country}-${p.zip}-${p.city}`, label: `${p.zip} ${p.city}`, sub: `${p.state} · ${p.country}`, data: p }));
+    (await api.suggestPlaces(query)).map((p) => ({ key: `${p.country}-${p.zip}-${p.city}`, label: `${p.zip} ${p.city}`, sub: `${p.state}, ${p.country}`, data: p }));
   const pick = (p: Place) => {
     setText(`${p.zip} ${p.city}`);
     onChange({ zip: p.zip, city: p.city, country: p.country });

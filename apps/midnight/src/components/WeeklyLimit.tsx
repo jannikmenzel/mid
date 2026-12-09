@@ -1,5 +1,5 @@
 import { AlertTriangle } from "lucide-react";
-import { date, duration, lang, t, cx } from "@mid/ui";
+import { date, duration, lang, t, cx, Sep } from "@mid/ui";
 import { type Entry, type ExceededWeek, type WeeklyHours } from "../lib/api";
 import { hours } from "../lib/format";
 
@@ -84,7 +84,8 @@ export function PastWeeksBanner({ week, onOpenWeek, className }: { week: WeeklyH
         <div className="tabular-nums flex flex-wrap gap-1.5 pl-6.5 text-2xs">
           {open.slice(0, 6).map((w) => (
             <button key={w.week_start} type="button" onClick={() => onOpenWeek(w.week_start)} className="rounded-full border border-neg/25 px-2 py-0.5 hover:bg-neg/10">
-              {weekRange(w)} · +{hours(w.tracked_seconds - limit)}
+              {weekRange(w)}
+              <Sep className="mx-1.5" />+{hours(w.tracked_seconds - limit)}
             </button>
           ))}
           {open.length > 6 && <span className="self-center px-1">{t("+{n} more", { n: open.length - 6 })}</span>}

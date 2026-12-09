@@ -179,7 +179,7 @@ export default function App() {
         group: KIND[h.kind].group,
         title: h.kind === "customer" ? (maskName(h.title) ?? "") : maskText(h.title),
         subtitle: h.kind === "invoice" || h.kind === "customer" ? maskName(h.subtitle) : maskText(h.subtitle ?? ""),
-        meta: [h.date ? date(h.date) : null, h.amount_cents !== null ? money(h.amount_cents, h.currency ?? "EUR") : null].filter(Boolean).join(" · "),
+        meta: [h.date ? date(h.date) : null, h.amount_cents !== null ? money(h.amount_cents, h.currency ?? "EUR") : null].filter(Boolean).join(", "),
         icon: KIND[h.kind].icon,
         run: () => go(KIND[h.kind].route, { open: h.id }),
       })),

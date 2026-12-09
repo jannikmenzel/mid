@@ -157,7 +157,7 @@ mod menu_bar {
             )?)?;
             for p in &model.projects {
                 let label = match &p.customer_name {
-                    Some(c) => format!("{} · {c}", p.name),
+                    Some(c) => format!("{} ({c})", p.name),
                     None => p.name.clone(),
                 };
                 let running = model.running.as_ref().is_some_and(|r| r.project_id == p.id);

@@ -24,7 +24,7 @@ export function PaidDialog({ invoice, open, onClose, onPaid }: { invoice: Invoic
           tone: "pos",
           title: t("Payment received"),
           amount: { cents: invoice.amount_cents, currency: invoice.currency },
-          detail: invoice.customer_name ? `${invoice.invoice_number} · ${maskName(invoice.customer_name)}` : invoice.invoice_number,
+          detail: invoice.customer_name ? `${invoice.invoice_number}, ${maskName(invoice.customer_name)}` : invoice.invoice_number,
         });
       }
       onClose();
