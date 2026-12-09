@@ -1,36 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ask, open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { CircleAlert, Download, ExternalLink, FileText, Paperclip, Pause, Play, Plus, Receipt as ReceiptIcon, Repeat, Tags, Trash2, Upload, X } from "lucide-react";
-import { errorMessage, addDays, centsToInput, date, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Amount, AnimatedMoney, Badge, Button, Card, CategoryBadge, Checkbox, DateInput, Empty, ErrorNote, Field, IconButton, Input, Kpi, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption, t, maskName, maskText, FREQUENCIES, frequencyLabel, nextDue, type Frequency, Placeholder } from "@mid/ui";
+import { CircleAlert, Download, ExternalLink, FileText, Paperclip, Pause, Play, Plus, Receipt as ReceiptIcon, Repeat, Shapes, Tags, Trash2, Upload, X } from "lucide-react";
+import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, ActionMenu, Amount, AnimatedMoney, Button, Card, CategoryDot, DateInput, Empty, ErrorNote, Field, IconButton, Input, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption, t, maskName, FREQUENCIES, frequencyLabel, nextDue, type Frequency, Placeholder, PERIODS, periodRange, type PeriodKey, ListGroup, ListRow, CardSearch } from "@mid/ui";
 import { api, type Category, type ExpenseRecurring, type ExpenseRecurringUpdate, type LedgerFilter, type Receipt } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
+import { Focus, groupBy, monthLabel } from "../components/layout";
+import { CategorySelect } from "../components/fields";
 
 const PAGE = 300;
 const RECEIPT_TYPES = [{ name: t("Receipts"), extensions: ["pdf", "png", "jpg", "jpeg", "heic"] }];
-
-function CategorySelect({
-  categories,
-  value,
-  onChange,
-  emptyLabel = t("Uncategorised"),
-  withUncategorized = false,
-  className,
-}: {
-  categories: Category[];
-  value: string | null | undefined;
-  onChange: (slug: string) => void;
-  emptyLabel?: string;
-  withUncategorized?: boolean;
-  className?: string;
-}) {
-  const options: PickOption[] = [
-    { value: "", label: emptyLabel },
-    ...(withUncategorized ? [{ value: "uncategorized", label: t("Uncategorised") }] : []),
-    ...categories.map((c) => ({ value: c.slug, label: c.name, description: c.description, color: c.color })),
-  ];
-  return <PickSelect value={value ?? ""} onChange={onChange} options={options} className={className} />;
-}
 
 interface Draft {
   date: string;
@@ -90,7 +69,7 @@ function RepeatFields({
 }) {
   const set = (patch: Partial<Repeat>) => onChange({ ...value, ...patch });
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div className="grid grid-cols-2 gap-3">
       <Field label={t("Repeat")}>
         <Select value={value.frequency} onChange={(e) => set({ frequency: e.target.value as Repeat["frequency"], next: "" })}>
           {optional && <option value="">{t("Never")}</option>}
@@ -271,29 +250,31 @@ function ExpenseSheet({
       }
     >
       <div className="flex flex-col gap-4">
-        <Field label={t("What for?")}>
-          <Input value={draft.name} onChange={(e) => set("name", e.target.value)} autoFocus={!id} />
-        </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label={t("Paid on")}>
-            <DateInput value={draft.date} onChange={(v) => set("date", v)} />
+        <section className="flex flex-col gap-3 rounded-lg bg-subtle px-3.5 py-3">
+          <Field label={t("What for?")}>
+            <Input value={draft.name} onChange={(e) => set("name", e.target.value)} autoFocus={!id} />
           </Field>
-          <Field label={t("Amount")}>
-            <Input value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder={centsToInput(0)} className="tabular-nums" />
-          </Field>
-        </div>
-        <div className="grid grid-cols-[1fr_6rem] gap-4">
-          <Field label={t("Category")}>
-            <CategorySelect categories={categories} value={draft.category} onChange={setCategory} />
-          </Field>
-          <Field label={t("Deductible")}>
-            <PercentInput value={draft.deductible} onChange={(v) => set("deductible", v)} />
-          </Field>
-        </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("Paid on")}>
+              <DateInput value={draft.date} onChange={(v) => set("date", v)} />
+            </Field>
+            <Field label={t("Amount")}>
+              <Input value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder={centsToInput(0)} className="tabular-nums" />
+            </Field>
+          </div>
+          <div className="grid grid-cols-[1fr_6rem] gap-3">
+            <Field label={t("Category")}>
+              <CategorySelect categories={categories} value={draft.category} onChange={setCategory} />
+            </Field>
+            <Field label={t("Deductible")}>
+              <PercentInput value={draft.deductible} onChange={(v) => set("deductible", v)} />
+            </Field>
+          </div>
+        </section>
         {seriesId ? (
           <div className="flex items-center gap-2 rounded-md bg-subtle px-3 py-2 text-xs">
             <Repeat className="size-3.5 shrink-0 text-muted" />
-            <span className="flex-1">{t("Part of a recurring series. Changes here only affect this expense.")}</span>
+            <span className="flex-1">{t("Part of a recurring series.")}</span>
             <Button
               size="sm"
               onClick={() => {
@@ -321,41 +302,43 @@ function ExpenseSheet({
               {t("Attach receipt")}
             </Button>
           </div>
-          {noReceipt && (
-            <p className="flex items-center gap-1.5 text-xs text-warn">
-              <CircleAlert className="size-3.5" />
-              {t("No receipt attached yet.")}
-            </p>
-          )}
-          {receipts.map((r) => (
-            <div key={r.id} className="flex items-center gap-2 rounded-md border border-line px-2.5 py-1.5">
-              <FileText className="size-3.5 text-muted" />
-              <span className="min-w-0 flex-1 truncate text-body">{r.name}</span>
-              <IconButton label={t("Open")} onClick={() => api.openPath(r.path).catch((e) => toast.error(errorMessage(e)))}>
-                <ExternalLink className="size-3.5" />
-              </IconButton>
-              <IconButton
-                label={t("Remove")}
-                onClick={async () => {
-                  await api.deleteReceipt(r.id);
-                  setReceipts((xs) => xs.filter((x) => x.id !== r.id));
-                  dataChanged();
-                }}
-              >
-                <X className="size-3.5" />
-              </IconButton>
-            </div>
-          ))}
-          {pending.map((p) => (
-            <div key={p} className="flex items-center gap-2 rounded-md border border-dashed border-line px-2.5 py-1.5">
-              <FileText className="size-3.5 text-muted" />
-              <span className="min-w-0 flex-1 truncate text-body">{fileName(p)}</span>
-              <span className="text-xs text-muted">{t("attached on save")}</span>
-              <IconButton label={t("Remove")} onClick={() => setPending((xs) => xs.filter((x) => x !== p))}>
-                <X className="size-3.5" />
-              </IconButton>
-            </div>
-          ))}
+          <div className="overflow-hidden rounded-lg border border-line">
+            {noReceipt ? (
+              <Empty icon={<ReceiptIcon className="size-6" />} title={t("No receipts")} />
+            ) : (
+              <div className="divide-y divide-line">
+                {receipts.map((r) => (
+                  <div key={r.id} className="flex items-center gap-2 px-3 py-2">
+                    <FileText className="size-3.5 text-muted" />
+                    <span className="min-w-0 flex-1 truncate text-body">{r.name}</span>
+                    <IconButton label={t("Open")} onClick={() => api.openPath(r.path).catch((e) => toast.error(errorMessage(e)))}>
+                      <ExternalLink className="size-3.5" />
+                    </IconButton>
+                    <IconButton
+                      label={t("Remove")}
+                      onClick={async () => {
+                        await api.deleteReceipt(r.id);
+                        setReceipts((xs) => xs.filter((x) => x.id !== r.id));
+                        dataChanged();
+                      }}
+                    >
+                      <X className="size-3.5" />
+                    </IconButton>
+                  </div>
+                ))}
+                {pending.map((p) => (
+                  <div key={p} className="flex items-center gap-2 px-3 py-2">
+                    <FileText className="size-3.5 text-muted" />
+                    <span className="min-w-0 flex-1 truncate text-body">{fileName(p)}</span>
+                    <span className="text-xs text-muted">{t("attached on save")}</span>
+                    <IconButton label={t("Remove")} onClick={() => setPending((xs) => xs.filter((x) => x !== p))}>
+                      <X className="size-3.5" />
+                    </IconButton>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         {error && <ErrorNote message={error} />}
       </div>
@@ -438,6 +421,28 @@ function SeriesSheet({
     }
   };
 
+  const setStatus = async (status: "active" | "paused") => {
+    if (!series) return;
+    try {
+      await api.setExpenseRecurringStatus(series.id, status);
+      dataChanged();
+      onClose();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
+  const remove = async () => {
+    if (!series || !(await ask(t("Delete series? Expenses already booked are kept."), { title: t("Delete"), kind: "warning" }))) return;
+    try {
+      await api.deleteExpenseRecurring(series.id);
+      dataChanged();
+      onClose();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
   return (
     <Sheet
       open={series !== null}
@@ -445,6 +450,23 @@ function SeriesSheet({
       title={series?.name ?? t("Recurring expense")}
       footer={
         <>
+          {series && (
+            <>
+              <Button variant="danger" icon={<Trash2 className="size-3.5" />} onClick={remove}>
+                {t("Delete")}
+              </Button>
+              {(series.status === "active" || series.status === "paused") && (
+                <Button
+                  variant="ghost"
+                  icon={series.status === "active" ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+                  onClick={() => setStatus(series.status === "active" ? "paused" : "active")}
+                >
+                  {series.status === "active" ? t("Pause") : t("Resume")}
+                </Button>
+              )}
+              <span className="mr-auto" />
+            </>
+          )}
           <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button variant="primary" loading={busy} onClick={save} disabled={!draft.name.trim()}>
             {t("Save")}
@@ -453,22 +475,24 @@ function SeriesSheet({
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-[1fr_8rem] gap-4">
-          <Field label={t("What for?")}>
-            <Input value={draft.name} onChange={(e) => set("name", e.target.value)} />
-          </Field>
-          <Field label={t("Amount")}>
-            <Input value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder={centsToInput(0)} className="tabular-nums" />
-          </Field>
-        </div>
-        <div className="grid grid-cols-[1fr_6rem] gap-4">
-          <Field label={t("Category")}>
-            <CategorySelect categories={categories} value={draft.category} onChange={setCategory} />
-          </Field>
-          <Field label={t("Deductible")}>
-            <PercentInput value={draft.deductible} onChange={(v) => set("deductible", v)} />
-          </Field>
-        </div>
+        <section className="flex flex-col gap-3 rounded-lg bg-subtle px-3.5 py-3">
+          <div className="grid grid-cols-[1fr_8rem] gap-3">
+            <Field label={t("What for?")}>
+              <Input value={draft.name} onChange={(e) => set("name", e.target.value)} />
+            </Field>
+            <Field label={t("Amount")}>
+              <Input value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder={centsToInput(0)} className="tabular-nums" />
+            </Field>
+          </div>
+          <div className="grid grid-cols-[1fr_6rem] gap-3">
+            <Field label={t("Category")}>
+              <CategorySelect categories={categories} value={draft.category} onChange={setCategory} />
+            </Field>
+            <Field label={t("Deductible")}>
+              <PercentInput value={draft.deductible} onChange={(v) => set("deductible", v)} />
+            </Field>
+          </div>
+        </section>
         <RepeatFields value={repeat} onChange={setRepeat} from={from} optional={false} countLabel={t("Number of expenses in total")} />
         <Field label={t("Description")}>
           <Input value={draft.description} onChange={(e) => set("description", e.target.value)} />
@@ -476,27 +500,49 @@ function SeriesSheet({
         <Field label={t("Note")}>
           <Textarea value={draft.note} onChange={(e) => set("note", e.target.value)} />
         </Field>
-        {series?.last_expense_date && <p className="text-xs text-muted">{t("Last booked on {date}. Expenses already booked stay as they are.", { date: date(series.last_expense_date) })}</p>}
+        {series && series.expenses_generated > 0 && (
+          <p className="text-xs text-muted">
+            {series.end_type === "after_count" && series.end_count
+              ? t("{n} of {total} expenses booked so far.", { n: series.expenses_generated, total: series.end_count })
+              : t("{n} expenses booked so far.", { n: series.expenses_generated })}{" "}
+            {series.last_expense_date && t("Last booked on {date}.", { date: date(series.last_expense_date) })}
+          </p>
+        )}
         {error && <ErrorNote message={error} />}
       </div>
     </Sheet>
   );
 }
 
+const PER_MONTH: Record<Frequency, number> = {
+  weekly: 52 / 12,
+  biweekly: 26 / 12,
+  monthly: 1,
+  monthly_last_day: 1,
+  quarterly: 1 / 3,
+  half_yearly: 1 / 6,
+  yearly: 1 / 12,
+  custom: 0,
+};
+
+const perMonth = (r: ExpenseRecurring) =>
+  r.frequency === "custom" ? (r.deductible_cents * 365.25) / 12 / Math.max(1, r.frequency_interval ?? 30) : r.deductible_cents * PER_MONTH[r.frequency];
+
 function RecurringExpenses({ categories }: { categories: Category[] }) {
-  const toast = useToast();
+  const { settings } = useApp();
   const series = useQuery(queries.series());
   useDataChanged(series.reload);
   const [editing, setEditing] = useState<ExpenseRecurring | null>(null);
-  const STATUS: Record<ExpenseRecurring["status"], { label: string; tone: "pos" | "neutral" | "warn" }> = {
-    active: { label: t("Active"), tone: "pos" },
-    paused: { label: t("Paused"), tone: "warn" },
-    completed: { label: t("Completed"), tone: "neutral" },
-    canceled: { label: t("Ended"), tone: "neutral" },
+  const STATUS: Record<ExpenseRecurring["status"], string> = {
+    active: t("Active"),
+    paused: t("Paused"),
+    completed: t("Ended"),
+    canceled: t("Ended"),
   };
-  const act = (p: Promise<void>) => p.then(dataChanged).catch((e) => toast.error(errorMessage(e)));
+  const order = [t("Active"), t("Paused"), t("Ended")];
+  const sections = groupBy(series.data ?? [], (r) => STATUS[r.status]).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
   return (
-    <Card>
+    <Card className="overflow-hidden">
       {series.error && (
         <div className="p-4">
           <ErrorNote message={series.error} />
@@ -511,95 +557,75 @@ function RecurringExpenses({ categories }: { categories: Category[] }) {
           text={t("Choose \"Repeat\" when recording an expense, e.g. for rent, software or insurance. Following expenses are booked automatically.")}
         />
       ) : (
-        <table className="w-full text-body">
-          <thead>
-            <tr className="border-b border-line text-left text-xs text-muted">
-              <th className="w-full py-2.5 pl-4 font-medium">{t("Description")}</th>
-              <th className="py-2.5 pr-6 font-medium whitespace-nowrap">{t("Category")}</th>
-              <th className="py-2.5 pr-6 font-medium whitespace-nowrap">{t("Frequency")}</th>
-              <th className="py-2.5 pr-6 font-medium whitespace-nowrap">{t("Next")}</th>
-              <th className="py-2.5 pr-6 font-medium whitespace-nowrap">{t("Booked")}</th>
-              <th className="py-2.5 text-right font-medium whitespace-nowrap">{t("Amount")}</th>
-              <th className="py-2.5 pl-6 font-medium" />
-              <th className="py-2.5 pr-4 pl-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {series.data.map((r) => (
-              <tr key={r.id} onClick={() => setEditing(r)} className="cursor-pointer border-b border-line last:border-0 hover:bg-subtle">
-                <td className="max-w-0 py-2.5 pr-3 pl-4">
-                  <div className="truncate">{r.name}</div>
-                  {r.description && <div className="truncate text-xs text-muted">{maskText(r.description)}</div>}
-                </td>
-                <td className="py-2.5 pr-6 whitespace-nowrap">
-                  <CategoryBadge color={r.category_color}>{r.category_name ?? t("Uncategorised")}</CategoryBadge>
-                </td>
-                <td className="py-2.5 pr-6 whitespace-nowrap">{frequencyLabel(r.frequency, r.frequency_interval)}</td>
-                <td className="tabular-nums py-2.5 pr-6 whitespace-nowrap">{r.status === "active" ? date(r.next_scheduled_at) : "–"}</td>
-                <td className="py-2.5 pr-6 whitespace-nowrap text-muted">
-                  {r.expenses_generated}
-                  {r.end_type === "after_count" && r.end_count ? ` / ${r.end_count}` : ""}
-                </td>
-                <td className="py-2.5 text-right whitespace-nowrap">
-                  <Amount cents={-r.deductible_cents} currency={r.currency} />
-                </td>
-                <td className="py-2.5 pl-6 whitespace-nowrap">
-                  <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
-                </td>
-                <td className="py-2.5 pr-4 pl-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                  {r.status === "active" && (
-                    <IconButton label={t("Pause")} onClick={() => act(api.setExpenseRecurringStatus(r.id, "paused"))}>
-                      <Pause className="size-3.5" />
-                    </IconButton>
-                  )}
-                  {r.status === "paused" && (
-                    <IconButton label={t("Resume")} onClick={() => act(api.setExpenseRecurringStatus(r.id, "active"))}>
-                      <Play className="size-3.5" />
-                    </IconButton>
-                  )}
-                  <IconButton
-                    label={t("Delete series")}
-                    onClick={async () => {
-                      if (await ask(t("Delete series? Expenses already booked are kept."), { title: t("Delete"), kind: "warning" })) {
-                        act(api.deleteExpenseRecurring(r.id));
-                      }
-                    }}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </IconButton>
-                </td>
-              </tr>
+        sections.map(([title, rows]) => (
+          <ListGroup
+            key={title}
+            title={title}
+            aside={title === t("Active") ? t("{amount} / month", { amount: money(Math.round(rows.reduce((s, r) => s + perMonth(r), 0)), settings.base_currency) }) : undefined}
+          >
+            {rows.map((r) => (
+              <ListRow
+                key={r.id}
+                marker={<CategoryDot color={r.category_color} />}
+                title={r.name}
+                meta={[frequencyLabel(r.frequency, r.frequency_interval), r.status === "active" ? t("next {date}", { date: date(r.next_scheduled_at) }) : r.category_name ?? t("Uncategorised")]}
+                value={<Amount cents={-r.deductible_cents} currency={r.currency} />}
+                onClick={() => setEditing(r)}
+              />
             ))}
-          </tbody>
-        </table>
+          </ListGroup>
+        ))
       )}
       <SeriesSheet series={editing} categories={categories} onClose={() => setEditing(null)} />
     </Card>
   );
 }
 
+type LedgerTab = "all" | "income" | "expense" | "recurring";
+
+const PERIOD_KEY = "ledger-period";
+
+function readPeriod(): PeriodKey {
+  try {
+    const stored = localStorage.getItem(PERIOD_KEY);
+    if (stored && PERIODS.some((p) => p.key === stored)) return stored as PeriodKey;
+  } catch {
+  }
+  return "this_year";
+}
+
 export default function Ledger() {
   const { params, go, settings } = useApp();
   const toast = useToast();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<LedgerFilter>({
-    kind: (params.kind as LedgerFilter["kind"]) ?? "",
-    category: params.category ?? "",
-    from: params.from ?? "",
-    to: params.to ?? "",
-    missing_receipt: params.missing_receipt === "1",
-  });
+  const [tab, setTab] = useState<LedgerTab>(params.tab === "recurring" ? "recurring" : params.kind === "income" || params.kind === "expense" ? params.kind : "all");
+  const [period, setPeriodState] = useState<PeriodKey | "custom">(params.from && params.to ? "custom" : readPeriod);
+  const [custom, setCustom] = useState(() => (params.from && params.to ? { from: params.from, to: params.to } : periodRange("this_month")));
+  const [category, setCategory] = useState(params.category ?? "");
+  const [missing, setMissing] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [target, setTarget] = useState<SheetTarget | null>(null);
-  const [tab, setTab] = useState<"entries" | "recurring">(params.tab === "recurring" ? "recurring" : "entries");
   const [queue, setQueue] = useState<string[]>([]);
   const debounced = useDebounced(search);
 
-  const query: LedgerFilter = { ...filter, search: debounced, limit };
-  const page = useQuery(queries.ledger(query));
+  const setPeriod = (p: PeriodKey | "custom") => {
+    setPeriodState(p);
+    if (p === "custom") return;
+    try {
+      localStorage.setItem(PERIOD_KEY, p);
+    } catch {
+    }
+  };
+
+  const range = period === "custom" ? custom : periodRange(period);
+  const kind = tab === "income" || tab === "expense" ? tab : "";
+  const filter: LedgerFilter = { kind: missing ? "expense" : kind, category, from: range.from, to: range.to, missing_receipt: missing };
+  const page = useQuery(queries.ledger({ ...filter, search: debounced, limit }));
+  const summary = useQuery(queries.summary(range.from, range.to));
   const categories = useQuery(queries.categories());
   useDataChanged(() => {
     page.reload();
+    summary.reload();
     categories.reload();
   });
 
@@ -649,8 +675,21 @@ export default function Ledger() {
   };
 
   const d = page.data;
+  const s = summary.data;
+  const cur = settings.base_currency;
   const items = d?.items ?? [];
-  const filtersActive = Boolean(filter.kind || filter.category || filter.from || filter.to || filter.missing_receipt || debounced);
+  const filtersActive = Boolean(category || missing || debounced);
+  const sections = useMemo(() => groupBy(items, (e) => e.date.slice(0, 7)), [items]);
+  const allCategories = categories.data ?? [];
+  const expenseCategories = allCategories.filter((c) => c.kind === "expense");
+  const kindOf = (v: string) => (v === "income" || v === "expense" ? v : null);
+  const categoryOptions: PickOption[] = [
+    { value: "", label: t("All categories") },
+    { value: "uncategorized", label: t("Uncategorised") },
+    ...allCategories.filter((c) => !kindOf(tab) || c.kind === tab).map((c) => ({ value: c.slug, label: c.name, color: c.color })),
+  ];
+  const categoryName = categoryOptions.find((o) => o.value === category)?.label;
+  const newExpense = () => setTarget({ draft: emptyDraft(), files: [] });
 
   return (
     <div className="flex flex-col gap-4">
@@ -659,78 +698,83 @@ export default function Ledger() {
         subtitle={t("Paid invoices count as income; record expenses with a receipt.")}
         actions={
           <>
-            <Button variant="ghost" icon={<Tags className="size-3.5" />} onClick={() => go("categories")}>
-              {t("Categories")}
-            </Button>
-            <Button icon={<Download className="size-3.5" />} onClick={exportCsv}>
-              {t("Export")}
-            </Button>
-            <Button icon={<Upload className="size-3.5" />} onClick={pickReceipts}>
-              {t("Upload receipt")}
-            </Button>
-            <Button variant="primary" icon={<Plus className="size-3.5" />} onClick={() => setTarget({ draft: emptyDraft(), files: [] })}>
-              {t("New expense")}
-            </Button>
+            {period === "custom" && (
+              <>
+                <DateInput value={custom.from} onChange={(v) => setCustom({ ...custom, from: v })} className="w-36" aria-label={t("From")} />
+                <DateInput value={custom.to} onChange={(v) => setCustom({ ...custom, to: v })} className="w-36" aria-label={t("To")} />
+              </>
+            )}
+            <Select value={period} onChange={(e) => setPeriod(e.target.value as PeriodKey | "custom")} className="w-44" aria-label={t("Period")}>
+              {PERIODS.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+              <option value="custom">{t("Custom period")}</option>
+            </Select>
+            <ActionMenu
+              size="md"
+              items={[
+                { label: t("Upload receipt"), icon: <Upload className="size-3.5" />, onClick: pickReceipts },
+                tab !== "recurring" && tab !== "income" && { label: t("Expenses without receipt"), icon: <CircleAlert className="size-3.5" />, onClick: () => setMissing(true) },
+                { label: t("Categories"), icon: <Tags className="size-3.5" />, onClick: () => go("categories") },
+                tab !== "recurring" && { label: t("Export as CSV"), icon: <Download className="size-3.5" />, onClick: exportCsv },
+              ]}
+            />
           </>
         }
+        primary={{ label: t("New expense"), icon: <Plus className="size-3.5" />, onClick: newExpense }}
       />
 
-      <div className="grid grid-cols-3 gap-4">
-        <Kpi label={t("Income")} value={d ? <AnimatedMoney cents={d.income_cents} currency={settings.base_currency} /> : <Placeholder className="w-[10ch]" />} tone="pos" />
-        <Kpi label={t("Expenses")} value={d ? <AnimatedMoney cents={d.expense_cents} currency={settings.base_currency} /> : <Placeholder className="w-[10ch]" />} />
-        <Kpi label={t("Result")} value={d ? <AnimatedMoney cents={d.income_cents - d.expense_cents} currency={settings.base_currency} /> : <Placeholder className="w-[10ch]" />} tone={d && d.income_cents - d.expense_cents < 0 ? "neg" : undefined} />
-      </div>
+      <Focus
+        label={t("Result")}
+        value={s ? <AnimatedMoney cents={s.revenue_cents - s.expenses_cents} currency={cur} /> : <Placeholder className="w-[10ch]" />}
+        tone={s && s.revenue_cents - s.expenses_cents < 0 ? "neg" : undefined}
+        note={t("Income minus deductible expenses")}
+        facts={[
+          s && { label: t("Income"), value: money(s.revenue_cents, cur), tone: "pos" },
+          s && { label: t("Expenses"), value: money(s.expenses_cents, cur) },
+        ]}
+      />
 
       <Tabs
         items={[
-          { value: "entries", label: t("Transactions") },
+          { value: "all", label: t("All") },
+          { value: "income", label: t("Income") },
+          { value: "expense", label: t("Expenses") },
           { value: "recurring", label: t("Recurring") },
         ]}
         value={tab}
-        onChange={setTab}
+        onChange={(v) => {
+          setTab(v);
+          setLimit(PAGE);
+          const picked = allCategories.find((c) => c.slug === category);
+          if (picked && kindOf(v) && picked.kind !== v) setCategory("");
+        }}
+        actions={
+          tab !== "recurring" && (
+            <>
+              {missing && (
+                <Button size="sm" variant="ghost" icon={<X className="size-3" />} onClick={() => setMissing(false)}>
+                  {t("Without receipt")}
+                </Button>
+              )}
+              {category && (
+                <Button size="sm" variant="ghost" icon={<X className="size-3" />} onClick={() => setCategory("")}>
+                  {categoryName}
+                </Button>
+              )}
+              <PickSelect aria-label={t("Category")} icon={<Shapes className="size-4" />} options={categoryOptions} value={category} onChange={setCategory} />
+            </>
+          )
+        }
       />
 
       {tab === "recurring" ? (
-        <RecurringExpenses categories={categories.data ?? []} />
+        <RecurringExpenses categories={expenseCategories} />
       ) : (
-        <>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Search…")} className="w-64" />
-          <Select value={filter.kind ?? ""} onChange={(e) => setFilter({ ...filter, kind: e.target.value as LedgerFilter["kind"] })} className="w-36" aria-label={t("Type")}>
-            <option value="">{t("All")}</option>
-            <option value="income">{t("Income")}</option>
-            <option value="expense">{t("Expenses")}</option>
-          </Select>
-          <CategorySelect
-            categories={categories.data ?? []}
-            value={filter.category}
-            onChange={(v) => setFilter({ ...filter, category: v })}
-            emptyLabel={t("All categories")}
-            withUncategorized
-            className="w-48"
-          />
-          <DateInput value={filter.from ?? ""} onChange={(v) => setFilter({ ...filter, from: v })} className="w-36" aria-label={t("From")} />
-          <DateInput value={filter.to ?? ""} onChange={(v) => setFilter({ ...filter, to: v })} className="w-36" aria-label={t("To")} />
-          <label className="flex cursor-pointer items-center gap-2 px-1 text-body whitespace-nowrap text-muted">
-            <Checkbox checked={Boolean(filter.missing_receipt)} onChange={(v) => setFilter({ ...filter, missing_receipt: v })} />
-            {t("Without receipt")}
-          </label>
-          <Button
-            variant="ghost"
-            size="sm"
-            className={cx(!filtersActive && "invisible")}
-            aria-hidden={!filtersActive}
-            tabIndex={filtersActive ? undefined : -1}
-            onClick={() => {
-              setFilter({ kind: "", category: "", from: "", to: "", missing_receipt: false });
-              setSearch("");
-            }}
-          >
-            {t("Reset filters")}
-          </Button>
-        </div>
-
-        <Card className={cx(dragging && "border-dashed border-info")}>
+        <Card className={cx("overflow-hidden", dragging && "border-dashed border-info")}>
+          <CardSearch value={search} onChange={setSearch} />
           {page.error && (
             <div className="p-4">
               <ErrorNote message={page.error} />
@@ -741,57 +785,37 @@ export default function Ledger() {
           ) : items.length === 0 ? (
             <Empty
               icon={<ReceiptIcon className="size-6" />}
-              title={dragging ? t("Release to create an expense") : filtersActive ? t("No results") : t("No transactions yet")}
+              title={dragging ? t("Release to create an expense") : filtersActive ? t("No results") : t("Nothing in this period")}
               text={filtersActive ? t("Adjust your search or filters.") : t("Paid invoices show up here automatically. Add expenses yourself or drop a receipt here.")}
-              action={!filtersActive && <Button onClick={() => setTarget({ draft: emptyDraft(), files: [] })}>{t("Record expense")}</Button>}
+              action={!filtersActive && <Button onClick={newExpense}>{t("Record expense")}</Button>}
             />
           ) : (
-            <table className="w-full text-body">
-              <thead>
-                <tr className="border-b border-line text-left text-xs text-muted">
-                  <th className="min-w-28 py-2.5 pl-4 font-medium">{t("Date")}</th>
-                  <th className="w-full py-2.5 font-medium">{t("Description")}</th>
-                  <th className="py-2.5 pr-6 font-medium whitespace-nowrap">{t("Category")}</th>
-                  <th className="py-2.5 pr-4 text-right font-medium whitespace-nowrap">{t("Amount")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((e) => (
-                  <tr
-                    key={`${e.kind}-${e.id}`}
-                    onClick={() => (e.kind === "income" ? go("invoices", { open: e.id }) : setTarget({ id: e.id }))}
-                    className="cursor-pointer border-b border-line last:border-0 hover:bg-subtle"
-                  >
-                    <td className="tabular-nums py-2.5 pl-4 text-muted">{date(e.date)}</td>
-                    <td className="max-w-0 py-2.5 pr-3">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate">{e.kind === "income" ? maskName(e.name) : e.name}</span>
-                        {e.recurring && <Repeat className="size-3 shrink-0 text-muted" aria-label={t("Recurring")} />}
-                        {e.kind === "expense" &&
-                          (e.receipt_count > 0 ? (
-                            <Paperclip className="size-3 shrink-0 text-muted" aria-label={t("Receipt attached")} />
-                          ) : (
-                            <span title={t("No receipt attached")} className="inline-flex shrink-0">
-                              <CircleAlert className="size-3 text-warn" aria-label={t("No receipt")} />
-                            </span>
-                          ))}
-                      </div>
-                      {e.description && <div className="truncate text-xs text-muted">{maskText(e.description)}</div>}
-                    </td>
-                    <td className="py-2.5 pr-6">
-                      {e.kind === "income" ? (
-                        <Badge tone="pos">{t("Income")}</Badge>
-                      ) : (
-                        <CategoryBadge color={e.category_color}>{e.category_name ?? t("Uncategorised")}</CategoryBadge>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-4 text-right">
-                      <Amount cents={e.amount_cents} currency={e.currency} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            sections.map(([month, rows]) => {
+              const sameCurrency = rows.every((e) => e.currency === cur);
+              return (
+                <ListGroup key={month} title={monthLabel(month)} aside={sameCurrency ? money(rows.reduce((sum, e) => sum + e.amount_cents, 0), cur, { sign: true }) : undefined}>
+                  {rows.map((e) => (
+                    <ListRow
+                      key={`${e.kind}-${e.id}`}
+                      marker={<CategoryDot color={e.kind === "income" ? (e.category_color ?? "var(--pos)") : e.category_color} />}
+                      title={e.kind === "income" ? maskName(e.name) : e.name}
+                      badge={
+                        e.kind === "expense" && e.receipt_count === 0 ? (
+                          <span title={t("No receipt attached")} className="inline-flex shrink-0">
+                            <CircleAlert className="size-3.5 text-warn" aria-label={t("No receipt")} />
+                          </span>
+                        ) : e.recurring ? (
+                          <Repeat className="size-3 shrink-0 text-muted" aria-label={t("Recurring")} />
+                        ) : null
+                      }
+                      meta={[date(e.date), e.kind === "income" ? (e.invoice_number ?? t("Income")) : (e.category_name ?? t("Uncategorised")), e.kind === "income" && e.category_name]}
+                      value={<Amount cents={e.amount_cents} currency={e.currency} />}
+                      onClick={() => (e.kind === "income" ? go("invoices", { open: e.id }) : setTarget({ id: e.id }))}
+                    />
+                  ))}
+                </ListGroup>
+              );
+            })
           )}
           {d && d.total > items.length && (
             <div className="border-t border-line px-4 py-3 text-center">
@@ -801,10 +825,9 @@ export default function Ledger() {
             </div>
           )}
         </Card>
-        </>
       )}
 
-      <ExpenseSheet target={target} categories={categories.data ?? []} onClose={closeSheet} onShowSeries={() => setTab("recurring")} />
+      <ExpenseSheet target={target} categories={expenseCategories} onClose={closeSheet} onShowSeries={() => setTab("recurring")} />
     </div>
   );
 }
