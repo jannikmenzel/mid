@@ -192,7 +192,6 @@ describe("update dialog", () => {
   it("shows the release notes of the new version", async () => {
     await open();
     expect(screen.getByRole("dialog", { name: "Atlas 0.2.0" })).toBeTruthy();
-    expect(screen.getByText("Takes just a moment, then Atlas restarts.")).toBeTruthy();
     expect(screen.getByText("New")).toBeTruthy();
     expect(screen.getByText("every").tagName).toBe("STRONG");
     expect(screen.getByText("Import keeps the date")).toBeTruthy();
@@ -222,9 +221,9 @@ describe("update dialog", () => {
     expect(screen.getByText("hidden")).toBeTruthy();
   });
 
-  it("closes without installing on later", async () => {
+  it("closes without installing on escape", async () => {
     await open();
-    fireEvent.click(screen.getByText("Later"));
+    fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.getByText("hidden")).toBeTruthy();
     expect(mocks.installUpdate).not.toHaveBeenCalled();
   });

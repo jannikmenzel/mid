@@ -92,8 +92,6 @@ export const de: Record<string, string> = {
   "Close": "Schließen",
   "Update now": "Jetzt aktualisieren",
   "Later": "Später",
-  "Takes just a moment, then {app} restarts.": "Dauert nur einen Moment, danach startet {app} neu.",
-  "Takes just a moment. {app} closes for it.": "Dauert nur einen Moment. {app} schließt sich dafür kurz.",
   "Previous month": "Vorheriger Monat",
   "Next month": "Nächster Monat",
   "Today": "Heute",

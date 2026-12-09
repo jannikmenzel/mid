@@ -7,7 +7,7 @@
 - `@mid/ui`: `ListGroup` and `ListRow` are the grouped list with a header and clickable rows. They moved over from the Midas contracts
 - `@mid/ui`: `TABLE_HEAD` styles the header row of tables and grid lists the same way in both apps
 - `@mid/ui`: `Meta` and `Sep` separate details with a thin line instead of a dot. They moved over from Midas
-- `@mid/ui`: `UpdateDialog` shows the release notes and installs the update. It replaces `UpdateNotes`
+- `@mid/ui`: `UpdateDialog` shows the release notes and installs the update. It replaces `UpdateNotes`. Its only button sits under the version, Escape or a click outside closes it
 - `@mid/ui`: `BottomSheet` takes a `label` for screen readers when it has no title
 - `@mid/ui`: the footer of a bottom sheet keeps 0.75rem above the safe area instead of sitting right on it
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { listen } from "@tauri-apps/api/event";
 import { Download, X } from "lucide-react";
@@ -9,7 +9,7 @@ import { t } from "../lib/i18n";
 import { useCompact } from "../lib/platform";
 import { MomentStroke, useMoment } from "./ActionMoment";
 import { BottomSheet, useBackClose, useEscape, useFocusTrap, useFrozen, usePresence } from "./overlay";
-import { Button, Card, cx, IconButton, ToolButton, useToast } from "./ui";
+import { Button, Card, cx, IconButton, useToast } from "./ui";
 
 const HEADINGS: Record<string, string> = {
   Added: t("New"),
@@ -144,7 +144,7 @@ export function inline(text: string) {
   });
 }
 
-function UpdateHero({ release, restarts, className }: { release: Release; restarts: boolean; className?: string }) {
+function UpdateHero({ release, action, className }: { release: Release; action: ReactNode; className?: string }) {
   return (
     <div className={cx("flex flex-col items-center gap-3 px-4 text-center lg:px-6", className)}>
       <svg viewBox="0 0 64 64" className="size-16" fill="none" stroke="currentColor" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -152,11 +152,9 @@ function UpdateHero({ release, restarts, className }: { release: Release; restar
         <MomentStroke d="M47 8v8M43 12h8" at={1150} ms={350} />
         <MomentStroke d="M55 19v4M53 21h4" at={1400} ms={300} />
       </svg>
-      <div className="moment-text flex flex-col items-center gap-2">
+      <div className="moment-text flex flex-col items-center gap-4">
         <h2 className="font-serif text-[28px] leading-tight font-normal tracking-tight">{`${appName()} ${release.version}`}</h2>
-        <p className="text-[13px] text-balance text-muted lg:max-w-64 lg:text-body">
-          {restarts ? t("Takes just a moment, then {app} restarts.", { app: appName() }) : t("Takes just a moment. {app} closes for it.", { app: appName() })}
-        </p>
+        {action}
       </div>
     </div>
   );
@@ -201,22 +199,17 @@ export function UpdateDialog({ update, open, onClose }: { update: UpdateState; o
     onClose();
     void update.install();
   };
-  const footer = (
-    <>
-      <Button onClick={onClose} className={compact ? "basis-1/3" : "mr-auto"}>
-        {t("Later")}
-      </Button>
-      <Button variant="primary" icon={<Download className="size-3.5" />} onClick={install}>
-        {t("Update now")}
-      </Button>
-    </>
+  const action = (
+    <Button variant="primary" icon={<Download className="size-3.5" />} onClick={install}>
+      {t("Update now")}
+    </Button>
   );
   if (compact)
     return (
-      <BottomSheet open={open} onClose={onClose} label={label} footer={footer} bodyClassName="" layer="z-50">
+      <BottomSheet open={open} onClose={onClose} label={label} bodyClassName="" layer="z-50">
         <div className="relative isolate overflow-hidden [--sky-height:100%]">
           <div className="sky update-sky" aria-hidden />
-          <UpdateHero release={release} restarts={update.restarts} className="pt-9 pb-6" />
+          <UpdateHero release={release} action={action} className="pt-9 pb-6" />
           <UpdateNotes release={release} className="px-4 pt-1 pb-5" />
         </div>
       </BottomSheet>
@@ -234,16 +227,8 @@ export function UpdateDialog({ update, open, onClose }: { update: UpdateState; o
         className="floating anim-dialog relative isolate flex max-h-[min(640px,calc(100dvh-2rem))] w-full max-w-4xl overflow-hidden rounded-xl border border-line bg-panel [--sky-height:100%]"
       >
         <div className="sky update-sky" aria-hidden />
-        <UpdateHero release={release} restarts={update.restarts} className="w-[38%] shrink-0 justify-center py-10" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 justify-end px-2.5 pt-2.5">
-            <ToolButton aria-label={t("Close")} title={t("Close")} onClick={onClose}>
-              <X className="size-4" />
-            </ToolButton>
-          </div>
-          <UpdateNotes release={release} className="min-h-0 flex-1 overflow-y-auto px-6 pt-1 pb-6" />
-          <footer className="flex justify-end gap-2 border-t border-line px-4 py-3">{footer}</footer>
-        </div>
+        <UpdateHero release={release} action={action} className="w-[38%] shrink-0 justify-center py-10" />
+        <UpdateNotes release={release} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6" />
       </div>
     </div>,
     document.body,
