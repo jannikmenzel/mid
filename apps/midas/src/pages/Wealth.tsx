@@ -11,6 +11,7 @@ import { AccountSheet, type AccountTarget } from "../components/AccountSheet";
 import { SecuritySheet, TradeSheet, type SecurityTarget, type TradeTarget } from "../components/DepotSheets";
 import { EmergencyFund } from "../components/EmergencyFund";
 import { StackBar } from "../components/StackBar";
+import { Meta } from "../components/Meta";
 
 const RANGES: { value: Range; label: string }[] = [
   { value: "1m", label: t("1M") },
@@ -332,11 +333,14 @@ function Orders({ onOpen }: { onOpen: (t: Trade) => void }) {
                   <span className="w-20 shrink-0 text-xs text-muted">{date(tr.date)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body font-medium">{tr.security_name}</span>
-                    <span className="block truncate text-xs text-muted">
-                      {TRADE_KINDS[tr.kind]}
-                      {(tr.kind === "buy" || tr.kind === "sell") && ` · ${quantity(tr.quantity)} × ${price(tr.price_micros)}`}
-                      {tr.kind === "split" && ` · ${quantity(tr.quantity)} : 1`}
-                    </span>
+                    <Meta
+                      className="text-xs text-muted"
+                      parts={[
+                        TRADE_KINDS[tr.kind],
+                        (tr.kind === "buy" || tr.kind === "sell") && `${quantity(tr.quantity)} × ${price(tr.price_micros)}`,
+                        tr.kind === "split" && `${quantity(tr.quantity)} : 1`,
+                      ]}
+                    />
                   </span>
                   {tr.kind !== "split" && <Amount cents={tr.kind === "buy" ? -cents : cents} className="text-right text-body" />}
                 </button>

@@ -5,6 +5,8 @@ import { percent } from "../lib/units";
 
 export type Series = "total" | "depot" | "brokerage";
 
+const TIP_WIDTH = 160;
+
 export const BENCHMARK_COLOR = "color-mix(in srgb, var(--fg) 55%, transparent)";
 
 interface TrendProps {
@@ -33,7 +35,7 @@ export function TrendChart({ dates, main, base = null, baseLabel, format, zero =
       min -= 100;
     }
     const pad = (max - min) * 0.08;
-    const top = 12;
+    const top = (base ? 60 : 44) + 8;
     const bottom = 8;
     const x = (i: number) => (dates.length <= 1 ? width / 2 : (i / (dates.length - 1)) * width);
     const y = (v: number) => top + (1 - (v - (min - pad)) / (max + pad - (min - pad))) * (height - top - bottom);
@@ -91,7 +93,7 @@ export function TrendChart({ dates, main, base = null, baseLabel, format, zero =
       {hover !== null && (
         <div
           className="floating pointer-events-none absolute top-0 rounded-md border border-line bg-panel px-2 py-1 text-xs"
-          style={{ left: Math.min(Math.max(geo.x(hover) - 80, 0), Math.max(0, width - 160)), width: 160 }}
+          style={{ left: Math.min(Math.max(geo.x(hover) - TIP_WIDTH / 2, 0), Math.max(0, width - TIP_WIDTH)), width: TIP_WIDTH }}
         >
           <div className="text-muted">{date(dates[hover])}</div>
           <div className="tabular font-medium">{format(main[hover])}</div>

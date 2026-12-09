@@ -39,6 +39,7 @@ function tx(over: Partial<Transaction>): Transaction {
     mirror: false,
     learned: 0,
     renamed: 0,
+    remembered: false,
     ...over,
   };
 }

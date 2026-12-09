@@ -243,7 +243,7 @@ export function TradeSheet({
     <Sheet
       open={target !== null}
       onClose={onClose}
-      title={existing ? `${TRADE_KINDS[existing.kind]} · ${existing.security_name}` : t("New order")}
+      title={existing ? `${TRADE_KINDS[existing.kind]}: ${existing.security_name}` : t("New order")}
       footer={
         <>
           {existing && (
@@ -274,7 +274,7 @@ export function TradeSheet({
               value={form.security_id}
               onChange={(v) => set("security_id", v)}
               placeholder={t("Choose…")}
-              options={securities.map((s) => ({ value: s.id, label: s.name, description: [s.isin, SECURITY_KINDS[s.kind]].filter(Boolean).join(" · ") }))}
+              options={securities.map((s) => ({ value: s.id, label: s.name, description: [s.isin, SECURITY_KINDS[s.kind]].filter(Boolean).join(", ") }))}
             />
             <Button icon={<Plus className="size-3.5" />} onClick={onNewSecurity} aria-label={t("New security")} />
           </div>

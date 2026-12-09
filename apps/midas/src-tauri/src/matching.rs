@@ -129,6 +129,10 @@ impl Booking {
         self
     }
 
+    pub fn debited(&self) -> bool {
+        self.mandate.is_some() || self.creditor.is_some()
+    }
+
     pub fn identifiers(&self) -> impl Iterator<Item = &str> {
         [&self.iban, &self.creditor, &self.mandate]
             .into_iter()

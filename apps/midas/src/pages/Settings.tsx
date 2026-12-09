@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Plus, Search, Wand2 } from "lucide-react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { errorMessage, centsToInput, isoDate, money, parseMoney, relativeTime, useQuery, type Query, useDesktop, t, dataChanged, useDataChanged, DeleteButton, SyncCard, AppearanceCard, AppLockCard, McpCard, UpdatesCard, Amount, Badge, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, PickSelect, Section, Tabs, Toggle, useToast } from "@mid/ui";
+import { errorMessage, centsToInput, isoDate, money, parseMoney, relativeTime, useQuery, type Query, useDesktop, t, dataChanged, useDataChanged, DeleteButton, DeleteIcon, SyncCard, AppearanceCard, AppLockCard, McpCard, UpdatesCard, Amount, Badge, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, PickSelect, Section, Tabs, Toggle, useToast } from "@mid/ui";
 import { allTransactions, saveCsv, transactionsCsv } from "../lib/export";
 import { iban } from "../lib/iban";
 import { IbanInput } from "../components/IbanInput";
@@ -13,15 +12,23 @@ import { useApp } from "../lib/nav";
 import { AccountSheet, ColorPicker, type AccountTarget } from "../components/AccountSheet";
 import { BankAutoToggle } from "../components/BankSync";
 import { WealthfolioCard } from "../components/Wealthfolio";
+import { Meta } from "../components/Meta";
 
 type Tab = "general" | "accounts" | "categories" | "rules";
 
-function HeaderAction({ slot, children }: { slot: HTMLElement | null; children: ReactNode }) {
+function CardSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
-    <>
-      {slot && createPortal(<div className="max-sm:hidden">{children}</div>, slot)}
-      <div className="sm:hidden">{children}</div>
-    </>
+    <label className="flex h-12 items-center gap-3 border-b border-line px-4 focus-within:bg-subtle sm:hidden">
+      <Search className="size-4 shrink-0 text-muted" />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={t("Search…")}
+        aria-label={t("Search")}
+        enterKeyHint="search"
+        className="min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-muted"
+      />
+    </label>
   );
 }
 
@@ -77,21 +84,23 @@ function ImportLogRow({ log }: { log: ImportLogEntry }) {
   };
   return (
     <li className="flex h-14 shrink-0 items-center gap-3 px-4">
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-body font-medium">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="truncate text-body font-medium">
           {log.file_name || (log.source === "broker" ? t("Broker CSV") : log.source === "wealthfolio" ? "Wealthfolio" : log.source === "fints" ? t("Bank sync") : t("Bank CSV"))}
         </span>
-        <span className="block truncate text-xs text-muted">
-          {log.account_name} · {relativeTime(log.created_at)} · {log.source === "wealthfolio" ? t("{n} changes", { n: log.imported }) : t("{n} imported", { n: log.imported })}
-          {log.duplicates > 0 && ` · ${t("{n} duplicates", { n: log.duplicates })}`}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate text-xs text-muted">{log.account_name}</span>
+          <Badge className="shrink-0">{log.source === "wealthfolio" ? t("{n} changes", { n: log.imported }) : t("{n} imported", { n: log.imported })}</Badge>
+          {log.duplicates > 0 && <Badge className="shrink-0">{t("{n} duplicates", { n: log.duplicates })}</Badge>}
         </span>
       </span>
-      {log.source !== "wealthfolio" && <DeleteButton size="sm" label={t("Undo import")} onConfirm={rollback} collapse />}
+      <span className="shrink-0 text-xs text-muted">{relativeTime(log.created_at)}</span>
+      {log.source !== "wealthfolio" && <DeleteIcon label={t("Undo import")} onConfirm={rollback} />}
     </li>
   );
 }
 
-function Accounts({ slot }: { slot: HTMLElement | null }) {
+function Accounts() {
   const accounts = useData(queries.accounts());
   const imports = useData(queries.imports());
   const toast = useToast();
@@ -105,6 +114,9 @@ function Accounts({ slot }: { slot: HTMLElement | null }) {
   const loadingMoreRef = useRef(false);
   const pageVersion = useRef(0);
   const list = accounts.data ?? [];
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const shown = list.filter((a) => !needle || [a.name, a.institution, ACCOUNT_KINDS[a.kind], a.iban].some((v) => v?.toLowerCase().includes(needle)));
   const importLogs = [...(imports.data?.items ?? []), ...olderImports];
   const hasMoreImports = Boolean(imports.data && importLogs.length < imports.data.total_count);
 
@@ -166,22 +178,27 @@ function Accounts({ slot }: { slot: HTMLElement | null }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <HeaderAction slot={slot}>
-        <div className="flex gap-2 max-sm:flex-col">
-          <Button icon={<Download className="size-3.5" />} className="w-full sm:w-auto" loading={exporting} onClick={() => void exportCsv()}>
-            {t("Export CSV")}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {list.length > 0 && <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search…")} className="flex-1 max-sm:hidden" />}
+        <div className="flex gap-2 sm:ml-auto">
+          <Button icon={<Download className="size-3.5" />} className="max-sm:flex-1" loading={exporting} onClick={() => void exportCsv()}>
+            <span className="sm:hidden">{t("Export")}</span>
+            <span className="max-sm:hidden">{t("Export CSV")}</span>
           </Button>
-          <Button variant="primary" icon={<Plus className="size-3.5" />} className="w-full sm:w-auto" onClick={() => setSheet({ kind: "checking" })}>
+          <Button variant="primary" icon={<Plus className="size-3.5" />} className="max-sm:flex-1" onClick={() => setSheet({ kind: "checking" })}>
             {t("Add account")}
           </Button>
         </div>
-      </HeaderAction>
+      </div>
       <Card>
+        {list.length > 0 && <CardSearch value={query} onChange={setQuery} />}
         {list.length === 0 ? (
           <Empty title={t("No accounts yet")} />
+        ) : shown.length === 0 ? (
+          <Empty title={t("No results")} />
         ) : (
           <ul className="divide-y divide-line">
-            {list.map((a: Account) => (
+            {shown.map((a: Account) => (
               <li key={a.id}>
                 <button type="button" onClick={() => setSheet(a)} className="group flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-subtle">
                   <CategoryDot color={a.color} className="size-2.5" />
@@ -190,7 +207,7 @@ function Accounts({ slot }: { slot: HTMLElement | null }) {
                       {a.name}
                       {a.archived && <Badge>{t("Archived")}</Badge>}
                     </span>
-                    <span className="block truncate text-xs text-muted">{[ACCOUNT_KINDS[a.kind], a.institution].filter(Boolean).join(" · ")}</span>
+                    <Meta className="text-xs text-muted" parts={[ACCOUNT_KINDS[a.kind], a.institution]} />
                   </span>
                   <Amount cents={a.balance_cents} currency={a.currency} signed={false} className="text-right text-body" />
                 </button>
@@ -312,10 +329,20 @@ function CategoryDialog({ target, categories, onClose }: { target: CategoryInput
   );
 }
 
-function Categories({ slot }: { slot: HTMLElement | null }) {
+function Categories() {
   const categories = useData(queries.categories());
   const [edit, setEdit] = useState<CategoryInput | null>(null);
+  const [query, setQuery] = useState("");
   const list = categories.data ?? [];
+  const needle = query.trim().toLowerCase();
+  const hit = (c: Category) => categoryName(c).toLowerCase().includes(needle);
+  const byId = new Map(list.map((c) => [c.id, c]));
+  const shown = list.filter((c) => {
+    if (!needle || hit(c)) return true;
+    const parent = c.parent_id ? byId.get(c.parent_id) : undefined;
+    return (parent && hit(parent)) || list.some((child) => child.parent_id === c.id && hit(child));
+  });
+  const search = list.length > 0 && <CardSearch value={query} onChange={setQuery} />;
   const sections: { kind: CategoryKind; title: string }[] = [
     { kind: "expense", title: t("Expenses") },
     { kind: "income", title: t("Income") },
@@ -323,11 +350,12 @@ function Categories({ slot }: { slot: HTMLElement | null }) {
   ];
   return (
     <div className="flex flex-col gap-4">
-      <HeaderAction slot={slot}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {list.length > 0 && <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search…")} className="flex-1 max-sm:hidden" />}
         <Button
           variant="primary"
           icon={<Plus className="size-3.5" />}
-          className="w-full sm:w-auto"
+          className="shrink-0 max-sm:w-full sm:ml-auto"
           onClick={() =>
             setEdit({
               name: "",
@@ -339,37 +367,49 @@ function Categories({ slot }: { slot: HTMLElement | null }) {
         >
           {t("New category")}
         </Button>
-      </HeaderAction>
-      {sections.map((s) => (
-        <Card key={s.kind} title={s.title}>
-          <ul className="divide-y divide-line">
-            {list
-              .filter((c) => c.kind === s.kind)
-              .map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEdit({
-                        id: c.id,
-                        name: categoryName(c),
-                        kind: c.kind,
-                        parent_id: c.parent_id,
-                        color: c.color,
-                      })
-                    }
-                    className="group flex w-full items-center gap-3 py-2 pr-4 text-left text-body hover:bg-subtle"
-                    style={{ paddingLeft: c.parent_id ? 40 : 16 }}
-                  >
-                    <CategoryDot color={c.color} className="size-2.5" />
-                    <span className={c.parent_id ? "flex-1" : "flex-1 font-medium"}>{categoryName(c)}</span>
-                    {c.transaction_count > 0 && <span className="tabular text-right text-xs text-muted">{c.transaction_count}</span>}
-                  </button>
-                </li>
+      </div>
+      <Card className="overflow-hidden">
+        {search}
+        {needle && shown.length === 0 ? (
+          <Empty title={t("No results")} />
+        ) : (
+          <div className="divide-y divide-line">
+            {sections
+              .filter((s) => shown.some((c) => c.kind === s.kind))
+              .map((s) => (
+                <section key={s.kind}>
+                  <h2 className="border-b border-line bg-subtle px-4 py-1.5 text-xs font-medium text-muted touch:py-2">{s.title}</h2>
+                  <ul className="divide-y divide-line">
+                    {shown
+                      .filter((c) => c.kind === s.kind)
+                      .map((c) => (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEdit({
+                                id: c.id,
+                                name: categoryName(c),
+                                kind: c.kind,
+                                parent_id: c.parent_id,
+                                color: c.color,
+                              })
+                            }
+                            className="group flex w-full items-center gap-3 py-2 pr-4 text-left text-body hover:bg-subtle"
+                            style={{ paddingLeft: c.parent_id ? 40 : 16 }}
+                          >
+                            <CategoryDot color={c.color} className="size-2.5" />
+                            <span className={c.parent_id ? "flex-1" : "flex-1 font-medium"}>{categoryName(c)}</span>
+                            {c.transaction_count > 0 && <span className="tabular text-right text-xs text-muted">{c.transaction_count}</span>}
+                          </button>
+                        </li>
+                      ))}
+                  </ul>
+                </section>
               ))}
-          </ul>
-        </Card>
-      ))}
+          </div>
+        )}
+      </Card>
       <CategoryDialog target={edit} categories={list} onClose={() => setEdit(null)} />
     </div>
   );
@@ -526,12 +566,21 @@ function RuleDialog({ target, categories, accounts, onClose }: { target: RuleInp
 
 function Rules() {
   const toast = useToast();
+  const { params } = useApp();
   const rules = useData(queries.rules());
   const categories = useData(queries.categories());
   const accounts = useData(queries.accounts());
   const [edit, setEdit] = useState<RuleInput | null>(null);
   const [query, setQuery] = useState("");
   const all = rules.data ?? [];
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    const wanted = params.rule;
+    if (!wanted || opened.current === wanted || !rules.data) return;
+    opened.current = wanted;
+    const rule = rules.data.find((r) => r.id === wanted);
+    if (rule) setEdit(rule);
+  }, [params.rule, rules.data]);
   const needle = query.trim().toLowerCase();
   const list = all.filter((r) => !needle || [r.name, r.match_counterparty, r.match_purpose, r.set_name].some((v) => v?.toLowerCase().includes(needle)));
   const cats = new Map((categories.data ?? []).map((c) => [c.id, c]));
@@ -568,19 +617,7 @@ function Rules() {
         </div>
       </div>
       <Card>
-        {all.length > 0 && (
-          <label className="flex h-12 items-center gap-3 border-b border-line px-4 focus-within:bg-subtle sm:hidden">
-            <Search className="size-4 shrink-0 text-muted" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("Search…")}
-              aria-label={t("Search")}
-              enterKeyHint="search"
-              className="min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-muted"
-            />
-          </label>
-        )}
+        {all.length > 0 && <CardSearch value={query} onChange={setQuery} />}
         {all.length === 0 ? (
           <Empty title={t("No rules yet")} text={t("Create one here, or sort new bookings in the review after an import.")} />
         ) : list.length === 0 ? (
@@ -603,7 +640,7 @@ function Rules() {
                         <span className="shrink-0 font-normal text-muted">({r.matches})</span>
                         {!r.enabled && <Badge>{t("Off")}</Badge>}
                       </span>
-                      <span className="block truncate text-xs text-muted">{info.join(" · ")}</span>
+                      <Meta className="text-xs text-muted" parts={info} />
                     </span>
                     <span className="flex flex-wrap justify-end gap-1">
                       {cat && (
@@ -628,7 +665,6 @@ function Rules() {
 export default function SettingsPage() {
   const { params } = useApp();
   const [tab, setTab] = useState<Tab>((params.tab as Tab) ?? "general");
-  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("Settings")} subtitle={t("Accounts, categories and rules.")} />
@@ -642,12 +678,11 @@ export default function SettingsPage() {
           ]}
           value={tab}
           onChange={setTab}
-          actions={<div ref={setSlot} className="contents" />}
         />
       </div>
       {tab === "general" && <General />}
-      {tab === "accounts" && <Accounts slot={slot} />}
-      {tab === "categories" && <Categories slot={slot} />}
+      {tab === "accounts" && <Accounts />}
+      {tab === "categories" && <Categories />}
       {tab === "rules" && <Rules />}
     </div>
   );

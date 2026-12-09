@@ -11,7 +11,7 @@ use crate::matching::{Booking, Fields, Pattern, Shared, CERTAIN, PLAUSIBLE};
 use crate::schedule::Frequency;
 use crate::util::{clean, fold, new_id, now_ts, parse_date, required};
 
-const PIPELINE_VERSION: u32 = 7;
+const PIPELINE_VERSION: u32 = 8;
 const PIPELINE_KEY: &str = "derived_with";
 
 #[derive(Debug, Serialize)]
@@ -801,13 +801,13 @@ pub fn teach(conn: &Connection, id: &str) -> AppResult<bool> {
     Ok(true)
 }
 
-pub fn rename(conn: &Connection, id: &str, name: &str) -> AppResult<()> {
+pub fn rename(conn: &Connection, id: &str, name: &str) -> AppResult<bool> {
     if let Some(rule) = naming_rule(conn, id)? {
         conn.execute(
             "UPDATE rules SET set_name = ?2 WHERE id = ?1",
             params![rule, name],
         )?;
-        return Ok(());
+        return Ok(true);
     }
     let (counterparty, purpose, amount): (String, String, i64) = conn.query_row(
         "SELECT coalesce(counterparty, ''), coalesce(purpose, ''), amount_cents FROM transactions WHERE id = ?1",
@@ -821,10 +821,10 @@ pub fn rename(conn: &Connection, id: &str, name: &str) -> AppResult<()> {
                 "UPDATE transactions SET name = ?2 WHERE id = ?1",
                 params![id, name],
             )?;
-        } else {
-            remember_purpose(conn, &purpose, direction, Some(name), None)?;
+            return Ok(false);
         }
-        return Ok(());
+        remember_purpose(conn, &purpose, direction, Some(name), None)?;
+        return Ok(true);
     };
     if fold(name) == fold(&text) {
         if let Some((rule, _)) = plain_rule(conn, &text, direction)? {
@@ -833,7 +833,7 @@ pub fn rename(conn: &Connection, id: &str, name: &str) -> AppResult<()> {
                 params![rule],
             )?;
         }
-        return Ok(());
+        return Ok(false);
     }
     remember(
         conn,
@@ -845,7 +845,7 @@ pub fn rename(conn: &Connection, id: &str, name: &str) -> AppResult<()> {
             origin: "rename",
         },
     )?;
-    Ok(())
+    Ok(true)
 }
 
 pub fn learned_to_rules(conn: &Connection) -> AppResult<()> {

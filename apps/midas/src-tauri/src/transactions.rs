@@ -43,6 +43,7 @@ pub struct Transaction {
     pub mirror: bool,
     pub learned: usize,
     pub renamed: usize,
+    pub remembered: bool,
 }
 
 const SELECT: &str = "SELECT t.id, t.account_id, a.name, a.color, t.date, t.value_date, t.amount_cents, t.currency, t.counterparty,
@@ -94,6 +95,7 @@ fn row(r: &Row) -> rusqlite::Result<Transaction> {
         mirror: r.get(32)?,
         learned: 0,
         renamed: 0,
+        remembered: false,
     })
 }
 
@@ -446,9 +448,10 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
         Some(name) => named(&tx, name, &id)?,
         None => 0,
     };
-    if let Some(name) = &rename {
-        crate::rules::rename(&tx, &id, name)?;
-    }
+    let remembered = match &rename {
+        Some(name) => crate::rules::rename(&tx, &id, name)?,
+        None => false,
+    };
     if unname {
         crate::rules::unname(&tx, &id)?;
     }
@@ -479,6 +482,7 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
     Ok(Transaction {
         learned: if taught { changed } else { 0 },
         renamed,
+        remembered,
         ..get_transaction(conn, id)?
     })
 }
@@ -915,6 +919,7 @@ pub mod tests {
         let saved = save_transaction(&conn, renamed).unwrap();
         assert_eq!(saved.name.as_deref(), Some("Kranich"));
         assert_eq!(saved.renamed, 1);
+        assert!(saved.remembered);
         assert_eq!(
             get_transaction(&conn, second.id).unwrap().name.as_deref(),
             Some("Kranich")
@@ -947,7 +952,7 @@ pub mod tests {
         let tx = save_transaction(&conn, row).unwrap();
         let mut renamed = edit(&tx);
         renamed.name = Some("Erstattung Arbeitgeber".into());
-        save_transaction(&conn, renamed).unwrap();
+        assert!(!save_transaction(&conn, renamed).unwrap().remembered);
         crate::rules::reapply(&conn).unwrap();
         assert_eq!(
             get_transaction(&conn, tx.id).unwrap().name.as_deref(),

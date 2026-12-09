@@ -11,13 +11,42 @@ const LEGAL_FORMS: &[&str] = &[
     "plc", "spa", "srl", "ab", "as", "oy",
 ];
 
+const LINE: usize = 35;
+
+fn unwrapped(purpose: &str) -> String {
+    let mut out = String::with_capacity(purpose.len());
+    let mut full = false;
+    for line in purpose.lines() {
+        if !out.is_empty() && (!full || keyword_at(line) == Some(0)) {
+            out.push('\n');
+        }
+        out.push_str(line);
+        full = line.chars().count() == LINE;
+    }
+    out
+}
+
+fn keyword_at(text: &str) -> Option<usize> {
+    text.char_indices().find_map(|(i, _)| {
+        let head = text.get(i..i + 5)?;
+        let starts = text[..i]
+            .chars()
+            .next_back()
+            .is_none_or(char::is_whitespace);
+        (starts && head.ends_with('+') && head[..4].chars().all(|c| c.is_ascii_uppercase()))
+            .then_some(i)
+    })
+}
+
 fn purchase_at(purpose: &str) -> Option<String> {
+    let purpose = unwrapped(purpose);
     let lower = purpose.to_lowercase();
     PURCHASE_AT.iter().find_map(|marker| {
         let start = lower.find(marker)? + marker.len();
         let rest = purpose.get(start..)?;
-        let end = rest.find([',', '/', ';']).unwrap_or(rest.len());
-        let name = rest[..end].trim();
+        let end = rest.find([',', '/', ';', '\n']).unwrap_or(rest.len());
+        let rest = &rest[..end];
+        let name = rest[..keyword_at(rest).unwrap_or(rest.len())].trim();
         (!name.is_empty()).then(|| name.to_string())
     })
 }
@@ -348,6 +377,31 @@ mod tests {
             Some("PayPal Europe S.a.r.l. et Cie")
         );
         assert_eq!(s(""), None);
+    }
+
+    #[test]
+    fn wrapped_bank_lines_and_sepa_fields_stay_out_of_the_shop_name() {
+        let purpose = "1000000000001/PP.1234.PP/. Muster K\naffee Automaten, Ihr Einkauf bei Mu\nster Kaffee Automaten\nEREF+1000000000001\nMREF+5X00000000000\nCRED+LU00ZZZ0000000000000000001";
+        assert_eq!(
+            suggest("PayPal Europe S.a.r.l. et Cie S.C.A", purpose).as_deref(),
+            Some("Muster Kaffee Automaten")
+        );
+        assert_eq!(
+            suggest(
+                "PayPal Europe S.a.r.l. et Cie S.C.A",
+                "1000000000002/. Ihr Einkauf bei Muster Shop EREF+1000000000002 MREF+5X1"
+            )
+            .as_deref(),
+            Some("Muster Shop")
+        );
+        assert_eq!(
+            suggest(
+                "PayPal Europe S.a.r.l. et Cie S.C.A",
+                "1000000000003/.\nIhr Einkauf bei Muster Kaffeebar AG\nEREF+1000000000003"
+            )
+            .as_deref(),
+            Some("Muster Kaffeebar")
+        );
     }
 
     #[test]

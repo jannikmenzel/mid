@@ -149,7 +149,7 @@ test("command palette finds accounts", async () => {
   expect(await within(dialog).findByRole("option", { name: /Girokonto/ })).toBeTruthy();
 });
 
-test("contract price changes can be dismissed and payments opened, added and unlinked", async () => {
+test("contract price changes are seen after leaving the page and payments can be opened, added and unlinked", async () => {
   const contract = {
     id: "phone", name: "Phone", category_id: null, category_name: null, category_color: null, category_builtin: false,
     account_id: "giro", account_name: "Girokonto", amount_cents: -1999, currency: "EUR", frequency: "monthly", interval_days: null,
@@ -169,9 +169,9 @@ test("contract price changes can be dismissed and payments opened, added and unl
   renderApp();
   const nav = (await screen.findAllByRole("navigation", { name: "Main navigation" }))[0];
   fireEvent.click(within(nav).getByRole("button", { name: /Contracts/ }));
-  fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
-  await waitFor(() => expect(invoke).toHaveBeenCalledWith("dismiss_price_change", { id: "phone" }));
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByText("Price changed")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+  expect(invoke).not.toHaveBeenCalledWith("dismiss_price_change", { id: "phone" });
   fireEvent.click(screen.getByRole("button", { name: "Phone" }));
   const sheet = await screen.findByRole("dialog", { name: "Phone" });
   expect(await within(sheet).findByText("Telekom Deutschland")).toBeTruthy();
@@ -183,6 +183,53 @@ test("contract price changes can be dismissed and payments opened, added and unl
   const dialogs = await screen.findAllByRole("dialog");
   const txSheet = dialogs[dialogs.length - 1];
   expect(await within(txSheet).findByDisplayValue(/19[.,]99/)).toBeTruthy();
+});
+
+test("a price change counts as seen once the contracts page is left", async () => {
+  data.list_accounts = [account];
+  data.list_contracts = [{
+    id: "phone", name: "Phone", category_id: null, category_name: null, category_color: null, category_builtin: false,
+    account_id: "giro", account_name: "Girokonto", amount_cents: -1999, currency: "EUR", frequency: "monthly", interval_days: null,
+    first_due: "2026-01-05", start_date: null, min_term_months: null, renewal_months: null, notice_value: null, notice_unit: null,
+    status: "active", end_date: null, contract_number: null, customer_number: null, match_counterparty: null, note: null,
+    next_due: "2026-12-05", monthly_cents: -1999, ends_on: null, cancel_by: null, payment_count: 1, last_payment: "2026-11-05", price_change_cents: -100,
+  }];
+  renderApp();
+  const nav = (await screen.findAllByRole("navigation", { name: "Main navigation" }))[0];
+  fireEvent.click(within(nav).getByRole("button", { name: /Contracts/ }));
+  expect(await screen.findByText("Price changed")).toBeTruthy();
+  fireEvent.click(within(nav).getByRole("button", { name: /Transactions/ }));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("dismiss_price_change", { id: "phone" }));
+});
+
+test("found contracts sit in the list, open as a draft and can be dismissed", async () => {
+  data.list_accounts = [account];
+  data.contract_suggestions = [
+    { key: "out:muster streaming", name: "Muster Streaming", counterparty: "Muster Streaming", amount_cents: -1299, frequency: "monthly", monthly_cents: -1299, last_date: "2026-11-05", next_due: "2026-12-05", category_id: null, account_id: "giro", count: 4, confident: false },
+    { key: "in:muster gmbh", name: "Muster GmbH", counterparty: "Muster GmbH", amount_cents: 250000, frequency: "monthly", monthly_cents: 250000, last_date: "2026-11-28", next_due: "2026-12-28", category_id: null, account_id: "giro", count: 6, confident: true },
+  ];
+  const saved = (id: string, name: string) => ({
+    id, name, category_id: null, category_name: null, category_color: null, category_builtin: false,
+    account_id: "giro", account_name: "Girokonto", amount_cents: -999, currency: "EUR", frequency: "monthly", interval_days: null,
+    first_due: "2026-01-05", start_date: null, min_term_months: null, renewal_months: null, notice_value: null, notice_unit: null,
+    status: "active", end_date: null, contract_number: null, customer_number: null, match_counterparty: null, note: null,
+    next_due: "2026-12-05", monthly_cents: -999, ends_on: null, cancel_by: null, payment_count: 3, last_payment: "2026-11-05", price_change_cents: null,
+  });
+  data.list_contracts = [saved("a", "Alpha Cloud"), saved("z", "Zeta Mobil")];
+  renderApp();
+  const nav = (await screen.findAllByRole("navigation", { name: "Main navigation" }))[0];
+  fireEvent.click(within(nav).getByRole("button", { name: /Contracts/ }));
+  expect(await screen.findByText("2 new contracts found")).toBeTruthy();
+  expect(screen.queryByText("Muster GmbH")).toBeNull();
+  const order = screen.getAllByRole("button").map((b) => b.textContent ?? "").filter((n) => /Alpha|Muster|Zeta/.test(n));
+  expect(order).toEqual(["Alpha Cloud", "Muster Streaming New", "Zeta Mobil"]);
+  fireEvent.click(screen.getByRole("button", { name: /Muster Streaming/ }));
+  const sheet = await screen.findByRole("dialog");
+  expect(within(sheet).getAllByDisplayValue("Muster Streaming").length).toBeGreaterThan(0);
+  fireEvent.keyDown(sheet, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("dismiss_suggestion", { key: "out:muster streaming" }));
 });
 
 test("opens statistics from the overview and averages completed months", async () => {

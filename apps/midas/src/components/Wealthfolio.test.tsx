@@ -92,7 +92,7 @@ describe("Wealthfolio", () => {
   it("shows the source in a linked account and the bank link otherwise", async () => {
     mock.wealthfolioInfo.mockResolvedValue({ ...connected, links: { "wf-depot": "giro", "wf-bonds": "giro" }, names: { "wf-depot": "Brokerage", "wf-bonds": "Anleihen" } });
     const { rerender } = render(<WealthfolioSource accountId="giro" otherwise={<span>Bankabruf</span>} />);
-    expect(await screen.findByText("Wealthfolio · Anleihen, Brokerage")).toBeTruthy();
+    expect(await screen.findByText("Anleihen, Brokerage")).toBeTruthy();
     expect(screen.queryByText("Bankabruf")).toBeNull();
     rerender(<WealthfolioSource accountId="other" otherwise={<span>Bankabruf</span>} />);
     expect(await screen.findByText("Bankabruf")).toBeTruthy();

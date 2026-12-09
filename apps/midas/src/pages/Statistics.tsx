@@ -269,7 +269,7 @@ export default function Statistics() {
   const yearRange = { from: year.from < oldest ? oldest : year.from, to: year.to < oldest ? oldest : year.to };
   const subtitle = months.length
     ? t(range ? "{from} to {to}" : "{from} to {to}, without the current month", { from: monthLabel(months[0]), to: monthLabel(months[months.length - 1]) })
-    : "";
+    : "\u00a0";
 
   const chart: MonthRow[] = months.map((month) => {
     const m = flow.data?.find((row) => row.month === month);

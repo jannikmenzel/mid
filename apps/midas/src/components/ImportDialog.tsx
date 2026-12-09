@@ -6,6 +6,7 @@ import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import { translated, TRADE_KINDS } from "../lib/labels";
 import { price, quantity } from "../lib/units";
+import { Meta } from "./Meta";
 
 type Mapping = { header_row: number | null } & Record<string, string | number | null>;
 type Picked = { name: string; bytes: number[] };
@@ -93,10 +94,7 @@ const MODES = {
           title: r.name,
           detail: (
             <>
-              <span className="truncate">
-                {TRADE_KINDS[r.kind]}
-                {r.kind !== "dividend" && ` · ${quantity(r.quantity)} × ${price(r.price_micros)}`}
-              </span>
+              <Meta parts={[TRADE_KINDS[r.kind], r.kind !== "dividend" && `${quantity(r.quantity)} × ${price(r.price_micros)}`]} />
               {r.new_security && <Badge tone="info">{t("New security")}</Badge>}
             </>
           ),
@@ -239,7 +237,7 @@ function MappingTable({
         <PickSelect
           value={header === null ? "" : String(header)}
           onChange={(v) => onChange({ ...mapping, header_row: v === "" ? null : Number(v) })}
-          options={[{ value: "", label: t("None") }, ...preview.rows.slice(0, 20).map((r, i) => ({ value: String(i), label: `${i + 1}: ${r.slice(0, 3).join(" · ")}` }))]}
+          options={[{ value: "", label: t("None") }, ...preview.rows.slice(0, 20).map((r, i) => ({ value: String(i), label: `${i + 1}: ${r.slice(0, 3).join(" | ")}` }))]}
           className="max-w-72"
         />
       </div>

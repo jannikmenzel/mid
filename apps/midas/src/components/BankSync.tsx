@@ -3,6 +3,7 @@ import { Landmark, RefreshCw, Smartphone } from "lucide-react";
 import { errorMessage, date, isToday, money, relativeTime, t, dataChanged, useDataChanged, afterFirstSync, setSyncStatus, DeleteIcon, Button, Dialog, ErrorNote, Field, IconButton, Input, Section, Toggle, useFloatingPanel, useToast } from "@mid/ui";
 import { api, type BankConnection, type BankHit, type SyncStep } from "../lib/api";
 import { syncableBanks } from "../lib/queries";
+import { Meta } from "./Meta";
 
 const REQUEST = "bank-sync";
 const AUTO_KEY = "bank-auto";
@@ -382,7 +383,7 @@ export function BankLink({ accountId, iban }: { accountId: string; iban: string 
           <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2.5">
             <Landmark className="size-4 shrink-0 text-muted" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-body">{[linked.name, linked.user_id].filter(Boolean).join(" · ")}</div>
+              <Meta className="text-body" parts={[linked.name, linked.user_id]} />
               <div className="text-xs text-muted">
                 {linked.last_sync_at
                   ? t("Fetched {time}", {

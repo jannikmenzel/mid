@@ -4,6 +4,7 @@ import { errorMessage, date, isToday, money, relativeTime, useQuery, t, dataChan
 import { api, type AccountKind, type WealthfolioAccount, type WealthfolioInfo, type WealthfolioSync } from "../lib/api";
 import { COLORS } from "../lib/labels";
 import { queries } from "../lib/queries";
+import { Meta, Sep } from "./Meta";
 
 const CHANGED = "wealthfolio-changed";
 const NEW = "new";
@@ -138,7 +139,12 @@ function AccountChoice({ info, onInfo }: { info: WealthfolioInfo; onInfo: (info:
               <span className="flex min-w-0 justify-between gap-3 text-body">
                 <span className="truncate">
                   {wf.name}
-                  {wf.group && <span className="max-sm:hidden"> · {wf.group}</span>}
+                  {wf.group && (
+                    <span className="max-sm:hidden">
+                      <Sep />
+                      {wf.group}
+                    </span>
+                  )}
                 </span>
                 {wf.group && <span className="shrink-0 sm:hidden">{wf.group}</span>}
               </span>
@@ -270,7 +276,7 @@ export function WealthfolioSource({ accountId, otherwise }: { accountId: string;
       <div className="flex items-center gap-3 rounded-md border border-line px-3 py-2.5">
         <RefreshCw className="size-4 shrink-0 text-muted" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-body">{["Wealthfolio", names.join(", ")].filter(Boolean).join(" · ")}</div>
+          <Meta className="text-body" parts={["Wealthfolio", names.join(", ")]} />
           <div className="text-xs text-muted">{info.synced_at ? t("Fetched {time}", { time: relativeTime(info.synced_at) }) : t("Not fetched yet")}</div>
         </div>
       </div>

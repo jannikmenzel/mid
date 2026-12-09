@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDownUp, Plus, RefreshCw, Repeat, X } from "lucide-react";
-import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Card, CategoryDot, cx, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, useToast, FREQUENCIES } from "@mid/ui";
+import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, cx, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, ToolButton, useToast, FREQUENCIES } from "@mid/ui";
 import { api, type Contract, type ContractInput, type Suggestion } from "../lib/api";
 import { queries } from "../lib/queries";
 import { type MessageKey } from "../lib/i18n";
 import { categoryName, translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
 import { ContractSheet, type ContractDraft, type ContractTarget } from "../components/ContractSheet";
+import { Meta } from "../components/Meta";
 
 type View = "costs" | "income" | "inactive";
 type GroupBy = "type" | "frequency";
@@ -52,24 +53,35 @@ function Short({ short, long }: { short: string; long: string }) {
   );
 }
 
+function priceChanged(c: Contract): boolean {
+  return Boolean(c.price_change_cents) && c.status !== "paused" && c.status !== "cancelled";
+}
+
 function Note({ c }: { c: Contract }) {
-  const toast = useToast();
   if (c.status === "paused") return <Badge>{t("Paused")}</Badge>;
   if (c.status === "cancelled") return <Badge tone="neg">{t("Cancelled")}</Badge>;
   if (!c.price_change_cents) return null;
-  const dismiss = () =>
-    api
-      .dismissPriceChange(c.id)
-      .then(dataChanged)
-      .catch((e) => toast.error(errorMessage(e)));
-  return (
-    <Badge tone="warn" className="pr-0.5">
-      {t("Price changed")}
-      <button type="button" onClick={dismiss} aria-label={t("Dismiss")} title={t("Dismiss")} className="relative z-10 rounded-sm p-0.5 opacity-70 hover:bg-warn/15 hover:opacity-100 touch:-my-1.5 touch:p-1.5 touch:opacity-100">
-        <X className="size-3" />
-      </button>
-    </Badge>
-  );
+  return <Badge tone="warn">{t("Price changed")}</Badge>;
+}
+
+function useSeenOnLeave(list: Contract[]) {
+  const seen = useRef(new Set<string>());
+  const alive = useRef(false);
+  useEffect(() => {
+    for (const c of list) if (priceChanged(c)) seen.current.add(c.id);
+  }, [list]);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      setTimeout(() => {
+        const ids = [...seen.current];
+        if (alive.current || ids.length === 0) return;
+        seen.current.clear();
+        void Promise.allSettled(ids.map((id) => api.dismissPriceChange(id))).then(dataChanged);
+      });
+    };
+  }, []);
 }
 
 function ContractRow({ c, onOpen, groupBy }: { c: Contract; onOpen: () => void; groupBy: GroupBy }) {
@@ -104,7 +116,7 @@ function ContractRow({ c, onOpen, groupBy }: { c: Contract; onOpen: () => void; 
 
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
-function SuggestionRow({ s, onAccept, onDismiss }: { s: Suggestion; onAccept: (s: Suggestion) => void; onDismiss: (s: Suggestion) => void }) {
+function SuggestionRow({ s, color, onAccept, onDismiss }: { s: Suggestion; color: string | null; onAccept: (s: Suggestion) => void; onDismiss: (s: Suggestion) => void }) {
   const [dx, setDx] = useState(0);
   const [phase, setPhase] = useState<"idle" | "drag" | "out" | "collapse">("idle");
   const drag = useRef<{ x: number; y: number; width: number; active: boolean; t: number; v: number } | null>(null);
@@ -127,12 +139,12 @@ function SuggestionRow({ s, onAccept, onDismiss }: { s: Suggestion; onAccept: (s
   const fade = phase === "out" || phase === "collapse" ? 0 : 1 - Math.min(Math.abs(dx) / width, 1) * 0.6;
   return (
     <li
-      className="grid overflow-hidden border-b border-line last:rounded-b-[9px] last:border-0"
-      style={{ gridTemplateRows: phase === "collapse" ? "0fr" : "1fr", transition: `grid-template-rows 220ms ${EASE}` }}
+      className="grid overflow-hidden border-b border-line last:border-0"
+      style={{ "--tint": color ?? "var(--muted)", gridTemplateRows: phase === "collapse" ? "0fr" : "1fr", transition: `grid-template-rows 220ms ${EASE}` } as CSSProperties}
     >
       <div className="min-h-0">
         <div
-          className="flex touch-pan-y items-center gap-3 px-4 py-2.5"
+          className="relative flex touch-pan-y items-center gap-3 bg-[color-mix(in_srgb,var(--tint)_18%,transparent)] px-4 py-2.5 shadow-[inset_3px_0_0_var(--tint)] hover:bg-[color-mix(in_srgb,var(--tint)_26%,transparent)] active:bg-[color-mix(in_srgb,var(--tint)_26%,transparent)] touch:py-3.5"
           style={{
             transform: `translateX(${dx}px)`,
             opacity: fade,
@@ -168,43 +180,49 @@ function SuggestionRow({ s, onAccept, onDismiss }: { s: Suggestion; onAccept: (s
             if (moved.current) e.stopPropagation();
           }}
         >
-          <IconButton label={t("Add")} onClick={() => onAccept(s)} className="bg-subtle hover:bg-line">
-            <Plus className="size-3.5" />
-          </IconButton>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-body">{s.name}</span>
-            <span className="block truncate text-xs text-muted">
-              {FREQUENCIES[s.frequency]} · {t("{n} payments", { n: s.count })}
-            </span>
+          <span className="flex size-3.5 shrink-0 items-center justify-center touch:size-5">
+            <CategoryDot color={color} />
           </span>
-          <Amount cents={s.amount_cents} className="text-body" />
-          <IconButton label={t("Dismiss")} onClick={() => onDismiss(s)} className="bg-subtle hover:bg-line touch:hidden">
-            <X className="size-3.5" />
-          </IconButton>
+          <span className="min-w-0 flex-1">
+            <button type="button" onClick={() => onAccept(s)} className="block max-w-full truncate text-left text-body after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-fg/20">
+              {s.name}
+              <span className="sr-only"> {t("New")}</span>
+            </button>
+            <Meta className="mt-0.5 text-xs text-muted" parts={[FREQUENCIES[s.frequency], t("{n} payments", { n: s.count })]} />
+          </span>
+          <Amount cents={s.amount_cents} className="text-right text-body" />
+          <ToolButton aria-label={t("Dismiss")} title={t("Dismiss")} onClick={() => onDismiss(s)} className="relative z-10 -mr-1.5">
+            <X className="size-4 touch:size-5" />
+          </ToolButton>
         </div>
       </div>
     </li>
   );
 }
 
-function Suggestions({ items, onAccept, onDismiss }: { items: Suggestion[]; onAccept: (s: Suggestion) => void; onDismiss: (s: Suggestion) => void }) {
-  const [all, setAll] = useState(false);
-  if (!items.length) return null;
-  const shown = all ? items : items.slice(0, 3);
+function Found({ count, elsewhere, onShow }: { count: number; elsewhere: View | null; onShow: (view: View) => void }) {
   return (
-    <Card title={t("Recurring payments found")}>
-      <ul>
-        {shown.map((s) => (
-          <SuggestionRow key={s.key} s={s} onAccept={onAccept} onDismiss={onDismiss} />
-        ))}
-      </ul>
-      {items.length > 3 && (
-        <button type="button" onClick={() => setAll(!all)} className="w-full border-t border-line px-4 py-2 text-left text-xs text-muted hover:bg-subtle hover:text-fg">
-          {all ? t("Show less") : t("Show all ({n})", { n: items.length })}
-        </button>
+    <Card className="flex items-center gap-3 px-4 py-2.5">
+      <Repeat className="size-4 shrink-0 text-muted" />
+      <span className="min-w-0 flex-1 text-body">{count === 1 ? t("1 new contract found") : t("{n} new contracts found", { n: count })}</span>
+      {elsewhere && (
+        <Button size="sm" onClick={() => onShow(elsewhere)}>
+          {t("Show")}
+        </Button>
       )}
     </Card>
   );
+}
+
+const NONE: Contract[] = [];
+
+type Entry = { name: string; contract: Contract; found?: undefined } | { name: string; found: Suggestion; contract?: undefined };
+
+function byName(a: string, b: string): number {
+  const fold = (v: string) => v.replace(/[A-Z]/g, (c) => c.toLowerCase());
+  const x = fold(a);
+  const y = fold(b);
+  return x < y ? -1 : x > y ? 1 : 0;
 }
 
 export default function Contracts() {
@@ -233,6 +251,7 @@ export default function Contracts() {
   });
 
   const list = contracts.data ?? [];
+  useSeenOnLeave(contracts.data ?? NONE);
   const pendingOpen = useRef<string | undefined>(params.open);
   useEffect(() => {
     const c = pendingOpen.current && list.find((i) => i.id === pendingOpen.current);
@@ -242,22 +261,35 @@ export default function Contracts() {
   }, [list]);
   const inView = (c: Contract, v: View) => (v === "inactive" ? c.status !== "active" : c.status === "active" && (v === "costs" ? c.amount_cents <= 0 : c.amount_cents > 0));
   const shown = list.filter((c) => inView(c, view));
+  const pending = contracts.data ? suggestions.data ?? [] : [];
+  const pendingIn = (v: View) => (v === "inactive" ? [] : pending.filter((p) => (v === "costs" ? p.amount_cents <= 0 : p.amount_cents > 0)));
+  const cats = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
   const groups = useMemo(() => {
-    const out = new Map<string, { name: string; items: Contract[]; monthly: number; total: number; order: number }>();
-    for (const c of shown) {
-      const byFrequency = groupBy === "frequency";
-      const days = c.interval_days ?? 0;
-      const key = byFrequency ? `${c.frequency}:${c.frequency === "custom" ? days : ""}` : c.category_id ?? "";
-      const name = byFrequency ? FREQUENCIES[c.frequency] : c.category_name ? translated(c.category_name, c.category_builtin) : categoryName(null);
-      const order = byFrequency ? FREQUENCY_ORDER.indexOf(c.frequency) * 10000 + (c.frequency === "custom" ? days : 0) : 0;
-      const g = out.get(key) ?? { name, items: [], monthly: 0, total: 0, order };
-      g.items.push(c);
-      g.monthly += c.monthly_cents;
-      g.total += c.amount_cents;
+    const byFrequency = groupBy === "frequency";
+    const out = new Map<string, { name: string; items: Contract[]; rows: Entry[]; monthly: number; weight: number; total: number; order: number }>();
+    const group = (category: string | null, name: string, frequency: Contract["frequency"], days: number) => {
+      const key = byFrequency ? `${frequency}:${frequency === "custom" ? days : ""}` : category ?? "";
+      const order = byFrequency ? FREQUENCY_ORDER.indexOf(frequency) * 10000 + (frequency === "custom" ? days : 0) : 0;
+      const g = out.get(key) ?? { name: byFrequency ? FREQUENCIES[frequency] : name, items: [], rows: [], monthly: 0, weight: 0, total: 0, order };
       out.set(key, g);
+      return g;
+    };
+    for (const c of shown) {
+      const g = group(c.category_id, c.category_name ? translated(c.category_name, c.category_builtin) : categoryName(null), c.frequency, c.interval_days ?? 0);
+      g.items.push(c);
+      g.rows.push({ name: c.name, contract: c });
+      g.monthly += c.monthly_cents;
+      g.weight += c.monthly_cents;
+      g.total += c.amount_cents;
     }
-    return [...out.values()].sort((a, b) => (groupBy === "frequency" ? a.order - b.order : Math.abs(b.monthly) - Math.abs(a.monthly)));
-  }, [shown, groupBy]);
+    for (const p of pendingIn(view)) {
+      const g = group(p.category_id, categoryName(p.category_id ? cats.get(p.category_id) : null), p.frequency, 0);
+      g.rows.push({ name: p.name, found: p });
+      g.weight += p.monthly_cents;
+    }
+    for (const g of out.values()) g.rows.sort((a, b) => byName(a.name, b.name));
+    return [...out.values()].sort((a, b) => (byFrequency ? a.order - b.order : Math.abs(b.weight) - Math.abs(a.weight)));
+  }, [shown, groupBy, view, pending, cats]);
 
   const o = overview.data;
   const accept = (s: Suggestion) =>
@@ -318,7 +350,7 @@ export default function Contracts() {
         />
       </div>
 
-      {contracts.data && <Suggestions items={suggestions.data ?? []} onAccept={accept} onDismiss={dismiss} />}
+      {pending.length > 0 && <Found count={pending.length} elsewhere={pendingIn(view).length === 0 ? (pendingIn("costs").length ? "costs" : "income") : null} onShow={setView} />}
 
       <Tabs
         items={[
@@ -357,7 +389,7 @@ export default function Contracts() {
             <section key={g.name}>
               <header className="flex items-center justify-between gap-2 border-b border-line bg-subtle px-4 py-1.5 text-xs text-muted">
                 <span>{g.name}</span>
-                {view !== "inactive" && (
+                {view !== "inactive" && g.items.length > 0 && (
                   <span className="tabular">
                     {groupBy === "frequency"
                       ? t(FREQUENCY_AMOUNT[g.items[0].frequency], { amount: money(Math.abs(g.total)), n: g.items[0].interval_days ?? 1 })
@@ -366,9 +398,13 @@ export default function Contracts() {
                 )}
               </header>
               <ul>
-                {g.items.map((c) => (
-                  <ContractRow key={c.id} c={c} groupBy={groupBy} onOpen={() => setSheet(c)} />
-                ))}
+                {g.rows.map((r) =>
+                  r.found ? (
+                    <SuggestionRow key={r.found.key} s={r.found} color={r.found.category_id ? cats.get(r.found.category_id)?.color ?? null : null} onAccept={accept} onDismiss={dismiss} />
+                  ) : (
+                    <ContractRow key={r.contract.id} c={r.contract} groupBy={groupBy} onOpen={() => setSheet(r.contract)} />
+                  ),
+                )}
               </ul>
             </section>
           ))

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{Duration, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -13,6 +13,7 @@ use crate::transactions::IS_REFUND;
 use crate::util::{iso, normalize_name, parse_date, today};
 
 const DISMISSED: &str = "dismissed_suggestions";
+const HISTORY_DAYS: i64 = 730;
 
 #[derive(Debug, Serialize)]
 pub struct Suggestion {
@@ -58,6 +59,30 @@ pub fn dismiss_suggestion(conn: &Connection, key: String) -> AppResult<()> {
     settings::set(conn, DISMISSED, &serde_json::to_string(&keys)?)
 }
 
+fn covers(matcher: &str, key: &str) -> bool {
+    let name = key.split_once(':').map_or(key, |(_, n)| n);
+    let name = format!(" {} ", name.split(':').next().unwrap_or(name));
+    name.contains(&format!(" {matcher} "))
+}
+
+pub fn forget_at(
+    conn: &Connection,
+    linked: &HashSet<String>,
+    matcher: Option<&str>,
+    now: NaiveDate,
+) -> AppResult<()> {
+    let matcher = matcher.map(normalize_name).filter(|m| !m.is_empty());
+    let mut keys = dismissed(conn)?;
+    for (key, hits) in groups(conn, now)? {
+        let paid = hits.iter().any(|h| linked.contains(&h.booking.id));
+        let named = matcher.as_deref().is_some_and(|m| covers(m, &key));
+        if (paid || named) && !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    settings::set(conn, DISMISSED, &serde_json::to_string(&keys)?)
+}
+
 pub fn clear_dismissed_suggestions(conn: &Connection) -> AppResult<()> {
     settings::set(conn, DISMISSED, "[]")
 }
@@ -74,7 +99,7 @@ fn most_common<'a>(values: impl Iterator<Item = &'a str>) -> Option<String> {
 }
 
 fn analyze(key: String, hits: &[Hit], now: NaiveDate) -> Option<Suggestion> {
-    if hits.len() < 3 {
+    if hits.len() < 2 {
         return None;
     }
     let gaps: Vec<i64> = hits
@@ -82,10 +107,18 @@ fn analyze(key: String, hits: &[Hit], now: NaiveDate) -> Option<Suggestion> {
         .map(|w| (w[1].date - w[0].date).num_days())
         .filter(|g| *g > 0)
         .collect();
-    if gaps.len() < 2 {
+    if gaps.is_empty() {
         return None;
     }
     let freq = Frequency::from_gap(median(gaps.clone()) as f64)?;
+    if gaps.len() == 1 {
+        let same = hits.iter().all(|h| h.amount == hits[0].amount);
+        let rare = freq.months().is_some_and(|m| m >= 3);
+        let debited = hits.iter().all(|h| h.booking.debited());
+        if !same || !(rare || debited) {
+            return None;
+        }
+    }
     let fitting = gaps
         .iter()
         .filter(|g| Frequency::from_gap(**g as f64) == Some(freq))
@@ -210,8 +243,8 @@ fn clusters(mut members: Vec<Hit>) -> Vec<Vec<Hit>> {
     out
 }
 
-pub fn suggestions_at(conn: &Connection, now: NaiveDate) -> AppResult<Vec<Suggestion>> {
-    let since = iso(now - Duration::days(730));
+fn groups(conn: &Connection, now: NaiveDate) -> AppResult<HashMap<String, Vec<Hit>>> {
+    let since = iso(now - Duration::days(HISTORY_DAYS));
     let mut stmt = conn.prepare(&format!(
         "SELECT t.id, t.date, t.amount_cents, coalesce(t.name, t.counterparty), t.category_id, t.account_id, coalesce(t.counterparty, ''),
                 coalesce(t.purpose, ''), coalesce(t.counterparty_iban, ''), coalesce(t.creditor_id, ''), coalesce(t.mandate_ref, '')
@@ -298,6 +331,11 @@ pub fn suggestions_at(conn: &Connection, now: NaiveDate) -> AppResult<Vec<Sugges
             groups.insert(key, cluster);
         }
     }
+    Ok(groups)
+}
+
+pub fn suggestions_at(conn: &Connection, now: NaiveDate) -> AppResult<Vec<Suggestion>> {
+    let groups = groups(conn, now)?;
     let skip = dismissed(conn)?;
     let matchers: Vec<String> = conn
         .prepare("SELECT match_counterparty FROM contracts WHERE match_counterparty IS NOT NULL")?
@@ -310,10 +348,7 @@ pub fn suggestions_at(conn: &Connection, now: NaiveDate) -> AppResult<Vec<Sugges
     let mut out: Vec<Suggestion> = groups
         .into_iter()
         .filter(|(key, _)| !skip.contains(key))
-        .filter(|(key, _)| {
-            let name = key.split_once(':').map_or(key.as_str(), |(_, n)| n);
-            !matchers.iter().any(|m| name.contains(m.as_str()))
-        })
+        .filter(|(key, _)| !matchers.iter().any(|m| covers(m, key)))
         .filter_map(|(key, hits)| analyze(key, &hits, now))
         .collect();
     out.sort_by(|a, b| {
@@ -571,5 +606,136 @@ mod tests {
             save_transaction(&conn, input("giro", date, cents, "Versandhaus Nord")).unwrap();
         }
         assert!(suggestions_at(&conn, d("2026-11-24")).unwrap().is_empty());
+    }
+
+    fn pay(conn: &Connection, dates: &[&str], cents: i64, counterparty: &str) -> Vec<String> {
+        dates
+            .iter()
+            .map(|date| {
+                save_transaction(conn, input("giro", date, cents, counterparty))
+                    .unwrap()
+                    .id
+            })
+            .collect()
+    }
+
+    #[test]
+    fn two_equal_quarterly_payments_are_enough_for_a_suggestion() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        pay(
+            &conn,
+            &["2026-06-15", "2026-09-15"],
+            -5508,
+            "Beitragsservice Nord",
+        );
+        let found = suggestions_at(&conn, d("2026-11-24")).unwrap();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].frequency, "quarterly");
+        assert!(!found[0].confident);
+        assert_eq!(adopt_at(&conn, d("2026-11-24")).unwrap(), 0);
+    }
+
+    #[test]
+    fn two_monthly_payments_need_a_direct_debit() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        pay(&conn, &["2026-10-05", "2026-11-05"], -350, "Baeckerei Korn");
+        let ids = pay(
+            &conn,
+            &["2026-10-12", "2026-11-12"],
+            -1999,
+            "Muster Mobilfunk",
+        );
+        assert!(suggestions_at(&conn, d("2026-11-24")).unwrap().is_empty());
+        for id in ids {
+            conn.execute(
+                "UPDATE transactions SET mandate_ref = 'M-7', creditor_id = 'DE00ZZZ1' WHERE id = ?1",
+                [id],
+            )
+            .unwrap();
+        }
+        let found = suggestions_at(&conn, d("2026-11-24")).unwrap();
+        let names: Vec<&str> = found.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, vec!["Muster Mobilfunk"]);
+    }
+
+    #[test]
+    fn two_payments_with_different_amounts_are_no_contract() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        pay(&conn, &["2026-06-15"], -5508, "Muster Werkstatt");
+        pay(&conn, &["2026-09-15"], -8120, "Muster Werkstatt");
+        assert!(suggestions_at(&conn, d("2026-11-24")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn yearly_payments_are_found_within_two_years() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        pay(
+            &conn,
+            &["2025-01-02", "2026-01-02"],
+            -900,
+            "Muster Versicherung",
+        );
+        let found = suggestions_at(&conn, d("2026-11-24")).unwrap();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].frequency, "yearly");
+        assert_eq!(found[0].count, 2);
+    }
+
+    #[test]
+    fn a_contract_hides_only_suggestions_with_its_whole_name() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        pay(
+            &conn,
+            &["2026-06-15", "2026-09-15"],
+            -4000,
+            "Winterdienst Nord",
+        );
+        let mut c = contract("Inter", -900, "yearly", "2026-01-02");
+        c.match_counterparty = Some("Inter".into());
+        save_contract(&conn, c).unwrap();
+        let found = suggestions_at(&conn, d("2026-11-24")).unwrap();
+        assert_eq!(found.len(), 1, "{found:?}");
+        let mut c = contract("Winterdienst", -4000, "quarterly", "2026-12-15");
+        c.match_counterparty = Some("Winterdienst".into());
+        save_contract(&conn, c).unwrap();
+        assert!(suggestions_at(&conn, d("2026-11-24")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_deleted_contract_is_not_suggested_again_until_suggestions_are_searched_again() {
+        let now = d("2026-11-24");
+        let dates = [
+            "2026-07-05",
+            "2026-08-05",
+            "2026-09-05",
+            "2026-10-05",
+            "2026-11-05",
+        ];
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        pay(&conn, &dates, -1299, "Muster Streaming");
+        let mut c = contract("Streaming", -1299, "monthly", "2026-12-05");
+        c.match_counterparty = Some("Muster Streaming".into());
+        let id = save_contract(&conn, c).unwrap();
+        crate::contracts::link_contract_transactions(&conn, id.clone()).unwrap();
+        crate::contracts::delete_at(&conn, &id, now).unwrap();
+        assert!(suggestions_at(&conn, now).unwrap().is_empty());
+        assert_eq!(adopt_at(&conn, now).unwrap(), 0);
+        clear_dismissed_suggestions(&conn).unwrap();
+        assert_eq!(suggestions_at(&conn, now).unwrap().len(), 1);
+
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        pay(&conn, &dates, -1299, "Muster Streaming");
+        let mut c = contract("Streaming", -1299, "monthly", "2026-12-05");
+        c.match_counterparty = Some("Muster Streaming".into());
+        let id = save_contract(&conn, c).unwrap();
+        crate::contracts::delete_at(&conn, &id, now).unwrap();
+        assert!(suggestions_at(&conn, now).unwrap().is_empty());
     }
 }

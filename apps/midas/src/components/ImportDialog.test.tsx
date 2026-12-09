@@ -36,7 +36,7 @@ const account = (id: string, name: string, kind: Account["kind"]): Account => ({
 
 const accounts = [account("cash", "Verrechnungskonto", "savings"), account("depot", "Depot", "depot")];
 const rows = [["date", "type", "name", "amount"]];
-const skip = (row: number, reason: string) => ({ row, reason, text: "2026-03-05 · BUY" });
+const skip = (row: number, reason: string) => ({ row, reason, text: "2026-03-05 | BUY" });
 const result = (imported: number) => ({ imported, duplicates: 0, skipped: 0, contracts: 0, transfers: 0, other_currency: 0, balance: null, to_review: 0, new_ids: [] });
 
 function open() {

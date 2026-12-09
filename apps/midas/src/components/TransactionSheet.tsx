@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Plus, RotateCcw, Unlink } from "lucide-react";
 import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Amount, Button, cx, DateInput, Field, IconButton, Input, PickSelect, Sheet, Textarea, useToast, DeleteButton } from "@mid/ui";
 import { api, canResetTransaction, type Account, type Category, type Contract, type Transaction } from "../lib/api";
@@ -65,7 +65,7 @@ function blank(accountId: string): Form {
   };
 }
 
-function BankData({ tx, kind }: { tx: Transaction; kind: Kind }) {
+function BankData({ tx, kind, origin }: { tx: Transaction; kind: Kind; origin?: ReactNode }) {
   const rows = [
     { label: kind === "income" ? t("From") : t("Recipient"), value: tx.counterparty },
     { label: "IBAN", value: tx.counterparty_iban },
@@ -95,8 +95,34 @@ function BankData({ tx, kind }: { tx: Transaction; kind: Kind }) {
           ))}
         </dl>
       )}
+      {origin}
     </section>
   );
+}
+
+function Origin({ tx, onRule }: { tx: Transaction; onRule: () => void }) {
+  if (tx.rule_id && tx.rule_name) {
+    return (
+      <div className="flex flex-col border-t border-line pt-3">
+        <span className="text-xs text-muted">{t("Rule")}</span>
+        <button type="button" className="self-start text-left text-body text-fg underline-offset-2 hover:underline" onClick={onRule}>
+          {tx.rule_name}
+        </button>
+      </div>
+    );
+  }
+  const text =
+    tx.category_source === "contract"
+      ? t("Sorted by its contract")
+      : tx.category_source === "merchant"
+        ? t("Sorted as a known merchant")
+        : tx.category_source === "keyword"
+          ? t("Sorted by a word in the purpose")
+          : tx.category_source === "manual"
+            ? t("Sorted by you")
+            : null;
+  if (!text) return null;
+  return <p className="border-t border-line pt-3 text-xs text-muted">{text}</p>;
 }
 
 export function TransactionSheet({
@@ -223,7 +249,7 @@ export function TransactionSheet({
       const label = saved.name ?? saved.counterparty ?? "";
       if (saved.renamed > 0) toast.success(t("Saved. {n} more renamed to {name}", { n: saved.renamed, name: label }));
       if (saved.learned > 0) toast.success(t("Saved. {n} more from {name} sorted the same way", { n: saved.learned, name: label }));
-      if (!saved.renamed && !saved.learned) toast.success(base ? t("Transaction saved") : t("Transaction added"));
+      if (!saved.renamed && !saved.learned) toast.success(saved.remembered ? t("Saved. Future bookings like this one get the same name") : base ? t("Transaction saved") : t("Transaction added"));
       dataChanged();
       if (!base && !saved.transfer_peer_id) {
         setForm((f) => ({ ...blank(f.account_id), date: f.date }));
@@ -286,7 +312,25 @@ export function TransactionSheet({
       }
     >
       <div className="flex flex-col gap-4">
-        {bank && base && <BankData tx={base} kind={base.amount_cents < 0 ? "expense" : "income"} />}
+        {bank && base && (
+          <BankData
+            tx={base}
+            kind={base.amount_cents < 0 ? "expense" : "income"}
+            origin={
+              form.kind !== "transfer" &&
+              form.category_id === (base.category_id ?? "") &&
+              form.name.trim() === (base.name ?? "") && (
+                <Origin
+                  tx={base}
+                  onRule={() => {
+                    onClose();
+                    go("settings", { tab: "rules", rule: base.rule_id! });
+                  }}
+                />
+              )
+            }
+          />
+        )}
         {base && form.kind !== "transfer" && (
           <Field label={t("Name")}>
             <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={base.counterparty ?? base.purpose ?? ""} />
@@ -355,7 +399,7 @@ export function TransactionSheet({
             options={transferCandidates.map((c) => ({
               value: c.id,
               label: c.name ?? c.counterparty ?? c.purpose ?? t("Transaction"),
-              description: `${c.account_name} · ${date(c.date)}`,
+              description: `${c.account_name}, ${date(c.date)}`,
               trailing: money(c.amount_cents, c.currency, { sign: true }),
               color: c.account_color,
             }))}

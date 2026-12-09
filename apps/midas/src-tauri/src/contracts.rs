@@ -345,7 +345,26 @@ pub fn link_contract_transactions(conn: &Connection, id: String) -> AppResult<us
 }
 
 pub fn delete_contract(conn: &Connection, id: String) -> AppResult<()> {
-    conn.execute("DELETE FROM contracts WHERE id = ?1", params![id])?;
+    delete_at(conn, &id, today())
+}
+
+pub(crate) fn delete_at(conn: &Connection, id: &str, now: NaiveDate) -> AppResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    let matcher: Option<String> = tx
+        .query_row(
+            "SELECT match_counterparty FROM contracts WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .optional()?
+        .flatten();
+    let linked = tx
+        .prepare("SELECT id FROM transactions WHERE contract_id = ?1")?
+        .query_map(params![id], |r| r.get::<_, String>(0))?
+        .collect::<Result<_, _>>()?;
+    tx.execute("DELETE FROM contracts WHERE id = ?1", params![id])?;
+    crate::detect::forget_at(&tx, &linked, matcher.as_deref(), now)?;
+    tx.commit()?;
     Ok(())
 }
 

@@ -1,6 +1,7 @@
 import { money, useQuery, locale, t, useDataChanged, Card, cx, Skeleton, FIGURE_LG } from "@mid/ui";
 import { type Reserve } from "../lib/api";
 import { queries } from "../lib/queries";
+import { Meta } from "./Meta";
 
 export type ReserveStatus = "reached" | "partly" | "low";
 
@@ -53,7 +54,7 @@ export function EmergencyFund() {
             <div className="h-2 overflow-hidden rounded-full bg-subtle" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t("Emergency fund")}>
               <div className={cx("h-full rounded-full", s.bar)} style={{ width: `${share * 100}%` }} />
             </div>
-            <p className="tabular text-xs text-muted">{[lasts, goal].filter(Boolean).join(" · ")}</p>
+            <Meta className="tabular text-xs text-muted" parts={[lasts, goal]} />
           </>
         ) : (
           <p className="text-body text-muted">{t("Midas works out your target once there are three full months of bookings.")}</p>

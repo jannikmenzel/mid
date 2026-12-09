@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Clock } from "lucide-react";
 import { errorMessage, date, money, t, dataChanged, isTouch, Badge, Button, CategoryDot, cx, Dialog, Field, Input, PickSelect, useToast } from "@mid/ui";
 import { api, type Category, type ReviewCard } from "../lib/api";
 import { categoryName, categoryOptions } from "../lib/labels";
+import { Sep } from "./Meta";
 
 const SWIPE = 90;
 
@@ -205,9 +206,9 @@ export function ReviewDeck({ open, onClose, categories }: { open: boolean; onClo
               {card.samples.map((s, i) => (
                 <li key={i} className="flex items-start gap-3 px-3 py-2 touch:gap-4 touch:py-3">
                   <span className="tabular shrink-0 whitespace-nowrap text-muted">{date(s.date)}</span>
-                  <span className="min-w-0 flex-1 truncate" title={[s.counterparty, s.purpose].filter(Boolean).join(" · ")}>
+                  <span className="min-w-0 flex-1 truncate" title={[s.counterparty, s.purpose].filter(Boolean).join("\n")}>
                     {s.counterparty && <span className="font-bold">{s.counterparty}</span>}
-                    {s.counterparty && s.purpose && " · "}
+                    {s.counterparty && s.purpose && <Sep />}
                     {s.purpose || (!s.counterparty && "–")}
                   </span>
                   <span className="tabular shrink-0">{money(s.amount_cents, "EUR", { sign: true })}</span>

@@ -96,6 +96,7 @@ export interface Transaction {
   mirror: boolean;
   learned: number;
   renamed: number;
+  remembered: boolean;
 }
 
 export function canResetTransaction(tx: Transaction): boolean {

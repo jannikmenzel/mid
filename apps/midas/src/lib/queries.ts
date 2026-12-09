@@ -61,6 +61,7 @@ export const startQueries = () => [
 
 export const laterQueries = () => [
   queries.categories(),
+  queries.cashflowAll(),
   queries.contracts(),
   queries.suggestions(),
   queries.portfolio(),

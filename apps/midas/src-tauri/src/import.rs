@@ -92,7 +92,7 @@ pub(crate) fn summary(r: &[String], cols: &[Option<usize>]) -> String {
             .filter(|v| !v.is_empty())
             .collect();
     }
-    let text = parts.join(" · ");
+    let text = parts.join(" | ");
     match text.char_indices().nth(140) {
         Some((i, _)) => format!("{}...", &text[..i]),
         None => text,
