@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Building2, ExternalLink, FileText, FolderLock, Hash, Link2, Trash2, Upload, X } from "lucide-react";
-import { errorMessage, date, fileSize, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Badge, Button, Card, DateInput, Empty, Field, Input, MultiSelect, PageHeader, Select, Sheet, Skeleton, Tabs, TagInput, cx, useToast, locale, t, maskName } from "@mid/ui";
+import { errorMessage, date, fileSize, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Badge, Button, Card, CardSearch, DateInput, Empty, Field, Input, MultiSelect, PageHeader, PickSelect, Select, Sheet, Skeleton, Tabs, TagInput, cx, useToast, locale, t, maskName, Meta, ListGroup, ListRow } from "@mid/ui";
 import { api, type Customer, type DocumentItem } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -88,13 +88,11 @@ function DocumentSheet({
     >
       {doc && (
         <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-3 rounded-lg bg-subtle px-4 py-3">
+          <div className="flex items-center gap-3 rounded-lg bg-subtle px-3.5 py-3">
             <FileText className="size-5 text-muted" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-body">{doc.name}</div>
-              <div className="text-xs text-muted">
-                {fileSize(doc.size)} · {doc.has_text ? t("Full text indexed") : t("no text detected (image/scan)")}
-              </div>
+              <Meta className="text-xs text-muted" parts={[fileSize(doc.size), doc.has_text ? t("Full text indexed") : t("no text detected (image/scan)")]} />
             </div>
             <Button size="sm" icon={<ExternalLink className="size-3" />} onClick={() => api.openPath(doc.path).catch((e) => toast.error(errorMessage(e)))}>
               {t("Open")}
@@ -147,29 +145,6 @@ function DocumentSheet({
         </div>
       )}
     </Sheet>
-  );
-}
-
-function DocumentRow({ d, onOpen }: { d: DocumentItem; onOpen: () => void }) {
-  return (
-    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-subtle">
-      <FileText className="size-4 shrink-0 text-muted" />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-body">{d.title ?? d.name}</div>
-        <div className="truncate text-xs text-muted">
-          {d.snippet ?? `${d.date ? date(d.date) : date(d.created_at.slice(0, 10))} · ${fileSize(d.size)}`}
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {d.tags.map((t) => (
-          <span key={t} className="inline-flex items-center text-2xs text-muted">
-            <Hash className="size-3" />
-            {t}
-          </span>
-        ))}
-        {d.doc_type && <Badge tone="info">{d.doc_type}</Badge>}
-      </div>
-    </button>
   );
 }
 
@@ -268,82 +243,61 @@ export default function Vault() {
     if (files) upload(Array.isArray(files) ? files : [files]);
   };
 
+  const tagPicks = [{ value: ALL, label: t("All tags") }, ...tagOptions.map((x) => ({ value: x, label: `#${x}` }))];
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Vault"
         subtitle={t("Contracts and documents, full-text searchable.")}
+        primary={{ label: t("Add documents"), icon: <Upload className="size-3.5" />, onClick: pick }}
+      />
+
+      <Tabs
+        items={typeTabs}
+        value={docType}
+        onChange={setDocType}
         actions={
-          <Button variant="primary" icon={<Upload className="size-3.5" />} onClick={pick}>
-            {t("Add documents")}
-          </Button>
+          <>
+            {filtersActive && (
+              <Button size="sm" variant="ghost" icon={<X className="size-3" />} onClick={resetFilters}>
+                {t("Reset filters")}
+              </Button>
+            )}
+            <MultiSelect options={customerOptions} value={selCustomers} onChange={setSelCustomers} label={t("Customers")} icon={<Building2 className="size-4" />} />
+            {tagOptions.length > 0 && <PickSelect aria-label={t("Tag")} icon={<Hash className="size-4" />} options={tagPicks} value={tag} onChange={setTag} />}
+          </>
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Full-text search…")} className="w-72" />
-        <MultiSelect
-          options={customerOptions}
-          value={selCustomers}
-          onChange={setSelCustomers}
-          label={t("Customers")}
-          icon={<Building2 className="size-4" />}
-        />
-        {tagOptions.length > 0 && (
-          <Select value={tag} onChange={(e) => setTag(e.target.value)} className="w-44" aria-label={t("Tag")}>
-            <option value={ALL}>{t("All tags")}</option>
-            {tagOptions.map((t) => (
-              <option key={t} value={t}>
-                #{t}
-              </option>
-            ))}
-          </Select>
+      <Card className={cx("overflow-hidden", dragging && "border-dashed border-info")}>
+        <CardSearch value={search} onChange={setSearch} />
+        {docs.loading && !docs.data ? (
+          <Skeleton />
+        ) : visible.length === 0 ? (
+          <Empty
+            icon={<FolderLock className="size-6" />}
+            title={debounced || filtersActive ? t("No results") : dragging ? t("Release to add") : t("No documents yet")}
+            text={debounced || filtersActive ? undefined : t("Drop files here or add them via \"Add documents\".")}
+            action={filtersActive ? <Button onClick={resetFilters}>{t("Reset filters")}</Button> : undefined}
+          />
+        ) : (
+          sections.map((sec) => (
+            <ListGroup key={sec.key} title={sec.title ?? undefined} aside={sec.title ? sec.items.length : undefined}>
+              {sec.items.map((d) => (
+                <ListRow
+                  key={d.id}
+                  marker={<FileText className="size-4 text-muted" />}
+                  title={d.title ?? d.name}
+                  badge={docType === ALL && d.doc_type && <Badge tone="info">{d.doc_type}</Badge>}
+                  meta={d.snippet ? [d.snippet] : [d.date ? date(d.date) : date(d.created_at.slice(0, 10)), fileSize(d.size), d.tags.length > 0 && d.tags.map((x) => `#${x}`).join(" ")]}
+                  onClick={() => setOpenDoc(d)}
+                />
+              ))}
+            </ListGroup>
+          ))
         )}
-        {filtersActive && (
-          <Button size="sm" variant="ghost" icon={<X className="size-3" />} onClick={resetFilters}>
-            {t("Reset filters")}
-          </Button>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <Card className={cx("min-w-0", dragging && "border-dashed border-info")}>
-          {typeTabs.length > 2 && (
-            <div className="overflow-x-auto px-2">
-              <Tabs items={typeTabs} value={docType} onChange={setDocType} />
-            </div>
-          )}
-          {docs.loading && !docs.data ? (
-            <Skeleton />
-          ) : visible.length === 0 ? (
-            <Empty
-              icon={<FolderLock className="size-6" />}
-              title={debounced || filtersActive ? t("No results") : dragging ? t("Release to add") : t("No documents yet")}
-              text={debounced || filtersActive ? undefined : t("Drop files here or add them via \"Add documents\".")}
-              action={filtersActive ? <Button onClick={resetFilters}>{t("Reset filters")}</Button> : undefined}
-            />
-          ) : (
-            sections.map((sec) => (
-              <section key={sec.key} className="border-line [&+&]:border-t">
-                {sec.title && (
-                  <div className="flex items-center gap-1.5 border-b border-line bg-subtle px-4 py-1.5 text-xs text-muted">
-                    {sec.key !== NONE && <Building2 className="size-3" />}
-                    <span className="font-medium text-fg">{sec.title}</span>
-                    <span className="tabular-nums">· {sec.items.length}</span>
-                  </div>
-                )}
-                <ul className="divide-y divide-line">
-                  {sec.items.map((d) => (
-                    <li key={d.id}>
-                      <DocumentRow d={d} onOpen={() => setOpenDoc(d)} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))
-          )}
-        </Card>
-      </div>
+      </Card>
 
       <DocumentSheet
         doc={openDoc}

@@ -324,7 +324,6 @@ export const de = {
   "From": "Von",
   "From invoices and expenses, minus home office": "Aus Rechnungen und Ausgaben, abzüglich Home-Office",
   "Full text indexed": "Volltext indexiert",
-  "Full-text search…": "Volltextsuche…",
   "Gross": "Brutto",
   "Health insurance": "Krankenversicherung",
   "Hello {name}": "Hallo {name}",
