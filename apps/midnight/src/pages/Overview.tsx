@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { date, duration, money, PERIODS, periodRange, todayIso, type PeriodKey, useQuery, useDataChanged, CashflowChart, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx, locale, t, maskName, maskText, usePrivacy, Meter, Trend, FIGURE, Placeholder, ToolButton } from "@mid/ui";
+import { date, duration, money, PERIODS, periodRange, todayIso, type PeriodKey, useQuery, useDataChanged, CashflowChart, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx, locale, t, maskName, maskText, usePrivacy, Meter, Trend, FIGURE, Placeholder, ToolButton, Meta, Sep } from "@mid/ui";
 import type { ForecastOutlook, Summary, TaxReport } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -96,7 +96,13 @@ function OutstandingSummary({ s, unbilledCents, currency }: { s?: Summary; unbil
         {!ready
           ? <Placeholder className="w-[14ch]" />
           : s.overdue_count > 0
-            ? t("{n} overdue · {amount}", { n: s.overdue_count, amount: money(s.overdue_cents, currency) })
+            ? (
+                <>
+                  {t("{n} overdue", { n: s.overdue_count })}
+                  <Sep />
+                  {money(s.overdue_cents, currency)}
+                </>
+              )
             : unbilled > 0
               ? t("Of which {amount} not yet billed.", { amount: money(unbilled, currency) })
               : total > 0
@@ -203,12 +209,14 @@ export default function Overview() {
           tone={s && s.profit_cents < 0 ? "neg" : undefined}
           sub={
             s && averageReady
-              ? [
-                  s.revenue_cents > 0 && `${t("Margin")} ${percent(s.profit_cents / s.revenue_cents)}`,
-                  monthsElapsed > 1 && t("Ø {amount} per month", { amount: money(Math.round(s.profit_cents / monthsElapsed), cur) }),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
+              ? (s.revenue_cents > 0 || monthsElapsed > 1) && (
+                  <Meta
+                    parts={[
+                      s.revenue_cents > 0 && `${t("Margin")} ${percent(s.profit_cents / s.revenue_cents)}`,
+                      monthsElapsed > 1 && t("Ø {amount} per month", { amount: money(Math.round(s.profit_cents / monthsElapsed), cur) }),
+                    ]}
+                  />
+                )
               : <Placeholder className="w-[14ch]" />
           }
         />
@@ -268,9 +276,7 @@ export default function Overview() {
                     <CategoryDot color={e.kind === "income" ? "var(--pos)" : e.category_color} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-body">{e.kind === "income" ? maskName(e.name) : e.name}</span>
-                      <span className="block truncate text-xs text-muted">
-                        {date(e.date)} · {e.kind === "income" ? maskText(e.description ?? "") : (e.category_name ?? t("Uncategorised"))}
-                      </span>
+                      <Meta className="text-xs text-muted" parts={[date(e.date), e.kind === "income" ? maskText(e.description ?? "") : (e.category_name ?? t("Uncategorised"))]} />
                     </span>
                     <Amount cents={e.amount_cents} currency={e.currency} />
                   </button>
@@ -303,10 +309,7 @@ export default function Overview() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-body">{e.project_name}</span>
-                      <span className="block truncate text-xs text-muted">
-                        {date(e.date)} · {clockTime(e.start)}–{clockTime(e.stop!)}
-                        {e.description ? ` · ${maskText(e.description)}` : ""}
-                      </span>
+                      <Meta className="text-xs text-muted" parts={[date(e.date), `${clockTime(e.start)}–${clockTime(e.stop!)}`, e.description && maskText(e.description)]} />
                     </span>
                     {e.billed && <Badge tone="pos">{t("billed")}</Badge>}
                     <span className="tabular w-16 text-right text-body">{duration(e.duration)}</span>

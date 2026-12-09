@@ -268,7 +268,7 @@ export const de = {
   "additional payment": "Nachzahlung",
   "Set aside {amount} per month until December.": "Bis Dezember {amount} pro Monat zurücklegen.",
   "Booked so far": "Bisher gebucht",
-  "{n} overdue · {amount}": "{n} überfällig · {amount}",
+  "{n} overdue": "{n} überfällig",
   "Nothing overdue.": "Nichts überfällig.",
   "{amount} of it from bookings so far.": "Davon {amount} aus bisherigen Buchungen.",
   "Money outstanding": "Ausstehend",
