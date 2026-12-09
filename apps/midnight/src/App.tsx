@@ -43,6 +43,7 @@ import {
   ToolButton,
   SyncConflict,
   UPDATE_EVENT,
+  UpdateDialog,
   UpdateHint,
   type NavItem,
   type PaletteItem,
@@ -128,13 +129,13 @@ export default function App() {
   const [masked] = usePrivacy();
   const notifications = useNotifications();
   const update = useUpdate();
+  const [updateOpen, setUpdateOpen] = useState(false);
   const splashGone = useSplash((Boolean(settings) && locked !== null) || Boolean(error));
   useInstalledNotice(update.current, locked === false);
   useDarkMode();
   useAppShortcuts(() => {
     if (!tourOpen) setPaletteOpen((o) => !o);
   });
-  const { setOpen: setNotificationsOpen } = notifications;
 
   useAutoSync(reloadSettings);
   useMenuBarTimerChanged(dataChanged);
@@ -152,10 +153,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const open = (e: Event) => (e as CustomEvent<unknown>).detail && setNotificationsOpen(true);
+    const open = (e: Event) => (e as CustomEvent<unknown>).detail && setUpdateOpen(true);
     window.addEventListener(UPDATE_EVENT, open);
     return () => window.removeEventListener(UPDATE_EVENT, open);
-  }, [setNotificationsOpen]);
+  }, []);
 
   const closePalette = useCallback(() => setPaletteOpen(false), []);
 
@@ -241,7 +242,7 @@ export default function App() {
         railFooter={
           <>
             <RunningTimerChip onOpen={() => go("tracker")} />
-            <UpdateHint update={update} onOpen={() => setNotificationsOpen(true)} className="mx-2 mb-2" />
+            <UpdateHint update={update} onOpen={() => setUpdateOpen(true)} className="mx-2 mb-2" />
           </>
         }
         pageKey={visit}
@@ -249,7 +250,8 @@ export default function App() {
       >
         {page}
       </AppShell>
-      <NotificationsPanel state={notifications} update={update} />
+      <NotificationsPanel state={notifications} update={update} onUpdate={() => setUpdateOpen(true)} />
+      <UpdateDialog update={update} open={updateOpen} onClose={() => setUpdateOpen(false)} />
       <CommandPalette open={paletteOpen} onClose={closePalette} items={paletteItems} search={search} placeholder={t("Expenses, invoices, customers, projects, documents…")} mask={PALETTE_MASK} />
       <Tour open={tourOpen} onClose={() => setTourOpen(false)} />
       <SyncConflict onDownloaded={reloadSettings} />

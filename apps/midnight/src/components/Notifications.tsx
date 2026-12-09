@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, Download } from "lucide-react";
-import { relativeTime, maskText, Badge, Button, cx, Sheet, t, ToolButton, type UpdateState } from "@mid/ui";
+import { Bell, ChevronRight, Download } from "lucide-react";
+import { relativeTime, maskText, Button, cx, Sheet, t, ToolButton, type UpdateState } from "@mid/ui";
 import { api, type Activity } from "../lib/api";
-
-const HEADINGS: Record<string, string> = {
-  Added: t("New"),
-  Changed: t("Changed"),
-  Fixed: t("Fixed"),
-  Removed: t("Removed"),
-};
 
 export function useNotifications() {
   const [open, setOpen] = useState(false);
@@ -54,7 +47,7 @@ export function NotificationsButton({ state, update }: { state: NotificationsSta
   );
 }
 
-export function NotificationsPanel({ state, update }: { state: NotificationsState; update: UpdateState }) {
+export function NotificationsPanel({ state, update, onUpdate }: { state: NotificationsState; update: UpdateState; onUpdate: () => void }) {
   const { open, setOpen, items, clear } = state;
   return (
     <Sheet
@@ -70,7 +63,7 @@ export function NotificationsPanel({ state, update }: { state: NotificationsStat
       }
     >
       <ul className="-m-4">
-        <UpdateItem update={update} />
+        <UpdateItem update={update} onOpen={onUpdate} />
         {items.length === 0 && !update.available && <li className="px-4 py-8 text-center text-body text-muted">{t("Nothing has happened yet.")}</li>}
         {items.map((a) => (
           <li key={a.id} className={cx("flex gap-3 border-b border-line px-4 py-2.5", !a.read && "bg-subtle")}>
@@ -88,36 +81,19 @@ export function NotificationsPanel({ state, update }: { state: NotificationsStat
   );
 }
 
-function UpdateItem({ update }: { update: UpdateState }) {
+function UpdateItem({ update, onOpen }: { update: UpdateState; onOpen: () => void }) {
   const release = update.available;
   if (!release) return null;
   return (
-    <li className="flex gap-3 border-b border-line bg-subtle px-4 py-3">
-      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-info" />
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <span className="flex items-center gap-2 text-body font-medium">
-          {t("Update available")}
-          <Badge tone="info">{release.version}</Badge>
+    <li className="border-b border-line">
+      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 bg-subtle px-4 py-3 text-left hover:bg-hover">
+        <Download className="size-4 shrink-0 text-info" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-body">{t("Update available")}</span>
+          <span className="block text-xs text-muted">{t("Version {current}", { current: release.version })}</span>
         </span>
-        {release.notes.map((section, i) => (
-          <section key={i} className="flex flex-col gap-1.5">
-            {section.title && <h3 className="text-2xs font-semibold tracking-wide text-muted uppercase">{HEADINGS[section.title] ?? section.title}</h3>}
-            <ul className="flex flex-col gap-1">
-              {section.items.map((item, j) => (
-                <li key={j} className="flex gap-2 text-body" data-selectable>
-                  <span className="mt-2 size-1 shrink-0 rounded-full bg-muted" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-        <div>
-          <Button size="sm" variant="primary" icon={<Download className="size-3.5" />} loading={update.installing} onClick={update.install}>
-            {t("Update now")}
-          </Button>
-        </div>
-      </div>
+        <ChevronRight className="size-4 shrink-0 text-muted" />
+      </button>
     </li>
   );
 }
