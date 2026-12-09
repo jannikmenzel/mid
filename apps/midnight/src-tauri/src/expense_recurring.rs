@@ -306,6 +306,8 @@ pub fn update_series(conn: &Connection, input: &ExpenseRecurringUpdate) -> AppRe
     } else {
         status.as_str()
     };
+    let category = input.category_slug.clone().filter(|s| !s.is_empty());
+    crate::categories::check_kind(conn, category.as_deref(), crate::categories::EXPENSE)?;
     conn.execute(
         "UPDATE expense_recurring SET frequency = ?2, frequency_interval = ?3, anchor_day = ?4, next_scheduled_at = ?5,
             end_type = ?6, end_date = ?7, end_count = ?8, status = ?9, name = ?10, description = ?11, amount_cents = ?12,
@@ -314,7 +316,7 @@ pub fn update_series(conn: &Connection, input: &ExpenseRecurringUpdate) -> AppRe
         params![
             input.id, input.frequency, input.frequency_interval.filter(|_| input.frequency == "custom"), anchor, iso(next),
             input.end_type, end_date, end_count, status, name, blank(&input.description), input.amount_cents,
-            input.category_slug.clone().filter(|s| !s.is_empty()), input.deductible_percent, blank(&input.note)
+            category, input.deductible_percent, blank(&input.note)
         ],
     )?;
     Ok(())

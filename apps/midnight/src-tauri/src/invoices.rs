@@ -11,7 +11,7 @@ use crate::error::{msg, AppResult};
 use crate::files::remove_file_quietly;
 use crate::i18n::tr;
 use crate::util::{fmt_money, iso, new_id, now_ts, parse_date, safe_file_name, today_iso};
-use crate::{activities, latex, units, vault};
+use crate::{activities, categories, latex, units, vault};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
 pub struct LineItem {
@@ -85,13 +85,14 @@ pub struct Invoice {
     pub order_number: Option<String>,
     pub customer_number: Option<String>,
     pub tracked_entries: i64,
+    pub category_slug: Option<String>,
 }
 
 const SELECT: &str = "SELECT i.id, i.invoice_number, i.customer_id, i.customer_name, i.customer_details,
     i.status, i.issue_date, i.due_date, i.currency, i.line_items, i.vat_rate,
     i.discount_cents, i.subtotal_cents, i.vat_cents, i.amount_cents, i.note, i.internal_note, i.paid_at,
     i.file_path, i.created_at, i.order_number, c.customer_number,
-    (SELECT COUNT(*) FROM tracker_entries e WHERE e.invoice_id = i.id)
+    (SELECT COUNT(*) FROM tracker_entries e WHERE e.invoice_id = i.id), i.category_slug
   FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id";
 
 fn map_row(r: &rusqlite::Row) -> rusqlite::Result<Invoice> {
@@ -120,6 +121,7 @@ fn map_row(r: &rusqlite::Row) -> rusqlite::Result<Invoice> {
         order_number: r.get(20)?,
         customer_number: r.get(21)?,
         tracked_entries: r.get(22)?,
+        category_slug: r.get(23)?,
     })
 }
 
@@ -163,6 +165,7 @@ pub struct InvoiceInput {
     pub status: Option<String>,
     pub tracker_entry_ids: Vec<String>,
     pub order_number: Option<String>,
+    pub category_slug: Option<String>,
 }
 
 pub fn upsert_invoice(
@@ -244,6 +247,23 @@ pub fn upsert_invoice(
             "Die Rechnungsnummer {number} ist bereits vergeben"
         )));
     }
+    let category: Option<String> = match input.category_slug.as_deref().map(str::trim) {
+        Some("") => None,
+        Some(slug) => Some(slug.to_string()),
+        None if existing.is_some() => conn.query_row(
+            "SELECT category_slug FROM invoices WHERE id = ?1",
+            params![input.id],
+            |r| r.get(0),
+        )?,
+        None => conn
+            .query_row(
+                "SELECT slug FROM categories WHERE slug = ?1 AND kind = ?2",
+                params![categories::DEFAULT_INCOME, categories::INCOME],
+                |r| r.get(0),
+            )
+            .optional()?,
+    };
+    categories::check_kind(conn, category.as_deref(), categories::INCOME)?;
     let lines_json = serde_json::to_string(&line_items)?;
     let id = input.id.clone().unwrap_or_else(new_id);
     let (status, paid_at) = match (input.status.clone(), existing) {
@@ -258,8 +278,8 @@ pub fn upsert_invoice(
     conn.execute(
         "INSERT INTO invoices (id, invoice_number, customer_id, customer_name, customer_details, status, issue_date,
             due_date, currency, line_items, vat_rate, discount_cents, subtotal_cents, vat_cents, amount_cents, note,
-            internal_note, order_number, paid_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?19, ?20)
+            internal_note, order_number, paid_at, category_slug)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?19, ?20, ?21)
          ON CONFLICT(id) DO UPDATE SET invoice_number = excluded.invoice_number, customer_id = excluded.customer_id,
             customer_name = excluded.customer_name, customer_details = excluded.customer_details,
             status = excluded.status, issue_date = excluded.issue_date, due_date = excluded.due_date,
@@ -267,11 +287,11 @@ pub fn upsert_invoice(
             discount_cents = excluded.discount_cents, subtotal_cents = excluded.subtotal_cents,
             vat_cents = excluded.vat_cents, amount_cents = excluded.amount_cents, note = excluded.note,
             internal_note = excluded.internal_note, order_number = excluded.order_number, paid_at = excluded.paid_at,
-            updated_at = ?18",
+            category_slug = excluded.category_slug, updated_at = ?18",
         params![
             id, number, customer_id, customer_name, customer_details, status, iso(issue), iso(due), currency,
             lines_json, input.vat_rate, input.discount_cents, totals.subtotal_cents, totals.vat_cents, totals.amount_cents,
-            input.note, input.internal_note, now_ts(), order_number, paid_at
+            input.note, input.internal_note, now_ts(), order_number, paid_at, category
         ],
     )?;
     for entry_id in &input.tracker_entry_ids {
@@ -410,6 +430,29 @@ const STATUSES: &[&str] = &[
     "refunded",
 ];
 
+pub fn assign_category(conn: &Connection, id: &str, category: Option<&str>) -> AppResult<()> {
+    let category = category.map(str::trim).filter(|c| !c.is_empty());
+    categories::check_kind(conn, category, categories::INCOME)?;
+    let changed = conn.execute(
+        "UPDATE invoices SET category_slug = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, category, now_ts()],
+    )?;
+    if changed == 0 {
+        return Err(msg(tr!("Invoice not found", "Rechnung nicht gefunden")));
+    }
+    Ok(())
+}
+
+pub async fn set_invoice_category(
+    state: &AppState,
+    id: String,
+    category: Option<String>,
+) -> AppResult<Invoice> {
+    let conn = state.conn()?;
+    assign_category(&conn, &id, category.as_deref())?;
+    load_invoice(&conn, &id)
+}
+
 pub async fn set_invoice_status(
     state: &AppState,
     id: String,
@@ -494,6 +537,7 @@ pub async fn duplicate_invoice(state: &AppState, id: String) -> AppResult<Invoic
         discount_cents: src.discount_cents,
         note: src.note,
         order_number: src.order_number,
+        category_slug: Some(src.category_slug.unwrap_or_default()),
         ..Default::default()
     };
     let new_id = upsert_invoice(&conn, &settings, &input)?;
@@ -821,5 +865,82 @@ mod tests {
             ("unpaid", None),
             "leaving paid clears the payment date"
         );
+    }
+
+    fn category_of(conn: &Connection, id: &str) -> Option<String> {
+        conn.query_row(
+            "SELECT category_slug FROM invoices WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    fn draft(id: Option<&str>, category: Option<&str>) -> InvoiceInput {
+        InvoiceInput {
+            id: id.map(Into::into),
+            issue_date: "2026-03-01".into(),
+            due_date: "2026-03-15".into(),
+            line_items: vec![line(1.0, 10000)],
+            category_slug: category.map(Into::into),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn new_invoices_start_in_the_default_income_category() {
+        let conn = crate::db::open_in_memory().unwrap();
+        let settings = load_settings(&conn).unwrap();
+        let id = upsert_invoice(&conn, &settings, &draft(None, None)).unwrap();
+        assert_eq!(category_of(&conn, &id).as_deref(), Some("income-services"));
+        let none = upsert_invoice(&conn, &settings, &draft(None, Some(""))).unwrap();
+        assert_eq!(category_of(&conn, &none), None);
+    }
+
+    #[test]
+    fn updates_keep_the_category_unless_one_is_given() {
+        let conn = crate::db::open_in_memory().unwrap();
+        let settings = load_settings(&conn).unwrap();
+        let id = upsert_invoice(&conn, &settings, &draft(None, Some("income-licences"))).unwrap();
+        upsert_invoice(&conn, &settings, &draft(Some(&id), None)).unwrap();
+        assert_eq!(category_of(&conn, &id).as_deref(), Some("income-licences"));
+        upsert_invoice(&conn, &settings, &draft(Some(&id), Some(""))).unwrap();
+        assert_eq!(category_of(&conn, &id), None);
+        assert!(upsert_invoice(&conn, &settings, &draft(Some(&id), Some("software"))).is_err());
+    }
+
+    #[test]
+    fn paid_invoices_can_change_their_category() {
+        let conn = crate::db::open_in_memory().unwrap();
+        let settings = load_settings(&conn).unwrap();
+        let id = upsert_invoice(&conn, &settings, &draft(None, None)).unwrap();
+        apply_status(&conn, &id, "paid", Some("2026-03-10")).unwrap();
+        assign_category(&conn, &id, Some("income-retainers")).unwrap();
+        assert_eq!(category_of(&conn, &id).as_deref(), Some("income-retainers"));
+        assign_category(&conn, &id, None).unwrap();
+        assert_eq!(category_of(&conn, &id), None);
+        assert!(assign_category(&conn, &id, Some("travel")).is_err());
+        assert!(assign_category(&conn, "missing", None).is_err());
+    }
+
+    #[test]
+    fn duplicates_keep_their_category() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::db::state(dir.path());
+        let (licences, none) = {
+            let conn = state.conn().unwrap();
+            let settings = load_settings(&conn).unwrap();
+            (
+                upsert_invoice(&conn, &settings, &draft(None, Some("income-licences"))).unwrap(),
+                upsert_invoice(&conn, &settings, &draft(None, Some(""))).unwrap(),
+            )
+        };
+        let copy = |id: &str| {
+            tauri::async_runtime::block_on(duplicate_invoice(&state, id.into()))
+                .unwrap()
+                .category_slug
+        };
+        assert_eq!(copy(&licences).as_deref(), Some("income-licences"));
+        assert_eq!(copy(&none), None);
     }
 }

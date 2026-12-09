@@ -41,8 +41,8 @@ mid_core::commands! {
     #[state] delete expenses::delete_receipt(id: String) -> (), "Deletes a receipt.";
     #[stateless] read expenses::extract_receipt(path: String) -> ReceiptDraft, "Extracts name, amount and date from a local receipt file (PDF/text) without saving anything.";
 
-    #[state] read categories::list_categories() -> Vec<Category>, "Lists all expense categories.";
-    #[state] write categories::save_category(input: CategoryInput) -> String, "Creates or updates a category. Returns the slug.";
+    #[state] read categories::list_categories() -> Vec<Category>, "Lists all categories with their kind: expense categories for expenses, income categories for invoices.";
+    #[state] write categories::save_category(input: CategoryInput) -> String, "Creates or updates a category. kind is expense (default) or income and is set only when creating. Returns the slug.";
     #[state] delete categories::delete_category(slug: String) -> (), "Deletes a category.";
 
     #[state] read customers::list_customers(search: Option<String>, include_archived: Option<bool>) -> Vec<Customer>, "Lists customers, optionally filtered.";
@@ -74,6 +74,7 @@ mid_core::commands! {
     #[state] read invoices::get_invoice(id: String) -> Invoice, "Reads an invoice.";
     #[state] read invoices::next_invoice_number(issue_date: Option<String>) -> String, "Returns the next free invoice number.";
     #[state] write invoices::save_invoice(input: InvoiceInput) -> Invoice, "Creates an invoice (without id) or updates it (with id). Amounts in cents; line item units are codes from list_units.";
+    #[state] write invoices::set_invoice_category(id: String, category: Option<String>) -> Invoice, "Sets the income category of an invoice in any status (slug from list_categories with kind income, null or empty for none). Changes only the bookkeeping, not the invoice itself.";
     #[state] write invoices::set_invoice_status(id: String, status: String, paid_at: Option<String>) -> Invoice, "Sets an invoice's status (draft, unpaid, paid, canceled); paid_at as YYYY-MM-DD.";
     #[state] delete invoices::delete_invoice(id: String) -> (), "Deletes an invoice.";
     #[state] add invoices::duplicate_invoice(id: String) -> Invoice, "Duplicates an invoice as a new draft.";

@@ -55,8 +55,11 @@ pub const FULL_WRITES: &[FullWrite] = &[
         "invoice_number",
         "status",
         "tracker_entry_ids",
+        "category_slug",
     ]),
-    FullWrite::new("save_category", "input").key("slug"),
+    FullWrite::new("save_category", "input")
+        .key("slug")
+        .optional(&["kind"]),
     FullWrite::new("save_product", "product").optional(&["usage_count"]),
     FullWrite::new("update_expense_recurring", "input"),
 ];
@@ -752,7 +755,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            13
+            23
         );
 
         let mut settings = call_json(&s, "get_settings", json!(null));
@@ -823,7 +826,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            13,
+            23,
             "nothing was deleted"
         );
         let init = run(&s, request("initialize", json!({}))).unwrap();

@@ -3,11 +3,11 @@ import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Ban, CheckCircle2, Copy, Download, ExternalLink, FileCode, Plus, Send, Timer, Trash2, X } from "lucide-react";
 import { errorMessage, dataChanged, addDays, centsToInput, date, money, parseMoney, todayIso, useAsync, useMoment, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, Section, Select, Sheet, Textarea, useToast, t, maskName, MomentStroke } from "@mid/ui";
 import { StatusBadge } from "../components/StatusBadge";
-import { api, type Customer, type Invoice, type InvoiceStatus, type Product, type Project, type TrackerInvoiceDraft } from "../lib/api";
+import { api, type Category, type Customer, type Invoice, type InvoiceStatus, type Product, type Project, type TrackerInvoiceDraft } from "../lib/api";
 import { hours, parseQuantity, quantityInput } from "../lib/format";
 import { useApp } from "../lib/nav";
 import { PaidDialog } from "../components/PaidDialog";
-import { UnitSelect } from "../components/fields";
+import { CategorySelect, UnitSelect } from "../components/fields";
 
 interface LineDraft {
   name: string;
@@ -16,6 +16,7 @@ interface LineDraft {
   unit: string;
 }
 
+const DEFAULT_CATEGORY = "income-services";
 const emptyLine = (): LineDraft => ({ name: "", quantity: "1", price: "", unit: "" });
 const qty = parseQuantity;
 
@@ -44,6 +45,7 @@ export function InvoiceEditor({
   const customers = useAsync(() => (open ? api.listCustomers() : Promise.resolve([] as Customer[])), [open]);
   const products = useAsync(() => (open ? api.listProducts() : Promise.resolve([] as Product[])), [open]);
   const projects = useAsync(() => (open ? api.listProjects() : Promise.resolve([] as Project[])), [open]);
+  const categories = useAsync(() => (open ? api.listCategories() : Promise.resolve([] as Category[])), [open]);
 
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [number, setNumber] = useState("");
@@ -58,6 +60,7 @@ export function InvoiceEditor({
   const [note, setNote] = useState(settings.invoice_note);
   const [internalNote, setInternalNote] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
+  const [category, setCategory] = useState(DEFAULT_CATEGORY);
   const [entryIds, setEntryIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [paidOpen, setPaidOpen] = useState(false);
@@ -75,6 +78,7 @@ export function InvoiceEditor({
     setNote(inv.note ?? "");
     setInternalNote(inv.internal_note ?? "");
     setOrderNumber(inv.order_number ?? "");
+    setCategory(inv.category_slug ?? "");
     setEntryIds([]);
   };
 
@@ -108,6 +112,7 @@ export function InvoiceEditor({
       setNote(settings.invoice_note);
       setInternalNote("");
       setOrderNumber("");
+      setCategory(DEFAULT_CATEGORY);
       suggestNumber(today);
     }
   }, [invoiceId, isNew, prefill]);
@@ -155,6 +160,9 @@ export function InvoiceEditor({
     }
   };
 
+  const incomeCategories = (categories.data ?? []).filter((c) => c.kind === "income");
+  const categoryValue = incomeCategories.some((c) => c.slug === category) ? category : "";
+
   const persist = async (status?: InvoiceStatus): Promise<Invoice | null> => {
     const parsed = lines
       .filter((l) => l.name.trim() || l.price.trim())
@@ -178,6 +186,7 @@ export function InvoiceEditor({
         note: note || null,
         internal_note: internalNote || null,
         order_number: orderNumber.trim() || null,
+        category_slug: categories.data ? categoryValue : undefined,
         status: status ?? invoice?.status ?? "draft",
         tracker_entry_ids: entryIds,
       });
@@ -388,6 +397,9 @@ export function InvoiceEditor({
               </Field>
               <Field label={t("Due on")} className="col-span-2">
                 <DateInput value={dueDate} onChange={(v) => setDueDate(v)} disabled={locked} />
+              </Field>
+              <Field label={t("Category")} className="col-span-4">
+                <CategorySelect categories={incomeCategories} value={categoryValue} onChange={setCategory} />
               </Field>
               <Field label={t("Currency")} className="col-span-2">
                 <CurrencySelect value={currency} onChange={(e) => setCurrency(e.target.value)} disabled={locked} />

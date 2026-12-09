@@ -52,23 +52,26 @@ fn non_empty(v: &Option<String>) -> Option<&str> {
 }
 
 fn income(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> {
-    if f.kind.as_deref() == Some("expense") || non_empty(&f.category).is_some() || f.missing_receipt
-    {
+    if f.kind.as_deref() == Some("expense") || f.missing_receipt {
         return Ok(Vec::new());
     }
     let like = non_empty(&f.search).map(|s| format!("%{s}%"));
     let mut stmt = conn.prepare(
-        "SELECT id, paid_at, COALESCE(customer_name, ?4), invoice_number, amount_cents, currency FROM invoices
-         WHERE status = 'paid' AND paid_at IS NOT NULL
-           AND (?1 IS NULL OR paid_at >= ?1) AND (?2 IS NULL OR paid_at <= ?2)
-           AND (?3 IS NULL OR invoice_number LIKE ?3 OR COALESCE(customer_name, '') LIKE ?3 OR line_items LIKE ?3)",
+        "SELECT i.id, i.paid_at, COALESCE(i.customer_name, ?4), i.invoice_number, i.amount_cents, i.currency,
+                i.category_slug, c.name, c.color
+         FROM invoices i LEFT JOIN categories c ON c.slug = i.category_slug
+         WHERE i.status = 'paid' AND i.paid_at IS NOT NULL
+           AND (?1 IS NULL OR i.paid_at >= ?1) AND (?2 IS NULL OR i.paid_at <= ?2)
+           AND (?3 IS NULL OR i.invoice_number LIKE ?3 OR COALESCE(i.customer_name, '') LIKE ?3 OR i.line_items LIKE ?3)
+           AND (?5 IS NULL OR (?5 = 'uncategorized' AND i.category_slug IS NULL) OR i.category_slug = ?5)",
     )?;
     let rows = stmt.query_map(
         params![
             non_empty(&f.from),
             non_empty(&f.to),
             like,
-            tr!("No customer", "Ohne Kunde")
+            tr!("No customer", "Ohne Kunde"),
+            non_empty(&f.category)
         ],
         |r| {
             let number: String = r.get(3)?;
@@ -83,9 +86,9 @@ fn income(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> {
                 full_amount_cents: amount,
                 deductible_percent: None,
                 currency: r.get(5)?,
-                category_slug: None,
-                category_name: None,
-                category_color: None,
+                category_slug: r.get(6)?,
+                category_name: r.get(7)?,
+                category_color: r.get(8)?,
                 invoice_number: Some(number),
                 receipt_count: 0,
                 recurring: false,
@@ -388,6 +391,7 @@ mod tests {
         assert_eq!(
             f(LedgerFilter {
                 category: Some("uncategorized".into()),
+                kind: Some("expense".into()),
                 ..Default::default()
             }),
             ["e2"]
@@ -406,5 +410,38 @@ mod tests {
             }),
             ["i1"]
         );
+    }
+
+    #[test]
+    fn income_carries_its_category_and_filters_by_it() {
+        let conn = setup();
+        conn.execute_batch(
+            "UPDATE invoices SET category_slug = 'income-licences' WHERE id = 'i1';
+             INSERT INTO invoices (id, invoice_number, customer_name, status, issue_date, due_date, amount_cents, paid_at, category_slug)
+               VALUES ('i3', 'INV-003', 'Beta AG', 'paid', '2026-09-02', '2026-09-16', 20000, '2026-09-05', NULL);",
+        )
+        .unwrap();
+        let page = query_ledger(&conn, &LedgerFilter::default()).unwrap();
+        let i1 = page.items.iter().find(|e| e.id == "i1").unwrap();
+        assert_eq!(i1.category_slug.as_deref(), Some("income-licences"));
+        assert_eq!(i1.category_name.as_deref(), Some("Licences"));
+        assert!(i1.category_color.is_some());
+        let ids = |category: &str| {
+            query_ledger(
+                &conn,
+                &LedgerFilter {
+                    category: Some(category.into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|e| e.id)
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(ids("income-licences"), ["i1"]);
+        assert_eq!(ids("software"), ["e1"]);
+        assert_eq!(ids("uncategorized"), ["i3", "e2"]);
     }
 }

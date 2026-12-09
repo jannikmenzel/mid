@@ -2,13 +2,14 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { centsToInput, money, MomentProvider, ToastProvider } from "@mid/ui";
 import { AppContext } from "../lib/nav";
-import { type Invoice, type InvoiceInput, type Settings } from "../lib/api";
+import { type Category, type Invoice, type InvoiceInput, type Settings } from "../lib/api";
 import { InvoiceEditor } from "./InvoiceEditor";
 
 const mocks = vi.hoisted(() => ({
   getInvoice: vi.fn(),
   saveInvoice: vi.fn(),
   setInvoiceStatus: vi.fn(),
+  listCategories: vi.fn(),
 }));
 
 vi.mock("../lib/api", async (original) => ({
@@ -40,12 +41,19 @@ const draft: Invoice = {
   order_number: null,
   customer_number: null,
   tracked_entries: 0,
+  category_slug: "income-services",
 };
+
+const categories: Category[] = [
+  { slug: "travel", name: "Travel", color: "#3F5F9E", description: null, kind: "expense", expense_count: 0, invoice_count: 0 },
+  { slug: "income-services", name: "Services", color: "#3F5F9E", description: null, kind: "income", expense_count: 0, invoice_count: 1 },
+  { slug: "income-licences", name: "Licences", color: "#9470AE", description: null, kind: "income", expense_count: 0, invoice_count: 0 },
+];
 
 const settings = { base_currency: "EUR", default_vat_rate: 0, default_payment_terms: 14, small_business: true, invoice_note: "" } as Settings;
 const context = { route: "invoices" as const, params: {}, go: () => {}, settings, reloadSettings: async () => {}, updateSettings: async () => true };
 
-async function openDraft() {
+async function openInvoice() {
   render(
     <ToastProvider>
       <MomentProvider>
@@ -58,6 +66,8 @@ async function openDraft() {
   return (await screen.findByDisplayValue(centsToInput(10000))) as HTMLInputElement;
 }
 
+const openDraft = openInvoice;
+
 async function markSent() {
   fireEvent.click(screen.getByRole("button", { name: "More" }));
   fireEvent.click(await screen.findByText("Mark as sent"));
@@ -66,6 +76,7 @@ async function markSent() {
 describe("marking an invoice as sent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.listCategories.mockResolvedValue(categories);
     mocks.getInvoice.mockResolvedValue(draft);
     mocks.saveInvoice.mockImplementation(async (input: InvoiceInput) => {
       const cents = input.line_items[0].price_cents;
@@ -107,5 +118,25 @@ describe("marking an invoice as sent", () => {
     expect(await screen.findByText("Locked")).toBeTruthy();
     await act(async () => {});
     expect(document.querySelector(".moment")).toBeNull();
+  });
+});
+
+describe("the income category", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.listCategories.mockResolvedValue(categories);
+    mocks.getInvoice.mockResolvedValue({ ...draft, status: "paid", paid_at: "2026-10-30" });
+    mocks.saveInvoice.mockImplementation(async (input: InvoiceInput) => ({ ...draft, status: "paid", category_slug: input.category_slug ?? null }));
+  });
+
+  it("offers only income categories and stays editable on a paid invoice", async () => {
+    await openInvoice();
+    fireEvent.click((await screen.findByText("Services")).closest("button")!);
+    expect(screen.queryByText("Travel")).toBeNull();
+    fireEvent.click(await screen.findByText("Licences"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.saveInvoice).toHaveBeenCalledOnce());
+    expect(mocks.saveInvoice.mock.calls[0][0].category_slug).toBe("income-licences");
   });
 });

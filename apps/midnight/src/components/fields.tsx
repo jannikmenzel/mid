@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { useAsync, lang, locale, t, AutocompleteInput, Select } from "@mid/ui";
-import { api, type Place, type Unit } from "../lib/api";
+import { useAsync, lang, locale, t, AutocompleteInput, PickSelect, Select, type PickOption } from "@mid/ui";
+import { api, type Category, type Place, type Unit } from "../lib/api";
 
 const unitLists = new Map<string, Promise<Unit[]>>();
 let countryList: Promise<string[]> | null = null;
@@ -67,4 +67,27 @@ export function PlaceInput({ zip, city, onChange }: { zip: string; city: string;
     onChange(m ? { zip: m[1], city: m[2] } : { zip: "", city: value.trim() });
   };
   return <AutocompleteInput value={text} onChange={type} suggest={suggest} onPick={pick} />;
+}
+
+export function CategorySelect({
+  categories,
+  value,
+  onChange,
+  emptyLabel = t("Uncategorised"),
+  withUncategorized = false,
+  className,
+}: {
+  categories: Category[];
+  value: string | null | undefined;
+  onChange: (slug: string) => void;
+  emptyLabel?: string;
+  withUncategorized?: boolean;
+  className?: string;
+}) {
+  const options: PickOption[] = [
+    { value: "", label: emptyLabel },
+    ...(withUncategorized ? [{ value: "uncategorized", label: t("Uncategorised") }] : []),
+    ...categories.map((c) => ({ value: c.slug, label: c.name, description: c.description, color: c.color })),
+  ];
+  return <PickSelect value={value ?? ""} onChange={onChange} options={options} className={className} />;
 }

@@ -168,6 +168,70 @@ const DEFAULT_CATEGORIES: &[(&str, &str, &str, &str, &str)] = &[
         "Arbeitszimmer, Coworking",
     ),
     ("other", "Other", "", "Sonstiges", ""),
+    (
+        "income-services",
+        "Services",
+        "Project work and services you invoice",
+        "Leistungen",
+        "Projektarbeit und Dienstleistungen, die du abrechnest",
+    ),
+    (
+        "income-retainers",
+        "Maintenance & retainers",
+        "Monthly fees for maintenance, support or hosting",
+        "Wartung & Betreuung",
+        "Monatliche Pauschalen für Wartung, Support oder Hosting",
+    ),
+    (
+        "income-workshops",
+        "Workshops & training",
+        "Courses, coaching and workshops you give",
+        "Workshops & Schulungen",
+        "Kurse, Coachings und Workshops, die du gibst",
+    ),
+    (
+        "income-talks",
+        "Talks & writing",
+        "Fees for talks, articles and books",
+        "Vorträge & Publikationen",
+        "Honorare für Vorträge, Artikel und Bücher",
+    ),
+    (
+        "income-licences",
+        "Licences",
+        "Usage rights and licence fees",
+        "Lizenzen",
+        "Nutzungsrechte und Lizenzgebühren",
+    ),
+    (
+        "income-commissions",
+        "Commissions",
+        "Referral and affiliate fees",
+        "Provisionen",
+        "Vermittlungs- und Affiliate-Provisionen",
+    ),
+    (
+        "income-reimbursed",
+        "Recharged costs",
+        "Travel or material costs you pass on to customers",
+        "Weiterberechnete Kosten",
+        "Reise- oder Materialkosten, die du Kunden in Rechnung stellst",
+    ),
+    (
+        "income-grants",
+        "Grants & funding",
+        "Grants, subsidies and scholarships",
+        "Zuschüsse & Förderungen",
+        "Förderungen, Zuschüsse und Stipendien",
+    ),
+    (
+        "income-asset-sales",
+        "Sale of business assets",
+        "Selling equipment you used for work",
+        "Verkauf von Anlagegütern",
+        "Verkauf von beruflich genutzter Ausstattung",
+    ),
+    ("income-other", "Other income", "", "Sonstige Einnahmen", ""),
 ];
 
 pub fn localize_default_categories(conn: &Connection) -> AppResult<()> {
@@ -402,14 +466,27 @@ mod tests {
     #[test]
     fn migrates_with_default_categories() {
         let conn = open_in_memory().unwrap();
-        assert_eq!(count(&conn, "SELECT COUNT(*) FROM categories"), 13);
         assert_eq!(
             count(
                 &conn,
-                "SELECT COUNT(*) FROM categories WHERE color IN ('#14B8A6', '#22C55E', '#84CC16')"
+                "SELECT COUNT(*) FROM categories WHERE kind = 'expense'"
+            ),
+            13
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM categories WHERE kind = 'income'"
+            ),
+            10
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM categories WHERE kind = 'expense' AND color IN ('#14B8A6', '#22C55E', '#84CC16')"
             ),
             0,
-            "no green categories"
+            "no green expense categories"
         );
         let s = load_settings(&conn).unwrap();
         assert_eq!(s.base_currency, "EUR");
@@ -446,7 +523,20 @@ mod tests {
         let s = load_settings(&conn).unwrap();
         assert!(!s.onboarded);
         assert!(s.company_name.is_empty());
-        assert_eq!(count(&conn, "SELECT COUNT(*) FROM categories"), 13);
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM categories WHERE kind = 'expense'"
+            ),
+            13
+        );
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM categories WHERE kind = 'income'"
+            ),
+            10
+        );
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();

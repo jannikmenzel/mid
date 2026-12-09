@@ -121,6 +121,7 @@ pub fn upsert_expense(conn: &Connection, input: &ExpenseInput) -> AppResult<Stri
         .filter(|c| c.len() == 3)
         .unwrap_or_else(|| "EUR".into());
     let category = input.category_slug.clone().filter(|s| !s.is_empty());
+    crate::categories::check_kind(conn, category.as_deref(), crate::categories::EXPENSE)?;
     let blank = |v: &Option<String>| v.clone().filter(|s| !s.trim().is_empty());
     let percent = match input.deductible_percent {
         Some(percent) => percent,

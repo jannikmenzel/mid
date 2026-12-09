@@ -15,6 +15,7 @@ pub const ALL: &[Migration] = &[
         include_str!("../migrations/1.0.0.sql"),
         crate::db::move_core_settings,
     ),
+    Migration::sql(include_str!("../migrations/1.1.0.sql")),
 ];
 
 fn v0_1_4(conn: &Connection) -> AppResult<()> {
@@ -414,9 +415,14 @@ mod tests {
             column(&conn, "SELECT unit FROM invoice_products ORDER BY id"),
             [Some("HUR".into()), None, None, Some("H87".into())]
         );
-        let lines = crate::invoices::load_invoice(&conn, "i")
-            .unwrap()
-            .line_items;
+        let lines: Vec<crate::invoices::LineItem> = serde_json::from_str(
+            &conn
+                .query_row("SELECT line_items FROM invoices WHERE id = 'i'", [], |r| {
+                    r.get::<_, String>(0)
+                })
+                .unwrap(),
+        )
+        .unwrap();
         assert_eq!(
             lines.iter().map(|l| l.unit.as_deref()).collect::<Vec<_>>(),
             [Some("H87"), None, None]
@@ -465,7 +471,7 @@ mod tests {
         {
             crate::init();
             let conn = Connection::open(&path).unwrap();
-            mid_core::db::migrate(&conn, &ALL[..ALL.len() - 1]).unwrap();
+            mid_core::db::migrate(&conn, &ALL[..4]).unwrap();
             let settings = serde_json::json!({
                 "company_name": "Alt GmbH",
                 "language": "de",
@@ -553,5 +559,34 @@ mod tests {
         assert_eq!((s.language.as_str(), s.onboarded), ("de", true));
         assert_eq!(s.company_city, "Berlin");
         crate::i18n::set_language("en");
+    }
+
+    #[test]
+    fn existing_invoices_get_the_default_income_category() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("midnight.db");
+        {
+            crate::init();
+            let conn = Connection::open(&path).unwrap();
+            mid_core::db::migrate(&conn, &ALL[..5]).unwrap();
+            conn.execute_batch(
+                "INSERT INTO invoices (id, invoice_number, status, issue_date, due_date, paid_at)
+                   VALUES ('i1', 'R-1', 'paid', '2026-01-01', '2026-01-15', '2026-01-10'),
+                          ('i2', 'R-2', 'draft', '2026-02-01', '2026-02-15', NULL);",
+            )
+            .unwrap();
+        }
+        let conn = open(&path).unwrap();
+        assert_eq!(
+            column(&conn, "SELECT category_slug FROM invoices ORDER BY id"),
+            [
+                Some("income-services".to_string()),
+                Some("income-services".to_string())
+            ]
+        );
+        assert_eq!(
+            column(&conn, "SELECT kind FROM categories WHERE slug IN ('software', 'income-services') ORDER BY slug"),
+            [Some("income".to_string()), Some("expense".to_string())]
+        );
     }
 }

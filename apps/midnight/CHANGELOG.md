@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Update notes open in their own window
+- Income has categories. Existing invoices start in "Services", and the category can be changed on paid invoices too
 
 ## [1.0.0] - 2026-12-06
 

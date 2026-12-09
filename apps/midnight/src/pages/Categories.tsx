@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, Plus } from "lucide-react";
-import { errorMessage, useQuery, dataChanged, useDataChanged, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, Skeleton, useToast, t } from "@mid/ui";
-import { api, type Category } from "../lib/api";
+import { errorMessage, useQuery, dataChanged, useDataChanged, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, Skeleton, Tabs, useToast, t } from "@mid/ui";
+import { api, type Category, type CategoryKind } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 
+const GREENS = ["#2E7D4F", "#3A9A7A", "#5DAA68", "#1F5E3F", "#7BAE3E", "#A0BE5A", "#5C7F4A", "#8CC9A0", "#4F6F52", "#A3B5A6"];
 const PALETTE = ["#C8553D", "#D2803F", "#8A5A3C", "#D3A24A", "#6C9CC4", "#3F5F9E", "#7078BE", "#9470AE", "#C4708E", "#9C4258", "#66728A", "#85786D"];
 
 interface Draft {
@@ -21,14 +22,15 @@ export default function Categories() {
   const categories = useQuery(queries.categories());
   useDataChanged(categories.reload);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [kind, setKind] = useState<CategoryKind>("expense");
 
   const edit = (c?: Category) =>
-    setDraft(c ? { slug: c.slug, name: c.name, color: c.color, description: c.description ?? "" } : { name: "", color: PALETTE[0], description: "" });
+    setDraft(c ? { slug: c.slug, name: c.name, color: c.color, description: c.description ?? "" } : { name: "", color: (kind === "income" ? GREENS : PALETTE)[0], description: "" });
 
   const save = async () => {
     if (!draft) return;
     try {
-      await api.saveCategory({ slug: draft.slug, name: draft.name, color: draft.color, description: draft.description || null });
+      await api.saveCategory({ slug: draft.slug, name: draft.name, color: draft.color, description: draft.description || null, kind: draft.slug ? undefined : kind });
       setDraft(null);
       dataChanged();
     } catch (e) {
@@ -37,7 +39,14 @@ export default function Categories() {
   };
 
   const remove = async (c: Category) => {
-    const note = c.expense_count ? ` ${t("{n} expense(s) will become \"Uncategorised\".", { n: c.expense_count })}` : "";
+    const note =
+      c.kind === "income"
+        ? c.invoice_count
+          ? ` ${t("{n} invoice(s) will become \"Uncategorised\".", { n: c.invoice_count })}`
+          : ""
+        : c.expense_count
+          ? ` ${t("{n} expense(s) will become \"Uncategorised\".", { n: c.expense_count })}`
+          : "";
     if (!(await ask(t("Delete category \"{name}\"?", { name: c.name }) + note, { title: t("Delete"), kind: "warning" }))) return;
     try {
       await api.deleteCategory(c.slug);
@@ -48,14 +57,27 @@ export default function Categories() {
     }
   };
 
-  const cats = categories.data ?? [];
-  const editing = draft?.slug ? cats.find((c) => c.slug === draft.slug) : undefined;
+  const all = categories.data ?? [];
+  const cats = all.filter((c) => c.kind === kind);
+  const editing = draft?.slug ? all.find((c) => c.slug === draft.slug) : undefined;
+  const usage = (c: Category) =>
+    c.kind === "income"
+      ? c.invoice_count
+        ? c.invoice_count === 1
+          ? t("1 invoice")
+          : t("{n} invoices", { n: c.invoice_count })
+        : ""
+      : c.expense_count
+        ? c.expense_count === 1
+          ? t("1 expense")
+          : t("{n} expenses", { n: c.expense_count })
+        : "";
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("Categories")}
-        subtitle={t("Use them to organise your expenses, e.g. for the EÜR tax form.")}
+        subtitle={t("Use them to organise income and expenses, e.g. for the EÜR tax form.")}
         actions={
           <>
             <Button variant="ghost" icon={<ArrowLeft className="size-3.5" />} onClick={() => go("ledger")}>
@@ -66,6 +88,15 @@ export default function Categories() {
             </Button>
           </>
         }
+      />
+
+      <Tabs
+        items={[
+          { value: "expense", label: t("Expenses"), count: all.filter((c) => c.kind === "expense").length },
+          { value: "income", label: t("Income"), count: all.filter((c) => c.kind === "income").length },
+        ]}
+        value={kind}
+        onChange={(v) => setKind(v as CategoryKind)}
       />
 
       <Card>
@@ -83,7 +114,7 @@ export default function Categories() {
                     <span className="block text-body font-medium">{c.name}</span>
                     {c.description && <span className="block truncate text-xs text-muted">{c.description}</span>}
                   </span>
-                  <span className="tabular-nums text-xs text-muted">{c.expense_count ? (c.expense_count === 1 ? t("1 expense") : t("{n} expenses", { n: c.expense_count })) : ""}</span>
+                  <span className="tabular-nums text-xs text-muted">{usage(c)}</span>
                 </button>
               </li>
             ))}
@@ -119,7 +150,7 @@ export default function Categories() {
             </Field>
             <Field label={t("Colour")}>
               <div className="flex flex-wrap gap-1.5">
-                {PALETTE.map((c) => (
+                {((editing?.kind ?? kind) === "income" ? GREENS : PALETTE).map((c) => (
                   <button
                     key={c}
                     type="button"

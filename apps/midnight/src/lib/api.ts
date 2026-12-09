@@ -160,8 +160,12 @@ export interface Category {
   name: string;
   color: string;
   description: string | null;
+  kind: CategoryKind;
   expense_count: number;
+  invoice_count: number;
 }
+
+export type CategoryKind = "expense" | "income";
 
 export interface TagInfo {
   id: string;
@@ -296,6 +300,7 @@ export interface Invoice {
   order_number: string | null;
   customer_number: string | null;
   tracked_entries: number;
+  category_slug: string | null;
 }
 
 export interface InvoiceInput {
@@ -313,6 +318,7 @@ export interface InvoiceInput {
   status?: InvoiceStatus;
   tracker_entry_ids?: string[];
   order_number?: string | null;
+  category_slug?: string | null;
 }
 
 export interface StatusTotal {
@@ -697,7 +703,7 @@ export const api = {
   deleteReceipt: (id: string) => invoke<void>("delete_receipt", { id }),
   extractReceipt: (path: string) => invoke<ReceiptDraft>("extract_receipt", { path }),
   listCategories: () => invoke<Category[]>("list_categories"),
-  saveCategory: (input: { slug?: string; name: string; color: string; description?: string | null }) => invoke<string>("save_category", { input }),
+  saveCategory: (input: { slug?: string; name: string; color: string; description?: string | null; kind?: CategoryKind }) => invoke<string>("save_category", { input }),
   deleteCategory: (slug: string) => invoke<void>("delete_category", { slug }),
 
   listCustomers: (search?: string, includeArchived?: boolean) =>

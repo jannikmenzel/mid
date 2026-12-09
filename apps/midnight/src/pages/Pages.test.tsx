@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { dataChanged, MomentProvider, ToastProvider } from "@mid/ui";
@@ -51,7 +51,10 @@ beforeEach(() => {
       income_cents: 0,
       expense_cents: 4900,
     },
-    listCategories: [{ slug: "travel", name: "Travel costs", color: "#888888", description: null, expense_count: 2 }],
+    listCategories: [
+      { slug: "travel", name: "Travel costs", color: "#888888", description: null, kind: "expense", expense_count: 2, invoice_count: 0 },
+      { slug: "income-licences", name: "Licences", color: "#888888", description: null, kind: "income", expense_count: 0, invoice_count: 3 },
+    ],
     listCustomers: [{ id: "c1", name: "Acme GmbH", customer_number: "K-1", invoice_count: 0, open_cents: 0, paid_cents: 0 }],
     listInvoices: { items: [], draft: totals, open: totals, overdue: totals, paid: totals },
     listDocuments: [
@@ -69,9 +72,14 @@ describe("pages load their data", () => {
     expect(await screen.findByText("Train ticket")).toBeTruthy();
   });
 
-  it("categories lists categories", async () => {
+  it("categories lists expense and income categories apart", async () => {
     wrap(<Categories />);
     expect(await screen.findByText("Travel costs")).toBeTruthy();
+    expect(screen.queryByText("Licences")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Income\s*\d*$/ }));
+    expect(await screen.findByText("Licences")).toBeTruthy();
+    expect(screen.getByText("3 invoices")).toBeTruthy();
+    expect(screen.queryByText("Travel costs")).toBeNull();
   });
 
   it("customers lists customers", async () => {

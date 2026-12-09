@@ -102,8 +102,8 @@ addProject("maintenance", "Maintenance", "bergwind", cents(80), null, null, "202
 
 const invoiceRow = db.prepare(
   `INSERT INTO invoices (id, invoice_number, customer_id, customer_name, customer_details, status, issue_date, due_date, line_items,
-     vat_rate, subtotal_cents, vat_cents, amount_cents, note, paid_at, created_at, updated_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 19, ?, ?, ?, ?, ?, ?, ?)`,
+     vat_rate, subtotal_cents, vat_cents, amount_cents, note, paid_at, created_at, updated_at, category_slug)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 19, ?, ?, ?, ?, ?, ?, ?, ?)`,
 );
 const hours = (name, qty, rate) => ({ name, quantity: qty, price_cents: cents(rate), unit: "HUR" });
 const flat = (name, amount) => ({ name, quantity: 1, price_cents: cents(amount), unit: "LS" });
@@ -114,7 +114,7 @@ const invoice = (number, customerId, issueDate, dueDate, status, paidDate, list)
   const subtotal = items.reduce((s, i) => s + Math.round(i.quantity * i.price_cents), 0);
   const vat = vatOf(subtotal);
   const stamp = `${issue}T09:00:00Z`;
-  invoiceRow.run(number, number, customerId, c.name, details(c), status, issue, due, JSON.stringify(items), subtotal, vat, subtotal + vat, NOTE, paidAt, stamp, stamp);
+  invoiceRow.run(number, number, customerId, c.name, details(c), status, issue, due, JSON.stringify(items), subtotal, vat, subtotal + vat, NOTE, paidAt, stamp, stamp, customerId === "bergwind" ? "income-retainers" : "income-services");
 };
 
 invoice("INV-2025-0001", "nordlicht", "2025-01-17", "2025-01-31", "paid", "2025-01-28", [hours("Magazine layout", 40, 95)]);
