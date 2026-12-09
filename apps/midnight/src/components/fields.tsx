@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useAsync, lang, locale, t, AutocompleteInput, PickSelect, Select, type PickOption } from "@mid/ui";
+import { useAsync, lang, locale, t, AutocompleteInput, Input, PickSelect, Select, type PickOption } from "@mid/ui";
 import { api, type Category, type Place, type Unit } from "../lib/api";
 
 const unitLists = new Map<string, Promise<Unit[]>>();
@@ -67,6 +67,15 @@ export function PlaceInput({ zip, city, onChange }: { zip: string; city: string;
     onChange(m ? { zip: m[1], city: m[2] } : { zip: "", city: value.trim() });
   };
   return <AutocompleteInput value={text} onChange={type} suggest={suggest} onPick={pick} />;
+}
+
+export function DaysInput({ value, onChange, placeholder }: { value: number | string; onChange: (value: string) => void; placeholder?: string }) {
+  return (
+    <div className="relative">
+      <Input type="number" min={0} value={value} placeholder={placeholder} className="w-full pr-12 text-right tabular-nums" onChange={(e) => onChange(e.target.value)} />
+      <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted">{t("days")}</span>
+    </div>
+  );
 }
 
 export function CategorySelect({

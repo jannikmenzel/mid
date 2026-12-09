@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { FileText, Plus, Star, Trash2, Users, X } from "lucide-react";
-import { errorMessage, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, Checkbox, CurrencySelect, Empty, Field, IconButton, Input, PageHeader, Section, Sheet, Skeleton, Textarea, Toggle, useToast, t, maskName } from "@mid/ui";
+import { Archive, FileText, Plus, Star, Trash2, Users, X } from "lucide-react";
+import { errorMessage, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
 import { api, type Customer, type CustomerContact } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
-import { CountrySelect, PlaceInput } from "../components/fields";
+import { CountrySelect, DaysInput, PlaceInput } from "../components/fields";
+import { Focus } from "../components/layout";
 
 const EMPTY: Customer = { name: "", is_archived: false, contacts: [] };
 
@@ -20,25 +21,19 @@ function ContactList({ contacts, onChange }: { contacts: CustomerContact[]; onCh
     value: rows[i][key] ?? "",
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => update(i, { [key]: e.target.value || null }),
   });
-  const cols = "grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_64px] items-center gap-2";
-
   return (
     <div className="overflow-hidden rounded-lg border border-line">
-      <div className={`${cols} border-b border-line bg-subtle px-3 py-2 text-xs font-medium text-muted`}>
-        <span>{t("Name")}</span>
-        <span>{t("Email")}</span>
-        <span>{t("Phone")}</span>
-        <span />
-      </div>
       <div className="divide-y divide-line">
         {rows.map((k, i) => (
-          <div key={k.id ?? `new-${i}`} className={`${cols} px-3 py-2`}>
-            <Input {...field(i, "name")} placeholder={t("Contact person")} aria-label={t("Name")} />
-            <Input type="email" {...field(i, "email")} aria-label={t("Email")} />
-            <Input {...field(i, "phone")} aria-label={t("Phone")} />
-            <div className="flex items-center justify-end">
+          <div key={k.id ?? `new-${i}`} className="flex items-start gap-2 p-3">
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
+              <Input {...field(i, "name")} placeholder={t("Contact person")} aria-label={t("Name")} className="col-span-2" />
+              <Input type="email" {...field(i, "email")} placeholder={t("Email")} aria-label={t("Email")} />
+              <Input {...field(i, "phone")} placeholder={t("Phone")} aria-label={t("Phone")} />
+            </div>
+            <div className="flex shrink-0 flex-col items-center gap-3 pt-0.5">
               {i === 0 ? (
-                <span className="inline-flex size-7 items-center justify-center text-accent">
+                <span className="inline-flex size-7 items-center justify-center text-accent touch:size-10" title={t("Main contact")}>
                   <Star className="size-3.5 fill-current" />
                 </span>
               ) : (
@@ -100,7 +95,6 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
     <Sheet
       open={customer !== null}
       onClose={onClose}
-      wide
       title={form.id ? form.name : t("New customer")}
       footer={
         <>
@@ -121,28 +115,32 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
         </>
       }
     >
-      <div className="flex flex-col gap-8 px-2 py-2">
+      <div className="flex flex-col gap-6">
         {form.id && (
-          <div className="grid grid-cols-3 divide-x divide-line rounded-lg border border-line">
+          <div className="grid grid-cols-4 divide-x divide-line rounded-lg border border-line">
             {[
+              [t("Invoices"), String(form.invoice_count ?? 0)],
               [t("Paid"), money(form.paid_cents ?? 0, settings.base_currency)],
               [t("Outstanding"), money(form.open_cents ?? 0, settings.base_currency)],
               [t("Tracked time"), duration(form.tracked_seconds ?? 0)],
             ].map(([label, value]) => (
-              <div key={label} className="flex flex-col gap-1 px-5 py-4">
-                <span className="text-xs text-muted">{label}</span>
-                <span className="tabular text-title font-medium">{value}</span>
+              <div key={label} className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5">
+                <span className="truncate text-xs text-muted">{label}</span>
+                <span className="tabular truncate text-body font-medium">{value}</span>
               </div>
             ))}
           </div>
         )}
 
-        <div className="grid grid-cols-[minmax(0,1fr)_160px] gap-x-6 gap-y-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
           <Field label={t("Name / company")}>
             <Input {...text("name")} value={form.name} autoFocus />
           </Field>
           <Field label={t("Customer no.")}>
             <Input value={form.customer_number ?? ""} placeholder={t("automatic")} disabled className="tabular-nums" />
+          </Field>
+          <Field label={t("Website")} className="col-span-2">
+            <Input {...text("website")} />
           </Field>
         </div>
 
@@ -151,8 +149,8 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
         </Section>
 
         <Section title={t("Address")}>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-            <Field label={t("Street and number")}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("Street and number")} className="col-span-2">
               <Input {...text("address_line1")} />
             </Field>
             <Field label={t("Postcode and town")}>
@@ -166,33 +164,28 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
             <Field label={t("Country")}>
               <CountrySelect value={form.country ?? ""} onChange={(country) => set({ country })} />
             </Field>
-            <Field label={t("Website")}>
-              <Input {...text("website")} />
-            </Field>
           </div>
         </Section>
 
         <Section title={t("Invoices")}>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-            <Field label={t("Billing email")}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("Billing email")} className="col-span-2">
               <Input type="email" {...text("billing_email")} placeholder={t("if different")} />
             </Field>
             <Field label={t("VAT ID")}>
               <Input {...text("vat_number")} />
             </Field>
-            <Field label={t("Leitweg-ID")} hint={t("For public-sector clients (XRechnung)")}>
-              <Input {...text("leitweg_id")} />
+            <Field label={t("Leitweg-ID")}>
+              <Input {...text("leitweg_id")} placeholder={t("public sector only")} />
             </Field>
-            <div className="grid grid-cols-2 gap-x-6">
-              <Field label={t("Payment terms (days)")}>
-                <Input value={form.default_payment_terms ?? ""} onChange={(e) => set({ default_payment_terms: e.target.value ? Number(e.target.value) : null })} />
-              </Field>
-              <Field label={t("Currency")}>
-                <CurrencySelect value={form.preferred_currency ?? ""} onChange={(e) => set({ preferred_currency: e.target.value || null })}>
-                  <option value="">{t("Default")}</option>
-                </CurrencySelect>
-              </Field>
-            </div>
+            <Field label={t("Payment terms")}>
+              <DaysInput value={form.default_payment_terms ?? ""} placeholder={String(settings.default_payment_terms)} onChange={(v) => set({ default_payment_terms: v ? Number(v) : null })} />
+            </Field>
+            <Field label={t("Currency")}>
+              <CurrencySelect value={form.preferred_currency ?? ""} onChange={(e) => set({ preferred_currency: e.target.value || null })}>
+                <option value="">{t("Default")}</option>
+              </CurrencySelect>
+            </Field>
           </div>
         </Section>
 
@@ -205,77 +198,109 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
   );
 }
 
+type CustomerTab = "active" | "archived";
+
 export default function Customers() {
   const { params, settings } = useApp();
   const [search, setSearch] = useState("");
-  const [archived, setArchived] = useState(false);
+  const [tab, setTab] = useState<CustomerTab>("active");
   const [open, setOpen] = useState<Customer | null>(params.new === "1" ? EMPTY : null);
   const debounced = useDebounced(search);
-  const customers = useQuery(queries.customers(debounced, archived));
-  useDataChanged(customers.reload);
+  const all = useQuery(queries.customers("", true));
+  const found = useQuery(queries.customers(debounced, true));
+  const thisYear = periodRange("this_year");
+  const year = useQuery(queries.analysis(thisYear.from, thisYear.to));
+  useDataChanged(() => {
+    all.reload();
+    found.reload();
+    year.reload();
+  });
 
   useEffect(() => {
-    if (params.open && customers.data) {
-      const c = customers.data.find((x) => x.id === params.open);
+    if (params.open && all.data) {
+      const c = all.data.find((x) => x.id === params.open);
       if (c) setOpen(c);
     }
-  }, [params.open, customers.data]);
+  }, [params.open, all.data]);
+
+  const cur = settings.base_currency;
+  const everyone = all.data ?? [];
+  const active = everyone.filter((c) => !c.is_archived);
+  const shown = (found.data ?? []).filter((c) => Boolean(c.is_archived) === (tab === "archived")).sort((a, b) => a.name.localeCompare(b.name, locale()));
+  const a = year.data;
+  const yearIncome = (a?.customers ?? []).reduce((s, c) => s + c.revenue_cents, 0);
+  const paying = (a?.customers ?? []).filter((c) => c.revenue_cents > 0).length;
+  const largest = (a?.customers ?? []).find((c) => c.revenue_cents > 0);
+  const withOpen = shown.filter((c) => (c.open_cents ?? 0) > 0);
+  const sections: [string | undefined, Customer[]][] =
+    tab === "active" && withOpen.length > 0 && withOpen.length < shown.length
+      ? [
+          [t("Open invoices"), withOpen],
+          [t("Other customers"), shown.filter((c) => !withOpen.includes(c))],
+        ]
+      : [[undefined, shown]];
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("Customers")}
         subtitle={t("Contacts for invoices and projects.")}
-        actions={
-          <Button variant="primary" icon={<Plus className="size-3.5" />} onClick={() => setOpen(EMPTY)}>
-            {t("New customer")}
-          </Button>
-        }
+        primary={{ label: t("New customer"), icon: <Plus className="size-3.5" />, onClick: () => setOpen(EMPTY) }}
       />
-      <div className="flex items-center gap-2">
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Name, email, contact person…")} className="w-72" />
-        <label className="flex cursor-pointer items-center gap-2 text-body whitespace-nowrap text-muted">
-          <Checkbox checked={archived} onChange={setArchived} />
-          {t("Show archived")}
-        </label>
-      </div>
-      <Card>
-        {customers.loading && !customers.data ? (
+
+      <Focus
+        label={t("Income per customer")}
+        value={a ? money(paying ? Math.round(yearIncome / paying) : 0, cur) : <Placeholder className="w-[10ch]" />}
+        note={t("Average this year")}
+        facts={[
+          a && largest && {
+            label: t("Largest customer"),
+            value: (
+              <span className="block max-w-64 truncate" title={maskName(largest.name) ?? undefined}>
+                {maskName(largest.name)}
+              </span>
+            ),
+          },
+          a && { label: t("Avg. time to payment"), value: a.avg_payment_days !== null ? t("{n} days", { n: Math.round(a.avg_payment_days) }) : "–" },
+        ]}
+      />
+
+      <Tabs
+        items={[
+          { value: "active", label: t("Active"), count: active.length },
+          { value: "archived", label: t("Archived"), count: everyone.length - active.length },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+
+      <Card className="overflow-hidden">
+        <CardSearch value={search} onChange={setSearch} />
+        {found.loading && !found.data ? (
           <Skeleton />
-        ) : customers.data?.length === 0 ? (
-          <Empty icon={<Users className="size-6" />} title={t("No customers yet")} text={t("Customers are used for invoices and for projects in time tracking.")} action={<Button onClick={() => setOpen(EMPTY)}>{t("Create customer")}</Button>} />
+        ) : shown.length === 0 ? (
+          debounced ? (
+            <Empty title={t("No results")} text={t("Adjust your search or filters.")} />
+          ) : tab === "archived" ? (
+            <Empty icon={<Archive className="size-6" />} title={t("No archived customers")} />
+          ) : (
+            <Empty icon={<Users className="size-6" />} title={t("No customers yet")} text={t("Customers are used for invoices and for projects in time tracking.")} action={<Button onClick={() => setOpen(EMPTY)}>{t("Create customer")}</Button>} />
+          )
         ) : (
-          <table className="w-full text-body">
-            <thead>
-              <tr className="border-b border-line text-left text-xs text-muted">
-                <th className="w-24 py-2.5 pl-4 font-medium">{t("No.")}</th>
-                <th className="py-2.5 font-medium">{t("Name")}</th>
-                <th className="py-2.5 font-medium">{t("Contact")}</th>
-                <th className="py-2.5 text-right font-medium">{t("Invoices")}</th>
-                <th className="py-2.5 text-right font-medium">{t("Outstanding")}</th>
-                <th className="py-2.5 pr-4 text-right font-medium">{t("Paid")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {customers.data?.map((c) => (
-                <tr key={c.id!} onClick={() => setOpen(c)} className="cursor-pointer border-b border-line last:border-0 hover:bg-subtle">
-                  <td className="tabular py-2.5 pl-4 text-muted">{c.customer_number}</td>
-                  <td className="py-2.5">
-                    {maskName(c.name)} {c.is_archived && <Badge>{t("archived")}</Badge>}
-                    {c.city && <div className="text-xs text-muted">{maskName(c.city)}</div>}
-                  </td>
-                  <td className="py-2.5 text-muted">
-                    {maskName(c.contact)}
-                    {(c.contacts?.length ?? 0) > 1 && <span className="ml-1.5 text-xs">+{c.contacts!.length - 1}</span>}
-                    {c.email && <div className="text-xs">{maskName(c.email)}</div>}
-                  </td>
-                  <td className="py-2.5 text-right text-muted">{c.invoice_count}</td>
-                  <td className="tabular py-2.5 text-right">{c.open_cents ? money(c.open_cents, settings.base_currency) : "–"}</td>
-                  <td className="tabular py-2.5 pr-4 text-right">{money(c.paid_cents ?? 0, settings.base_currency)}</td>
-                </tr>
+          sections.map(([title, rows]) => (
+            <ListGroup key={title ?? "all"} title={title}>
+              {rows.map((c) => (
+                <ListRow
+                  key={c.id!}
+                  title={maskName(c.name)}
+                  badge={(c.open_cents ?? 0) > 0 && <Badge tone="warn">{t("{amount} open", { amount: money(c.open_cents ?? 0, cur) })}</Badge>}
+                  meta={[maskName(c.city), c.contact && `${maskName(c.contact)}${(c.contacts?.length ?? 0) > 1 ? ` +${c.contacts!.length - 1}` : ""}`]}
+                  value={(c.paid_cents ?? 0) > 0 ? money(c.paid_cents ?? 0, cur) : <span className="text-muted">{t("No revenue yet")}</span>}
+                  onClick={() => setOpen(c)}
+                />
               ))}
-            </tbody>
-          </table>
+            </ListGroup>
+          ))
         )}
       </Card>
       <CustomerSheet customer={open} onClose={() => setOpen(null)} />
