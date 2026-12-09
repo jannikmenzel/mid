@@ -13,7 +13,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Search } from "lucide-react";
 import { date as formatDate } from "../lib/format";
 import { lang, locale, t } from "../lib/i18n";
 import { isTouch, useCompact } from "../lib/platform";
@@ -642,5 +642,21 @@ export function CurrencySelect({ children, ...rest }: SelectHTMLAttributes<HTMLS
         <option key={c}>{c}</option>
       ))}
     </Select>
+  );
+}
+
+export function CardSearch({ value, onChange, placeholder, className }: { value: string; onChange: (value: string) => void; placeholder?: string; className?: string }) {
+  return (
+    <label className={cx("flex h-12 items-center gap-3 border-b border-line px-4 focus-within:bg-subtle", className)}>
+      <Search className="size-4 shrink-0 text-muted" />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder ?? t("Search…")}
+        aria-label={t("Search")}
+        enterKeyHint="search"
+        className="min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-muted"
+      />
+    </label>
   );
 }

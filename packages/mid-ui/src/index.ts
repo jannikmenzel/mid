@@ -11,6 +11,7 @@ export {
   Button,
   Card,
   CardBody,
+  CardSearch,
   CategoryBadge,
   CategoryDot,
   Checkbox,

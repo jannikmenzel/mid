@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Plus, Search, Wand2 } from "lucide-react";
+import { Download, Plus, Wand2 } from "lucide-react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { errorMessage, centsToInput, isoDate, money, parseMoney, relativeTime, useQuery, type Query, useDesktop, t, dataChanged, useDataChanged, DeleteButton, DeleteIcon, SyncCard, AppearanceCard, AppLockCard, McpCard, UpdatesCard, Amount, Badge, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, PickSelect, Section, Tabs, Toggle, useToast, Meta } from "@mid/ui";
+import { errorMessage, centsToInput, isoDate, money, parseMoney, relativeTime, useQuery, type Query, useDesktop, t, dataChanged, useDataChanged, DeleteButton, DeleteIcon, SyncCard, AppearanceCard, AppLockCard, McpCard, UpdatesCard, Amount, Badge, Button, Card, CardSearch, CategoryDot, Dialog, Empty, Field, Input, PageHeader, PickSelect, Section, Tabs, Toggle, useToast, Meta } from "@mid/ui";
 import { allTransactions, saveCsv, transactionsCsv } from "../lib/export";
 import { iban } from "../lib/iban";
 import { IbanInput } from "../components/IbanInput";
@@ -14,22 +14,6 @@ import { BankAutoToggle } from "../components/BankSync";
 import { WealthfolioCard } from "../components/Wealthfolio";
 
 type Tab = "general" | "accounts" | "categories" | "rules";
-
-function CardSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return (
-    <label className="flex h-12 items-center gap-3 border-b border-line px-4 focus-within:bg-subtle sm:hidden">
-      <Search className="size-4 shrink-0 text-muted" />
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={t("Search…")}
-        aria-label={t("Search")}
-        enterKeyHint="search"
-        className="min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-muted"
-      />
-    </label>
-  );
-}
 
 function useData<T>(query: Query<T>) {
   const state = useQuery(query);
@@ -190,7 +174,7 @@ function Accounts() {
         </div>
       </div>
       <Card>
-        {list.length > 0 && <CardSearch value={query} onChange={setQuery} />}
+        {list.length > 0 && <CardSearch value={query} onChange={setQuery} className="sm:hidden" />}
         {list.length === 0 ? (
           <Empty title={t("No accounts yet")} />
         ) : shown.length === 0 ? (
@@ -341,7 +325,7 @@ function Categories() {
     const parent = c.parent_id ? byId.get(c.parent_id) : undefined;
     return (parent && hit(parent)) || list.some((child) => child.parent_id === c.id && hit(child));
   });
-  const search = list.length > 0 && <CardSearch value={query} onChange={setQuery} />;
+  const search = list.length > 0 && <CardSearch value={query} onChange={setQuery} className="sm:hidden" />;
   const sections: { kind: CategoryKind; title: string }[] = [
     { kind: "expense", title: t("Expenses") },
     { kind: "income", title: t("Income") },
@@ -616,7 +600,7 @@ function Rules() {
         </div>
       </div>
       <Card>
-        {all.length > 0 && <CardSearch value={query} onChange={setQuery} />}
+        {all.length > 0 && <CardSearch value={query} onChange={setQuery} className="sm:hidden" />}
         {all.length === 0 ? (
           <Empty title={t("No rules yet")} text={t("Create one here, or sort new bookings in the review after an import.")} />
         ) : list.length === 0 ? (

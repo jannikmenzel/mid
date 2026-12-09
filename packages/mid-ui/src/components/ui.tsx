@@ -23,7 +23,7 @@ import { Button, cx, FIGURE, IconButton, Input, ToolButton } from "./ui-base";
 import { useFloatingPanel } from "./ui-fields";
 
 export { Button, CategoryDot, cx, IconButton, Input, ToolButton } from "./ui-base";
-export { AutocompleteInput, CurrencySelect, DateInput, DateTimeInput, PickSelect, Select, Textarea, TimeInput, useFloatingPanel, type PickOption, type Suggestion } from "./ui-fields";
+export { AutocompleteInput, CardSearch, CurrencySelect, DateInput, DateTimeInput, PickSelect, Select, Textarea, TimeInput, useFloatingPanel, type PickOption, type Suggestion } from "./ui-fields";
 export { usePresence, type PresenceState } from "./overlay";
 
 export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
