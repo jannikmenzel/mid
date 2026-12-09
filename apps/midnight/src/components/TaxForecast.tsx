@@ -1,9 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 import { AlertTriangle, CalendarClock, Info } from "lucide-react";
-import { useQuery, useDataChanged, date, money, Badge, Button, Card, Empty, InfoDialog, Skeleton, cx, useToast, locale, t, maskName, maskText, Fact, FIGURE_LG } from "@mid/ui";
+import { useQuery, useDataChanged, date, money, Badge, Button, Card, CategoryDot, Empty, InfoDialog, Skeleton, cx, useToast, locale, t, maskName, maskText, ListGroup, ListRow } from "@mid/ui";
 import type { ForecastItem } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
+import { Focus, groupBy, monthLabel } from "./layout";
 
 const hrs = (h: number) => `${h.toLocaleString(locale(), { maximumFractionDigits: 1 })} ${t("hrs")}`;
 
@@ -69,44 +70,40 @@ export function TaxForecast({ year }: { year: number }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-4 p-5">
-          <div className="mr-auto">
-            <div className="text-xs text-muted">{o.balance_cents >= 0 ? t("Expected additional payment") : t("Expected refund")}</div>
-            <div className={cx(FIGURE_LG, o.balance_cents > 0 ? "text-neg" : o.balance_cents < 0 ? "text-pos" : "")}>{money(Math.abs(o.balance_cents))}</div>
-          </div>
-          {(o.set_aside_cents > 0 || o.marginal_rate > 0) && (
-            <dl className="flex gap-6">
-              {o.set_aside_cents > 0 && <Fact className="border-l border-line pl-6" label={t("Set aside per month")} value={money(o.set_aside_cents)} />}
-              {o.marginal_rate > 0 && <Fact className="border-l border-line pl-6" label={t("Tax on another {step} profit", { step: money(100_000) })} value={`≈ ${money(Math.round(o.marginal_rate * 100_000))}`} />}
-            </dl>
-          )}
-        </div>
-
-        {(f.warnings.length > 0 || f.projects_without_end.length > 0) && (
-          <div className="flex flex-col gap-2 border-t border-line px-5 py-4">
-            {f.warnings.length > 0 && (
-              <div className={cx("divide-y divide-line rounded-md text-xs leading-relaxed", hasWarning ? "bg-warn/10" : "bg-subtle")}>
-                {f.warnings.map((w, i) => (
-                  <p key={i} className="flex items-start gap-2 px-3 py-2">
-                    {w.level === "warn" ? <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" /> : <Info className="mt-0.5 size-3.5 shrink-0 text-muted" />}
-                    {maskText(w.text)}
-                  </p>
-                ))}
-              </div>
-            )}
-            {f.projects_without_end.length > 0 && (
-              <div className="flex items-center gap-3 rounded-md bg-subtle px-3 py-2 text-xs leading-relaxed">
-                <CalendarClock className="size-3.5 shrink-0 text-muted" />
-                <span className="flex-1">{t("No expected end for {names}. The forecast assumes 31 Dec.", { names: f.projects_without_end.join(", ") })}</span>
-                <Button size="sm" onClick={() => go("tracker")}>
-                  {t("Add duration")}
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-      </Card>
+      <Focus
+        label={o.balance_cents >= 0 ? t("Expected additional payment") : t("Expected refund")}
+        value={money(Math.abs(o.balance_cents))}
+        tone={o.balance_cents > 0 ? "neg" : o.balance_cents < 0 ? "pos" : undefined}
+        facts={[
+          o.set_aside_cents > 0 && { label: t("Set aside per month"), value: money(o.set_aside_cents) },
+          o.marginal_rate > 0 && { label: t("Tax on another {step} profit", { step: money(100_000) }), value: `≈ ${money(Math.round(o.marginal_rate * 100_000))}` },
+        ]}
+        footer={
+          (f.warnings.length > 0 || f.projects_without_end.length > 0) && (
+            <div className="flex flex-col gap-2">
+              {f.warnings.length > 0 && (
+                <div className={cx("divide-y divide-line rounded-md text-xs leading-relaxed", hasWarning ? "bg-warn/10" : "bg-subtle")}>
+                  {f.warnings.map((w, i) => (
+                    <p key={i} className="flex items-start gap-2 px-3 py-2">
+                      {w.level === "warn" ? <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" /> : <Info className="mt-0.5 size-3.5 shrink-0 text-muted" />}
+                      {maskText(w.text)}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {f.projects_without_end.length > 0 && (
+                <div className="flex items-center gap-3 rounded-md bg-subtle px-3 py-2 text-xs leading-relaxed">
+                  <CalendarClock className="size-3.5 shrink-0 text-muted" />
+                  <span className="flex-1">{t("No expected end for {names}. The forecast assumes 31 Dec.", { names: f.projects_without_end.join(", ") })}</span>
+                  <Button size="sm" onClick={() => go("tracker")}>
+                    {t("Add duration")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t("Profit")} className="overflow-hidden">
@@ -128,6 +125,7 @@ export function TaxForecast({ year }: { year: number }) {
       </div>
 
       <Card
+        className="overflow-hidden"
         title={t("Expected income and deductible expenses until year end")}
         actions={
           flows.length > 0 && (
@@ -141,39 +139,26 @@ export function TaxForecast({ year }: { year: number }) {
         {flows.length === 0 ? (
           <Empty title={t("No expected payments")} text={t("Open invoices, unbilled time and project budgets appear here.")} />
         ) : (
-          <table className="w-full table-fixed text-body">
-            <thead>
-              <tr className="border-b border-line text-left text-xs text-muted">
-                <th className="w-28 px-4 py-2.5 font-medium">{t("Expected on")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("Item")}</th>
-                <th className="w-48 px-4 py-2.5 font-medium">{t("Source")}</th>
-                <th className="w-32 px-4 py-2.5 text-right font-medium">{t("Amount")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {flows.map((it, i) => (
-                <tr key={i} className="align-baseline">
-                  <td className="tabular-nums px-4 py-2.5 whitespace-nowrap">{date(it.date)}</td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate">{it.label}</span>
-                      {it.detail && <Badge className="tabular font-normal">{maskText(it.detail)}</Badge>}
-                    </div>
-                    <div className="truncate text-xs text-muted">{maskName(it.customer)}</div>
-                  </td>
-                  <td className="px-4 py-2.5 text-xs whitespace-nowrap text-muted">{KIND_LABELS[it.kind]}</td>
-                  <td className={cx("tabular px-4 py-2.5 text-right whitespace-nowrap", it.out ? "text-neg" : "text-pos")}>
-                    {it.out ? "−" : "+"} {money(it.amount_cents)}
-                  </td>
-                </tr>
+          groupBy(flows, (it) => it.date.slice(0, 7)).map(([month, rows]) => (
+            <ListGroup key={month} title={monthLabel(month)}>
+              {rows.map((it, i) => (
+                <ListRow
+                  key={i}
+                  marker={<CategoryDot color={it.out ? "var(--neg)" : "var(--pos)"} />}
+                  title={it.label}
+                  badge={it.detail && <Badge className="tabular font-normal">{maskText(it.detail)}</Badge>}
+                  meta={[date(it.date), maskName(it.customer), KIND_LABELS[it.kind]]}
+                  value={<span className={it.out ? "text-neg" : "text-pos"}>{it.out ? "−" : "+"} {money(it.amount_cents)}</span>}
+                />
               ))}
-            </tbody>
-          </table>
+            </ListGroup>
+          ))
         )}
       </Card>
 
       {f.plans.length > 0 && (
         <Card
+          className="overflow-hidden"
           title={t("Project plan")}
           actions={
             <InfoDialog title={t("Calculation basis")}>
@@ -196,34 +181,21 @@ export function TaxForecast({ year }: { year: number }) {
             </InfoDialog>
           }
         >
-          <table className="w-full text-body">
-            <thead>
-              <tr className="border-b border-line text-left text-xs whitespace-nowrap text-muted">
-                <th className="px-4 py-2.5 font-medium">{t("Project")}</th>
-                <th className="px-4 py-2.5 text-right font-medium">{t("Remaining")}</th>
-                <th className="px-4 py-2.5 text-right font-medium">{t("Per week")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("Planned end")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("Expected finish")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {f.plans.map((p, i) => (
-                <tr key={i} className="align-baseline">
-                  <td className="w-full max-w-0 px-4 py-2.5">
-                    <div className="truncate">{p.name}</div>
-                    <div className="truncate text-xs text-muted">
-                      {maskName(p.customer)} · {p.fixed_price ? t("Fixed price") : t("Hourly")}
-                      {!p.billable && ` · ${t("not billable")}`}
-                    </div>
-                  </td>
-                  <td className="tabular px-4 py-2.5 text-right whitespace-nowrap">{hrs(p.remaining_hours)}</td>
-                  <td className="tabular px-4 py-2.5 text-right whitespace-nowrap">{p.weekly_hours > 0 ? hrs(p.weekly_hours) : "–"}</td>
-                  <td className="tabular-nums px-4 py-2.5 whitespace-nowrap text-muted">{p.end ? date(p.end) : "–"}</td>
-                  <td className={cx("tabular-nums px-4 py-2.5 whitespace-nowrap", p.delayed && "text-warn")}>{p.finish ? date(p.finish) : "–"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ListGroup>
+            {f.plans.map((p, i) => (
+              <ListRow
+                key={i}
+                title={p.name}
+                badge={p.delayed && <Badge tone="warn">{t("Later than planned")}</Badge>}
+                meta={[
+                  maskName(p.customer),
+                  p.weekly_hours > 0 && t("{hours} per week", { hours: hrs(p.weekly_hours) }),
+                  p.finish ? t("done by {date}", { date: date(p.finish) }) : p.end && t("planned until {date}", { date: date(p.end) }),
+                ]}
+                value={t("{hours} left", { hours: hrs(p.remaining_hours) })}
+              />
+            ))}
+          </ListGroup>
         </Card>
       )}
     </div>

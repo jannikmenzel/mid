@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { errorMessage, duration, money, MONTHS_SHORT, PERIODS, pctChange, periodRange, type PeriodKey, useQuery, useDataChanged, useMoment, Button, Card, CategoryDot, DateInput, Empty, Kpi, PageHeader, Segmented, Select, Skeleton, Tabs, cx, useToast, t, maskName, FIGURE } from "@mid/ui";
-import { api, type Analysis, type MonthRow } from "../lib/api";
+import { errorMessage, duration, money, MONTHS_SHORT, PERIODS, pctChange, periodRange, type PeriodKey, useQuery, useDataChanged, useMoment, Badge, Button, Card, CategoryDot, DateInput, Empty, Meter, PageHeader, Segmented, Select, Skeleton, Tabs, cx, useToast, t, maskName, FIGURE, Sep, ListGroup, ListRow } from "@mid/ui";
+import { api, type Analysis, type CategoryStat, type MonthRow, type ProjectStat } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
+import { Focus } from "../components/layout";
 import { YearCompareChart, type YearSeries } from "../components/YearCompare";
 import { TaxReturn } from "../components/TaxReturn";
 import { TaxForecast } from "../components/TaxForecast";
@@ -101,7 +102,7 @@ function YearComparison({ year, currency }: { year: number; currency: string }) 
   );
 }
 
-function CustomerTable({ data, currency, onOpen }: { data: Analysis; currency: string; onOpen: (id: string) => void }) {
+function CustomerList({ data, currency, onOpen }: { data: Analysis; currency: string; onOpen: (id: string) => void }) {
   const [all, setAll] = useState(false);
   const rows = data.customers;
   const total = rows.reduce((s, r) => s + r.revenue_cents, 0);
@@ -109,68 +110,77 @@ function CustomerTable({ data, currency, onOpen }: { data: Analysis; currency: s
   const top = Math.max(1, ...rows.map((r) => r.revenue_cents));
 
   return (
-    <Card title={t("Customers")} actions={<span className="text-xs text-muted">{t("Income, time and payment behaviour")}</span>}>
+    <Card className="overflow-hidden" title={t("Customers")} actions={<span className="text-xs text-muted">{t("Income, time and payment behaviour")}</span>}>
       {rows.length === 0 ? (
         <Empty title={t("No customer activity in this period")} text={t("Paid invoices, tracked time and open invoices show up here.")} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-body">
-            <thead>
-              <tr className="border-b border-line text-left text-xs text-muted">
-                <th className="px-4 py-2.5 font-medium">{t("Customer")}</th>
-                <th className="w-[26%] px-4 py-2.5 font-medium">{t("Income")}</th>
-                <th className="px-4 py-2.5 text-right font-medium">{t("Hours")}</th>
-                <th className="px-4 py-2.5 text-right font-medium">{t("Per hour")}</th>
-                <th className="px-4 py-2.5 text-right font-medium">{t("Paid after")}</th>
-                <th className="px-4 py-2.5 text-right font-medium">{t("Outstanding")}</th>
-                <th className="w-8" />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r) => {
-                const rate = hourly(r.revenue_cents, r.tracked_secs);
-                const clickable = !!r.customer_id;
-                return (
-                  <tr
-                    key={r.key}
-                    onClick={clickable ? () => onOpen(r.customer_id!) : undefined}
-                    className={cx("group border-b border-line last:border-0", clickable && "cursor-pointer hover:bg-subtle")}
-                  >
-                    <td className="max-w-56 truncate px-4 py-2.5">{maskName(r.name)}</td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-3">
-                        <div className="track h-1.5 flex-1 rounded-full bg-line">
-                          {r.revenue_cents > 0 && <div className="grain-fill h-1.5 rounded-full bg-pos" style={{ width: `${(r.revenue_cents / top) * 100}%`, minWidth: 4 }} />}
-                        </div>
-                        <span className="tabular w-24 text-right">{money(r.revenue_cents, currency)}</span>
-                        <span className="tabular w-10 text-right text-xs text-muted">{total > 0 ? percent(r.revenue_cents / total) : "–"}</span>
-                      </div>
-                    </td>
-                    <td className="tabular px-4 py-2.5 text-right">{r.tracked_secs > 0 ? duration(r.tracked_secs) : <span className="text-muted">–</span>}</td>
-                    <td className="tabular px-4 py-2.5 text-right">{rate !== null ? money(rate, currency) : <span className="text-muted">–</span>}</td>
-                    <td className="tabular px-4 py-2.5 text-right">
-                      {r.avg_payment_days !== null ? t("{n} days", { n: Math.round(r.avg_payment_days) }) : <span className="text-muted">–</span>}
-                    </td>
-                    <td className="tabular px-4 py-2.5 text-right">{r.open_cents > 0 ? money(r.open_cents, currency) : <span className="text-muted">–</span>}</td>
-                    <td className="pr-3">{clickable && <ChevronRight className="size-3.5 text-muted opacity-0 transition-opacity group-hover:opacity-100" />}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <>
+          <ListGroup>
+            {shown.map((r) => {
+              const rate = hourly(r.revenue_cents, r.tracked_secs);
+              return (
+                <ListRow
+                  key={r.key}
+                  title={maskName(r.name)}
+                  badge={r.open_cents > 0 && <Badge tone="warn">{t("{amount} open", { amount: money(r.open_cents, currency) })}</Badge>}
+                  meta={[
+                    r.tracked_secs > 0 && duration(r.tracked_secs),
+                    rate !== null && t("{rate}/hr", { rate: money(rate, currency) }),
+                    r.avg_payment_days !== null && t("pays after {n} days", { n: Math.round(r.avg_payment_days) }),
+                  ]}
+                  value={money(r.revenue_cents, currency)}
+                  onClick={r.customer_id ? () => onOpen(r.customer_id!) : undefined}
+                >
+                  {r.revenue_cents > 0 && (
+                    <span className="mt-1.5 flex items-center gap-2">
+                      <Meter value={r.revenue_cents} max={top} tone="pos" label={t("Share of income")} className="max-w-64" />
+                      <span className="tabular w-10 shrink-0 text-2xs text-muted">{total > 0 ? percent(r.revenue_cents / total) : ""}</span>
+                    </span>
+                  )}
+                </ListRow>
+              );
+            })}
+          </ListGroup>
           {rows.length > CUSTOMER_LIMIT && (
             <button type="button" onClick={() => setAll(!all)} className="w-full border-t border-line px-4 py-2 text-left text-xs text-muted hover:bg-subtle hover:text-fg">
               {all ? t("Show fewer") : t("Show all {n} customers", { n: rows.length })}
             </button>
           )}
-        </div>
+        </>
       )}
     </Card>
   );
 }
 
+const TOP = 5;
+const OTHER = "__other";
+
+function topCategories(list: CategoryStat[]): CategoryStat[] {
+  if (list.length <= TOP + 1) return list;
+  const rest = list.slice(TOP);
+  return [
+    ...list.slice(0, TOP),
+    {
+      key: OTHER,
+      name: t("Others"),
+      color: "var(--muted)",
+      total_cents: rest.reduce((s, r) => s + r.total_cents, 0),
+      prev_cents: rest.reduce((s, r) => s + r.prev_cents, 0),
+    },
+  ];
+}
+
+function topProjects(list: ProjectStat[]): (ProjectStat & { other?: boolean })[] {
+  if (list.length <= TOP + 1) return list;
+  const rest = list.slice(TOP);
+  return [
+    ...list.slice(0, TOP),
+    { id: OTHER, name: t("Others"), customer_name: null, billable: true, tracked_secs: rest.reduce((s, r) => s + r.tracked_secs, 0), other: true },
+  ];
+}
+
 function CategoryList({ data, currency, onOpen }: { data: Analysis; currency: string; onOpen: (key: string) => void }) {
-  const rows = data.categories;
+  const rows = topCategories([...data.categories].sort((a, b) => b.total_cents - a.total_cents));
   const top = Math.max(1, ...rows.map((r) => Math.max(r.total_cents, r.prev_cents)));
   const total = rows.reduce((s, r) => s + r.total_cents, 0);
   const prevTotal = rows.reduce((s, r) => s + r.prev_cents, 0);
@@ -226,9 +236,9 @@ function CategoryList({ data, currency, onOpen }: { data: Analysis; currency: st
 }
 
 function ProjectList({ data, onOpen }: { data: Analysis; onOpen: (id: string) => void }) {
-  const rows = data.projects;
-  const totalSecs = rows.reduce((s, r) => s + r.tracked_secs, 0);
-  const billableSecs = rows.filter((r) => r.billable).reduce((s, r) => s + r.tracked_secs, 0);
+  const rows = topProjects([...data.projects].sort((a, b) => b.tracked_secs - a.tracked_secs));
+  const totalSecs = data.projects.reduce((s, r) => s + r.tracked_secs, 0);
+  const billableSecs = data.projects.filter((r) => r.billable).reduce((s, r) => s + r.tracked_secs, 0);
   const top = Math.max(1, ...rows.map((r) => r.tracked_secs));
 
   return (
@@ -240,18 +250,23 @@ function ProjectList({ data, onOpen }: { data: Analysis; onOpen: (id: string) =>
           <ul className="flex flex-col py-1">
             {rows.map((r) => (
               <li key={r.id}>
-                <button type="button" onClick={() => onOpen(r.id)} className="flex w-full flex-col gap-1.5 px-4 py-2 text-left hover:bg-subtle">
+                <button type="button" onClick={() => !r.other && onOpen(r.id)} disabled={r.other} className="flex w-full flex-col gap-1.5 px-4 py-2 text-left enabled:hover:bg-subtle">
                   <div className="flex w-full items-baseline gap-2 text-body">
                     <span className="min-w-0 flex-1 truncate">
                       {r.name}
                       {r.customer_name && <span className="ml-1.5 text-xs text-muted">{maskName(r.customer_name)}</span>}
-                      {!r.billable && <span className="ml-1.5 text-xs text-muted">· {t("not billable")}</span>}
+                      {!r.billable && !r.other && (
+                        <span className="text-xs text-muted">
+                          <Sep className="mx-1.5" />
+                          {t("not billable")}
+                        </span>
+                      )}
                     </span>
                     <span className="tabular">{duration(r.tracked_secs)}</span>
                     <span className="tabular w-10 text-right text-xs text-muted">{percent(r.tracked_secs / totalSecs)}</span>
                   </div>
                   <div className="track h-1.5 w-full rounded-full bg-line">
-                    <div className="grain-fill h-1.5 rounded-full" style={{ width: `${(r.tracked_secs / top) * 100}%`, minWidth: 4, backgroundColor: r.billable ? "var(--info)" : "var(--dusk)" }} />
+                    <div className="grain-fill h-1.5 rounded-full" style={{ width: `${(r.tracked_secs / top) * 100}%`, minWidth: 4, backgroundColor: r.other ? "var(--muted)" : r.billable ? "var(--info)" : "var(--dusk)" }} />
                   </div>
                 </button>
               </li>
@@ -272,7 +287,7 @@ function ProjectList({ data, onOpen }: { data: Analysis; onOpen: (id: string) =>
   );
 }
 
-function Highlights({ data, currency, onFixedCosts }: { data: Analysis; currency: string; onFixedCosts: () => void }) {
+function Highlights({ data, currency }: { data: Analysis; currency: string }) {
   const withTime = data.customers.filter((c) => c.tracked_secs > 0);
   const timeSecs = withTime.reduce((s, c) => s + c.tracked_secs, 0);
   const rate = hourly(
@@ -282,49 +297,41 @@ function Highlights({ data, currency, onFixedCosts }: { data: Analysis; currency
   const income = data.customers.reduce((s, c) => s + c.revenue_cents, 0);
   const largest = data.customers[0];
   const share = largest && income > 0 ? largest.revenue_cents / income : null;
+  const onTime = data.paid_count > 0 ? data.on_time_count / data.paid_count : null;
 
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <Kpi
-        label={t("Income per hour")}
-        value={
-          rate !== null ? (
-            <>
-              {money(rate, currency)}
-              {data.tax_share !== null && (
-                <span
-                  className="ml-2 text-base font-normal text-muted"
-                  title={t("{pct} of revenue goes to income tax, solidarity surcharge and church tax (forecast {year})", { pct: percent(data.tax_share), year: data.tax_year })}
-                >
-                  / {money(Math.round(rate * (1 - data.tax_share)), currency)}
-                </span>
-              )}
-            </>
-          ) : (
-            "–"
-          )
-        }
-        sub={timeSecs > 0 ? t("{time} tracked for customers", { time: duration(timeSecs) }) : t("No time tracked for customers")}
-      />
-      <Kpi
-        label={t("Avg. time to payment")}
-        value={data.avg_payment_days !== null ? t("{n} days", { n: Math.round(data.avg_payment_days) }) : "–"}
-        sub={data.paid_count > 0 ? t("{pct} paid on time", { pct: percent(data.on_time_count / data.paid_count) }) : t("No paid invoices")}
-        tone={data.paid_count > 0 && data.on_time_count / data.paid_count < 0.7 ? "warn" : undefined}
-      />
-      <Kpi
-        label={t("Largest customer")}
-        value={share !== null ? percent(share) : "–"}
-        sub={<span className="block truncate">{share !== null ? (share >= 0.5 ? t("{name} – high dependency", { name: maskName(largest.name) }) : maskName(largest.name)) : t("No income in this period")}</span>}
-        tone={share !== null && share >= 0.5 ? "warn" : undefined}
-      />
-      <Kpi
-        label={t("Deductible fixed costs per month")}
-        value={money(data.fixed_costs_monthly_cents, currency)}
-        sub={data.fixed_costs_count > 0 ? t("{n} recurring expenses", { n: data.fixed_costs_count }) : t("No recurring expenses")}
-        onClick={onFixedCosts}
-      />
-    </div>
+    <Focus
+      label={t("Income per hour")}
+      value={
+        rate !== null ? (
+          <>
+            {money(rate, currency)}
+            {data.tax_share !== null && (
+              <span
+                className="ml-2 text-base font-normal text-muted"
+                title={t("{pct} of revenue goes to income tax, solidarity surcharge and church tax (forecast {year})", { pct: percent(data.tax_share), year: data.tax_year })}
+              >
+                / {money(Math.round(rate * (1 - data.tax_share)), currency)}
+              </span>
+            )}
+          </>
+        ) : (
+          "–"
+        )
+      }
+      facts={[
+        {
+          label: t("Avg. time to payment"),
+          value: data.avg_payment_days !== null ? t("{n} days", { n: Math.round(data.avg_payment_days) }) : "–",
+          tone: onTime !== null && onTime < 0.7 ? "warn" : undefined,
+        },
+        {
+          label: t("Largest customer"),
+          value: share !== null ? percent(share) : "–",
+          tone: share !== null && share >= 0.5 ? "warn" : undefined,
+        },
+      ]}
+    />
   );
 }
 
@@ -369,7 +376,7 @@ export default function Reports() {
         (result) => ({
           kind: "export",
           title: t("Tax documents for {year} exported", { year: taxYear }),
-          detail: `${result.invoices === 1 ? t("1 invoice") : t("{n} invoices", { n: result.invoices })} · ${result.receipts === 1 ? t("1 receipt") : t("{n} receipts", { n: result.receipts })}`,
+          detail: `${result.invoices === 1 ? t("1 invoice") : t("{n} invoices", { n: result.invoices })}, ${result.receipts === 1 ? t("1 receipt") : t("{n} receipts", { n: result.receipts })}`,
         }),
       );
       const missing = [
@@ -455,23 +462,19 @@ export default function Reports() {
       </div>
       <div hidden={view !== "analysis"} className="flex flex-col gap-4">
         {a ? (
-          <Highlights data={a} currency={cur} onFixedCosts={() => go("ledger", { tab: "recurring" })} />
+          <Highlights data={a} currency={cur} />
         ) : (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} height={86} />
-            ))}
-          </div>
+          <Skeleton height={98} />
         )}
 
-        {a ? <CustomerTable data={a} currency={cur} onOpen={(id) => go("customers", { open: id })} /> : <Skeleton height={220} />}
+        {a ? <CustomerList data={a} currency={cur} onOpen={(id) => go("customers", { open: id })} /> : <Skeleton height={220} />}
 
         <YearComparison year={compareYear} currency={cur} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           {a ? (
             <>
-              <CategoryList data={a} currency={cur} onOpen={(key) => go("ledger", { kind: "expense", category: key === "uncategorized" ? "" : key, from: range.from, to: range.to })} />
+              <CategoryList data={a} currency={cur} onOpen={(key) => go("ledger", { kind: "expense", category: key === "uncategorized" || key === OTHER ? "" : key, from: range.from, to: range.to })} />
               <ProjectList data={a} onOpen={(id) => go("tracker", { open: id })} />
             </>
           ) : (

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronDown, Plus, X } from "lucide-react";
-import { errorMessage, centsToInput, money, parseMoney, Button, Card, Field, IconButton, Input, Kpi, Select, Skeleton, cx, useToast, t, maskText, FIGURE_LG } from "@mid/ui";
+import { errorMessage, centsToInput, money, parseMoney, Button, Card, Field, IconButton, Input, Select, Skeleton, cx, useToast, t, maskText } from "@mid/ui";
 import { api, type TaxInput, type TaxJob, type TaxReport, type TaxVolunteer } from "../lib/api";
 import { useApp } from "../lib/nav";
+import { Focus } from "./layout";
 
 const emptyJob = (): TaxJob => ({ employer: "", gross_cents: 0, wage_tax_cents: 0, soli_cents: 0, church_tax_cents: 0, pension_cents: 0, commute_days: 0, commute_km: 0, equipment_cents: 0 });
 const emptyVolunteer = (): TaxVolunteer => ({ organisation: "", kind: "trainer", income_cents: 0, costs_cents: 0 });
@@ -105,43 +106,38 @@ export function TaxReturn({ year }: { year: number }) {
   const toggle = (key: string) => setOpen(open === key ? null : key);
   const setJob = (i: number, patch: Partial<TaxJob>) => update({ jobs: input.jobs.map((j, idx) => (idx === i ? { ...j, ...patch } : j)) });
   const setVol = (i: number, patch: Partial<TaxVolunteer>) => update({ volunteering: input.volunteering.map((v, idx) => (idx === i ? { ...v, ...patch } : v)) });
-  const deductions = r.provision_cents + r.special_cents + r.medical_deductible_cents;
   const filledIds = [input.tax_id, input.tax_number, input.tax_office, input.refund_iban].filter((v) => v.trim()).length;
   const warnings = r.warnings.filter((w) => w.level === "warn");
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <div className="flex flex-col gap-4 p-5">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="text-xs text-muted">
-                {r.balance_cents > 0 ? t("Current additional payment") : r.balance_cents < 0 ? t("Current refund") : t("Currently nothing to pay")}
-              </div>
-              <div className={cx(FIGURE_LG, r.balance_cents > 0 ? "text-neg" : r.balance_cents < 0 ? "text-pos" : "")}>{money(Math.abs(r.balance_cents))}</div>
+      <Focus
+        label={r.balance_cents > 0 ? t("Current additional payment") : r.balance_cents < 0 ? t("Current refund") : t("Currently nothing to pay")}
+        value={money(Math.abs(r.balance_cents))}
+        tone={r.balance_cents > 0 ? "neg" : r.balance_cents < 0 ? "pos" : undefined}
+        note={saving === "saving" ? t("Saving…") : saving === "saved" ? t("Saved") : undefined}
+        facts={[
+          { label: t("Taxable"), value: money(r.taxable_income_cents) },
+          { label: t("Filing deadline"), value: r.deadline },
+        ]}
+        footer={
+          warnings.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {warnings.map((w, i) => (
+                <p key={i} className="flex items-center gap-2 text-xs leading-relaxed">
+                  <AlertTriangle className="size-3.5 shrink-0 text-warn" />
+                  {maskText(w.text)}
+                </p>
+              ))}
             </div>
-            {saving !== "idle" && <span className="text-2xs text-muted">{saving === "saving" ? t("Saving…") : t("Saved")}</span>}
-          </div>
-          {warnings.map((w, i) => (
-            <p key={i} className="flex items-center gap-2 rounded-md bg-warn/10 px-3 py-2 text-xs leading-relaxed">
-              <AlertTriangle className="size-3.5 shrink-0 text-warn" />
-              {maskText(w.text)}
-            </p>
-          ))}
-        </div>
-      </Card>
-
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi label={t("Total income")} value={money(r.total_income_cents)} />
-        <Kpi label={t("Deductions")} value={`− ${money(deductions)}`} />
-        <Kpi label={t("Taxable")} value={money(r.taxable_income_cents)} />
-        <Kpi label={t("Filing deadline")} value={r.deadline} />
-      </div>
+          )
+        }
+      />
 
       <Card title={t("Your details")}>
         <ul>
           <Item title={t("Self-employment")} hint={t("From invoices and expenses, minus home office")} value={money(r.profit_cents)} open={open === "business"} onToggle={() => toggle("business")}>
-            <dl className="flex max-w-md flex-col text-body">
+            <dl className="flex flex-col rounded-lg bg-subtle px-3.5 py-1.5 text-body">
               <div className="flex h-9 items-center justify-between">
                 <dt>
                   <button type="button" onClick={() => go("invoices")} className="hover:underline">
@@ -239,12 +235,12 @@ export function TaxReturn({ year }: { year: number }) {
 
           <Item
             title={t("Health insurance")}
-            hint={[input.health_insurer, statusLabel(input.health_status)].filter(Boolean).join(" · ")}
+            hint={[input.health_insurer, statusLabel(input.health_status)].filter(Boolean).join(", ")}
             value={money(r.basic_insurance_cents)}
             open={open === "health"}
             onToggle={() => toggle("health")}
           >
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-3">
               <Field label={t("Insurer")}>
                 <Input value={input.health_insurer} onChange={(e) => update({ health_insurer: e.target.value })} />
               </Field>
@@ -263,7 +259,7 @@ export function TaxReturn({ year }: { year: number }) {
           </Item>
 
           <Item title={t("Other deductions")} hint={t("First degree and donations")} value={money(input.study_cents + input.donations_cents)} open={open === "special"} onToggle={() => toggle("special")}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               <Field label={t("First degree")} hint={t("Semester fees, books, materials")}>
                 <MoneyInput cents={input.study_cents} onChange={(c) => update({ study_cents: c })} />
               </Field>
@@ -302,7 +298,7 @@ export function TaxReturn({ year }: { year: number }) {
           </Item>
 
           <Item title={t("Personal details")} hint={t("Tax ID, tax number, tax office, IBAN")} value={t("{n} of {total}", { n: filledIds, total: 4 })} open={open === "personal"} onToggle={() => toggle("personal")}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3">
               {(
                 [
                   ["tax_id", t("Tax ID")],

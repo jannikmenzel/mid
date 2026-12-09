@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { money, MONTHS_SHORT, t, niceStep, PAD, smoothPath, useWidth, YGrid, TipRow } from "@mid/ui";
 
 const CURRENT = "var(--pos)";
@@ -10,6 +10,7 @@ export type YearSeries = { year: number; values: (number | null)[] };
 export function YearCompareChart({ current, previous, currency, height = 240 }: { current: YearSeries; previous: YearSeries; currency: string; height?: number }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const gradient = useId();
 
   const all = [...current.values, ...previous.values].filter((v): v is number => v !== null);
   const top = Math.max(0, ...all);
@@ -39,6 +40,11 @@ export function YearCompareChart({ current, previous, currency, height = 240 }: 
     endY[1 - up] += shift;
   }
 
+  const firstIndex = current.values.findIndex((v) => v !== null);
+  const currentLast = lastIndex(current.values);
+  const currentLine = smoothPath(current.values, x, y);
+  const area = firstIndex >= 0 ? `${currentLine} L${x(currentLast)},${y(0)} L${x(firstIndex)},${y(0)} Z` : "";
+
   const hasPrevious = previous.values.some((v) => v !== null);
   const tipLeft = hover !== null && x(hover) > width / 2;
   const cur = hover !== null ? current.values[hover] : null;
@@ -56,6 +62,12 @@ export function YearCompareChart({ current, previous, currency, height = 240 }: 
             aria-label={t("Cumulative comparison of {current} with {previous}", { current: current.year, previous: previous.year })}
             onMouseLeave={() => setHover(null)}
           >
+            <defs>
+              <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stopColor={CURRENT} stopOpacity="0.22" />
+                <stop offset="1" stopColor={CURRENT} stopOpacity="0" />
+              </linearGradient>
+            </defs>
             <YGrid ticks={ticks} y={y} width={width - RIGHT + PAD.right} currency={currency} />
             {MONTHS_SHORT.map((label, i) => (
               <g key={label} onMouseEnter={() => setHover(i)}>
@@ -67,8 +79,9 @@ export function YearCompareChart({ current, previous, currency, height = 240 }: 
             ))}
             {min < 0 && <line x1={PAD.left} x2={width - RIGHT} y1={y(0)} y2={y(0)} stroke="var(--muted)" strokeOpacity={0.5} />}
             {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + plotH} stroke="var(--line)" strokeWidth={1} pointerEvents="none" />}
+            {area && <path d={area} fill={`url(#${gradient})`} pointerEvents="none" />}
             <path d={smoothPath(previous.values, x, y)} fill="none" stroke={PREVIOUS} strokeWidth={2} strokeDasharray="4 4" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
-            <path d={smoothPath(current.values, x, y)} fill="none" stroke={CURRENT} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
+            <path d={currentLine} fill="none" stroke={CURRENT} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
             {ends.map((e, k) => (
               <g key={e.series.year} pointerEvents="none">
                 <circle cx={x(e.i)} cy={y(e.series.values[e.i]!)} r={4} fill={e.color} stroke="var(--panel)" strokeWidth={2} />
