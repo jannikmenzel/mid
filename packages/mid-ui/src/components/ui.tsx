@@ -117,20 +117,22 @@ type MenuItem = { label: string; icon?: ReactNode; onClick: () => void; danger?:
 export function ActionMenu({
   items,
   label = t("More"),
+  size = "sm",
 }: {
   items: (MenuItem | false | null | undefined)[];
   label?: string;
+  size?: "sm" | "md";
 }) {
   const { open, setOpen, ref } = usePopover();
   const visible = items.filter((i): i is MenuItem => Boolean(i));
   if (!visible.length) return null;
   return (
-    <div ref={ref} className="relative">
-      <Button size="sm" icon={<MoreHorizontal className="size-3.5" />} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div ref={ref} className="relative flex">
+      <Button size={size} icon={<MoreHorizontal className="size-3.5" />} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {label}
       </Button>
       {open && (
-        <div role="menu" className="floating anim-pop absolute top-8 right-0 z-30 min-w-52 overflow-hidden rounded-lg border border-line bg-panel py-1">
+        <div role="menu" className="floating anim-pop absolute top-full right-0 z-30 mt-1 min-w-52 overflow-hidden rounded-lg border border-line bg-panel py-1">
           {visible.map((item) => (
             <button
               key={item.label}
