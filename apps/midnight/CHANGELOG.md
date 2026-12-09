@@ -9,6 +9,10 @@ All notable changes to this project are documented in this file. The format is b
 - Update notes open in their own window
 - Income has categories. Existing invoices start in "Services", and the category can be changed on paid invoices too
 
+### Changed
+
+- Invoices, income & expenses, customers, time tracking, Vault and reports share one calmer layout: one key figure at the top, tabs below it and a grouped list instead of tables. Details open with a click
+
 ## [1.0.0] - 2026-12-06
 
 ### Changed
