@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { FolderOpen, RotateCcw, Trash2 } from "lucide-react";
 import { errorMessage, centsToInput, money, parseMoney, useAsync, useQuery, AppearanceCard, Button, Card, CardBody, CurrencySelect, Dialog, Field, Input, PageHeader, PercentInput, Select, Tabs, Textarea, Toggle, useToast, t, IS_MAC, SyncCard, AppLockCard, McpCard, UpdatesCard } from "@mid/ui";
 import { api, type Limits, type Settings, type TaxOverrides, type TaxParamKey } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import LatexTemplates from "../components/LatexTemplates";
-import { CountrySelect, PlaceInput } from "../components/fields";
+import { CountrySelect, DaysInput, PlaceInput } from "../components/fields";
 
 type Tab = "general" | "company" | "invoices" | "latex" | "limits" | "data";
 
@@ -189,33 +189,26 @@ function InvoicesTab() {
   const preview = `${form.invoice_prefix.replace("{YYYY}", String(year))}${"1".padStart(form.invoice_number_digits, "0")}`;
   return (
     <Card title={t("Invoice defaults")}>
-      <div className="grid gap-4 p-4 md:grid-cols-2">
-        <Field label={t("Number format")} hint={t("Preview: {preview}", { preview })}>
+      <div className="grid gap-4 p-4 sm:grid-cols-[1fr_6rem] lg:grid-cols-[minmax(0,1fr)_6rem_8rem_8rem]">
+        <Field label={t("Invoice number")} hint={t("{YYYY} becomes the year. Preview: {preview}", { preview })}>
           <Input {...text("invoice_prefix")} />
         </Field>
-        <Field label={t("Digits of the sequence number")}>
+        <Field label={t("Digits")}>
           <Input type="number" min={1} max={10} value={form.invoice_number_digits} onChange={(e) => set("invoice_number_digits", Number(e.target.value) || 4)} />
         </Field>
-        <Field label={t("Default VAT %")}>
-          <Input type="number" value={form.default_vat_rate} onChange={(e) => set("default_vat_rate", Number(e.target.value))} />
+        <Field label={t("Sales tax")}>
+          <PercentInput value={form.default_vat_rate} onChange={(v) => set("default_vat_rate", Number(v))} />
         </Field>
-        <Field label={t("Payment terms (days)")}>
-          <Input type="number" value={form.default_payment_terms} onChange={(e) => set("default_payment_terms", Number(e.target.value))} />
+        <Field label={t("Payment terms")}>
+          <DaysInput value={form.default_payment_terms} onChange={(v) => set("default_payment_terms", Number(v))} />
         </Field>
-        <Field label={t("Default note on invoices")} className="md:col-span-2">
+        <Field label={t("Note on invoices")} className="sm:col-span-2 lg:col-span-4">
           <Textarea {...text("invoice_note")} />
         </Field>
-        <div className="md:col-span-2">
-          <Toggle checked={form.notify_overdue} onChange={(v) => set("notify_overdue", v)} label={t("Report overdue invoices")} hint={t("Post to the activity feed as soon as an invoice becomes overdue")} />
-        </div>
-        <div className="md:col-span-2">
-          <Toggle
-            checked={form.e_invoice}
-            onChange={(v) => set("e_invoice", v)}
-            label={t("E-invoice (ZUGFeRD)")}
-            hint={t("Embeds the invoice data as EN 16931 XML in every invoice PDF (PDF/A-3), the format for B2B invoices in Germany")}
-          />
-        </div>
+      </div>
+      <div className="flex flex-col gap-4 border-t border-line p-4">
+        <Toggle checked={form.notify_overdue} onChange={(v) => set("notify_overdue", v)} label={t("Report overdue invoices")} hint={t("Shows up under Activity once an invoice is overdue")} />
+        <Toggle checked={form.e_invoice} onChange={(v) => set("e_invoice", v)} label={t("E-invoice (ZUGFeRD)")} hint={t("Embeds the invoice data as XML in every PDF")} />
       </div>
       <SaveBar onSave={save} busy={busy} dirty={dirty} />
     </Card>
@@ -229,45 +222,43 @@ function DataTab() {
   const [running, setRunning] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <Card title={t("Storage location")}>
-        <CardBody>
-          <p className="text-xs text-muted">{t("This is where the database (midnight.db) and all files live. Back up this folder to keep your data safe.")}</p>
-          <code className="block rounded-md bg-subtle px-2.5 py-2 text-xs" data-selectable>
+      <ActionCard
+        title={t("Storage location")}
+        hint={
+          <code className="block truncate font-mono text-2xs" title={location.data ?? undefined} data-selectable>
             {location.data}
           </code>
-          <Button className="self-start" icon={<FolderOpen className="size-3.5" />} onClick={() => api.revealDataDir().catch((e) => toast.error(errorMessage(e)))}>
-            {t("Open data folder")}
-          </Button>
-        </CardBody>
-      </Card>
+        }
+      >
+        <Button className="shrink-0" icon={<FolderOpen className="size-3.5" />} onClick={() => api.revealDataDir().catch((e) => toast.error(errorMessage(e)))}>
+          {t("Open data folder")}
+        </Button>
+      </ActionCard>
       <SyncCard onDownloaded={reloadSettings} />
-      <Card title={t("Background jobs")}>
-        <CardBody>
-          <p className="text-xs text-muted">{t("Run every 15 minutes: mark overdue invoices and book recurring expenses.")}</p>
-          <Button
-            className="self-start"
-            loading={running}
-            onClick={async () => {
-              setRunning(true);
-              try {
-                const r = await api.runJobs();
-                toast.success(
-                  t("{overdue} overdue, {expenses} recurring expense(s) booked", {
-                    overdue: r.overdue.length,
-                    expenses: r.expenses_created.length,
-                  }),
-                );
-              } catch (e) {
-                toast.error(errorMessage(e));
-              } finally {
-                setRunning(false);
-              }
-            }}
-          >
-            {t("Run now")}
-          </Button>
-        </CardBody>
-      </Card>
+      <ActionCard title={t("Background jobs")} hint={t("Run every 15 minutes: mark overdue invoices and book recurring expenses.")}>
+        <Button
+          className="shrink-0"
+          loading={running}
+          onClick={async () => {
+            setRunning(true);
+            try {
+              const r = await api.runJobs();
+              toast.success(
+                t("{overdue} overdue, {expenses} recurring expense(s) booked", {
+                  overdue: r.overdue.length,
+                  expenses: r.expenses_created.length,
+                }),
+              );
+            } catch (e) {
+              toast.error(errorMessage(e));
+            } finally {
+              setRunning(false);
+            }
+          }}
+        >
+          {t("Run now")}
+        </Button>
+      </ActionCard>
       <ResetCard />
     </div>
   );
@@ -422,15 +413,12 @@ function ResetCard() {
     }
   };
   return (
-    <Card title={t("Reset all data")}>
-      <CardBody>
-        <p className="text-xs text-muted">
-          {t("Deletes all data and settings irreversibly.")}
-        </p>
-        <Button variant="danger" icon={<Trash2 className="size-3.5" />} className="self-start" onClick={() => setOpen(true)}>
-          {t("Reset all data")}
+    <>
+      <ActionCard title={t("Reset all data")} hint={t("Deletes all data and settings irreversibly.")}>
+        <Button variant="danger" icon={<Trash2 className="size-3.5" />} className="shrink-0" onClick={() => setOpen(true)}>
+          {t("Reset")}
         </Button>
-      </CardBody>
+      </ActionCard>
       <Dialog
         open={open}
         onClose={close}
@@ -449,7 +437,7 @@ function ResetCard() {
           <Input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoFocus />
         </Field>
       </Dialog>
-    </Card>
+    </>
   );
 }
 
@@ -478,5 +466,17 @@ export default function SettingsPage() {
       {tab === "limits" && <LimitsTab />}
       {tab === "data" && <DataTab />}
     </div>
+  );
+}
+
+function ActionCard({ title, hint, children }: { title: string; hint: ReactNode; children: ReactNode }) {
+  return (
+    <Card className="flex items-center gap-4 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-body font-medium">{title}</h2>
+        <div className="text-xs text-muted">{hint}</div>
+      </div>
+      {children}
+    </Card>
   );
 }
