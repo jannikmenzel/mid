@@ -1,7 +1,6 @@
-import { money, useQuery, locale, t, useDataChanged, Card, cx, Skeleton, FIGURE_LG } from "@mid/ui";
+import { money, useQuery, locale, t, useDataChanged, Card, cx, Skeleton, FIGURE_LG, Meta } from "@mid/ui";
 import { type Reserve } from "../lib/api";
 import { queries } from "../lib/queries";
-import { Meta } from "./Meta";
 
 export type ReserveStatus = "reached" | "partly" | "low";
 

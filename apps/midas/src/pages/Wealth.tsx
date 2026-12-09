@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, LineChart, Plus, RefreshCw } from "lucide-react";
-import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG } from "@mid/ui";
+import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG, Meta } from "@mid/ui";
 import { api, type Holding, type Point, type Range, type Security, type Trade } from "../lib/api";
 import { queries } from "../lib/queries";
 import { SECURITY_KINDS, TRADE_KINDS } from "../lib/labels";
@@ -11,7 +11,6 @@ import { AccountSheet, type AccountTarget } from "../components/AccountSheet";
 import { SecuritySheet, TradeSheet, type SecurityTarget, type TradeTarget } from "../components/DepotSheets";
 import { EmergencyFund } from "../components/EmergencyFund";
 import { StackBar } from "../components/StackBar";
-import { Meta } from "../components/Meta";
 
 const RANGES: { value: Range; label: string }[] = [
   { value: "1m", label: t("1M") },

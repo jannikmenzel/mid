@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowLeft, Check, Clock } from "lucide-react";
-import { errorMessage, date, money, t, dataChanged, isTouch, Badge, Button, CategoryDot, cx, Dialog, Field, Input, PickSelect, useToast } from "@mid/ui";
+import { errorMessage, date, money, t, dataChanged, isTouch, Badge, Button, CategoryDot, cx, Dialog, Field, Input, PickSelect, useToast, Sep } from "@mid/ui";
 import { api, type Category, type ReviewCard } from "../lib/api";
 import { categoryName, categoryOptions } from "../lib/labels";
-import { Sep } from "./Meta";
 
 const SWIPE = 90;
 

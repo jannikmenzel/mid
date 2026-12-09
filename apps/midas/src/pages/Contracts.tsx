@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDownUp, Plus, RefreshCw, Repeat, X } from "lucide-react";
-import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, cx, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, ToolButton, useToast, FREQUENCIES } from "@mid/ui";
+import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, cx, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, ToolButton, useToast, FREQUENCIES, Meta } from "@mid/ui";
 import { api, type Contract, type ContractInput, type Suggestion } from "../lib/api";
 import { queries } from "../lib/queries";
 import { type MessageKey } from "../lib/i18n";
 import { categoryName, translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
 import { ContractSheet, type ContractDraft, type ContractTarget } from "../components/ContractSheet";
-import { Meta } from "../components/Meta";
 
 type View = "costs" | "income" | "inactive";
 type GroupBy = "type" | "frequency";
