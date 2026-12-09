@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, LineChart, Plus, RefreshCw } from "lucide-react";
-import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG, Meta } from "@mid/ui";
+import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG, Meta, TABLE_HEAD } from "@mid/ui";
 import { api, type Holding, type Point, type Range, type Security, type Trade } from "../lib/api";
 import { queries } from "../lib/queries";
 import { SECURITY_KINDS, TRADE_KINDS } from "../lib/labels";
@@ -52,7 +52,7 @@ const HOLDING_COLS = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-3 md:grid-c
 
 function HoldingHeader() {
   return (
-    <div className={cx(HOLDING_COLS, "border-b border-line py-2 text-xs text-muted max-md:hidden")}>
+    <div className={cx(HOLDING_COLS, TABLE_HEAD, "max-md:hidden")}>
       <span>{t("Security")}</span>
       <span className="text-right">{t("Avg. price")}</span>
       <span className="text-right">{t("Price")}</span>

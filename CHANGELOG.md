@@ -3,6 +3,7 @@
 ## 2026-12-09
 
 - `@mid/ui`: `CardSearch` is the search row at the top of a card. It moved over from the Midas settings
+- `@mid/ui`: `TABLE_HEAD` styles the header row of tables and grid lists the same way in both apps
 - `@mid/ui`: `Meta` and `Sep` separate details with a thin line instead of a dot. They moved over from Midas
 - `@mid/ui`: `UpdateDialog` shows the release notes and installs the update. It replaces `UpdateNotes`
 - `@mid/ui`: `BottomSheet` takes a `label` for screen readers when it has no title

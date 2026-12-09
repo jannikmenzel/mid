@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file. The format is b
 - The transaction sheet shows which rule set the name or category
 - "Price changed" goes away once you leave the contracts page
 - Tidier lists: thin lines instead of dots, badges in the import list
+- The column headers of the holdings look like those in Midnight
 
 ### Fixed
 

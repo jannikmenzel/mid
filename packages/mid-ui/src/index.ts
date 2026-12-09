@@ -1,7 +1,7 @@
 import "@fontsource/hedvig-letters-serif/400.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 
-export { cx, fieldWidth, FIELD, FIGURE, FIGURE_LG } from "./components/ui-base";
+export { cx, fieldWidth, FIELD, FIGURE, FIGURE_LG, TABLE_HEAD } from "./components/ui-base";
 export {
   ActionMenu,
   Amount,
