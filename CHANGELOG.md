@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-09
+
+- `@mid/ui`: the footer of a bottom sheet keeps 0.75rem above the safe area instead of sitting right on it
+
 ## 2026-12-08
 
 - `@mid/ui`: the language switch in the onboarding spans the full width on phones

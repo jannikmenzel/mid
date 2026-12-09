@@ -203,7 +203,7 @@ export function BottomSheet({
         </header>
         <div className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain", bodyClassName)}>{content.children}</div>
         {content.footer ? (
-          <footer className="flex shrink-0 items-center gap-2 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>:last-child]:flex-1">{content.footer}</footer>
+          <footer className="flex shrink-0 items-center gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [&>:last-child]:flex-1">{content.footer}</footer>
         ) : (
           <div aria-hidden className="h-[env(safe-area-inset-bottom)] shrink-0" />
         )}
