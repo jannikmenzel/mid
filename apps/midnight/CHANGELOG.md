@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Update notes open in their own window
+
 ## [1.0.0] - 2026-12-06
 
 ### Changed

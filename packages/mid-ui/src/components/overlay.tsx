@@ -150,6 +150,7 @@ export function BottomSheet({
   open,
   onClose,
   title,
+  label,
   children,
   footer,
   panelRef,
@@ -160,6 +161,7 @@ export function BottomSheet({
   open: boolean;
   onClose: () => void;
   title?: ReactNode;
+  label?: string;
   children: ReactNode;
   footer?: ReactNode;
   panelRef?: RefObject<HTMLDivElement>;
@@ -185,7 +187,7 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         tabIndex={-1}
-        aria-label={typeof content.title === "string" ? content.title : undefined}
+        aria-label={label ?? (typeof content.title === "string" ? content.title : undefined)}
         className="floating anim-rise relative flex max-h-[calc(100dvh-var(--kb,0px)-env(safe-area-inset-top)-1.5rem)] flex-col rounded-t-2xl border-t border-line bg-panel"
       >
         <header {...handlers} className="shrink-0 cursor-grab touch-none select-none active:cursor-grabbing">

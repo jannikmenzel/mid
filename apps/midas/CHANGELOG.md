@@ -6,27 +6,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- Accounts and categories in the settings can be searched like rules
+- Search for accounts and categories in the settings
+- Update notes open in their own window
 
 ### Changed
 
-- Contract suggestions need fewer payments: two equal payments are enough for quarterly, half-yearly and yearly contracts and for direct debits. A contract no longer hides suggestions whose name only contains its name, like "Inter" in "Winterdienst"
-- On phones "Export" and "Add account" sit side by side and share the width
-- In the import list "Undo import" is an icon, the time sits on the right and the counts are badges
-- Details in lists are separated by a thin line instead of a dot
-- Found contracts sit highlighted in the contract list instead of a separate card. Tap one to adjust and save it, or dismiss it with the cross. A short note above says how many were found
-- "Price changed" on a contract can no longer be clicked away. It goes once you leave the contracts page
-- The legend under the account and asset split fills its rows evenly
-- The transaction sheet says where the category or name comes from, with a link to the rule. Renaming a booking says that future bookings get the name too
+- Contracts are found from fewer payments
+- Found contracts sit highlighted in the contract list
+- The transaction sheet shows which rule set the name or category
+- "Price changed" goes away once you leave the contracts page
+- Tidier lists: thin lines instead of dots, badges in the import list
 
 ### Fixed
 
-- Shop names behind PayPal no longer pick up line breaks and SEPA fields like EREF+ from bank syncs, so renaming one booking renames the others too
-- Shares in the account and asset split add up to 100 %
-- A deleted contract no longer comes back as a suggestion or as a new contract after the next import. "Search again" brings it back as a suggestion
-- The statistics page no longer jumps when its period line loads after the app starts
-- The wealth and return charts keep room above the curve for the tooltip, so it no longer covers high values
-- On phones the buttons at the bottom of sheets keep their distance from the system navigation
+- Shop names behind PayPal stay clean after a bank sync
+- Shares in the account split add up to 100 %
+- Deleted contracts are no longer suggested again
+- The statistics page no longer jumps while loading
+- The chart tooltip no longer covers high values
+- Sheet buttons on phones keep clear of the system navigation
 
 ## [1.1.1] - 2026-12-08
 

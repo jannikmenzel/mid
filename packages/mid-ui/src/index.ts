@@ -72,7 +72,7 @@ export { AppearanceCard, AppLockCard, CopyBlock, McpCard, UpdatesCard, type McpO
 export { SyncCard } from "./components/SyncCard";
 export { SyncConflict } from "./components/SyncConflict";
 export { setSyncStatus, SyncStatusDock } from "./components/SyncStatus";
-export { inline, UpdateHint, UpdateNotes, useInstalledNotice, useUpdate, type UpdateState } from "./components/Update";
+export { inline, UpdateDialog, UpdateHint, useInstalledNotice, useUpdate, type UpdateState } from "./components/Update";
 
 export * from "./lib/api";
 export { appName, setAppName } from "./lib/app";

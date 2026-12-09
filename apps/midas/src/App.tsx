@@ -1,7 +1,7 @@
 import "./lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, ChartColumn, Landmark, LayoutDashboard, Plus, Repeat, Settings as SettingsIcon, Upload, Wallet, type LucideIcon } from "lucide-react";
-import { dataChanged, type NavItem, type RouteParams, useDarkMode, AppShell, LoadError, PrivacyToggle, Sheet, ToolButton, t, isTouch, useCompact, afterBack, prefetch, afterFirstSync, useAutoSync, CommandPalette, type PaletteItem, date, money, LockScreen, SyncConflict, SyncStatusDock, UpdateHint, useAppLock, useAppSettings, useAppShortcuts, useInstalledNotice, usePrivacy, useRoutes, useSplash, useUpdate } from "@mid/ui";
+import { dataChanged, type NavItem, type RouteParams, useDarkMode, AppShell, LoadError, PrivacyToggle, Sheet, ToolButton, t, isTouch, useCompact, afterBack, prefetch, afterFirstSync, useAutoSync, CommandPalette, type PaletteItem, date, money, LockScreen, SyncConflict, SyncStatusDock, UpdateDialog, UpdateHint, useAppLock, useAppSettings, useAppShortcuts, useInstalledNotice, usePrivacy, useRoutes, useSplash, useUpdate } from "@mid/ui";
 import { api } from "./lib/api";
 import { AppContext, type Route } from "./lib/nav";
 import { laterQueries, startQueries } from "./lib/queries";
@@ -51,6 +51,7 @@ export default function App() {
     afterBack(params ? () => go("transactions", params) : openImport);
   };
   const update = useUpdate();
+  const [updateOpen, setUpdateOpen] = useState(false);
   useInstalledNotice(update.current);
   useDarkMode();
   usePrivacy();
@@ -194,7 +195,7 @@ export default function App() {
             <PrivacyToggle />
           </>
         }
-        railFooter={<UpdateHint update={update} onOpen={() => go("settings")} className="mx-2 mb-2" />}
+        railFooter={<UpdateHint update={update} onOpen={() => setUpdateOpen(true)} className="mx-2 mb-2" />}
         dot={update.hinted ? "settings" : null}
         pageKey={visit}
       >
@@ -205,6 +206,7 @@ export default function App() {
       <BankSyncHost />
       <ImportHost />
       <SyncStatusDock />
+      <UpdateDialog update={update} open={updateOpen} onClose={() => setUpdateOpen(false)} />
       <Sheet open={adding && compact} onClose={() => setAdding(false)} title={t("Add")}>
         <div className="flex flex-col gap-1">
           {ADD.map((a) => (

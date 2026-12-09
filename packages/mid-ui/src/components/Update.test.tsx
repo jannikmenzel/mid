@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Release } from "../lib/api";
 import { setAppName } from "../lib/app";
+import { UPDATE_EVENT } from "../lib/events";
 import { MomentProvider } from "./ActionMoment";
 import { ToastProvider } from "./ui";
-import { inline, useInstalledNotice, useUpdate } from "./Update";
+import { inline, UpdateDialog, useInstalledNotice, useUpdate } from "./Update";
 
 const mocks = vi.hoisted(() => ({
   updateStatus: vi.fn(),
@@ -142,5 +144,88 @@ describe("update moment", () => {
     fireEvent.click(screen.getByText("install"));
     await waitFor(() => expect(screen.getByText(/offline/)).toBeTruthy());
     expect(document.querySelector(".moment")).toBeNull();
+  });
+});
+
+function Notes() {
+  const update = useUpdate();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" disabled={!update.available} onClick={() => setOpen(true)}>
+        open
+      </button>
+      <span>{open ? "shown" : "hidden"}</span>
+      <UpdateDialog update={update} open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+describe("update dialog", () => {
+  const notes: Release = {
+    version: "0.2.0",
+    notes: [
+      { title: "Added", items: ["Charts for **every** account"] },
+      { title: "Fixed", items: ["Import keeps the date"] },
+    ],
+  };
+
+  beforeEach(() => {
+    setAppName("Atlas");
+    localStorage.clear();
+    vi.clearAllMocks();
+    mocks.updateStatus.mockResolvedValue({ current: "0.1.5", available: notes, restarts: true });
+  });
+
+  const open = async () => {
+    render(
+      <ToastProvider>
+        <MomentProvider>
+          <Notes />
+        </MomentProvider>
+      </ToastProvider>,
+    );
+    await waitFor(() => expect(screen.getByText<HTMLButtonElement>("open").disabled).toBe(false));
+    fireEvent.click(screen.getByText("open"));
+  };
+
+  it("shows the release notes of the new version", async () => {
+    await open();
+    expect(screen.getByRole("dialog", { name: "Atlas 0.2.0" })).toBeTruthy();
+    expect(screen.getByText("Takes just a moment, then Atlas restarts.")).toBeTruthy();
+    expect(screen.getByText("New")).toBeTruthy();
+    expect(screen.getByText("every").tagName).toBe("STRONG");
+    expect(screen.getByText("Import keeps the date")).toBeTruthy();
+  });
+
+  it("installs from the dialog and closes it", async () => {
+    mocks.installUpdate.mockReturnValue(new Promise(() => {}));
+    await open();
+    fireEvent.click(screen.getByText("Update now"));
+    expect(screen.getByText("hidden")).toBeTruthy();
+    expect(await screen.findByText("Installing update")).toBeTruthy();
+    expect(mocks.installUpdate).toHaveBeenCalled();
+  });
+
+  it("names the sheet on phones", async () => {
+    window.matchMedia = ((query: string) => ({ matches: true, media: query })) as unknown as typeof window.matchMedia;
+    await open();
+    expect(screen.getByRole("dialog", { name: "Atlas 0.2.0" })).toBeTruthy();
+  });
+
+  it("closes when the update is gone", async () => {
+    await open();
+    expect(screen.getByText("shown")).toBeTruthy();
+    act(() => {
+      window.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail: null }));
+    });
+    expect(screen.getByText("hidden")).toBeTruthy();
+  });
+
+  it("closes without installing on later", async () => {
+    await open();
+    fireEvent.click(screen.getByText("Later"));
+    expect(screen.getByText("hidden")).toBeTruthy();
+    expect(mocks.installUpdate).not.toHaveBeenCalled();
   });
 });

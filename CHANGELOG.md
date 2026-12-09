@@ -2,6 +2,8 @@
 
 ## 2026-12-09
 
+- `@mid/ui`: `UpdateDialog` shows the release notes and installs the update. It replaces `UpdateNotes`
+- `@mid/ui`: `BottomSheet` takes a `label` for screen readers when it has no title
 - `@mid/ui`: the footer of a bottom sheet keeps 0.75rem above the safe area instead of sitting right on it
 
 ## 2026-12-08

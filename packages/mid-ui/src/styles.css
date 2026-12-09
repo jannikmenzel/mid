@@ -232,6 +232,27 @@ input[type="number"]::-webkit-inner-spin-button {
   animation: breathe 1200ms ease-in-out infinite alternate;
 }
 
+.update-sky::before {
+  background-size: cover;
+  background-position: center top;
+  animation: sky-in 1400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.update-rise {
+  animation: rise-in 520ms cubic-bezier(0.22, 1, 0.36, 1) calc(450ms + min(var(--i, 0), 6) * 90ms) backwards;
+}
+@keyframes sky-in {
+  from {
+    opacity: 0;
+    transform: scale(1.12) translateY(-6%);
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
 .onb-step {
   animation: onb-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -311,6 +332,10 @@ input[type="number"]::-webkit-inner-spin-button {
   .moment-breathe {
     animation: none;
     opacity: 0.4;
+  }
+  .update-sky::before,
+  .update-rise {
+    animation: none;
   }
   .onb-step,
   .onb-reveal {

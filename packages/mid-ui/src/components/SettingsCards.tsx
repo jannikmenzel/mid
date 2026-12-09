@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, ChevronRight, Copy, Download } from "lucide-react";
 import { api, errorMessage, type McpAccess, type McpSetup } from "../lib/api";
 import { appName } from "../lib/app";
 import { notifyUpdateChecked } from "../lib/events";
@@ -8,7 +8,7 @@ import { LANGUAGES, lang, setLang, t, type Lang } from "../lib/i18n";
 import { IS_MAC } from "../lib/platform";
 import { BIOMETRICS, PinFlow, type PinMode } from "./LockScreen";
 import { ThemePicker } from "./ThemePicker";
-import { UpdateNotes, useUpdate } from "./Update";
+import { UpdateDialog, useUpdate } from "./Update";
 import { Badge, Button, Card, ErrorNote, Field, Section, Select, Toggle, useToast } from "./ui";
 
 export function AppearanceCard({ onLanguage, onboarding = false }: { onLanguage?: (lang: Lang) => void; onboarding?: boolean }) {
@@ -99,6 +99,7 @@ export function UpdatesCard({ checkUpdates, onCheckUpdates }: { checkUpdates: bo
   const toast = useToast();
   const state = useUpdate();
   const [checking, setChecking] = useState(false);
+  const [open, setOpen] = useState(false);
   const check = async () => {
     setChecking(true);
     try {
@@ -125,8 +126,18 @@ export function UpdatesCard({ checkUpdates, onCheckUpdates }: { checkUpdates: bo
             {t("Check now")}
           </Button>
         </div>
-        <UpdateNotes update={state} />
+        {state.available && (
+          <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-3 rounded-md border border-line bg-subtle px-3 py-2 text-left hover:bg-hover">
+            <Download className="size-4 shrink-0 text-info" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-body">{t("Update available")}</span>
+              <span className="block text-xs text-muted">{t("Version {current}", { current: state.available.version })}</span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-muted" />
+          </button>
+        )}
       </div>
+      <UpdateDialog update={state} open={open} onClose={() => setOpen(false)} />
     </Card>
   );
 }
