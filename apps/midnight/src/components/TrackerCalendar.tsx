@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
-import { date, duration, isoDate, todayIso, Badge, Button, Card, Checkbox, Empty, IconButton, Segmented, cx, locale, t } from "@mid/ui";
+import { AlertTriangle, ChevronLeft, ChevronRight, House, Plus } from "lucide-react";
+import { date, duration, isoDate, todayIso, Button, Card, Empty, IconButton, Segmented, ToolButton, cx, locale, t, Sep, TABLE_HEAD } from "@mid/ui";
 import { type Entry } from "../lib/api";
 
 type View = "calendar" | "list";
@@ -15,7 +15,7 @@ function readView(): View {
   return "calendar";
 }
 
-const LIST_COLS = "col-span-6 grid grid-cols-subgrid items-center";
+const LIST_GRID = "grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)_7rem_6rem_4.5rem] items-center gap-x-4";
 
 const listDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale(), { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -23,7 +23,47 @@ const WEEKDAYS = [t("Mo"), t("Tu"), t("We"), t("Th"), t("Fr"), t("Sa"), t("Su")]
 const weekdays = (mondayFirst: boolean) => (mondayFirst ? WEEKDAYS : [WEEKDAYS[6], ...WEEKDAYS.slice(0, 6)]);
 const hoursMinutes = (seconds: number) => duration(seconds).replace(" h", "");
 
+function groupByDay(entries: Entry[]) {
+  const byDay = new Map<string, Entry[]>();
+  for (const e of entries.filter((x) => x.stop)) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
+  for (const list of byDay.values()) list.sort((a, b) => a.start.localeCompare(b.start));
+  const totals = new Map<string, number>();
+  for (const [day, list] of byDay) totals.set(day, list.reduce((s, e) => s + e.duration, 0));
+  return { byDay, totals };
+}
+
 const time = (ts: string) => new Date(ts).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+
+function EntryStatus({ entry }: { entry: Entry }) {
+  return entry.billed ? <span className="tabular truncate text-xs text-muted">{entry.invoice_number ?? t("billed")}</span> : <span className="flex items-center gap-1.5 text-xs text-muted"><span className="size-1.5 shrink-0 rounded-full bg-warn" />{t("unbilled")}</span>;
+}
+
+function EntryRow({ entry: e, onEdit, onOpenProject }: { entry: Entry; onEdit: () => void; onOpenProject: (projectId: string) => void }) {
+  return (
+    <div onClick={onEdit} className={cx(LIST_GRID, "relative cursor-pointer px-4 py-2.5 text-body hover:bg-subtle")}>
+      <button
+        type="button"
+        aria-label={t("Edit time entry")}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          onEdit();
+        }}
+        className="absolute inset-0 focus-visible:bg-subtle focus-visible:outline-none"
+      />
+      <ProjectLink entry={e} onOpenProject={onOpenProject} />
+      <span className="relative truncate text-muted" data-selectable>
+        {e.description?.trim() || t("No description")}
+      </span>
+      <span className="relative min-w-0">
+        <EntryStatus entry={e} />
+      </span>
+      <span className="relative tabular-nums text-xs text-muted">
+        {time(e.start)}–{e.stop && time(e.stop)}
+      </span>
+      <span className="tabular relative text-right">{duration(e.duration)}</span>
+    </div>
+  );
+}
 
 export function calendarRange(month: string, mondayFirst = true): { from: string; to: string; days: string[] } {
   const [y, m] = month.split("-").map(Number);
@@ -47,7 +87,6 @@ export function TrackerCalendar({
   onOpenProject,
   onNewEntry,
   onEditEntry,
-  onDeleteEntry,
   onHomeOffice,
   canAdd,
   mondayFirst,
@@ -61,7 +100,6 @@ export function TrackerCalendar({
   onOpenProject: (projectId: string) => void;
   onNewEntry: (day: string) => void;
   onEditEntry: (e: Entry) => void;
-  onDeleteEntry: (e: Entry) => void;
   onHomeOffice: (day: string, applies: boolean) => void;
   canAdd: boolean;
   mondayFirst: boolean;
@@ -73,15 +111,9 @@ export function TrackerCalendar({
   const columns = showWeeks ? "grid-cols-[repeat(7,minmax(0,1fr))_4.5rem]" : "grid-cols-7";
   const today = todayIso();
 
-  const { byDay, totals } = useMemo(() => {
-    const map = new Map<string, Entry[]>();
-    for (const e of entries.filter((x) => x.stop)) map.set(e.date, [...(map.get(e.date) ?? []), e]);
-    for (const list of map.values()) list.sort((a, b) => a.start.localeCompare(b.start));
-    const sums = new Map<string, number>();
-    for (const [day, list] of map) sums.set(day, list.reduce((s, e) => s + e.duration, 0));
-    return { byDay: map, totals: sums };
-  }, [entries]);
+  const { byDay, totals } = useMemo(() => groupByDay(entries), [entries]);
   const dayTotal = (day: string) => totals.get(day) ?? 0;
+  const monthDays = useMemo(() => [...byDay.keys()].filter((d) => d.startsWith(month)).sort().reverse(), [byDay, month]);
 
   const monthTotal = days.filter((d) => d.startsWith(month)).reduce((s, d) => s + dayTotal(d), 0);
   const title = new Date(`${month}-01T12:00:00`).toLocaleDateString(locale(), { month: "long", year: "numeric" });
@@ -95,183 +127,204 @@ export function TrackerCalendar({
     }
   };
 
-  return (
-    <Card
-      actions={
-        <div className="flex flex-1 items-center justify-between gap-2">
-          <Segmented
-            items={[
-              { value: "calendar", label: t("Calendar") },
-              { value: "list", label: t("List") },
-            ]}
-            value={view}
-            onChange={setView}
-          />
-          <div className="flex items-center gap-1">
-            <span className="mr-2 text-xs text-muted">
-              <span className="text-fg">{title}</span> · <span className="tabular">{duration(monthTotal)}</span>
-            </span>
-            <IconButton label={t("Previous month")} onClick={() => onMonth((m) => shiftMonth(m, -1))}>
-              <ChevronLeft className="size-3.5" />
-            </IconButton>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                onMonth(today.slice(0, 7));
-                onSelect(today);
-              }}
-            >
-              {t("Today")}
-            </Button>
-            <IconButton label={t("Next month")} onClick={() => onMonth((m) => shiftMonth(m, 1))}>
-              <ChevronRight className="size-3.5" />
-            </IconButton>
-          </div>
-        </div>
-      }
-    >
-      {view === "list" ? (
+  const toolbar = (
+    <div className="flex flex-1 items-center justify-between gap-3">
+      <Segmented
+        items={[
+          { value: "calendar", label: t("Calendar") },
+          { value: "list", label: t("List") },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+      <div className="flex items-center gap-1">
+        <span className="mr-2 text-xs text-muted">
+          <span className="text-fg">{title}</span>
+          <Sep />
+          <span className="tabular">{duration(monthTotal)}</span>
+        </span>
+        <IconButton label={t("Previous month")} onClick={() => onMonth((m) => shiftMonth(m, -1))}>
+          <ChevronLeft className="size-3.5" />
+        </IconButton>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            onMonth(today.slice(0, 7));
+            onSelect(today);
+          }}
+        >
+          {t("Today")}
+        </Button>
+        <IconButton label={t("Next month")} onClick={() => onMonth((m) => shiftMonth(m, 1))}>
+          <ChevronRight className="size-3.5" />
+        </IconButton>
+      </div>
+    </div>
+  );
+
+  if (view === "list") {
+    return (
+      <Card actions={toolbar} className="overflow-hidden">
         <EntryList
-          days={days.filter((d) => d.startsWith(month) && byDay.has(d))}
+          days={monthDays}
           byDay={byDay}
           dayTotal={dayTotal}
-          emptyDay={today.startsWith(month) ? today : `${month}-01`}
+          emptyDay={month === today.slice(0, 7) ? today : `${month}-01`}
           onOpenProject={onOpenProject}
           onNewEntry={onNewEntry}
           onEditEntry={onEditEntry}
-          onDeleteEntry={onDeleteEntry}
           onHomeOffice={onHomeOffice}
           canAdd={canAdd}
         />
-      ) : (
-        <>
-          <div className={cx("grid border-b border-line text-2xs text-muted", columns)}>
-            {weekdays(mondayFirst).map((w) => (
-              <div key={w} className="px-2 py-1.5">
-                {w}
-              </div>
-            ))}
-            {showWeeks && <div className="border-l border-line px-2 py-1.5 text-right">{t("Week")}</div>}
-          </div>
+      </Card>
+    );
+  }
 
-          <div className={cx("grid", columns)}>
-            {weeks.map((week, row) => {
-              const current = week.some((d) => d.startsWith(month));
-              const weekTotal = week.reduce((s, d) => s + dayTotal(d), 0);
-              const over = current && weekTotal > weeklyLimitHours * 3600;
-              const lastRow = row === weeks.length - 1;
-              return (
-                <Fragment key={week[0]}>
-            {week.map((day, col) => {
-              const list = byDay.get(day) ?? [];
-              const total = dayTotal(day);
-              const projects = [...new Map(list.map((e) => [e.project_id, e.project_name])).values()];
-              const inMonth = day.startsWith(month);
-              const isSel = day === selected;
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  onClick={() => onSelect(day)}
-                  onDoubleClick={() => canAdd && onNewEntry(day)}
-                  aria-label={`${date(day)}${total ? `, ${duration(total)}` : ""}`}
-                  aria-pressed={isSel}
+  return (
+    <Card actions={toolbar}>
+      <div className={cx("grid border-b border-line text-2xs text-muted", columns)}>
+        {weekdays(mondayFirst).map((w) => (
+          <div key={w} className="px-2 py-1.5">
+            {w}
+          </div>
+        ))}
+        {showWeeks && <div className="border-l-2 border-line px-2 py-1.5 text-right font-medium text-fg">{t("Week")}</div>}
+      </div>
+
+      <div className={cx("grid", columns)}>
+        {weeks.map((week, row) => {
+          const current = week.some((d) => d.startsWith(month));
+          const weekTotal = week.reduce((s, d) => s + dayTotal(d), 0);
+          const over = current && weekTotal > weeklyLimitHours * 3600;
+          const lastRow = row === weeks.length - 1;
+          return (
+            <Fragment key={week[0]}>
+        {week.map((day, col) => {
+          const list = byDay.get(day) ?? [];
+          const total = dayTotal(day);
+          const projects = [...new Map(list.map((e) => [e.project_id, e.project_name])).values()];
+          const inMonth = day.startsWith(month);
+          const isSel = day === selected;
+          return (
+            <button
+              key={day}
+              type="button"
+              onClick={() => onSelect(day)}
+              onDoubleClick={() => canAdd && onNewEntry(day)}
+              aria-label={`${date(day)}${total ? `, ${duration(total)}` : ""}`}
+              aria-pressed={isSel}
+              className={cx(
+                "flex min-h-24 min-w-0 flex-col gap-1 border-line p-2 text-left outline-none hover:bg-subtle focus-visible:bg-subtle",
+                col !== 6 && "border-r",
+                !lastRow && "border-b",
+                !inMonth && "bg-subtle/50",
+                isSel && "bg-subtle shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--muted)_35%,transparent)]",
+              )}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span
                   className={cx(
-                    "flex min-h-24 min-w-0 flex-col gap-1 border-line p-2 text-left outline-none hover:bg-subtle focus-visible:bg-subtle",
-                    (col !== 6 || showWeeks) && "border-r",
-                    !lastRow && "border-b",
-                    !inMonth && "bg-subtle/50",
-                    isSel && "bg-subtle shadow-[inset_0_0_0_1px_var(--muted)]",
+                    "tabular-nums inline-flex size-5 items-center justify-center rounded-full text-2xs",
+                    day === today ? "bg-accent/15 font-semibold text-accent" : inMonth ? "text-fg" : "text-muted",
                   )}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className={cx(
-                        "tabular-nums inline-flex size-5 items-center justify-center rounded-full text-2xs",
-                        day === today ? "bg-accent font-medium text-accent-fg" : inMonth ? "text-fg" : "text-muted",
-                      )}
-                    >
-                      {Number(day.slice(8))}
-                    </span>
-                    {total > 0 && <span className="tabular text-2xs text-muted">{duration(total).replace(" h", "")}</span>}
-                  </div>
-                  {projects.slice(0, 2).map((name) => (
-                    <span key={name} className="truncate rounded bg-info/12 px-1 py-px text-[10px] font-medium text-info">
-                      {name}
-                    </span>
-                  ))}
-                  {projects.length > 2 && <span className="px-1 text-[10px] text-muted">{t("+{n} more", { n: projects.length - 2 })}</span>}
-                </button>
-              );
-            })}
-                  {showWeeks && (
-                    <div
-                      className={cx("flex flex-col items-end gap-1 border-line p-2 text-right", !lastRow && "border-b", over && "bg-neg/8")}
-                      title={over ? t("{time} over the weekly limit", { time: duration(weekTotal - weeklyLimitHours * 3600) }) : undefined}
-                    >
-                      <span className={cx("tabular text-2xs", over ? "font-medium text-neg" : weekTotal > 0 ? "text-fg" : "text-muted")}>
-                        {current && (weekTotal > 0 ? hoursMinutes(weekTotal) : "–")}
-                      </span>
-                      {over && <AlertTriangle className="size-3.5 text-neg" aria-label={t("{time} over the weekly limit", { time: duration(weekTotal - weeklyLimitHours * 3600) })} />}
-                    </div>
-                  )}
-                </Fragment>
-              );
-            })}
-          </div>
+                  {Number(day.slice(8))}
+                </span>
+                {total > 0 && <span className="tabular text-2xs text-muted">{duration(total).replace(" h", "")}</span>}
+              </div>
+              {projects.slice(0, 2).map((name) => (
+                <span key={name} className="truncate rounded bg-info/12 px-1 py-px text-[10px] font-medium text-info">
+                  {name}
+                </span>
+              ))}
+              {projects.length > 2 && <span className="px-1 text-[10px] text-muted">{t("+{n} more", { n: projects.length - 2 })}</span>}
+            </button>
+          );
+        })}
+              {showWeeks && (
+                <div
+                  className={cx("flex flex-col items-end gap-1 border-l-2 border-line p-2 text-right", !lastRow && "border-b", over && "bg-neg/8")}
+                  title={over ? t("{time} over the weekly limit", { time: duration(weekTotal - weeklyLimitHours * 3600) }) : undefined}
+                >
+                  <span className={cx("tabular text-body font-semibold", over ? "text-neg" : weekTotal > 0 ? "text-fg" : "text-muted")}>
+                    {current && (weekTotal > 0 ? hoursMinutes(weekTotal) : "–")}
+                  </span>
+                  {over && <AlertTriangle className="size-3.5 text-neg" aria-label={t("{time} over the weekly limit", { time: duration(weekTotal - weeklyLimitHours * 3600) })} />}
+                </div>
+              )}
+            </Fragment>
+          );
+        })}
+      </div>
 
-          <div className="border-t border-line">
-            <div className="flex items-center justify-between bg-subtle px-4 py-1.5 text-xs text-muted">
-              <span>
-                {selected === today ? t("Today") : date(selected)}
-                {dayEntries.length > 0 && <span className="tabular"> · {duration(dayTotal(selected))}</span>}
+      <div className="border-t border-line">
+        <div className="flex items-center gap-3 border-b border-line bg-subtle px-4 py-1.5 text-xs text-muted">
+          <span>
+            <span className="text-fg">{selected === today ? t("Today") : date(selected)}</span>
+            {dayEntries.length > 0 && (
+              <span className="tabular">
+                <Sep />
+                {duration(dayTotal(selected))}
               </span>
-              <div className="flex items-center gap-3">
-                {dayEntries.length > 0 && <HomeOfficeToggle day={selected} entries={dayEntries} onHomeOffice={onHomeOffice} />}
-                <Button size="sm" variant="ghost" icon={<Plus className="size-3" />} onClick={() => onNewEntry(selected)} disabled={!canAdd}>
-                  {t("Add time")}
-                </Button>
-              </div>
-            </div>
-            {dayEntries.length === 0 ? (
-              <Empty title={t("No entries on this day")} />
-            ) : (
-              <div className="divide-y divide-line">
-                {dayEntries.map((e) => (
-                  <div key={e.id} className="flex items-center gap-3 px-4 py-2.5 text-body">
-                    <button type="button" className="w-40 truncate text-left font-medium hover:underline" onClick={() => onOpenProject(e.project_id)}>
-                      {e.project_name}
-                    </button>
-                    <span className="min-w-0 flex-1 truncate text-muted">{e.description}</span>
-                    {e.billed && <Badge tone="pos">{e.invoice_number ?? t("billed")}</Badge>}
-                    <span className="tabular-nums text-xs text-muted">
-                      {time(e.start)}–{e.stop && time(e.stop)}
-                    </span>
-                    <span className="tabular w-16 text-right">{duration(e.duration)}</span>
-                    <IconButton label={t("Edit")} onClick={() => onEditEntry(e)}>
-                      <Pencil className="size-3.5" />
-                    </IconButton>
-                    <IconButton label={t("Delete")} onClick={() => onDeleteEntry(e)}>
-                      <Trash2 className="size-3.5" />
-                    </IconButton>
-                  </div>
-                ))}
-              </div>
             )}
+          </span>
+          {dayEntries.length > 0 && <HomeOfficeToggle day={selected} entries={dayEntries} onHomeOffice={onHomeOffice} />}
+          <AddButton onClick={() => onNewEntry(selected)} disabled={!canAdd} />
+        </div>
+        {dayEntries.length === 0 ? (
+          <Empty title={t("No entries on this day")} />
+        ) : (
+          <div className="divide-y divide-line">
+            {dayEntries.map((e) => (
+              <EntryRow key={e.id} entry={e} onEdit={() => onEditEntry(e)} onOpenProject={onOpenProject} />
+            ))}
           </div>
-        </>
-      )}
+        )}
+      </div>
     </Card>
   );
 }
 
-function HomeOfficeToggle({ day, entries, onHomeOffice }: { day: string; entries: Entry[]; onHomeOffice: (day: string, applies: boolean) => void }) {
+function ProjectLink({ entry, onOpenProject }: { entry: Entry; onOpenProject: (projectId: string) => void }) {
   return (
-    <label className="flex cursor-pointer items-center gap-1.5" title={t("Counts towards the home office allowance in the tax return")}>
-      <Checkbox checked={entries[0].home_office} onChange={(applies) => onHomeOffice(day, applies)} label={t("Home office allowance")} />
-      {t("Home office allowance")}
-    </label>
+    <button
+      type="button"
+      className="relative truncate text-left font-medium hover:underline"
+      onClick={(ev) => {
+        ev.stopPropagation();
+        onOpenProject(entry.project_id);
+      }}
+    >
+      {entry.project_name}
+    </button>
+  );
+}
+
+function HomeOfficeToggle({ day, entries, onHomeOffice }: { day: string; entries: Entry[]; onHomeOffice: (day: string, applies: boolean) => void }) {
+  const on = entries[0].home_office;
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title={t("Counts towards the home office allowance in the tax return")}
+      onClick={() => onHomeOffice(day, !on)}
+      className={cx(
+        "-my-1 inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-2xs font-medium touch:h-9 touch:px-3",
+        on ? "bg-info/12 text-info hover:bg-info/18" : "text-muted hover:bg-hover hover:text-fg",
+      )}
+    >
+      <House className="size-3" fill={on ? "currentColor" : "none"} fillOpacity={on ? 0.25 : 0} />
+      {t("Home office")}
+    </button>
+  );
+}
+
+function AddButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <ToolButton aria-label={t("Add time")} title={t("Add time")} onClick={onClick} disabled={disabled} className="-my-1 ml-auto size-6 disabled:opacity-40 disabled:hover:bg-transparent">
+      <Plus className="size-4" />
+    </ToolButton>
   );
 }
 
@@ -283,7 +336,6 @@ function EntryList({
   onOpenProject,
   onNewEntry,
   onEditEntry,
-  onDeleteEntry,
   onHomeOffice,
   canAdd,
 }: {
@@ -294,14 +346,13 @@ function EntryList({
   onOpenProject: (projectId: string) => void;
   onNewEntry: (day: string) => void;
   onEditEntry: (e: Entry) => void;
-  onDeleteEntry: (e: Entry) => void;
   onHomeOffice: (day: string, applies: boolean) => void;
   canAdd: boolean;
 }) {
   if (days.length === 0) {
     return (
       <Empty
-        title={t("No entries this month")}
+        title={t("No time tracked this month")}
         action={
           <Button size="sm" icon={<Plus className="size-3" />} onClick={() => onNewEntry(emptyDay)} disabled={!canAdd}>
             {t("Add time")}
@@ -311,57 +362,35 @@ function EntryList({
     );
   }
   return (
-    <div className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto_auto_auto_auto] gap-x-4">
-      <div className={cx(LIST_COLS, "border-b border-line px-4 py-2 text-xs font-medium text-muted")}>
+    <>
+      <div className={cx(LIST_GRID, TABLE_HEAD, "px-4")}>
         <span>{t("Project")}</span>
         <span>{t("Description")}</span>
         <span>{t("Status")}</span>
         <span>{t("Time")}</span>
         <span className="text-right">{t("Tracked")}</span>
-        <span />
       </div>
       {days.map((day) => {
         const list = byDay.get(day)!;
         return (
-          <div key={day} className="col-span-6 grid grid-cols-subgrid divide-y divide-line border-b border-line last:border-0">
-            <div className="col-span-6 flex items-center justify-between gap-3 bg-subtle px-4 py-1 text-xs text-muted">
+          <div key={day} className="divide-y divide-line border-b border-line last:border-0">
+            <div className="flex items-center gap-3 bg-subtle px-4 py-1.5 text-xs text-muted">
               <span>
                 <span className="tabular-nums text-fg">{listDay(day)}</span>
-                <span className="tabular"> · {duration(dayTotal(day))}</span>
+                <span className="tabular">
+                  <Sep />
+                  {duration(dayTotal(day))}
+                </span>
               </span>
-              <div className="flex items-center gap-2">
-                <HomeOfficeToggle day={day} entries={list} onHomeOffice={onHomeOffice} />
-                <IconButton label={t("Add time")} onClick={() => onNewEntry(day)} disabled={!canAdd}>
-                  <Plus className="size-3.5" />
-                </IconButton>
-              </div>
+              <HomeOfficeToggle day={day} entries={list} onHomeOffice={onHomeOffice} />
+              <AddButton onClick={() => onNewEntry(day)} disabled={!canAdd} />
             </div>
             {list.map((e) => (
-              <div key={e.id} className={cx(LIST_COLS, "px-4 py-2 text-body")}>
-                <button type="button" className="truncate text-left font-medium hover:underline" onClick={() => onOpenProject(e.project_id)}>
-                  {e.project_name}
-                </button>
-                <span className="truncate text-muted" data-selectable>
-                  {e.description?.trim() || t("No description")}
-                </span>
-                <span>{e.billed ? <Badge tone="pos">{e.invoice_number ?? t("billed")}</Badge> : <Badge tone="warn">{t("unbilled")}</Badge>}</span>
-                <span className="tabular-nums text-xs text-muted">
-                  {time(e.start)}–{e.stop && time(e.stop)}
-                </span>
-                <span className="tabular text-right">{duration(e.duration)}</span>
-                <div className="flex items-center justify-end">
-                  <IconButton label={t("Edit")} onClick={() => onEditEntry(e)}>
-                    <Pencil className="size-3.5" />
-                  </IconButton>
-                  <IconButton label={t("Delete")} onClick={() => onDeleteEntry(e)}>
-                    <Trash2 className="size-3.5" />
-                  </IconButton>
-                </div>
-              </div>
+              <EntryRow key={e.id} entry={e} onEdit={() => onEditEntry(e)} onOpenProject={onOpenProject} />
             ))}
           </div>
         );
       })}
-    </div>
+    </>
   );
 }

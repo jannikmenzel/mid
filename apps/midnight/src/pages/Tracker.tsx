@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Download, FileText, Pencil, Play, Plus, Square, Timer, Trash2 } from "lucide-react";
-import { errorMessage, centsToInput, clock, duration, isoDate, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useRetained, useTick, useMoment, Badge, Button, Card, cx, DateInput, DateTimeInput, Dialog, Empty, Field, IconButton, Input, PageHeader, Select, Sheet, Skeleton, Textarea, Toggle, useToast, lang, locale, t, maskName, FIGURE_LG } from "@mid/ui";
+import { errorMessage, centsToInput, clock, duration, isoDate, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useRetained, useTick, useMoment, Badge, Button, Card, DateInput, DateTimeInput, Dialog, Empty, Field, Input, Meta, Meter, PageHeader, Select, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, lang, locale, t, maskName, cx, FIGURE, FIGURE_LG, Sep, ListGroup, ListRow } from "@mid/ui";
 import { api, type Entry, type Project } from "../lib/api";
 import { hours } from "../lib/format";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import { TrackerCalendar } from "../components/TrackerCalendar";
 import { PastWeeksBanner, WeeklyLimitBar } from "../components/WeeklyLimit";
+import { Focus } from "../components/layout";
 
 interface ProjectDraft {
   id?: string;
@@ -24,6 +25,8 @@ interface ProjectDraft {
   billable: boolean;
   completed: boolean;
 }
+
+const budgetTone = (seconds: number, estimate: number) => (seconds / 3600 >= estimate ? "neg" : seconds / 3600 >= estimate * 0.8 ? "warn" : "pos");
 
 function toLocalInput(ts: string): string {
   const d = new Date(ts);
@@ -57,8 +60,6 @@ function PeriodLabel({ p }: { p: Project }) {
   return period.planned ? <span title={t("Approximate duration")}>{period.text}</span> : <>{period.text}</>;
 }
 
-const PROJECT_COLS = "col-span-6 grid grid-cols-subgrid items-center";
-
 function priceLabel(p: Project): string {
   if (p.fixed_price_cents != null) return money(p.fixed_price_cents, p.currency);
   return p.rate_cents ? t("{rate}/hr", { rate: money(p.rate_cents, p.currency) }) : "";
@@ -68,13 +69,22 @@ function monthTitle(yyyyMm: string): string {
   return new Date(`${yyyyMm}-01T12:00:00`).toLocaleDateString(locale(), { month: "long", year: "numeric" });
 }
 
+function OpenBadge({ cents, seconds, currency }: { cents: number; seconds: number; currency: string }) {
+  return (
+    <span title={t("{duration} unbilled", { duration: duration(seconds) })} className="inline-flex shrink-0">
+      <Badge tone="warn" className="tabular">
+        {t("{amount} unbilled", { amount: cents > 0 ? money(cents, currency) : duration(seconds) })}
+      </Badge>
+    </span>
+  );
+}
+
 function ProjectDetail({
   project: current,
   onClose,
   onEdit,
   onNewEntry,
   onEditEntry,
-  onDeleteEntry,
   onBill,
   billing,
   onToggleCompleted,
@@ -84,7 +94,6 @@ function ProjectDetail({
   onEdit: (p: Project) => void;
   onNewEntry: (projectId: string) => void;
   onEditEntry: (e: Entry) => void;
-  onDeleteEntry: (e: Entry) => void;
   onBill: (p: Project) => void;
   billing: boolean;
   onToggleCompleted: (p: Project, completed: boolean) => void;
@@ -136,30 +145,31 @@ function ProjectDetail({
             <PeriodLabel p={project} />
           </span>
         </div>
-        <div className="grid grid-cols-4 gap-2 rounded-lg bg-subtle px-4 py-3">
-          <div>
-            <div className="text-xs text-muted">{t("Total")}</div>
-            <div className="tabular text-body font-medium">{duration(project.total_seconds)}</div>
+        <section className="flex flex-col gap-3 rounded-lg bg-subtle px-3.5 py-3">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <div className="text-xs text-muted">{t("Total")}</div>
+              <div className={FIGURE}>{duration(project.total_seconds)}</div>
+            </div>
+            {pct !== null && (
+              <div className="tabular pb-1 text-xs text-muted">{t("{n} % of {total} hrs", { n: Math.round(pct), total: project.estimate_hours! })}</div>
+            )}
           </div>
-          <div>
-            <div className="text-xs text-muted">{t("Billed")}</div>
-            <div className="tabular text-body font-medium">{duration(billed)}</div>
-          </div>
-          <div>
-            <div className="text-xs text-muted">{t("Outstanding")}</div>
-            <div className={`tabular text-body font-medium ${project.unbilled_seconds > 0 ? "text-warn" : ""}`}>
-              {duration(project.unbilled_seconds)}
-              {project.unbilled_cents > 0 && <span className="font-normal text-muted"> · {money(project.unbilled_cents, project.currency)}</span>}
+          {pct !== null && <Meter value={project.total_seconds / 3600} max={project.estimate_hours!} tone={budgetTone(project.total_seconds, project.estimate_hours!)} label={t("Budget")} />}
+          <div className="grid grid-cols-2 gap-3 border-t border-line pt-3">
+            <div>
+              <div className="text-xs text-muted">{t("Billed")}</div>
+              <div className="tabular text-body font-medium">{duration(billed)}</div>
+            </div>
+            <div>
+              <div className="text-xs text-muted">{t("Outstanding")}</div>
+              <div className="tabular flex items-baseline gap-2 text-body">
+                <span className={cx("font-medium", project.unbilled_seconds > 0 && "text-warn")}>{duration(project.unbilled_seconds)}</span>
+                {project.unbilled_cents > 0 && <span className="text-muted">{money(project.unbilled_cents, project.currency)}</span>}
+              </div>
             </div>
           </div>
-          <div>
-            <div className="text-xs text-muted">{t("Budget")}</div>
-            <div className="tabular text-body font-medium">
-              {project.estimate_hours ? t("{done} / {total} hrs", { done: hours(project.total_seconds), total: project.estimate_hours }) : "–"}
-              {pct !== null && <span className="font-normal text-muted"> · {Math.round(pct)} %</span>}
-            </div>
-          </div>
-        </div>
+        </section>
         <Toggle checked={project.status === "completed"} onChange={(v) => onToggleCompleted(project, v)} label={t("Completed")} />
         {project.description && <p className="text-body leading-relaxed" data-selectable>{project.description}</p>}
 
@@ -171,13 +181,18 @@ function ProjectDetail({
           <div className="overflow-hidden rounded-lg border border-line">
             {months.map(([month, list]) => (
               <div key={month} className="border-b border-line last:border-0">
-                <div className="flex justify-between bg-subtle px-4 py-1.5 text-xs text-muted">
+                <div className="flex justify-between border-b border-line bg-subtle px-4 py-1.5 text-xs text-muted">
                   <span>{monthTitle(month)}</span>
                   <span className="tabular">{duration(list.reduce((sum, e) => sum + e.duration, 0))}</span>
                 </div>
                 <div className="divide-y divide-line">
                   {list.map((e) => (
-                    <div key={e.id} className="flex items-center gap-3 px-4 py-2.5 text-body">
+                    <button
+                      type="button"
+                      key={e.id}
+                      onClick={() => onEditEntry(e)}
+                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-body outline-none hover:bg-subtle focus-visible:bg-subtle"
+                    >
                       <span className="tabular-nums w-24 shrink-0 text-muted">
                         {new Date(e.start).toLocaleDateString(locale(), { weekday: "short", day: "2-digit", month: "2-digit" })}
                       </span>
@@ -185,15 +200,9 @@ function ProjectDetail({
                         {time(e.start)}–{e.stop && time(e.stop)}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{e.description ?? <span className="text-muted">{t("No description")}</span>}</span>
-                      {e.billed ? <Badge tone="pos">{e.invoice_number ?? t("billed")}</Badge> : <Badge tone="warn">{t("unbilled")}</Badge>}
+                      {e.billed ? <span className="tabular shrink-0 text-xs text-muted">{e.invoice_number ?? t("billed")}</span> : <span className="shrink-0 text-xs text-warn">{t("unbilled")}</span>}
                       <span className="tabular w-16 text-right">{duration(e.duration)}</span>
-                      <IconButton label={t("Edit")} onClick={() => onEditEntry(e)}>
-                        <Pencil className="size-3.5" />
-                      </IconButton>
-                      <IconButton label={t("Delete")} onClick={() => onDeleteEntry(e)}>
-                        <Trash2 className="size-3.5" />
-                      </IconButton>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -222,6 +231,7 @@ export default function Tracker() {
   const [projectDraft, setProjectDraft] = useState<ProjectDraft | null>(null);
   const [entryDraft, setEntryDraft] = useState<{ id?: string; project_id: string; start: string; stop: string; description: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [tab, setTab] = useState<"times" | "projects">("projects");
   const now = useTick(1000, Boolean(running.data));
 
   const active = (projects.data ?? []).filter((p) => p.status === "in_progress");
@@ -356,10 +366,15 @@ export default function Tracker() {
 
   const editEntry = (e: Entry) => setEntryDraft({ id: e.id, project_id: e.project_id, start: toLocalInput(e.start), stop: toLocalInput(e.stop!), description: e.description ?? "" });
 
-  const deleteEntry = async (e: Entry) => {
+  const deleteEntry = async (id: string) => {
     if (await ask(t("Delete time entry?"), { title: t("Delete"), kind: "warning" })) {
-      await api.deleteEntry(e.id);
-      dataChanged();
+      try {
+        await api.deleteEntry(id);
+        setEntryDraft(null);
+        dataChanged();
+      } catch (e) {
+        toast.error(errorMessage(e));
+      }
     }
   };
 
@@ -416,6 +431,14 @@ export default function Tracker() {
     }
   };
 
+  const projectGroups = useMemo(() => {
+    const list = projects.data ?? [];
+    return [
+      [t("In progress"), list.filter((p) => p.status !== "completed")],
+      [t("Completed"), list.filter((p) => p.status === "completed")],
+    ].filter(([, rows]) => rows.length > 0) as [string, Project[]][];
+  }, [projects.data]);
+
   const runningSecs = running.data ? Math.max(0, (now - new Date(running.data.start).getTime()) / 1000) : 0;
 
   return (
@@ -424,172 +447,156 @@ export default function Tracker() {
         title={t("Time tracking")}
         subtitle={t("Track working time per project and bill it.")}
         actions={
-          <>
-            <Button variant="ghost" icon={<Download className="size-3.5" />} onClick={() => setExportOpen(true)}>
-              {t("Export")}
-            </Button>
-            <Button icon={<Plus className="size-3.5" />} onClick={() => newEntry()} disabled={active.length === 0}>
-              {t("Add time")}
-            </Button>
-            <Button variant="primary" icon={<Plus className="size-3.5" />} onClick={() => editProject()}>
-              {t("New project")}
-            </Button>
-          </>
+          <Button icon={<Download className="size-3.5" />} onClick={() => setExportOpen(true)}>
+            {t("Export")}
+          </Button>
         }
+        primary={{ label: t("New project"), icon: <Plus className="size-3.5" />, onClick: () => editProject() }}
       />
 
-      <Card>
-        <div className="flex flex-wrap items-center gap-2 p-4">
-          {running.data ? (
-            <>
-              <span className="size-2.5 animate-pulse rounded-full bg-neg" />
-              <div className="min-w-0 flex-1">
-                <div className="text-body font-medium">{running.data.project_name}</div>
-                <div className="text-xs text-muted">{running.data.description ?? t("Running since {time}", { time: time(running.data.start) })}</div>
-              </div>
-              <span className={FIGURE_LG}>{clock(runningSecs)}</span>
-              <Button variant="primary" icon={<Square className="size-3.5" />} onClick={stop}>
-                {t("Stop")}
-              </Button>
-            </>
+      <Focus
+        footer={
+          week.data &&
+          (week.data.limit_hours > 0 ? (
+            <WeeklyLimitBar week={week.data} running={running.data} now={now} />
           ) : (
-            <>
-              <Select value={timerProject} onChange={(e) => setTimerProject(e.target.value)} className="w-80" aria-label={t("Project")}>
-                {active.length === 0 && <option value="">{t("No project")}</option>}
-                {active.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-              <Input value={timerNote} onChange={(e) => setTimerNote(e.target.value)} placeholder={t("What are you working on?")} className="w-auto min-w-0 flex-1" onKeyDown={(e) => e.key === "Enter" && start()} />
-              <Button variant="primary" icon={<Play className="size-3.5" />} onClick={start} disabled={!timerProject}>
-                {t("Start")}
-              </Button>
-            </>
-          )}
-        </div>
-        {week.data && week.data.limit_hours > 0 && <WeeklyLimitBar week={week.data} running={running.data} now={now} className="border-t border-line px-4 py-3" />}
-      </Card>
-
-      <Card title={t("Projects")}>
-        {projects.loading && !projects.data ? (
-          <Skeleton />
-        ) : (projects.data ?? []).length === 0 ? (
-          <Empty icon={<Timer className="size-6" />} title={t("No projects yet")} text={t("Create a project with an hourly rate and start the timer.")} action={<Button onClick={() => editProject()}>{t("Create project")}</Button>} />
-        ) : (
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] gap-x-6 divide-y divide-line">
-            <div className={cx(PROJECT_COLS, "px-4 py-2 text-xs font-medium text-muted")}>
-              <span>{t("Project")}</span>
-              <span>{t("Status")}</span>
-              <span>{t("Period")}</span>
-              <span>{t("Rate")}</span>
-              <span className="text-right">{t("Tracked")}</span>
-              <span />
-            </div>
-            {projects.data?.map((p) => {
-              const pct = p.estimate_hours ? Math.min(100, (p.total_seconds / 3600 / p.estimate_hours) * 100) : null;
-              return (
-                <div
-                  key={p.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setDetailId(p.id)}
-                  onKeyDown={(e) => e.key === "Enter" && setDetailId(p.id)}
-                  className={cx(PROJECT_COLS, "cursor-pointer px-4 py-2.5 hover:bg-subtle")}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-baseline gap-2">
-                      <span className="truncate text-body font-medium">{p.name}</span>
-                      {p.unbilled_seconds > 0 && <span className="shrink-0 whitespace-nowrap text-xs text-warn">{t("{duration} unbilled · {amount}", { duration: duration(p.unbilled_seconds), amount: money(p.unbilled_cents, p.currency) })}</span>}
-                    </div>
-                    <div className="truncate text-xs text-muted">{maskName(p.customer_name) ?? t("No customer")}</div>
-                    {pct !== null && (
-                      <div className="mt-1.5 flex items-center gap-2">
-                        <div className="track h-1.5 w-40 rounded-full bg-line">
-                          <div className={`grain-fill h-1.5 rounded-full ${pct >= 100 ? "bg-neg" : pct >= 80 ? "bg-warn" : "bg-pos"}`} style={{ width: `${pct}%` }} />
-                        </div>
-                        <span className="text-2xs text-muted">
-                          {t("{done} / {total} hrs", { done: hours(p.total_seconds), total: p.estimate_hours ?? 0 })}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    {p.status === "completed" && <Badge>{t("completed")}</Badge>}
-                    {!p.billable && <Badge>{t("not billable")}</Badge>}
-                    {p.unbilled_seconds > 0 && p.billable && (
-                      <Button
-                        size="sm"
-                        icon={<FileText className="size-3" />}
-                        loading={invoicing === p.id}
-                        disabled={invoicing !== null}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          billProject(p);
-                        }}
-                      >
-                        {t("Bill")}
-                      </Button>
-                    )}
-                  </div>
-                  <div className={cx("tabular-nums text-body", projectPeriod(p)?.planned && "text-muted")}>{projectPeriod(p) && <PeriodLabel p={p} />}</div>
-                  <div>{priceLabel(p) ? <Badge className="tabular">{priceLabel(p)}</Badge> : <span className="text-body text-muted">–</span>}</div>
-                  <div className="tabular text-right text-body">{duration(p.total_seconds)}</div>
-                  <div className="flex items-center justify-end">
-                    <IconButton
-                      label={t("Edit project")}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        editProject(p);
-                      }}
-                    >
-                      <Pencil className="size-3.5" />
-                    </IconButton>
-                  </div>
+            <span className="text-xs">
+              <span className="font-medium">{t("This week")}</span>
+              <Sep />
+              <span className="tabular text-muted">{duration(week.data.tracked_seconds + (running.data && running.data.date >= week.data.week_start ? runningSecs : 0))}</span>
+            </span>
+          ))
+        }
+      >
+        {running.data ? (
+          <>
+            <div className="mr-auto flex min-w-0 items-center gap-3">
+              <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-neg" />
+              <div className="min-w-0">
+                <div className="truncate text-xs text-muted">
+                  <Meta parts={[running.data.project_name, running.data.description ?? t("Running since {time}", { time: time(running.data.start) })]} />
                 </div>
-              );
-            })}
+                <div className={FIGURE_LG}>{clock(runningSecs)}</div>
+              </div>
+            </div>
+            <Button variant="primary" icon={<Square className="size-3.5" />} onClick={stop}>
+              {t("Stop")}
+            </Button>
+          </>
+        ) : (
+          <div className="flex min-w-0 flex-1 basis-full items-center gap-2">
+            <Select value={timerProject} onChange={(e) => setTimerProject(e.target.value)} className="w-72" aria-label={t("Project")}>
+              {active.length === 0 && <option value="">{t("No project")}</option>}
+              {active.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+            <Input value={timerNote} onChange={(e) => setTimerNote(e.target.value)} placeholder={t("What are you working on?")} className="w-auto min-w-0 flex-1" onKeyDown={(e) => e.key === "Enter" && start()} />
+            <Button variant="primary" icon={<Play className="size-3.5" />} onClick={start} disabled={!timerProject}>
+              {t("Start")}
+            </Button>
           </div>
         )}
-      </Card>
+      </Focus>
 
       {week.data && (
         <PastWeeksBanner
           week={week.data}
           onOpenWeek={(weekStart) => {
+            setTab("times");
             setCalMonth(weekStart.slice(0, 7));
             setCalDay(weekStart);
           }}
-          className="rounded-lg border border-neg/25 px-4 py-3"
+          className="rounded-[10px] border border-neg/25 px-4 py-3"
         />
       )}
 
-      <TrackerCalendar
-        month={calendar?.month ?? calMonth}
-        onMonth={setCalMonth}
-        selected={calDay}
-        onSelect={(day) => {
-          setCalDay(day);
-          if (!day.startsWith(calMonth)) setCalMonth(day.slice(0, 7));
-        }}
-        entries={calendar?.list ?? []}
-        onOpenProject={setDetailId}
-        onNewEntry={(day) => newEntry(undefined, day)}
-        onEditEntry={editEntry}
-        onDeleteEntry={deleteEntry}
-        onHomeOffice={async (day, applies) => {
-          try {
-            await api.setHomeOffice(day, applies);
-            dataChanged();
-          } catch (e) {
-            toast.error(errorMessage(e));
-          }
-        }}
-        canAdd={active.length > 0}
-        mondayFirst={calendar?.mondayFirst ?? settings.week_starts_on_monday}
-        weeklyLimitHours={settings.weekly_hours_limit}
+      <Tabs
+        items={[
+          { value: "projects", label: t("Projects"), count: active.length },
+          { value: "times", label: t("Times") },
+        ]}
+        value={tab}
+        onChange={setTab}
+        actions={
+          tab === "times" && (
+            <Button size="sm" icon={<Plus className="size-3" />} onClick={() => newEntry()} disabled={active.length === 0}>
+              {t("Add time")}
+            </Button>
+          )
+        }
       />
+
+      {tab === "projects" ? (
+        <Card className="overflow-hidden">
+          {projects.loading && !projects.data ? (
+            <Skeleton />
+          ) : (projects.data ?? []).length === 0 ? (
+            <Empty icon={<Timer className="size-6" />} title={t("No projects yet")} text={t("Create a project with an hourly rate and start the timer.")} action={<Button onClick={() => editProject()}>{t("Create project")}</Button>} />
+          ) : (
+            projectGroups.map(([title, list]) => (
+              <ListGroup key={title} title={title} aside={duration(list.reduce((s, p) => s + p.total_seconds, 0))}>
+                {list.map((p) => (
+                  <ListRow
+                    key={p.id}
+                    title={p.name}
+                    badge={
+                      p.billable && p.unbilled_seconds > 0 ? (
+                        <OpenBadge cents={p.unbilled_cents} seconds={p.unbilled_seconds} currency={p.currency} />
+                      ) : (
+                        !p.billable && <Badge>{t("not billable")}</Badge>
+                      )
+                    }
+                    meta={[maskName(p.customer_name) ?? t("No customer"), priceLabel(p)]}
+                    value={duration(p.total_seconds)}
+                    onClick={() => setDetailId(p.id)}
+                  >
+                    {p.estimate_hours ? (
+                      <span className="mt-1.5 flex items-center gap-2">
+                        <Meter
+                          value={p.total_seconds / 3600}
+                          max={p.estimate_hours}
+                          tone={budgetTone(p.total_seconds, p.estimate_hours)}
+                          label={t("Budget")}
+                          className="max-w-48"
+                        />
+                        <span className="text-2xs text-muted">{t("{done} / {total} hrs", { done: hours(p.total_seconds), total: p.estimate_hours })}</span>
+                      </span>
+                    ) : null}
+                  </ListRow>
+                ))}
+              </ListGroup>
+            ))
+          )}
+        </Card>
+      ) : (
+        <TrackerCalendar
+          month={calendar?.month ?? calMonth}
+          onMonth={setCalMonth}
+          selected={calDay}
+          onSelect={(day) => {
+            setCalDay(day);
+            if (!day.startsWith(calMonth)) setCalMonth(day.slice(0, 7));
+          }}
+          entries={calendar?.list ?? []}
+          onOpenProject={setDetailId}
+          onNewEntry={(day) => newEntry(undefined, day)}
+          onEditEntry={editEntry}
+          onHomeOffice={async (day, applies) => {
+            try {
+              await api.setHomeOffice(day, applies);
+              dataChanged();
+            } catch (e) {
+              toast.error(errorMessage(e));
+            }
+          }}
+          canAdd={active.length > 0}
+          mondayFirst={calendar?.mondayFirst ?? settings.week_starts_on_monday}
+          weeklyLimitHours={settings.weekly_hours_limit}
+        />
+      )}
 
       <Dialog
         open={exportOpen}
@@ -647,7 +654,6 @@ export default function Tracker() {
         onEdit={editProject}
         onNewEntry={newEntry}
         onEditEntry={editEntry}
-        onDeleteEntry={deleteEntry}
         onBill={billProject}
         billing={invoicing !== null}
         onToggleCompleted={setProjectCompleted}
@@ -657,6 +663,7 @@ export default function Tracker() {
         open={projectDraft !== null}
         onClose={() => setProjectDraft(null)}
         title={projectDraft?.id ? t("Edit project") : t("New project")}
+        wide
         footer={
           <>
             {projectDraft?.id && (
@@ -683,45 +690,46 @@ export default function Tracker() {
       >
         {projectDraft && (
           <>
-            <Field label={t("Name")}>
-              <Input value={projectDraft.name} onChange={(e) => setProjectDraft({ ...projectDraft, name: e.target.value })} autoFocus />
-            </Field>
-            <Field label={t("Customer")}>
-              <Select value={projectDraft.customer_id} onChange={(e) => setProjectDraft({ ...projectDraft, customer_id: e.target.value })}>
-                <option value="">{t("No customer")}</option>
-                {customers.data?.map((c) => (
-                  <option key={c.id!} value={c.id!}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <div className="grid grid-cols-2 gap-4">
-              <Field label={t("Billing")}>
-                <Select value={projectDraft.pricing} onChange={(e) => setProjectDraft({ ...projectDraft, pricing: e.target.value as ProjectDraft["pricing"] })}>
-                  <option value="hourly">{t("Hourly")}</option>
-                  <option value="fixed">{t("Fixed price")}</option>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t("Name")}>
+                <Input value={projectDraft.name} onChange={(e) => setProjectDraft({ ...projectDraft, name: e.target.value })} autoFocus />
+              </Field>
+              <Field label={t("Customer")}>
+                <Select value={projectDraft.customer_id} onChange={(e) => setProjectDraft({ ...projectDraft, customer_id: e.target.value })}>
+                  <option value="">{t("No customer")}</option>
+                  {customers.data?.map((c) => (
+                    <option key={c.id!} value={c.id!}>
+                      {c.name}
+                    </option>
+                  ))}
                 </Select>
               </Field>
-              {projectDraft.pricing === "hourly" ? (
-                <Field label={t("Hourly rate")}>
-                  <Input value={projectDraft.rate} onChange={(e) => setProjectDraft({ ...projectDraft, rate: e.target.value })} />
-                </Field>
-              ) : (
-                <Field label={t("Fixed price")}>
-                  <Input value={projectDraft.fixedPrice} onChange={(e) => setProjectDraft({ ...projectDraft, fixedPrice: e.target.value })} />
-                </Field>
-              )}
-              <Field label={t("Budget (hours)")}>
-                <Input value={projectDraft.estimate} onChange={(e) => setProjectDraft({ ...projectDraft, estimate: e.target.value })} placeholder={t("optional")} />
-              </Field>
             </div>
-            {projectDraft.completed && projectDraft.actual ? (
-              <Field label={t("Duration")} hint={t("From the tracked time")}>
-                <div className="tabular py-1.5 text-body">{projectDraft.actual}</div>
-              </Field>
-            ) : (
-              <div className="grid grid-cols-2 gap-4">
+            <section className="flex flex-col gap-3 rounded-lg bg-subtle px-3.5 py-3">
+              <div className="grid grid-cols-3 gap-3">
+                <Field label={t("Billing")}>
+                  <Select value={projectDraft.pricing} onChange={(e) => setProjectDraft({ ...projectDraft, pricing: e.target.value as ProjectDraft["pricing"] })}>
+                    <option value="hourly">{t("Hourly")}</option>
+                    <option value="fixed">{t("Fixed price")}</option>
+                  </Select>
+                </Field>
+                {projectDraft.pricing === "hourly" ? (
+                  <Field label={t("Hourly rate")}>
+                    <Input value={projectDraft.rate} onChange={(e) => setProjectDraft({ ...projectDraft, rate: e.target.value })} />
+                  </Field>
+                ) : (
+                  <Field label={t("Fixed price")}>
+                    <Input value={projectDraft.fixedPrice} onChange={(e) => setProjectDraft({ ...projectDraft, fixedPrice: e.target.value })} />
+                  </Field>
+                )}
+                <Field label={t("Budget (hours)")}>
+                  <Input value={projectDraft.estimate} onChange={(e) => setProjectDraft({ ...projectDraft, estimate: e.target.value })} placeholder={t("optional")} />
+                </Field>
+              </div>
+            </section>
+            <Toggle checked={projectDraft.billable} onChange={(v) => setProjectDraft({ ...projectDraft, billable: v })} label={t("Billable")} />
+            {!(projectDraft.completed && projectDraft.actual) && (
+              <div className="grid grid-cols-2 gap-3">
                 <Field label={t("Approx. start")}>
                   <DateInput value={projectDraft.startDate} onChange={(v) => setProjectDraft({ ...projectDraft, startDate: v })} />
                 </Field>
@@ -733,7 +741,6 @@ export default function Tracker() {
             <Field label={t("Description")}>
               <Textarea value={projectDraft.description} onChange={(e) => setProjectDraft({ ...projectDraft, description: e.target.value })} />
             </Field>
-            <Toggle checked={projectDraft.billable} onChange={(v) => setProjectDraft({ ...projectDraft, billable: v })} label={t("Billable")} />
           </>
         )}
       </Dialog>
@@ -744,6 +751,11 @@ export default function Tracker() {
         title={entryDraft?.id ? t("Edit time entry") : t("Add time")}
         footer={
           <>
+            {entryDraft?.id && (
+              <Button variant="danger" icon={<Trash2 className="size-3.5" />} className="mr-auto" onClick={() => deleteEntry(entryDraft.id!)}>
+                {t("Delete")}
+              </Button>
+            )}
             <Button onClick={() => setEntryDraft(null)}>{t("Cancel")}</Button>
             <Button variant="primary" onClick={saveEntry} disabled={!entryDraft?.project_id || !entryDraft.start || !entryDraft.stop}>
               {t("Save")}
