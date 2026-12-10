@@ -2,6 +2,7 @@
 
 ## 2026-12-10
 
+- Website: questions and answers on each app page, clearer titles and descriptions for search, structured data, `sitemap.xml`, `robots.txt` and `llms.txt`
 - `mid-core`: sync only accepts https addresses, plain http only inside the home network. A new server needs the password again
 - `mid-core`: `util::safe_url` and `util::origin` check addresses before credentials are sent there
 - `@mid/ui`: the content of a `Sheet` no longer shifts when its scrollbar appears or disappears

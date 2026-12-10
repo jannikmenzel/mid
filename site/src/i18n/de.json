@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Midas | Midnight",
+    "title": "Midas und Midnight: Finanzen und Buchhaltung, lokal und Open Source",
     "description": "Private Finanzen und Buchhaltung für Selbstständige. Lokal auf deinen eigenen Geräten, Open Source unter der AGPL."
   },
   "nav": {
@@ -36,6 +36,8 @@
   "apps": {
     "midas": {
       "tagline": "Private Finanzen, lokal auf Handy und Desktop.",
+      "title": "Midas: Haushaltsbuch und Finanzen, lokal und Open Source",
+      "description": "Midas verwaltet Konten, Ausgaben, Verträge und Depot ohne Cloud-Konto. Bank-Sync über FinTS und CSV-Import, für macOS, Windows, Linux und Android.",
       "highlights": {
         "transactions": { "title": "Alle Konten in einer Liste", "text": "Suchen, filtern, mehrere Buchungen auf einmal bearbeiten. Umbuchungen zwischen deinen Konten zählen nicht als Ausgabe." },
         "import": { "title": "Import ohne Fleißarbeit", "text": "Bank-Sync über FinTS oder CSV von Banken, PayPal und Brokern. Duplikate erkennt Midas selbst." },
@@ -52,10 +54,19 @@
         "contracts": { "title": "Verträge", "text": "Fixkosten und regelmäßige Einnahmen, aus Buchungen erkannt." },
         "wealth": { "title": "Vermögen", "text": "Depot mit Dividenden, Rendite gegen Index oder Inflation." }
       },
-      "platforms": "macOS, Windows, Linux und Android"
+      "platforms": "macOS, Windows, Linux und Android",
+      "faq": {
+        "free": { "q": "Was kostet Midas?", "a": "Nichts. Midas ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
+        "data": { "q": "Wo liegen meine Daten?", "a": "In einer Datenbank auf deinem Gerät. Es gibt keinen Server und kein Tracking. Zwischen deinen Geräten synchronisiert Midas nur über einen WebDAV-Ordner, den du selbst wählst." },
+        "banks": { "q": "Wie kommen meine Umsätze in Midas?", "a": "Über Bank-Sync mit FinTS bei deutschen Banken oder per CSV-Import." },
+        "depot": { "q": "Kann Midas mein Depot verwalten?", "a": "Ja. Midas zeigt Positionen, Gewinne und Dividenden und vergleicht deine Rendite mit einem Index oder der Inflation. Kurse lädt Midas auf Wunsch von Yahoo Finance." },
+        "phone": { "q": "Gibt es Midas fürs Handy?", "a": "Ja, für Android. Fürs iPhone gibt es keine Version. Auf dem Desktop läuft Midas unter macOS, Windows und Linux." }
+      }
     },
     "midnight": {
       "tagline": "Lokale Buchhaltung für Selbstständige in Deutschland.",
+      "title": "Midnight: Buchhaltung für Selbstständige, lokal und Open Source",
+      "description": "Midnight schreibt Rechnungen und E-Rechnungen, erfasst Zeiten und Ausgaben und schätzt deine Einkommensteuer. Ohne Cloud-Konto, für macOS, Windows und Linux.",
       "highlights": {
         "invoices": { "title": "Rechnungen und E-Rechnungen", "text": "Umsatzsteuer, Rabatte und Kleinunternehmerregelung. Als PDF, ZUGFeRD oder XRechnung." },
         "invoice-editor": { "title": "Von der Zeit zur Rechnung", "text": "Nicht abgerechnete Stunden werden in einem Schritt zum Rechnungsentwurf, mit Positionen, Umsatzsteuer und Summen." },
@@ -72,7 +83,14 @@
         "reports": { "title": "Berichte", "text": "Monatsverlauf, Marge und Prognose für drei Monate." },
         "tax": { "title": "Steuer", "text": "Jahresschätzung und ZIP-Export für die Steuerberatung." }
       },
-      "platforms": "macOS, Windows und Linux"
+      "platforms": "macOS, Windows und Linux",
+      "faq": {
+        "free": { "q": "Was kostet Midnight?", "a": "Nichts. Midnight ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
+        "data": { "q": "Wo liegen meine Daten?", "a": "Auf deinem Rechner, in einer Datenbank und einem Ordner mit Belegen, Rechnungen und Dokumenten. Zwischen Geräten synchronisiert Midnight nur über einen WebDAV-Ordner deiner Wahl, etwa auf deinem NAS." },
+        "einvoice": { "q": "Kann Midnight E-Rechnungen erstellen?", "a": "Ja, als ZUGFeRD (Factur-X, EN 16931) und als XRechnung 3.0. Für PDF-Rechnungen braucht Midnight eine LaTeX-Installation mit xelatex." },
+        "smallBusiness": { "q": "Eignet sich Midnight für Kleinunternehmer?", "a": "Ja. Midnight schreibt Rechnungen ohne Umsatzsteuer nach § 19 UStG. Fällt die Regelung weg, weist es die Umsatzsteuer aus." },
+        "tax": { "q": "Ersetzt Midnight die Steuererklärung?", "a": "Nein. Midnight schätzt deine Einkommensteuer fürs Jahr und exportiert EÜR, Listen, Rechnungen und Belege als ZIP für deine Steuerberatung." }
+      }
     }
   },
   "product": {
@@ -80,7 +98,8 @@
     "areasTitle": "Alles auf einen Blick",
     "mcpTitle": "Arbeitet mit deiner KI",
     "mcpText": "Claude und andere Assistenten nutzen die App über ihren MCP-Server, auch wenn sie geschlossen ist. Den Zugriff kannst du aufs Lesen beschränken.",
-    "readme": "Details in der README"
+    "readme": "Details in der README",
+    "faqTitle": "Häufige Fragen"
   },
   "download": {
     "title": "Download",

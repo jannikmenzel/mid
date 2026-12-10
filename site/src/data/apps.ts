@@ -32,11 +32,13 @@ export type Shot = { dark: ImageMetadata; light: ImageMetadata | null };
 export type App = {
   slug: Slug;
   name: string;
+  category: string;
   icon: ImageMetadata;
   sky: { light: ImageMetadata; dark: ImageMetadata };
   overview: Shot;
   highlights: { id: string; image: Shot }[];
   areas: { id: string; icon: Icon }[];
+  faq: string[];
   downloads: [Os, Variant[]][];
 };
 
@@ -60,6 +62,7 @@ export const apps: Record<Slug, App> = {
   midas: {
     slug: "midas",
     name: "Midas",
+    category: "FinanceApplication",
     icon: midasIcon,
     sky: { light: midasSkyLight, dark: midasSkyDark },
     overview: screenshot("midas", "overview"),
@@ -74,6 +77,7 @@ export const apps: Record<Slug, App> = {
       { id: "contracts", icon: Repeat },
       { id: "wealth", icon: TrendingUp },
     ],
+    faq: ["free", "data", "banks", "depot", "phone"],
     downloads: [
       ["macos", ["apple", "intel"]],
       ["windows", ["setup", "msi"]],
@@ -84,6 +88,7 @@ export const apps: Record<Slug, App> = {
   midnight: {
     slug: "midnight",
     name: "Midnight",
+    category: "BusinessApplication",
     icon: midnightIcon,
     sky: { light: midnightSkyLight, dark: midnightSkyDark },
     overview: screenshot("midnight", "overview"),
@@ -98,6 +103,7 @@ export const apps: Record<Slug, App> = {
       { id: "reports", icon: ChartColumn },
       { id: "tax", icon: Calculator },
     ],
+    faq: ["free", "data", "einvoice", "smallBusiness", "tax"],
     downloads: [
       ["macos", ["apple", "intel"]],
       ["windows", ["setup"]],

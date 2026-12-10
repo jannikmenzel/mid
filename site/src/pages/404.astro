@@ -1,9 +1,10 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { getLocalizedPath, t } from "../i18n/ui";
+import { SITE_NAME } from "../lib/seo";
 ---
 
-<Layout lang="de" title={t("de", "notFound.title")} noindex>
+<Layout lang="de" title={`${t("de", "notFound.title")} | ${SITE_NAME}`} noindex>
   <section class="mx-auto flex max-w-xl flex-col items-center gap-10 px-4 py-28 text-center sm:px-6">
     {
       (["de", "en"] as const).map((lang) => (

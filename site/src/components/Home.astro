@@ -3,6 +3,7 @@ import { ArrowDown, Bot, Lock, RefreshCw, Search, ShieldCheck, SunMoon, Download
 import Layout from "../layouts/Layout.astro";
 import { REPO, apps, skyStyle, slugs } from "../data/apps";
 import { type Lang, t } from "../i18n/ui";
+import { SITE, homeData } from "../lib/seo";
 import AppCard from "./AppCard.astro";
 import GitHubIcon from "./GitHubIcon.astro";
 import Hero from "./Hero.astro";
@@ -19,9 +20,10 @@ const shared = [
   { id: "updates", icon: UpdateIcon },
   { id: "mcp", icon: Bot },
 ];
+const structuredData = homeData(lang, Astro.site ?? SITE, slugs.map((slug) => apps[slug]));
 ---
 
-<Layout lang={lang}>
+<Layout lang={lang} structuredData={structuredData}>
   <section class="relative isolate overflow-hidden">
     <div class="sky sky-app" style={skyStyle(apps.midas)} aria-hidden="true"></div>
     <div class="sky sky-app sky-fade" style={skyStyle(apps.midnight)} aria-hidden="true"></div>

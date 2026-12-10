@@ -1,11 +1,13 @@
 ---
-import { Image } from "astro:assets";
+import { Image, getImage } from "astro:assets";
 import { Download as DownloadIcon } from "@lucide/astro";
 import Layout from "../layouts/Layout.astro";
 import { REPO, type App, skyStyle } from "../data/apps";
 import { type Lang, t } from "../i18n/ui";
+import { SITE, appData } from "../lib/seo";
 import Areas from "./Areas.astro";
 import Download from "./Download.astro";
+import Faq from "./Faq.astro";
 import Features from "./Features.astro";
 import GitHubIcon from "./GitHubIcon.astro";
 import Hero from "./Hero.astro";
@@ -15,21 +17,17 @@ import Screenshot from "./Screenshot.astro";
 type Props = { app: App; lang: Lang };
 const { app, lang } = Astro.props;
 const tagline = t(lang, `apps.${app.slug}.tagline`);
-const site = Astro.site ?? new URL("https://mid.jannikmenzel.me");
-const structuredData = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: app.name,
-  description: tagline,
-  url: new URL(Astro.url.pathname, site).href,
-  applicationCategory: "FinanceApplication",
-  operatingSystem: t(lang, `apps.${app.slug}.platforms`),
-  license: "https://www.gnu.org/licenses/agpl-3.0.html",
-  offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-};
+const site = Astro.site ?? SITE;
+const screenshot = await getImage({ src: app.overview.dark, width: 1600 });
+const structuredData = appData(app, lang, site, new URL(screenshot.src, site).href);
 ---
 
-<Layout lang={lang} title={app.name} description={tagline} structuredData={structuredData}>
+<Layout
+  lang={lang}
+  title={t(lang, `apps.${app.slug}.title`)}
+  description={t(lang, `apps.${app.slug}.description`)}
+  structuredData={structuredData}
+>
   <section class="relative isolate overflow-hidden">
     <div class="sky sky-app" style={skyStyle(app)} aria-hidden="true"></div>
     <Hero title={app.name} lead={tagline}>
@@ -52,5 +50,6 @@ const structuredData = {
   <Features app={app} lang={lang} />
   <Areas app={app} lang={lang} />
   <Mcp app={app} lang={lang} />
+  <Faq app={app} lang={lang} />
   <Download app={app} lang={lang} />
 </Layout>

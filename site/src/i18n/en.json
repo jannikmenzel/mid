@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Midas | Midnight",
+    "title": "Midas and Midnight: Finance and bookkeeping, local and open source",
     "description": "Personal finance and freelance bookkeeping. Local on your own devices, open source under the AGPL."
   },
   "nav": {
@@ -36,6 +36,8 @@
   "apps": {
     "midas": {
       "tagline": "Local personal finance for phone and desktop.",
+      "title": "Midas: Budgeting and personal finance, local and open source",
+      "description": "Midas keeps track of accounts, spending, contracts and investments without a cloud account. Bank sync over FinTS and CSV import, for macOS, Windows, Linux and Android.",
       "highlights": {
         "transactions": { "title": "All accounts in one list", "text": "Search, filter and edit in bulk. Transfers between your accounts don't count as spending." },
         "import": { "title": "Import without busywork", "text": "Bank sync over FinTS or CSV from banks, PayPal and brokers. Midas spots duplicates itself." },
@@ -52,10 +54,19 @@
         "contracts": { "title": "Contracts", "text": "Fixed costs and regular income, detected from bookings." },
         "wealth": { "title": "Wealth", "text": "Depot with dividends, return against an index or inflation." }
       },
-      "platforms": "macOS, Windows, Linux and Android"
+      "platforms": "macOS, Windows, Linux and Android",
+      "faq": {
+        "free": { "q": "What does Midas cost?", "a": "Nothing. Midas is open source under the AGPL-3.0. You don't need an account, and there are no subscriptions or ads." },
+        "data": { "q": "Where is my data stored?", "a": "In a database on your device. There is no server and no tracking. Midas syncs between your devices only through a WebDAV folder you choose." },
+        "banks": { "q": "How do my transactions get into Midas?", "a": "Through bank sync with FinTS for German banks, or by CSV import." },
+        "depot": { "q": "Can Midas track my investments?", "a": "Yes. Midas shows positions, gains and dividends and compares your return with an index or inflation. Midas loads prices from Yahoo Finance if you turn it on." },
+        "phone": { "q": "Is there a mobile app?", "a": "Yes, for Android. There is no iPhone version. On the desktop Midas runs on macOS, Windows and Linux." }
+      }
     },
     "midnight": {
       "tagline": "Local bookkeeping for freelancers in Germany.",
+      "title": "Midnight: Bookkeeping for freelancers, local and open source",
+      "description": "Midnight writes invoices and e-invoices, tracks time and expenses and estimates your income tax in Germany. No cloud account, for macOS, Windows and Linux.",
       "highlights": {
         "invoices": { "title": "Invoices and e-invoices", "text": "VAT, discounts and the small business scheme. As PDF, ZUGFeRD or XRechnung." },
         "invoice-editor": { "title": "From tracked time to invoice", "text": "Unbilled hours become a draft invoice in one step, with line items, VAT and totals." },
@@ -72,7 +83,14 @@
         "reports": { "title": "Reports", "text": "Monthly trend, margin and a forecast for three months." },
         "tax": { "title": "Tax", "text": "Annual estimate and ZIP export for your tax advisor." }
       },
-      "platforms": "macOS, Windows and Linux"
+      "platforms": "macOS, Windows and Linux",
+      "faq": {
+        "free": { "q": "What does Midnight cost?", "a": "Nothing. Midnight is open source under the AGPL-3.0. You don't need an account, and there are no subscriptions or ads." },
+        "data": { "q": "Where is my data stored?", "a": "On your computer, in a database and a folder with receipts, invoices and documents. Midnight syncs between devices only through a WebDAV folder you choose, for example on your NAS." },
+        "einvoice": { "q": "Can Midnight create e-invoices?", "a": "Yes, as ZUGFeRD (Factur-X, EN 16931) and as XRechnung 3.0. PDF invoices need a LaTeX installation with xelatex." },
+        "smallBusiness": { "q": "Does Midnight support the small business scheme?", "a": "Yes. Midnight writes invoices without VAT under § 19 UStG. Once the scheme no longer applies, it adds VAT." },
+        "tax": { "q": "Does Midnight file my tax return?", "a": "No. Midnight estimates your income tax for the year and exports the profit statement (EÜR), lists, invoices and receipts as a ZIP for your tax advisor." }
+      }
     }
   },
   "product": {
@@ -80,7 +98,8 @@
     "areasTitle": "Everything at a glance",
     "mcpTitle": "Works with your AI assistant",
     "mcpText": "Claude and other assistants use the app through its MCP server, even while it is closed. You can limit access to reading.",
-    "readme": "Details in the README"
+    "readme": "Details in the README",
+    "faqTitle": "Questions and answers"
   },
   "download": {
     "title": "Download",

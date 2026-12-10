@@ -1,0 +1,26 @@
+---
+import { type App, skyStyle } from "../data/apps";
+import { type Lang, t } from "../i18n/ui";
+import SectionTitle from "./SectionTitle.astro";
+
+type Props = { app: App; lang: Lang };
+const { app, lang } = Astro.props;
+const key = (id: string, field: string) => `apps.${app.slug}.faq.${id}.${field}`;
+---
+
+<section class="relative isolate overflow-clip border-t border-line" aria-labelledby="faq" style="--sky-height: 100%">
+  <div class="sky sky-app sky-glow" style={skyStyle(app)} aria-hidden="true"></div>
+  <div class="mx-auto max-w-6xl px-4 py-20 sm:px-6 md:py-28">
+    <SectionTitle id="faq" title={t(lang, "product.faqTitle")} />
+    <dl class="surface mx-auto mt-12 max-w-3xl divide-y divide-line rounded-2xl border border-line">
+      {
+        app.faq.map((id) => (
+          <div class="p-6 md:p-8">
+            <dt class="font-serif text-xl leading-snug tracking-tight text-balance md:text-2xl">{t(lang, key(id, "q"))}</dt>
+            <dd class="mt-2.5 text-muted">{t(lang, key(id, "a"))}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+</section>
