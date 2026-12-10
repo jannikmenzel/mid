@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 export const IS_MAC = navigator.userAgent.includes("Mac");
 
+export const IS_ANDROID = navigator.userAgent.includes("Android");
+
 export const keys = (mac: string, other: string) => (IS_MAC ? mac : other);
 
 export const COMPACT_QUERY = "(max-width: 1023.98px)";

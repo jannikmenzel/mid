@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Search, type LucideIcon } from "lucide-react";
 import { t } from "../lib/i18n";
 import { IS_MAC, keys } from "../lib/platform";
+import { useRubberBand } from "../lib/rubberBand";
 import { cx } from "./ui-base";
 
 export interface NavItem {
@@ -61,6 +62,7 @@ export function AppShell({
 }) {
   const main = useRef<HTMLElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  useRubberBand(main);
   const inRail = rail.some((n) => n.route === route);
   const railActive = (r: string) => (inRail ? route === r : tabFor(route) === r);
 

@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- On Android, pages stretch a little at the top and bottom when you pull further and spring back on release
+
 ### Security
 
 - Sync only works over https, plain http only inside the home network. Changing the server asks for the password again
