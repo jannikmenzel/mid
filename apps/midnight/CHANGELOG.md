@@ -17,6 +17,10 @@ All notable changes to this project are documented in this file. The format is b
 - Invoices open full screen as a sheet of paper in front of the sky, laid out like the PDF. Fields are edited right on the page, while category, internal note, the customer's open amount, billed time and history sit next to it. Paid and canceled invoices get a stamp
 - Deleting asks "Sure?" on the button itself instead of in a system dialog, like in Midas
 
+### Fixed
+
+- The activity panel no longer scrolls sideways
+
 ## [1.0.0] - 2026-12-06
 
 ### Changed

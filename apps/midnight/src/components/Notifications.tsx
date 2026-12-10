@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, ChevronRight, Download } from "lucide-react";
-import { relativeTime, maskText, Button, cx, Sheet, t, ToolButton, type UpdateState } from "@mid/ui";
+import { relativeTime, maskText, Button, cx, Empty, Sheet, t, ToolButton, type UpdateState } from "@mid/ui";
 import { api, type Activity } from "../lib/api";
 
 export function useNotifications() {
@@ -62,21 +62,26 @@ export function NotificationsPanel({ state, update, onUpdate }: { state: Notific
         )
       }
     >
-      <ul className="-m-4">
-        <UpdateItem update={update} onOpen={onUpdate} />
-        {items.length === 0 && !update.available && <li className="px-4 py-8 text-center text-body text-muted">{t("Nothing has happened yet.")}</li>}
-        {items.map((a) => (
-          <li key={a.id} className={cx("flex gap-3 border-b border-line px-4 py-2.5", !a.read && "bg-subtle")}>
-            <span className={cx("mt-1.5 size-1.5 shrink-0 rounded-full", a.read ? "bg-line" : "bg-info")} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-body" data-selectable>
-                {maskText(a.message)}
+      {items.length === 0 && !update.available ? (
+        <div className="overflow-hidden rounded-lg border border-line">
+          <Empty icon={<Bell className="size-6" />} title={t("Nothing has happened yet")} text={t("New invoices, expenses, time entries and reminders show up here.")} />
+        </div>
+      ) : (
+        <ul className="-my-4 -ml-4 -mr-1.5 touch:-mr-4">
+          <UpdateItem update={update} onOpen={onUpdate} />
+          {items.map((a) => (
+            <li key={a.id} className={cx("flex gap-3 border-b border-line px-4 py-2.5", !a.read && "bg-subtle")}>
+              <span className={cx("mt-1.5 size-1.5 shrink-0 rounded-full", a.read ? "bg-line" : "bg-info")} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-body break-words" data-selectable>
+                  {maskText(a.message)}
+                </span>
+                <span className="text-2xs text-muted">{relativeTime(a.created_at)}</span>
               </span>
-              <span className="text-2xs text-muted">{relativeTime(a.created_at)}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      )}
     </Sheet>
   );
 }
