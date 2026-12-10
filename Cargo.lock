@@ -2629,7 +2629,7 @@ dependencies = [
 
 [[package]]
 name = "midnight"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "csv",

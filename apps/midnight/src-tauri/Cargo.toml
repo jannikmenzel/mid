@@ -1,6 +1,6 @@
 [package]
 name = "midnight"
-version = "1.1.0"
+version = "1.1.1"
 description = "Local bookkeeping for freelancers in Germany"
 license = "AGPL-3.0-only"
 authors = ["Jannik Menzel"]

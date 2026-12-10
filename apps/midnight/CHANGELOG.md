@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-10
+
 ### Security
 
 - Sync only works over https, plain http only inside the home network. Changing the server asks for the password again
