@@ -1,9 +1,15 @@
 (function () {
+  var root = document.documentElement;
+  var english = false;
   try {
-    if (location.pathname !== "/" || document.referrer.indexOf(location.origin + "/") === 0) return;
-    if (/bot|crawl|spider|slurp|preview/i.test(navigator.userAgent)) return;
     var stored = localStorage.getItem("language");
-    var english = navigator.language.toLowerCase().indexOf("en") === 0;
-    if (stored === "en" || (!stored && english)) location.replace("/en/");
+    english = stored === "en" || (!stored && navigator.language.toLowerCase().indexOf("en") === 0);
   } catch (e) {}
+  if (root.hasAttribute("data-bilingual")) {
+    if (/^\/en(\/|$)/.test(location.pathname) || english) root.lang = "en";
+    return;
+  }
+  if (location.pathname !== "/" || document.referrer.indexOf(location.origin + "/") === 0) return;
+  if (/bot|crawl|spider|slurp|preview/i.test(navigator.userAgent)) return;
+  if (english) location.replace("/en/");
 })();
