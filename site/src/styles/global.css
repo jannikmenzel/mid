@@ -204,3 +204,8 @@ button:focus-visible {
   -webkit-backdrop-filter: blur(20px) saturate(1.3);
   backdrop-filter: blur(20px) saturate(1.3);
 }
+
+[data-bilingual][lang="de"] [data-lang-only="en"],
+[data-bilingual][lang="en"] [data-lang-only="de"] {
+  display: none;
+}

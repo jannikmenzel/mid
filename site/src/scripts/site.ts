@@ -19,9 +19,12 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-lang]"))
   });
 }
 
-const header = document.querySelector<HTMLElement>("[data-header]");
-if (header) {
-  const update = () => header.toggleAttribute("data-scrolled", window.scrollY > 8);
+const headers = document.querySelectorAll<HTMLElement>("[data-header]");
+if (headers.length) {
+  const update = () => headers.forEach((header) => header.toggleAttribute("data-scrolled", window.scrollY > 8));
   update();
   window.addEventListener("scroll", update, { passive: true });
 }
+
+const title = document.querySelector<HTMLElement>(`[data-title][lang="${root.lang}"]`)?.dataset.title;
+if (title) document.title = title;

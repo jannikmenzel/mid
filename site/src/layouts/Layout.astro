@@ -16,9 +16,10 @@ type Props = {
   description?: string;
   structuredData?: Record<string, unknown>;
   noindex?: boolean;
+  bilingual?: boolean;
 };
 
-const { lang, title, description, structuredData, noindex = false } = Astro.props;
+const { lang, title, description, structuredData, noindex = false, bilingual = false } = Astro.props;
 const site = Astro.site ?? SITE;
 const path = Astro.url.pathname;
 const canonical = new URL(path, site).href;
@@ -46,7 +47,7 @@ const csp = [
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} data-bilingual={bilingual || undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -99,11 +100,31 @@ const csp = [
     }
   </head>
   <body class="flex min-h-screen flex-col">
-    <Header lang={lang} />
+    {
+      bilingual ? (
+        (["de", "en"] as const).map((l) => (
+          <div lang={l} data-lang-only={l} class="contents">
+            <Header lang={l} />
+          </div>
+        ))
+      ) : (
+        <Header lang={lang} />
+      )
+    }
     <main id="main" class="-mt-14 flex-1">
       <slot />
     </main>
-    <Footer lang={lang} />
+    {
+      bilingual ? (
+        (["de", "en"] as const).map((l) => (
+          <div lang={l} data-lang-only={l} class="contents">
+            <Footer lang={l} />
+          </div>
+        ))
+      ) : (
+        <Footer lang={lang} />
+      )
+    }
     <script>
       import "../scripts/site";
     </script>

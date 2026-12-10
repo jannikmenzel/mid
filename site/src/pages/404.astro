@@ -4,11 +4,11 @@ import { getLocalizedPath, t } from "../i18n/ui";
 import { SITE_NAME } from "../lib/seo";
 ---
 
-<Layout lang="de" title={`${t("de", "notFound.title")} | ${SITE_NAME}`} noindex>
-  <section class="mx-auto flex max-w-xl flex-col items-center gap-10 px-4 py-28 text-center sm:px-6">
+<Layout lang="de" title={`${t("de", "notFound.title")} | ${SITE_NAME}`} noindex bilingual>
+  <section class="mx-auto flex max-w-xl flex-col items-center px-4 py-28 text-center sm:px-6">
     {
       (["de", "en"] as const).map((lang) => (
-        <div lang={lang}>
+        <div lang={lang} data-lang-only={lang} data-title={`${t(lang, "notFound.title")} | ${SITE_NAME}`}>
           <h1 class="font-serif text-4xl font-normal tracking-tight">{t(lang, "notFound.title")}</h1>
           <p class="mt-3 text-muted">{t(lang, "notFound.text")}</p>
           <a href={getLocalizedPath(lang, "/")} class="mt-4 inline-block text-sm underline decoration-line underline-offset-4 hover:decoration-fg">
