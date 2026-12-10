@@ -1,0 +1,86 @@
+# Midas and Midnight
+
+> Two local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany.
+
+Neither app has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose and, in Midas, bank sync and prices. Both are licensed under AGPL-3.0.
+
+## Midas
+
+Midas keeps track of accounts, spending, contracts and investments without a cloud account. Bank sync over FinTS and CSV import, for macOS, Windows, Linux and Android.
+
+Platforms: macOS, Windows, Linux and Android
+
+- [Midas](https://mid.jannikmenzel.me/en/midas/): features and download
+- [Midas auf Deutsch](https://mid.jannikmenzel.me/midas/)
+- [Source code and README](https://github.com/jannikmenzel/mid/tree/main/apps/midas)
+- [Releases](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true)
+
+- Overview: Net worth, income and spending, upcoming payments.
+- Statistics: Savings rate, monthly averages, categories and biggest payees.
+- Transactions: All accounts in one list, with filters and transfers.
+- Bank sync: Bookings and balances from German banks over FinTS.
+- Import: CSV with column detection, duplicate check and backup.
+- Sorting: Every sorting decision becomes a rule you can see.
+- Contracts: Fixed costs and regular income, detected from bookings.
+- Wealth: Depot with dividends, return against an index or inflation.
+
+### What does Midas cost?
+
+Nothing. Midas is open source under the AGPL-3.0. You don't need an account, and there are no subscriptions or ads.
+
+### Where is my data stored?
+
+In a database on your device. There is no server and no tracking. Midas syncs between your devices only through a WebDAV folder you choose.
+
+### How do my transactions get into Midas?
+
+Through bank sync with FinTS for German banks, or by CSV import.
+
+### Can Midas track my investments?
+
+Yes. Midas shows positions, gains and dividends and compares your return with an index or inflation. Midas loads prices from Yahoo Finance if you turn it on.
+
+### Is there a mobile app?
+
+Yes, for Android. There is no iPhone version. On the desktop Midas runs on macOS, Windows and Linux.
+
+## Midnight
+
+Midnight writes invoices and e-invoices, tracks time and expenses and estimates your income tax in Germany. No cloud account, for macOS, Windows and Linux.
+
+Platforms: macOS, Windows and Linux
+
+- [Midnight](https://mid.jannikmenzel.me/en/midnight/): features and download
+- [Midnight auf Deutsch](https://mid.jannikmenzel.me/midnight/)
+- [Source code and README](https://github.com/jannikmenzel/mid/tree/main/apps/midnight)
+- [Releases](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true)
+
+- Overview: Income, expenses, profit and time you have not billed yet.
+- Income & expenses: Midnight reads name, amount and date from PDF receipts.
+- Invoices: Number sequences, saved products, typeset with LaTeX.
+- Customers: Customer and order numbers, revenue and time per customer.
+- Time tracking: Timer, manual entries and timesheets as an export.
+- Vault: Documents with type, customer and tags, full-text search in PDFs.
+- Reports: Monthly trend, margin and a forecast for three months.
+- Tax: Annual estimate and ZIP export for your tax advisor.
+
+### What does Midnight cost?
+
+Nothing. Midnight is open source under the AGPL-3.0. You don't need an account, and there are no subscriptions or ads.
+
+### Where is my data stored?
+
+On your computer, in a database and a folder with receipts, invoices and documents. Midnight syncs between devices only through a WebDAV folder you choose, for example on your NAS.
+
+### Can Midnight create e-invoices?
+
+Yes, as ZUGFeRD (Factur-X, EN 16931) and as XRechnung 3.0. PDF invoices need a LaTeX installation with xelatex.
+
+### Does Midnight support the small business scheme?
+
+Yes. Midnight writes invoices without VAT under § 19 UStG. Once the scheme no longer applies, it adds VAT.
+
+### Does Midnight file my tax return?
+
+No. Midnight estimates your income tax for the year and exports the profit statement (EÜR), lists, invoices and receipts as a ZIP for your tax advisor.
+

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://mid.jannikmenzel.me/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/"/>
+  </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/en/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/"/>
+  </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/midas/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midas/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midas/"/>
+  </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/en/midas/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midas/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midas/"/>
+  </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/midnight/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midnight/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midnight/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midnight/"/>
+  </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/en/midnight/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midnight/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midnight/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midnight/"/>
+  </url>
+</urlset>
