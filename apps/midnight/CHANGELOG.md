@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Security
 
 - Sync only works over https, plain http only inside the home network. Changing the server asks for the password again
+- Over MCP, assistants only read documents outside hidden folders and only save exports as new files of the matching type
 
 ## [1.1.0] - 2026-12-10
 

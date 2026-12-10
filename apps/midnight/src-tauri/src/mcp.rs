@@ -1,3 +1,5 @@
+use std::path::{Component, Path};
+
 use mid_core::commands::unstring_json_args;
 use rusqlite::{params, OptionalExtension};
 use serde_json::Value;
@@ -253,13 +255,77 @@ pub fn hidden(state: &AppState, name: &str) -> Option<String> {
     })
 }
 
+const EXPORTS: &[(&str, &str, &str)] = &[
+    ("export_ledger_csv", "path", "csv"),
+    ("export_tax_year", "path", "zip"),
+    ("export_timesheet", "target", "pdf"),
+    ("export_invoice_pdf", "target", "pdf"),
+    ("export_invoice_xrechnung", "target", "xml"),
+];
+
+const IMPORTS: &[(&str, &str)] = &[
+    ("vault_upload", "paths"),
+    ("add_receipts", "paths"),
+    ("extract_receipt", "path"),
+    ("latex_import", "paths"),
+];
+
+const DOCUMENTS: &[&str] = &["pdf", "png", "jpg", "jpeg", "txt", "md", "csv", "xml"];
+
+fn plain_path(path: &Path) -> bool {
+    path.is_absolute()
+        && path.components().all(|c| match c {
+            Component::Normal(part) => !part.to_string_lossy().starts_with('.'),
+            Component::RootDir | Component::Prefix(_) => true,
+            _ => false,
+        })
+}
+
+fn extension(path: &Path) -> String {
+    path.extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default()
+}
+
+fn path_rule(name: &str, args: &Value) -> Option<String> {
+    if let Some((_, arg, ext)) = EXPORTS.iter().find(|(tool, _, _)| *tool == name) {
+        let path = Path::new(args[*arg].as_str().unwrap_or_default());
+        let ok = plain_path(path) && extension(path) == *ext && !path.exists();
+        return (!ok).then(|| {
+            tr!(
+                "Over MCP, files are only saved as a new .{ext} file at an absolute path outside hidden folders. Existing files are not overwritten.",
+                "Über MCP werden Dateien nur als neue .{ext}-Datei unter einem absoluten Pfad außerhalb versteckter Ordner gespeichert. Bestehende Dateien werden nicht überschrieben."
+            )
+        });
+    }
+    let (_, arg) = IMPORTS.iter().find(|(tool, _)| *tool == name)?;
+    let paths: Vec<&str> = match &args[*arg] {
+        Value::Array(items) => items
+            .iter()
+            .map(|v| v.as_str().unwrap_or_default())
+            .collect(),
+        other => vec![other.as_str().unwrap_or_default()],
+    };
+    let documents = name != "latex_import";
+    let ok = paths.iter().map(Path::new).all(|path| {
+        plain_path(path) && (!documents || DOCUMENTS.contains(&extension(path).as_str()))
+    });
+    (!ok).then(|| {
+        let types = DOCUMENTS.join(", ");
+        tr!(
+            "Over MCP, only documents ({types}) at an absolute path outside hidden folders can be read.",
+            "Über MCP lassen sich nur Dokumente ({types}) unter einem absoluten Pfad außerhalb versteckter Ordner lesen."
+        )
+    })
+}
+
 pub fn before(state: &AppState, name: &str, args: &mut Value) -> Option<String> {
     let mut parsed = unstring_json_args(args.clone());
     if private(state) {
         private_args(name, &mut parsed);
         *args = parsed.clone();
     }
-    locked_invoice(state, name, &parsed)
+    path_rule(name, &parsed).or_else(|| locked_invoice(state, name, &parsed))
 }
 
 pub fn after(state: &AppState, name: &str, args: &Value, result: &mut Value) -> Result<(), String> {
@@ -295,7 +361,10 @@ mod tests {
     use serde_json::json;
 
     fn state() -> (tempfile::TempDir, AppState) {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempfile::Builder::new()
+            .prefix("midnight-mcp")
+            .tempdir()
+            .unwrap();
         let state = crate::db::state(dir.path());
         (dir, state)
     }
@@ -666,6 +735,56 @@ mod tests {
         call_json(&s, "vault_upload", json!({ "paths": [file] }));
         let document = call_json(&s, "list_documents", json!({}))[0].clone();
         call_json(&s, "update_document", json!({ "update": document }));
+    }
+
+    #[test]
+    fn file_tools_stay_away_from_hidden_folders_and_existing_files() {
+        let (dir, s) = state();
+        let base = dir.path();
+        let secret = base.join(".ssh/id_ed25519");
+        std::fs::create_dir_all(secret.parent().unwrap()).unwrap();
+        std::fs::write(&secret, "key").unwrap();
+        let notes = base.join("notes.sh");
+        std::fs::write(&notes, "echo").unwrap();
+        let receipt = base.join("beleg.pdf");
+        std::fs::write(&receipt, "%PDF").unwrap();
+
+        for (name, arguments) in [
+            ("vault_upload", json!({ "paths": [secret] })),
+            ("vault_upload", json!({ "paths": [receipt, notes] })),
+            ("extract_receipt", json!({ "path": secret })),
+            ("latex_import", json!({ "paths": [secret] })),
+            ("vault_upload", json!({ "paths": ["beleg.pdf"] })),
+        ] {
+            assert_rejected(&s, name, arguments, "MCP");
+        }
+        for (name, arguments) in [
+            (
+                "export_ledger_csv",
+                json!({ "filter": {}, "path": base.join("rc.sh") }),
+            ),
+            (
+                "export_ledger_csv",
+                json!({ "filter": {}, "path": receipt }),
+            ),
+            (
+                "export_ledger_csv",
+                json!({ "filter": {}, "path": base.join(".zshrc.csv") }),
+            ),
+            (
+                "export_tax_year",
+                json!({ "year": 2026, "path": base.join("steuer.csv") }),
+            ),
+        ] {
+            assert_rejected(&s, name, arguments, "MCP");
+        }
+        assert_eq!(std::fs::read_to_string(&receipt).unwrap(), "%PDF");
+        call_json(
+            &s,
+            "export_ledger_csv",
+            json!({ "filter": {}, "path": base.join("buchungen.csv") }),
+        );
+        call_json(&s, "vault_upload", json!({ "paths": [receipt] }));
     }
 
     #[test]
