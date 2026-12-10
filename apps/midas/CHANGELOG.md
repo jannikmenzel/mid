@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-10
+
 ### Changed
 
 - On Android, pages stretch a little at the top and bottom when you pull further and spring back on release
