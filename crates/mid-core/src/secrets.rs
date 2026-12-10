@@ -148,16 +148,28 @@ mod store {
     }
 
     pub fn set(service: &str, key: &str, value: &str) -> Result<(), String> {
-        let out = security(&[
-            "add-generic-password",
-            "-U",
-            "-s",
-            service,
-            "-a",
-            key,
-            "-w",
-            value,
-        ])?;
+        use std::io::Write;
+        use std::process::Stdio;
+        let plain = |s: &str| !s.is_empty() && !s.contains(|c: char| c.is_whitespace() || c == '"');
+        if !plain(service) || !plain(key) {
+            return Err(format!("unsupported keychain name: {service}/{key}"));
+        }
+        let hex: String = value.bytes().map(|b| format!("{b:02x}")).collect();
+        let mut child = Command::new("/usr/bin/security")
+            .arg("-i")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        if let Some(mut stdin) = child.stdin.take() {
+            writeln!(
+                stdin,
+                "add-generic-password -U -s {service} -a {key} -X {hex}"
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        let out = child.wait_with_output().map_err(|e| e.to_string())?;
         if out.status.success() {
             Ok(())
         } else {
