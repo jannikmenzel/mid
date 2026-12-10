@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file. The format is b
 - Invoices, income & expenses, customers, time tracking, Vault and reports share one calmer layout: one key figure at the top, tabs below it and a grouped list instead of tables. Details open with a click
 - Less used actions like products, receipt upload, categories and export moved into buttons and the "More" menu
 - Settings, sheets and dialogs are more compact, with shorter texts. The customer sheet groups its fields and folds contacts and billing details away. The customer number moved from the sheet into the list
+- Invoices open full screen as a sheet of paper in front of the sky, laid out like the PDF. Fields are edited right on the page, while category, internal note, the customer's open amount, billed time and history sit next to it. Paid and canceled invoices get a stamp
 
 ## [1.0.0] - 2026-12-06
 

@@ -69,8 +69,7 @@ async function openInvoice() {
 const openDraft = openInvoice;
 
 async function markSent() {
-  fireEvent.click(screen.getByRole("button", { name: "More" }));
-  fireEvent.click(await screen.findByText("Mark as sent"));
+  fireEvent.click(await screen.findByRole("button", { name: "Mark as sent" }));
 }
 
 describe("marking an invoice as sent", () => {
@@ -138,5 +137,30 @@ describe("the income category", () => {
 
     await waitFor(() => expect(mocks.saveInvoice).toHaveBeenCalledOnce());
     expect(mocks.saveInvoice.mock.calls[0][0].category_slug).toBe("income-licences");
+  });
+});
+
+describe("reordering line items", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.listCategories.mockResolvedValue(categories);
+    mocks.getInvoice.mockResolvedValue({
+      ...draft,
+      line_items: [
+        { name: "Beratung", quantity: 1, price_cents: 10000, unit: null },
+        { name: "Workshop", quantity: 1, price_cents: 20000, unit: null },
+      ],
+    });
+    mocks.saveInvoice.mockImplementation(async (input: InvoiceInput) => ({ ...draft, line_items: input.line_items }));
+  });
+
+  it("moves a line with the arrow keys and saves the new order", async () => {
+    await openInvoice();
+    const [first] = screen.getAllByRole("button", { name: "Move line item" });
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.saveInvoice).toHaveBeenCalledOnce());
+    expect(mocks.saveInvoice.mock.calls[0][0].line_items.map((l: { name: string }) => l.name)).toEqual(["Workshop", "Beratung"]);
   });
 });

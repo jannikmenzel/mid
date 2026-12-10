@@ -20,10 +20,10 @@ export function useUnits(): Unit[] {
   return data ?? [];
 }
 
-export function UnitSelect({ value, onChange, disabled }: { value: string; onChange: (code: string) => void; disabled?: boolean }) {
+export function UnitSelect({ value, onChange, disabled, className }: { value: string; onChange: (code: string) => void; disabled?: boolean; className?: string }) {
   const units = useUnits();
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={t("Unit")}>
+    <Select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={t("Unit")} className={className}>
       <option value="">–</option>
       {units.map((u) => (
         <option key={u.code} value={u.code}>
