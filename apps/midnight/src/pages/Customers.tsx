@@ -292,6 +292,7 @@ export default function Customers() {
               {rows.map((c) => (
                 <ListRow
                   key={c.id!}
+                  lead={<span className="tabular block min-w-18 text-title font-medium whitespace-nowrap text-muted">{c.customer_number}</span>}
                   title={maskName(c.name)}
                   badge={(c.open_cents ?? 0) > 0 && <Badge tone="warn">{t("{amount} open", { amount: money(c.open_cents ?? 0, cur) })}</Badge>}
                   meta={[maskName(c.city), c.contact && `${maskName(c.contact)}${(c.contacts?.length ?? 0) > 1 ? ` +${c.contacts!.length - 1}` : ""}`]}
