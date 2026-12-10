@@ -15,6 +15,7 @@ All notable changes to this project are documented in this file. The format is b
 - Less used actions like products, receipt upload, categories and export moved into buttons and the "More" menu
 - Settings, sheets and dialogs are more compact, with shorter texts. The customer sheet groups its fields and folds contacts and billing details away. The customer number moved from the sheet into the list
 - Invoices open full screen as a sheet of paper in front of the sky, laid out like the PDF. Fields are edited right on the page, while category, internal note, the customer's open amount, billed time and history sit next to it. Paid and canceled invoices get a stamp
+- Deleting asks "Sure?" on the button itself instead of in a system dialog, like in Midas
 
 ## [1.0.0] - 2026-12-06
 

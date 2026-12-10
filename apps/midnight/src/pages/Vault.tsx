@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
-import { Building2, ExternalLink, FileText, FolderLock, Hash, Link2, Trash2, Upload, X } from "lucide-react";
-import { errorMessage, date, fileSize, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Badge, Button, Card, CardSearch, DateInput, Empty, Field, Input, MultiSelect, PageHeader, PickSelect, Select, Sheet, Skeleton, Tabs, TagInput, cx, useToast, locale, t, maskName, Meta, ListGroup, ListRow } from "@mid/ui";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { Building2, ExternalLink, FileText, FolderLock, Hash, Link2, Upload, X } from "lucide-react";
+import { errorMessage, date, fileSize, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Badge, Button, Card, CardSearch, DateInput, DeleteButton, Empty, Field, Input, MultiSelect, PageHeader, PickSelect, Select, Sheet, Skeleton, Tabs, TagInput, cx, useToast, locale, t, maskName, Meta, ListGroup, ListRow } from "@mid/ui";
 import { api, type Customer, type DocumentItem } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -64,20 +64,20 @@ function DocumentSheet({
           {linked ? (
             <span className="mr-auto" />
           ) : (
-            <Button
-              variant="danger"
-              className="mr-auto"
-              icon={<Trash2 className="size-3.5" />}
-              onClick={async () => {
-                if (doc && (await ask(t("Permanently delete document?"), { title: t("Delete"), kind: "warning" }))) {
-                  await api.deleteDocument(doc.id);
-                  dataChanged();
-                  onClose();
-                }
-              }}
-            >
-              {t("Delete")}
-            </Button>
+            <div className="mr-auto">
+              <DeleteButton
+                onConfirm={async () => {
+                  if (!doc) return;
+                  try {
+                    await api.deleteDocument(doc.id);
+                    dataChanged();
+                    onClose();
+                  } catch (e) {
+                    toast.error(errorMessage(e));
+                  }
+                }}
+              />
+            </div>
           )}
           <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button variant="primary" onClick={save}>

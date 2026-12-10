@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ask, open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { CircleAlert, Download, ExternalLink, FileText, Paperclip, Pause, Play, Plus, Receipt as ReceiptIcon, Repeat, Shapes, Tags, Trash2, Upload, X } from "lucide-react";
-import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, ActionMenu, Amount, AnimatedMoney, Button, Card, CategoryDot, DateInput, Empty, ErrorNote, Field, IconButton, Input, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption, t, maskName, FREQUENCIES, frequencyLabel, nextDue, type Frequency, Placeholder, PERIODS, periodRange, type PeriodKey, ListGroup, ListRow, CardSearch } from "@mid/ui";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { CircleAlert, Download, ExternalLink, FileText, Paperclip, Pause, Play, Plus, Receipt as ReceiptIcon, Repeat, Shapes, Tags, Upload, X } from "lucide-react";
+import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, ActionMenu, Amount, AnimatedMoney, Button, Card, CategoryDot, DateInput, DeleteButton, Empty, ErrorNote, Field, IconButton, Input, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption, t, maskName, FREQUENCIES, frequencyLabel, nextDue, type Frequency, Placeholder, PERIODS, periodRange, type PeriodKey, ListGroup, ListRow, CardSearch } from "@mid/ui";
 import { api, type Category, type ExpenseRecurring, type ExpenseRecurringUpdate, type LedgerFilter, type Receipt } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -222,10 +222,14 @@ function ExpenseSheet({
   };
 
   const remove = async () => {
-    if (!id || !(await ask(t("Delete this expense and all its receipts?"), { title: t("Delete"), kind: "warning" }))) return;
-    await api.deleteExpense(id);
-    dataChanged();
-    onClose();
+    if (!id) return;
+    try {
+      await api.deleteExpense(id);
+      dataChanged();
+      onClose();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
   };
 
   const noReceipt = receipts.length === 0 && pending.length === 0;
@@ -238,9 +242,9 @@ function ExpenseSheet({
       footer={
         <>
           {id && (
-            <Button variant="danger" icon={<Trash2 className="size-3.5" />} onClick={remove} className="mr-auto">
-              {t("Delete")}
-            </Button>
+            <div className="mr-auto">
+              <DeleteButton onConfirm={remove} />
+            </div>
           )}
           <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button variant="primary" loading={busy} onClick={save} disabled={!draft.name.trim()}>
@@ -433,7 +437,7 @@ function SeriesSheet({
   };
 
   const remove = async () => {
-    if (!series || !(await ask(t("Delete series? Expenses already booked are kept."), { title: t("Delete"), kind: "warning" }))) return;
+    if (!series) return;
     try {
       await api.deleteExpenseRecurring(series.id);
       dataChanged();
@@ -452,9 +456,7 @@ function SeriesSheet({
         <>
           {series && (
             <>
-              <Button variant="danger" icon={<Trash2 className="size-3.5" />} onClick={remove}>
-                {t("Delete")}
-              </Button>
+              <DeleteButton onConfirm={remove} />
               {(series.status === "active" || series.status === "paused") && (
                 <Button
                   variant="ghost"

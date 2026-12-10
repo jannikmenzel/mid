@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { ask } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, Plus } from "lucide-react";
-import { errorMessage, useQuery, dataChanged, useDataChanged, Button, Card, CategoryDot, Dialog, Empty, Field, Input, PageHeader, Skeleton, Tabs, useToast, t } from "@mid/ui";
+import { errorMessage, useQuery, dataChanged, useDataChanged, Button, Card, CategoryDot, DeleteButton, Dialog, Empty, Field, Input, PageHeader, Skeleton, Tabs, useToast, t } from "@mid/ui";
 import { api, type Category, type CategoryKind } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -39,15 +38,6 @@ export default function Categories() {
   };
 
   const remove = async (c: Category) => {
-    const note =
-      c.kind === "income"
-        ? c.invoice_count
-          ? ` ${t("{n} invoice(s) will become \"Uncategorised\".", { n: c.invoice_count })}`
-          : ""
-        : c.expense_count
-          ? ` ${t("{n} expense(s) will become \"Uncategorised\".", { n: c.expense_count })}`
-          : "";
-    if (!(await ask(t("Delete category \"{name}\"?", { name: c.name }) + note, { title: t("Delete"), kind: "warning" }))) return;
     try {
       await api.deleteCategory(c.slug);
       setDraft(null);
@@ -129,9 +119,9 @@ export default function Categories() {
         footer={
           <>
             {editing && (
-              <Button variant="danger" className="mr-auto" onClick={() => remove(editing)}>
-                {t("Delete")}
-              </Button>
+              <div className="mr-auto">
+                <DeleteButton onConfirm={() => remove(editing)} />
+              </div>
             )}
             <Button onClick={() => setDraft(null)}>{t("Cancel")}</Button>
             <Button variant="primary" onClick={save} disabled={!draft?.name.trim()}>

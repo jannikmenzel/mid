@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ask } from "@tauri-apps/plugin-dialog";
-import { Archive, ChevronDown, Plus, Star, Trash2, Users, X } from "lucide-react";
-import { errorMessage, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, Fact, Meta, cx, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
+import { Archive, ChevronDown, Plus, Star, Users, X } from "lucide-react";
+import { errorMessage, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, DeleteButton, Fact, Meta, cx, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
 import { api, type Customer, type CustomerContact } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -119,10 +118,13 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
 
   const remove = async () => {
     if (!form.id) return;
-    if (!(await ask(t("Delete \"{name}\"? Invoices are kept but lose the link.", { name: form.name }), { title: t("Delete"), kind: "warning" }))) return;
-    await api.deleteCustomer(form.id);
-    dataChanged();
-    onClose();
+    try {
+      await api.deleteCustomer(form.id);
+      dataChanged();
+      onClose();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
   };
 
   return (
@@ -133,9 +135,9 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
       footer={
         <>
           {form.id && (
-            <Button variant="danger" icon={<Trash2 className="size-3.5" />} className="mr-auto" onClick={remove}>
-              {t("Delete")}
-            </Button>
+            <div className="mr-auto">
+              <DeleteButton onConfirm={remove} />
+            </div>
           )}
           <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button variant="primary" loading={busy} onClick={save} disabled={!form.name?.trim()}>

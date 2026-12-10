@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Download, FileText, Pencil, Play, Plus, Square, Timer, Trash2 } from "lucide-react";
-import { errorMessage, centsToInput, clock, duration, isoDate, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useRetained, useTick, useMoment, Badge, Button, Card, DateInput, DateTimeInput, Dialog, Empty, Field, Input, Meta, Meter, PageHeader, Select, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, lang, locale, t, maskName, cx, FIGURE, FIGURE_LG, Sep, ListGroup, ListRow } from "@mid/ui";
+import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { Download, FileText, Pencil, Play, Plus, Square, Timer } from "lucide-react";
+import { errorMessage, centsToInput, clock, duration, isoDate, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useRetained, useTick, useMoment, Badge, Button, Card, DateInput, DateTimeInput, DeleteButton, Dialog, Empty, Field, Input, Meta, Meter, PageHeader, Select, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, lang, locale, t, maskName, cx, FIGURE, FIGURE_LG, Sep, ListGroup, ListRow } from "@mid/ui";
 import { api, type Entry, type Project } from "../lib/api";
 import { hours } from "../lib/format";
 import { useApp } from "../lib/nav";
@@ -367,14 +367,12 @@ export default function Tracker() {
   const editEntry = (e: Entry) => setEntryDraft({ id: e.id, project_id: e.project_id, start: toLocalInput(e.start), stop: toLocalInput(e.stop!), description: e.description ?? "" });
 
   const deleteEntry = async (id: string) => {
-    if (await ask(t("Delete time entry?"), { title: t("Delete"), kind: "warning" })) {
-      try {
-        await api.deleteEntry(id);
-        setEntryDraft(null);
-        dataChanged();
-      } catch (e) {
-        toast.error(errorMessage(e));
-      }
+    try {
+      await api.deleteEntry(id);
+      setEntryDraft(null);
+      dataChanged();
+    } catch (e) {
+      toast.error(errorMessage(e));
     }
   };
 
@@ -667,19 +665,19 @@ export default function Tracker() {
         footer={
           <>
             {projectDraft?.id && (
-              <Button
-                variant="danger"
-                className="mr-auto"
-                onClick={async () => {
-                  if (await ask(t("Delete project and all its time entries?"), { title: t("Delete"), kind: "warning" })) {
-                    await api.deleteProject(projectDraft.id!);
-                    setProjectDraft(null);
-                    dataChanged();
-                  }
-                }}
-              >
-                {t("Delete")}
-              </Button>
+              <div className="mr-auto">
+                <DeleteButton
+                  onConfirm={async () => {
+                    try {
+                      await api.deleteProject(projectDraft.id!);
+                      setProjectDraft(null);
+                      dataChanged();
+                    } catch (e) {
+                      toast.error(errorMessage(e));
+                    }
+                  }}
+                />
+              </div>
             )}
             <Button onClick={() => setProjectDraft(null)}>{t("Cancel")}</Button>
             <Button variant="primary" onClick={saveProject} disabled={!projectDraft?.name.trim()}>
@@ -752,9 +750,9 @@ export default function Tracker() {
         footer={
           <>
             {entryDraft?.id && (
-              <Button variant="danger" icon={<Trash2 className="size-3.5" />} className="mr-auto" onClick={() => deleteEntry(entryDraft.id!)}>
-                {t("Delete")}
-              </Button>
+              <div className="mr-auto">
+                <DeleteButton onConfirm={() => deleteEntry(entryDraft.id!)} />
+              </div>
             )}
             <Button onClick={() => setEntryDraft(null)}>{t("Cancel")}</Button>
             <Button variant="primary" onClick={saveEntry} disabled={!entryDraft?.project_id || !entryDraft.start || !entryDraft.stop}>

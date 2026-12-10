@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ChevronRight, Eye, FolderOpen, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { errorMessage, fileSize, useAsync, t, Badge, Button, Card, cx, ErrorNote, IconButton, Skeleton, useToast } from "@mid/ui";
+import { errorMessage, fileSize, useAsync, t, Badge, Button, Card, cx, DeleteButton, DeleteIcon, ErrorNote, Skeleton, useToast } from "@mid/ui";
 import { api, type LatexFile } from "../lib/api";
 
 const BUILT_IN_ORDER = ["invoice.tex", "timesheet.tex", "Report.cls"];
@@ -159,9 +159,9 @@ function Row({
       </button>
       {meta && <span className="shrink-0 text-2xs text-muted tabular-nums">{meta}</span>}
       {onDelete && (
-        <IconButton label={t("Delete")} onClick={onDelete} className="size-6 opacity-0 group-hover:opacity-100 focus:opacity-100">
-          <Trash2 className="size-3" />
-        </IconButton>
+        <span className="flex opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+          <DeleteIcon onConfirm={onDelete} />
+        </span>
       )}
     </div>
   );
@@ -262,13 +262,6 @@ export default function LatexTemplates() {
   };
 
   const remove = async (path: string) => {
-    if (
-      !(await ask(t("Delete {name}?", { name: path }), {
-        title: t("Delete"),
-        kind: "warning",
-      }))
-    )
-      return;
     try {
       await api.latexDelete(path);
       if (path === selected || selected.startsWith(`${path}/`)) {
@@ -422,9 +415,7 @@ export default function LatexTemplates() {
                   </Button>
                 ) : (
                   selectedFile && (
-                    <Button size="sm" variant="ghost" icon={<Trash2 className="size-3" />} onClick={() => remove(selected)}>
-                      {t("Delete")}
-                    </Button>
+                    <DeleteButton size="sm" variant="ghost" icon={<Trash2 className="size-3" />} onConfirm={() => remove(selected)} />
                   )
                 )}
                 {previewTemplate && (
