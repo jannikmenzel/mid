@@ -22,6 +22,7 @@ use mapping::{
 };
 
 const SECRET: &str = "wealthfolio-key";
+const URL_SECRET: &str = "wealthfolio-url";
 const SOURCE: &str = "wealthfolio";
 const PAGE_SIZE: u64 = 200;
 
@@ -100,10 +101,21 @@ fn info(conn: &Connection) -> AppResult<WealthfolioInfo> {
         params![id, iso(crate::util::today() - chrono::Duration::days(3))],
         |r| r.get(0),
     )?;
+    let has_key = match &link {
+        Some(l) => key_for(conn, &l.url)?.is_some(),
+        None => false,
+    };
+    let url = match &link {
+        Some(l) if !has_key && crate::secrets::read(SECRET)?.is_some() => {
+            crate::secrets::read(URL_SECRET)?.unwrap_or_else(|| l.url.clone())
+        }
+        Some(l) => l.url.clone(),
+        None => String::new(),
+    };
     Ok(WealthfolioInfo {
         history_missing,
-        has_key: link.is_some() && crate::secrets::read(SECRET)?.is_some(),
-        url: link.as_ref().map(|l| l.url.clone()).unwrap_or_default(),
+        has_key,
+        url,
         synced_at: link.as_ref().and_then(|l| l.synced_at.clone()),
         error: link.and_then(|l| l.error).filter(|e| !e.is_empty()),
         links,
@@ -218,19 +230,40 @@ pub fn link(
     Ok(())
 }
 
-fn credentials(state: &AppState) -> AppResult<(String, String)> {
-    let url = {
-        let conn = state.conn()?;
-        connection(&conn)?.map(|l| l.url).unwrap_or_default()
+fn key_for(conn: &Connection, url: &str) -> AppResult<Option<String>> {
+    let Some(key) = crate::secrets::read(SECRET)? else {
+        return Ok(None);
     };
-    let key = crate::secrets::read(SECRET)?.unwrap_or_default();
-    if url.is_empty() || key.is_empty() {
+    let bound = match crate::secrets::read(URL_SECRET)? {
+        Some(bound) => bound,
+        None => {
+            let known = connection(conn)?.map(|l| l.url).unwrap_or_default();
+            if known.is_empty() {
+                return Ok(None);
+            }
+            crate::secrets::write(URL_SECRET, &known)?;
+            known
+        }
+    };
+    Ok((!url.is_empty() && bound == url).then_some(key))
+}
+
+fn credentials(state: &AppState) -> AppResult<(String, String)> {
+    let conn = state.conn()?;
+    let url = connection(&conn)?.map(|l| l.url).unwrap_or_default();
+    if let Some(key) = key_for(&conn, &url)? {
+        return Ok((url, key));
+    }
+    if !url.is_empty() && crate::secrets::read(SECRET)?.is_some() {
         return Err(msg(tr!(
-            "Connect Wealthfolio in the settings first",
-            "Verbinde zuerst Wealthfolio in den Einstellungen"
+            "The Wealthfolio address has changed. Enter the API key again in the settings.",
+            "Die Adresse von Wealthfolio hat sich geändert. Gib den API-Key in den Einstellungen neu ein."
         )));
     }
-    Ok((url, key))
+    Err(msg(tr!(
+        "Connect Wealthfolio in the settings first",
+        "Verbinde zuerst Wealthfolio in den Einstellungen"
+    )))
 }
 
 async fn blocking<T: Send + 'static>(
@@ -258,6 +291,7 @@ pub async fn save_wealthfolio(
         let state = app.state::<AppState>();
         if url.trim().is_empty() {
             crate::secrets::remove(SECRET)?;
+            crate::secrets::remove(URL_SECRET)?;
             let conn = state.conn()?;
             disconnect(&conn)?;
             return info(&conn);
@@ -265,7 +299,7 @@ pub async fn save_wealthfolio(
         let url = normalize_url(&url)?;
         let key = match key.map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) {
             Some(key) => key,
-            None => crate::secrets::read(SECRET)?
+            None => key_for(&*state.conn()?, &url)?
                 .ok_or_else(|| msg(tr!("Enter the API key", "Gib den API-Key ein")))?,
         };
         let mut client = Client::connect(&url, &key)?;
@@ -273,6 +307,7 @@ pub async fn save_wealthfolio(
         client.close();
         checked?;
         crate::secrets::write(SECRET, &key)?;
+        crate::secrets::write(URL_SECRET, &url)?;
         let conn = state.conn()?;
         remember(&conn, &url)?;
         info(&conn)
@@ -648,6 +683,28 @@ mod tests {
             .all(|c| c.kind == "fints"));
         link(&conn, "wf-cash", None, None).unwrap();
         assert!(info(&conn).unwrap().links.is_empty());
+    }
+
+    #[test]
+    fn the_key_only_goes_to_the_address_it_was_entered_for() {
+        let conn = open_in_memory();
+        setup(&conn);
+        let home = "https://wf.example.com";
+        crate::secrets::write(SECRET, "wf-key").unwrap();
+        crate::secrets::remove(URL_SECRET).unwrap();
+        assert_eq!(key_for(&conn, home).unwrap().as_deref(), Some("wf-key"));
+        assert_eq!(
+            crate::secrets::read(URL_SECRET).unwrap().as_deref(),
+            Some(home)
+        );
+        remember(&conn, "https://elsewhere.example").unwrap();
+        assert_eq!(key_for(&conn, "https://elsewhere.example").unwrap(), None);
+        let moved = info(&conn).unwrap();
+        assert!(!moved.has_key);
+        assert_eq!(moved.url, home);
+        remember(&conn, home).unwrap();
+        assert!(info(&conn).unwrap().has_key);
+        crate::secrets::remove(SECRET).unwrap();
     }
 
     #[test]

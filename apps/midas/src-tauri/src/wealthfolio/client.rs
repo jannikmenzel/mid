@@ -16,32 +16,10 @@ pub fn endpoint(url: &str) -> String {
     }
 }
 
-fn private_host(host: &str) -> bool {
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    if host == "localhost" || host.ends_with(".local") || host == "::1" {
-        return true;
-    }
-    let parts: Vec<u8> = host.split('.').filter_map(|p| p.parse().ok()).collect();
-    match parts[..] {
-        [127, ..] | [10, ..] | [192, 168, ..] => parts.len() == 4,
-        [172, b, ..] => parts.len() == 4 && (16..=31).contains(&b),
-        _ => false,
-    }
-}
-
 pub fn normalize_url(url: &str) -> AppResult<String> {
     let url = url.trim().trim_end_matches('/');
     let url = url.strip_suffix("/mcp").unwrap_or(url);
-    let host = url
-        .split_once("://")
-        .map(|(_, rest)| rest.split(['/', '?']).next().unwrap_or_default())
-        .map(|h| match h.rsplit_once(':') {
-            Some((name, port)) if port.chars().all(|c| c.is_ascii_digit()) => name,
-            _ => h,
-        })
-        .unwrap_or_default();
-    let secure = url.starts_with("https://") || (url.starts_with("http://") && private_host(host));
-    if host.is_empty() || !secure {
+    if !crate::util::safe_url(url) {
         return Err(msg(tr!(
             "Enter the https address of Wealthfolio, for example https://wealthfolio.example.com",
             "Gib die https-Adresse von Wealthfolio an, zum Beispiel https://wealthfolio.example.com"

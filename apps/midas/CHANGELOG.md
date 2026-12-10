@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Security
 
 - Sync only works over https, plain http only inside the home network. Changing the server asks for the password again
+- The Wealthfolio API key only goes to the address it was entered for. If the address changes through sync, Midas asks for the key again
 
 ## [1.2.0] - 2026-12-10
 
