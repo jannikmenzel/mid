@@ -17,6 +17,7 @@ export function ListGroup({ title, aside, children }: { title?: ReactNode; aside
 }
 
 export function ListRow({
+  lead,
   marker,
   title,
   badge,
@@ -26,6 +27,7 @@ export function ListRow({
   onClick,
   children,
 }: {
+  lead?: ReactNode;
   marker?: ReactNode;
   title: ReactNode;
   badge?: ReactNode;
@@ -45,6 +47,7 @@ export function ListRow({
           : onClick && "hover:bg-subtle active:bg-subtle",
       )}
     >
+      {lead !== undefined && <span className="shrink-0">{lead}</span>}
       {marker !== undefined && <span className="flex size-3.5 shrink-0 items-center justify-center touch:size-5">{marker}</span>}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
