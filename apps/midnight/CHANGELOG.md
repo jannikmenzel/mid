@@ -13,7 +13,7 @@ All notable changes to this project are documented in this file. The format is b
 
 - Invoices, income & expenses, customers, time tracking, Vault and reports share one calmer layout: one key figure at the top, tabs below it and a grouped list instead of tables. Details open with a click
 - Less used actions like products, receipt upload, categories and export moved into buttons and the "More" menu
-- Settings, sheets and dialogs are more compact, with shorter texts
+- Settings, sheets and dialogs are more compact, with shorter texts. The customer sheet groups its fields and folds contacts and billing details away. The customer number moved from the sheet into the list
 
 ## [1.0.0] - 2026-12-06
 

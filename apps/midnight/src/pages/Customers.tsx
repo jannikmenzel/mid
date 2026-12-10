@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { Archive, FileText, Plus, Star, Trash2, Users, X } from "lucide-react";
-import { errorMessage, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
+import { Archive, ChevronDown, Plus, Star, Trash2, Users, X } from "lucide-react";
+import { errorMessage, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, Fact, Meta, cx, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
 import { api, type Customer, type CustomerContact } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -22,47 +22,81 @@ function ContactList({ contacts, onChange }: { contacts: CustomerContact[]; onCh
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => update(i, { [key]: e.target.value || null }),
   });
   return (
-    <div className="overflow-hidden rounded-lg border border-line">
-      <div className="divide-y divide-line">
-        {rows.map((k, i) => (
-          <div key={k.id ?? `new-${i}`} className="flex items-start gap-2 p-3">
-            <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
-              <Input {...field(i, "name")} placeholder={t("Contact person")} aria-label={t("Name")} className="col-span-2" />
-              <Input type="email" {...field(i, "email")} placeholder={t("Email")} aria-label={t("Email")} />
-              <Input {...field(i, "phone")} placeholder={t("Phone")} aria-label={t("Phone")} />
-            </div>
-            <div className="flex shrink-0 flex-col items-center gap-3 pt-0.5">
-              {i === 0 ? (
-                <span className="inline-flex size-7 items-center justify-center text-accent touch:size-10" title={t("Main contact")}>
-                  <Star className="size-3.5 fill-current" />
-                </span>
-              ) : (
-                <IconButton label={t("Make main contact")} onClick={() => onChange([k, ...rows.filter((_, idx) => idx !== i)])}>
-                  <Star className="size-3.5" />
-                </IconButton>
-              )}
-              <IconButton label={t("Remove contact")} onClick={() => onChange(rows.filter((_, idx) => idx !== i))} disabled={rows.length === 1 && !filled(k)}>
-                <X className="size-3.5" />
-              </IconButton>
-            </div>
+    <div className="divide-y divide-line">
+      {rows.map((k, i) => (
+        <div key={k.id ?? `new-${i}`} className="flex items-start gap-2 py-3 first:pt-0 last:pb-0">
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
+            <Input {...field(i, "name")} placeholder={t("Contact person")} aria-label={t("Name")} className="col-span-2" />
+            <Input type="email" {...field(i, "email")} placeholder={t("Email")} aria-label={t("Email")} />
+            <Input {...field(i, "phone")} placeholder={t("Phone")} aria-label={t("Phone")} />
           </div>
-        ))}
-      </div>
-      <div className="flex items-center gap-2 border-t border-line bg-subtle/60 px-3 py-2">
-        <Button size="sm" variant="ghost" icon={<Plus className="size-3" />} onClick={() => onChange([...rows, emptyContact()])}>
-          {t("Contact")}
-        </Button>
-      </div>
+          <div className="-mr-1.5 flex shrink-0 flex-col items-center gap-3 pt-0.5 touch:-mr-3">
+            {i === 0 ? (
+              <span className="inline-flex size-7 items-center justify-center text-accent touch:size-10" title={t("Main contact")}>
+                <Star className="size-3.5 fill-current" />
+              </span>
+            ) : (
+              <IconButton label={t("Make main contact")} onClick={() => onChange([k, ...rows.filter((_, idx) => idx !== i)])}>
+                <Star className="size-3.5" />
+              </IconButton>
+            )}
+            <IconButton label={t("Remove contact")} onClick={() => onChange(rows.filter((_, idx) => idx !== i))} disabled={rows.length === 1 && !filled(k)}>
+              <X className="size-3.5" />
+            </IconButton>
+          </div>
+        </div>
+      ))}
     </div>
+  );
+}
+
+function Disclosure({
+  title,
+  parts,
+  action,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  parts: ReactNode[];
+  action?: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-lg border border-line">
+      <div className="relative flex items-center gap-3 rounded-lg px-3.5 py-3 hover:bg-subtle">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 flex-col gap-0.5 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-fg/20"
+        >
+          <span className="text-body font-medium">{title}</span>
+          {!open && <Meta className="overflow-hidden text-xs whitespace-nowrap text-muted" parts={parts} />}
+        </button>
+        {open && action && <span className="relative -my-1">{action}</span>}
+        <ChevronDown className={cx("pointer-events-none size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
+      </div>
+      {open && <div className="flex flex-col gap-3 px-3.5 pt-1 pb-3.5">{children}</div>}
+    </section>
   );
 }
 
 function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClose: () => void }) {
   const toast = useToast();
-  const { go, settings } = useApp();
+  const { settings } = useApp();
   const [form, setForm] = useState<Customer>(EMPTY);
   const [busy, setBusy] = useState(false);
-  useEffect(() => setForm(customer?.id ? customer : { ...EMPTY, country: settings.company_country }), [customer, settings.company_country]);
+  const [open, setOpen] = useState<"contacts" | "billing" | null>(null);
+  useEffect(() => {
+    setForm(customer?.id ? customer : { ...EMPTY, country: settings.company_country });
+    setOpen(null);
+  }, [customer, settings.company_country]);
+  const toggle = (section: "contacts" | "billing") => setOpen(open === section ? null : section);
+  const contacts = (form.contacts ?? []).filter(filled);
   const set = (patch: Partial<Customer>) => setForm({ ...form, ...patch });
   const text = (key: keyof Customer) => ({
     value: (form[key] as string | null | undefined) ?? "",
@@ -99,14 +133,9 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
       footer={
         <>
           {form.id && (
-            <>
-              <Button variant="danger" icon={<Trash2 className="size-3.5" />} onClick={remove}>
-                {t("Delete")}
-              </Button>
-              <Button variant="ghost" icon={<FileText className="size-3.5" />} className="mr-auto" onClick={() => go("invoices", { new: "1", customer: form.id! })}>
-                {t("New invoice")}
-              </Button>
-            </>
+            <Button variant="danger" icon={<Trash2 className="size-3.5" />} className="mr-auto" onClick={remove}>
+              {t("Delete")}
+            </Button>
           )}
           <Button onClick={onClose}>{t("Cancel")}</Button>
           <Button variant="primary" loading={busy} onClick={save} disabled={!form.name?.trim()}>
@@ -117,42 +146,22 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
     >
       <div className="flex flex-col gap-6">
         {form.id && (
-          <div className="grid grid-cols-4 divide-x divide-line rounded-lg border border-line">
-            {[
-              [t("Invoices"), String(form.invoice_count ?? 0)],
-              [t("Paid"), money(form.paid_cents ?? 0, settings.base_currency)],
-              [t("Outstanding"), money(form.open_cents ?? 0, settings.base_currency)],
-              [t("Tracked time"), duration(form.tracked_seconds ?? 0)],
-            ].map(([label, value]) => (
-              <div key={label} className="flex min-w-0 flex-col gap-0.5 px-3 py-2.5">
-                <span className="truncate text-xs text-muted">{label}</span>
-                <span className="tabular truncate text-body font-medium">{value}</span>
-              </div>
-            ))}
-          </div>
+          <dl className="grid grid-cols-4 gap-3">
+            <Fact label={t("Paid")} value={money(form.paid_cents ?? 0, settings.base_currency)} />
+            <Fact label={t("Outstanding")} value={<span className={cx((form.open_cents ?? 0) > 0 && "text-warn")}>{money(form.open_cents ?? 0, settings.base_currency)}</span>} />
+            <Fact label={t("Invoices")} value={form.invoice_count ?? 0} />
+            <Fact label={t("Tracked time")} value={duration(form.tracked_seconds ?? 0)} />
+          </dl>
         )}
 
-        <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+        <section className="flex flex-col gap-3 rounded-lg bg-subtle px-3.5 py-3">
           <Field label={t("Name / company")}>
             <Input {...text("name")} value={form.name} autoFocus />
           </Field>
-          <Field label={t("Customer no.")}>
-            <Input value={form.customer_number ?? ""} placeholder={t("automatic")} disabled className="tabular-nums" />
+          <Field label={t("Street and number")}>
+            <Input {...text("address_line1")} />
           </Field>
-          <Field label={t("Website")} className="col-span-2">
-            <Input {...text("website")} />
-          </Field>
-        </div>
-
-        <Section title={t("Contacts")}>
-          <ContactList contacts={form.contacts ?? []} onChange={(contacts) => set({ contacts })} />
-        </Section>
-
-        <Section title={t("Address")}>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t("Street and number")} className="col-span-2">
-              <Input {...text("address_line1")} />
-            </Field>
             <Field label={t("Postcode and town")}>
               <PlaceInput
                 key={customer?.id ?? "new"}
@@ -165,9 +174,35 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
               <CountrySelect value={form.country ?? ""} onChange={(country) => set({ country })} />
             </Field>
           </div>
-        </Section>
+          <Field label={t("Website")}>
+            <Input {...text("website")} />
+          </Field>
+        </section>
 
-        <Section title={t("Invoices")}>
+        <Disclosure
+          title={t("Contacts")}
+          open={open === "contacts"}
+          onToggle={() => toggle("contacts")}
+          action={
+            <Button size="sm" variant="ghost" icon={<Plus className="size-3" />} onClick={() => set({ contacts: [...(form.contacts?.length ? form.contacts : [emptyContact()]), emptyContact()] })}>
+              {t("Contact")}
+            </Button>
+          }
+          parts={contacts.length ? [contacts[0].name ?? contacts[0].email ?? contacts[0].phone, contacts.length > 1 && t("+{n} more", { n: contacts.length - 1 })] : [t("No contacts yet")]}
+        >
+          <ContactList contacts={form.contacts ?? []} onChange={(contacts) => set({ contacts })} />
+        </Disclosure>
+
+        <Disclosure
+          title={t("Billing")}
+          open={open === "billing"}
+          onToggle={() => toggle("billing")}
+          parts={[
+            t("{n} days", { n: form.default_payment_terms ?? settings.default_payment_terms }),
+            form.preferred_currency ?? settings.base_currency,
+            form.vat_number,
+          ]}
+        >
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("Billing email")} className="col-span-2">
               <Input type="email" {...text("billing_email")} placeholder={t("if different")} />
@@ -176,7 +211,7 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
               <Input {...text("vat_number")} />
             </Field>
             <Field label={t("Leitweg-ID")}>
-              <Input {...text("leitweg_id")} placeholder={t("public sector only")} />
+              <Input {...text("leitweg_id")} />
             </Field>
             <Field label={t("Payment terms")}>
               <DaysInput value={form.default_payment_terms ?? ""} placeholder={String(settings.default_payment_terms)} onChange={(v) => set({ default_payment_terms: v ? Number(v) : null })} />
@@ -187,12 +222,13 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
               </CurrencySelect>
             </Field>
           </div>
-        </Section>
+        </Disclosure>
 
         <Section title={t("Note")}>
           <Textarea {...text("note")} aria-label={t("Note")} />
-          {form.id && <Toggle checked={form.is_archived ?? false} onChange={(v) => set({ is_archived: v })} label={t("Archived")} hint={t("Hidden in lists and dropdowns")} />}
         </Section>
+
+        {form.id && <Toggle checked={form.is_archived ?? false} onChange={(v) => set({ is_archived: v })} label={t("Archived")} hint={t("Hidden in lists and dropdowns")} />}
       </div>
     </Sheet>
   );
