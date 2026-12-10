@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-10
+
+- `@mid/ui`: the content of a `Sheet` no longer shifts when its scrollbar appears or disappears
+
 ## 2026-12-09
 
 - `@mid/ui`: `CardSearch` is the search row at the top of a card. It moved over from the Midas settings

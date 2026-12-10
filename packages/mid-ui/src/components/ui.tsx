@@ -600,7 +600,7 @@ export function Sheet({
             <X className="size-4" />
           </IconButton>
         </header>
-        <div className="flex-1 overflow-y-auto p-4">{content.children}</div>
+        <div className="flex-1 overflow-y-scroll p-4 pr-1.5 touch:pr-4">{content.children}</div>
         {content.footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">{content.footer}</footer>}
       </aside>
     </div>,
