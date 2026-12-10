@@ -1,43 +1,43 @@
 {
-  "version": "1.0.0",
-  "notes": "### Changed\n\n- The first start walks through company details, tax and a few settings step by step, like Midas\n- Theme in the settings is chosen with previews instead of a list\n- Pages show their last data right away and update after changes and syncs without reloading the window\n- Updates come from mid.jannikmenzel.me, the source code is now part of the Mid repository\n- Recurring expenses use the same intervals as Midas. Over MCP the frequencies are now called `monthly`, `half_yearly` and `yearly` instead of `monthly_date`, `semi_annual` and `annual`. Existing series are moved on the next start\n- Language, update check and onboarding are stored like in the other Mid apps and are moved on the next start\n- A custom interval of a recurring expense is at most 3660 days",
-  "pub_date": "2026-12-06T10:51:47.665Z",
+  "version": "1.1.0",
+  "notes": "### Added\n\n- Update notes open in their own window\n- Income has categories. Existing invoices start in \"Services\", and the category can be changed on paid invoices too\n\n### Changed\n\n- Invoices, income & expenses, customers, time tracking, Vault and reports share one calmer layout: one key figure at the top, tabs below it and a grouped list instead of tables. Details open with a click\n- Less used actions like products, receipt upload, categories and export moved into buttons and the \"More\" menu\n- Settings, sheets and dialogs are more compact, with shorter texts. The customer sheet groups its fields and folds contacts and billing details away. The customer number moved from the sheet into the list\n- Invoices open full screen as a sheet of paper in front of the sky, laid out like the PDF. Fields are edited right on the page, while category, internal note, the customer's open amount, billed time and history sit next to it. Paid and canceled invoices get a stamp\n- Deleting asks \"Sure?\" on the button itself instead of in a system dialog, like in Midas\n\n### Fixed\n\n- The activity panel no longer scrolls sideways",
+  "pub_date": "2026-12-10T10:00:49.121Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWW5VWkFwQUg3MFYvOGRjSUkxbkg4aUFYbklMY1oxK2ZhWVRkTnRQalgwZVdvOFNtdUhzVmtHZFU3dEVlejBOdTAwTmNLVEdWc2YxZTRlOXdJOHNDN3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU0MTM5CWZpbGU6TWlkbmlnaHQuYXBwLnRhci5negl2ZXJzaW9uOjEuMC4wCjZrYS9TYUZ0b2QwZ0loem9ISytOVVJLdmdxbXd0MVd0cFh4UDQvWVlKazh4QlE4MXBJT1NhTnkxM1NaNkJGTXNMQjBHYWRUZ3J5cW9OY3d4dW9jVUFBPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.0.0/Midnight_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWXZzYS93dVRPRHdoM0JIQU4vakZsa2RnTU1nckkxSFE3aFd5Y2c5Lzc3cHBoWUIyOS9zWXJ2VmpqdUhkK01PTGNaUEhNYWFvMVlhWFY0TEpMUmR6SGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk2NDI2CWZpbGU6TWlkbmlnaHQuYXBwLnRhci5negl2ZXJzaW9uOjEuMS4wCjljN05LaktmR0J2dWV6WmZ1ekF5eGYyVFRUMjhCbkxzQ1FXTTBVZVF3Nml5WjBiZmtUSGo3Z3lsYmdwUWpObWNaNUQyeUZhaWliZXQzQkpHYjVwMEJ3PT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.1.0/Midnight_aarch64.app.tar.gz"
     },
     "darwin-aarch64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWW5VWkFwQUg3MFYvOGRjSUkxbkg4aUFYbklMY1oxK2ZhWVRkTnRQalgwZVdvOFNtdUhzVmtHZFU3dEVlejBOdTAwTmNLVEdWc2YxZTRlOXdJOHNDN3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU0MTM5CWZpbGU6TWlkbmlnaHQuYXBwLnRhci5negl2ZXJzaW9uOjEuMC4wCjZrYS9TYUZ0b2QwZ0loem9ISytOVVJLdmdxbXd0MVd0cFh4UDQvWVlKazh4QlE4MXBJT1NhTnkxM1NaNkJGTXNMQjBHYWRUZ3J5cW9OY3d4dW9jVUFBPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.0.0/Midnight_aarch64.app.tar.gz"
-    },
-    "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWWxvME1mNGxJRFdaTXR3YjVUTjEwUjRyaDJhRXh0emhRVnJFTVBseUxINU1lbktqcjQwRjl6NWV1VHl2T3gvVnFDL1JWcGNpOUt2QURnNGZYUGQwTGdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU0MjE0CWZpbGU6TWlkbmlnaHQuYXBwLnRhci5negl2ZXJzaW9uOjEuMC4wCmhGVXVzSktPZXJ5ekUrZlNmQXg1ZVcxWnNMR2R6Y0lhMGN3aUhiMTZEQjBETURWRUNweDQzZVVCS0FrRGwwU2s0U0o4ZDA3VFI4MG9waS90NStQZURRPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.0.0/Midnight_x64.app.tar.gz"
-    },
-    "darwin-x86_64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWWxvME1mNGxJRFdaTXR3YjVUTjEwUjRyaDJhRXh0emhRVnJFTVBseUxINU1lbktqcjQwRjl6NWV1VHl2T3gvVnFDL1JWcGNpOUt2QURnNGZYUGQwTGdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU0MjE0CWZpbGU6TWlkbmlnaHQuYXBwLnRhci5negl2ZXJzaW9uOjEuMC4wCmhGVXVzSktPZXJ5ekUrZlNmQXg1ZVcxWnNMR2R6Y0lhMGN3aUhiMTZEQjBETURWRUNweDQzZVVCS0FrRGwwU2s0U0o4ZDA3VFI4MG9waS90NStQZURRPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.0.0/Midnight_x64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWXZzYS93dVRPRHdoM0JIQU4vakZsa2RnTU1nckkxSFE3aFd5Y2c5Lzc3cHBoWUIyOS9zWXJ2VmpqdUhkK01PTGNaUEhNYWFvMVlhWFY0TEpMUmR6SGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk2NDI2CWZpbGU6TWlkbmlnaHQuYXBwLnRhci5negl2ZXJzaW9uOjEuMS4wCjljN05LaktmR0J2dWV6WmZ1ekF5eGYyVFRUMjhCbkxzQ1FXTTBVZVF3Nml5WjBiZmtUSGo3Z3lsYmdwUWpObWNaNUQyeUZhaWliZXQzQkpHYjVwMEJ3PT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.1.0/Midnight_aarch64.app.tar.gz"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWW94NGlJZ0xsek0rYU15bHMvNHdnYTRZY0hIUWx6Q1FMMXAwTFZMdWJPOE51QUw5ejQva2Q2YTBYMUI4V0RaY1hISjNaS1JPUXdNOVE0Nm9tWnFFWVFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU0MjM2CWZpbGU6TWlkbmlnaHRfMS4wLjBfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjoxLjAuMApkSnJ6dno0WnBOTW9rU2FKd1dCbXErT0R5MlFUNnFLNHZGeWNZY095cit2TEZwYVMyNGFLOGJBVTBFcU9uQlFydTBsRTU1cGNBSmFVSlI1V2hFdm1Ddz09Cg==",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.0.0/Midnight_1.0.0_amd64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWW13c29vOXZNbFUzT2JxcjQ5V1BMMkVYSEpyNUNsa3hxOE9tb3cxK1o1eW9sRmk3UVZrSFUxVTJhOEZKdmdwUmgvZFIrQWc1OGVyOTBHWWg2SHFMRFF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk2NjQ0CWZpbGU6TWlkbmlnaHRfMS4xLjBfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjoxLjEuMAp5OU5lbVlVc084R01SSUJxdHVraWFEQmovTm9KdEZqOHNUQk5mS3dPWDRET21VY1lyNWNWZDJsbHgxeWxQWTgwc3lCam1hc2ozOHBNY2VqRUpUem9EZz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.1.0/Midnight_1.1.0_amd64.AppImage"
     },
     "linux-x86_64-appimage": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWW94NGlJZ0xsek0rYU15bHMvNHdnYTRZY0hIUWx6Q1FMMXAwTFZMdWJPOE51QUw5ejQva2Q2YTBYMUI4V0RaY1hISjNaS1JPUXdNOVE0Nm9tWnFFWVFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU0MjM2CWZpbGU6TWlkbmlnaHRfMS4wLjBfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjoxLjAuMApkSnJ6dno0WnBOTW9rU2FKd1dCbXErT0R5MlFUNnFLNHZGeWNZY095cit2TEZwYVMyNGFLOGJBVTBFcU9uQlFydTBsRTU1cGNBSmFVSlI1V2hFdm1Ddz09Cg==",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.0.0/Midnight_1.0.0_amd64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWW13c29vOXZNbFUzT2JxcjQ5V1BMMkVYSEpyNUNsa3hxOE9tb3cxK1o1eW9sRmk3UVZrSFUxVTJhOEZKdmdwUmgvZFIrQWc1OGVyOTBHWWg2SHFMRFF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk2NjQ0CWZpbGU6TWlkbmlnaHRfMS4xLjBfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjoxLjEuMAp5OU5lbVlVc084R01SSUJxdHVraWFEQmovTm9KdEZqOHNUQk5mS3dPWDRET21VY1lyNWNWZDJsbHgxeWxQWTgwc3lCam1hc2ozOHBNY2VqRUpUem9EZz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.1.0/Midnight_1.1.0_amd64.AppImage"
     },
     "linux-x86_64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWW90L2pCVFZyOWVTSXl1MWtLbitLQzJwRVlIQ0p0SXl2aGFxdW96ZDQzNDR4TnVUbmFKblp0WU9XUXRNNXl6YkZqczFzNEt5Q0VFVG1yL0ZhaENLN1FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU0MjM1CWZpbGU6TWlkbmlnaHRfMS4wLjBfYW1kNjQuZGViCXZlcnNpb246MS4wLjAKVjMvTG1NZUx1am5oRnd5T0tIajZza1VjSTh2STFMSldldWQzWGs0L0c5bm8vemRTRk1vVWxDVFZYajNNK2p1ak9tSHhMU1ErRVd1ZlMwdHNIQ1hrRGc9PQo=",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.0.0/Midnight_1.0.0_amd64.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWWgyYWhheVNLK1pnZ3RaTDZBTXdLcGhJeG52akprbGdoY2Y3anVqNHNFS0xaeExNVVR5OEs5WURhd2tXTTZhMTg5OTJMdmE3ZmVmWUFkMXV4TS9lWkFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk2NjQ0CWZpbGU6TWlkbmlnaHRfMS4xLjBfYW1kNjQuZGViCXZlcnNpb246MS4xLjAKT3RiMFpKdGFxTmo0M252ZVU4M1NkY2ZUQWExdS9xaC9NVXVmQUc0NFFNKzB4QXlwa2hLelRKTkMrTThQU21qVlFxeDJwb2ZWb3dNdWViak5sY2NqQmc9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.1.0/Midnight_1.1.0_amd64.deb"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWW9DbGlJK09kaHJHSU1qb25jeTZCaXVHUkYxYnQyME9zUVZ5djkrMEhFTnFPYXQyTWFGNXpaZDlLd0cvNXZ0TEQyMGFXNk8vamlzakp5N0hDcjdtVVFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU0MzA0CWZpbGU6TWlkbmlnaHRfMS4wLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC4wCkxyU3BvL2hvZ1BQcndpOE90cTZqSFpPTGwxdXFQZWh0RmFFM21NQlZZREtuMlBkRmFHZzRHQXhoT01mSXFzOHZ0Ym5NSnMxZkdHYVR6ODZYOUEvTUNBPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.0.0/Midnight_1.0.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWWlFU2p1N0pxYW1tN0QwTUQ0eU02bXNSRXRCaVBPbzJxbFhUUlZNS09OKzIwMkx1eGZPbWlxTjJQT3JkNENQUmlxUjM5R1Z5UENGVlpXTmVqeFhEaWdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk2NzU5CWZpbGU6TWlkbmlnaHRfMS4xLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMS4wCnZtczBnYUcrdVd6dWZKMmNnQ1lvWFprd0V6eVV1dVhCekF3b24vNjVJOXFCRloyaFRpZDlnN2cycTAxc0hGZXZaOG9SY2NTZTltNUNiUS9FQStjb0JBPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.1.0/Midnight_1.1.0_x64-setup.exe"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWW9DbGlJK09kaHJHSU1qb25jeTZCaXVHUkYxYnQyME9zUVZ5djkrMEhFTnFPYXQyTWFGNXpaZDlLd0cvNXZ0TEQyMGFXNk8vamlzakp5N0hDcjdtVVFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTU0MzA0CWZpbGU6TWlkbmlnaHRfMS4wLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC4wCkxyU3BvL2hvZ1BQcndpOE90cTZqSFpPTGwxdXFQZWh0RmFFM21NQlZZREtuMlBkRmFHZzRHQXhoT01mSXFzOHZ0Ym5NSnMxZkdHYVR6ODZYOUEvTUNBPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.0.0/Midnight_1.0.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWWlFU2p1N0pxYW1tN0QwTUQ0eU02bXNSRXRCaVBPbzJxbFhUUlZNS09OKzIwMkx1eGZPbWlxTjJQT3JkNENQUmlxUjM5R1Z5UENGVlpXTmVqeFhEaWdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk2NzU5CWZpbGU6TWlkbmlnaHRfMS4xLjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMS4wCnZtczBnYUcrdVd6dWZKMmNnQ1lvWFprd0V6eVV1dVhCekF3b24vNjVJOXFCRloyaFRpZDlnN2cycTAxc0hGZXZaOG9SY2NTZTltNUNiUS9FQStjb0JBPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.1.0/Midnight_1.1.0_x64-setup.exe"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWWc5UXRkMzBETzlCaHRFWDNEbmUvYTQ0TTZ6dlpzTGxxKy9oWE9Wd283KzhnWHRmNUg2dmQyTHlITEJoYmVFZkhKNEV2NzUwdWROeXJwbHhIVk56ZEFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk2ODQzCWZpbGU6TWlkbmlnaHQuYXBwLnRhci5negl2ZXJzaW9uOjEuMS4wCjh4S3FoczIrNmJ2eGt3c0xWRDVaSkZudTdjaXNDcGFKYUxmRmNBaTMzd2FRd1RmaC9zc1dlT2M1cG92MjFiY25RaTVYKzJqNXN2czZwc3BhOTFucUR3PT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.1.0/Midnight_x64.app.tar.gz"
+    },
+    "darwin-x86_64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRbFEzOVpEN01IWWc5UXRkMzBETzlCaHRFWDNEbmUvYTQ0TTZ6dlpzTGxxKy9oWE9Wd283KzhnWHRmNUg2dmQyTHlITEJoYmVFZkhKNEV2NzUwdWROeXJwbHhIVk56ZEFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODk2ODQzCWZpbGU6TWlkbmlnaHQuYXBwLnRhci5negl2ZXJzaW9uOjEuMS4wCjh4S3FoczIrNmJ2eGt3c0xWRDVaSkZudTdjaXNDcGFKYUxmRmNBaTMzd2FRd1RmaC9zc1dlT2M1cG92MjFiY25RaTVYKzJqNXN2czZwc3BhOTFucUR3PT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midnight-v1.1.0/Midnight_x64.app.tar.gz"
     }
   }
 }
