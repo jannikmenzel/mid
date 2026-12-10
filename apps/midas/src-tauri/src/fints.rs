@@ -121,19 +121,33 @@ struct Run {
 #[derive(Default)]
 pub struct Runs(Mutex<HashMap<String, Run>>);
 
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
 fn state_path(app: &AppHandle, connection_id: &str) -> AppResult<PathBuf> {
+    if !valid_id(connection_id) {
+        return Err(msg(tr!(
+            "Bank connection not found",
+            "Bankverbindung nicht gefunden"
+        )));
+    }
     let dir = app.state::<crate::db::AppState>().dir.join("fints");
     std::fs::create_dir_all(&dir)?;
     Ok(dir.join(format!("{connection_id}.json")))
 }
 
 fn write_private(path: &PathBuf, text: &str) -> AppResult<()> {
-    std::fs::write(path, text)?;
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        options.mode(0o600);
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).ok();
     }
+    options.open(path)?.write_all(text.as_bytes())?;
     Ok(())
 }
 
@@ -650,6 +664,29 @@ mod tests {
                 .count();
             assert_eq!(suspicious, 0);
         }
+    }
+
+    #[test]
+    fn connection_ids_cannot_leave_the_session_folder() {
+        assert!(valid_id("0b1c6a52-3f4e-4d2a-9c1b-7e8f9a0b1c2d"));
+        assert!(!valid_id("../../secrets"));
+        assert!(!valid_id("a/b"));
+        assert!(!valid_id(""));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn session_files_are_private_from_the_start() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("midas-fints-{}", new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("session.json");
+        std::fs::write(&path, "old and longer").unwrap();
+        write_private(&path, "{}").unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{}");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
