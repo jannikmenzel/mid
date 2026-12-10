@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { Archive, ChevronDown, Plus, Star, Trash2, Users, X } from "lucide-react";
 import { errorMessage, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, Fact, Meta, cx, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
@@ -252,12 +252,13 @@ export default function Customers() {
     year.reload();
   });
 
+  const opened = useRef<unknown>(null);
   useEffect(() => {
-    if (params.open && all.data) {
-      const c = all.data.find((x) => x.id === params.open);
-      if (c) setOpen(c);
-    }
-  }, [params.open, all.data]);
+    const c = params.open && opened.current !== params ? all.data?.find((x) => x.id === params.open) : undefined;
+    if (!c) return;
+    opened.current = params;
+    setOpen(c);
+  }, [params, all.data]);
 
   const cur = settings.base_currency;
   const everyone = all.data ?? [];

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Download, FileText, Pencil, Play, Plus, Square, Timer, Trash2 } from "lucide-react";
 import { errorMessage, centsToInput, clock, duration, isoDate, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useRetained, useTick, useMoment, Badge, Button, Card, DateInput, DateTimeInput, Dialog, Empty, Field, Input, Meta, Meter, PageHeader, Select, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, lang, locale, t, maskName, cx, FIGURE, FIGURE_LG, Sep, ListGroup, ListRow } from "@mid/ui";
@@ -244,12 +244,12 @@ export default function Tracker() {
     if (entries.error) toast.error(entries.error);
   }, [entries.error]);
 
+  const opened = useRef<unknown>(null);
   useEffect(() => {
-    if (params.open && projects.data) {
-      const p = projects.data.find((x) => x.id === params.open);
-      if (p) editProject(p);
-    }
-  }, [params.open, projects.data]);
+    if (!params.open || opened.current === params || !projects.data?.some((x) => x.id === params.open)) return;
+    opened.current = params;
+    setDetailId(params.open);
+  }, [params, projects.data]);
 
   useDataChanged(() => {
     projects.reload();
