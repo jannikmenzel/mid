@@ -2,6 +2,8 @@
 
 ## 2026-12-10
 
+- `mid-core`: sync only accepts https addresses, plain http only inside the home network. A new server needs the password again
+- `mid-core`: `util::safe_url` and `util::origin` check addresses before credentials are sent there
 - `@mid/ui`: the content of a `Sheet` no longer shifts when its scrollbar appears or disappears
 
 ## 2026-12-09

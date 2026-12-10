@@ -159,9 +159,124 @@ pub fn slugify(name: &str) -> String {
     out.trim_matches('-').to_string()
 }
 
+pub fn origin(url: &str) -> String {
+    let url = url.trim();
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_lowercase();
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    format!("{scheme}://{authority}").to_lowercase()
+}
+
+fn host_of(url: &str) -> String {
+    let origin = origin(url);
+    let authority = origin.split_once("://").map(|(_, a)| a).unwrap_or_default();
+    let host = match authority.rsplit_once(':') {
+        Some((name, port)) if !name.ends_with(':') && port.chars().all(|c| c.is_ascii_digit()) => {
+            name
+        }
+        _ => authority,
+    };
+    host.trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_string()
+}
+
+fn private_host(host: &str) -> bool {
+    let hostname = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | ':');
+    if host.is_empty() || !host.chars().all(hostname) {
+        return false;
+    }
+    if host.contains(':') {
+        return host == "::1" || host.starts_with("fc") || host.starts_with("fd");
+    }
+    if let Some(parts) = host
+        .split('.')
+        .map(|p| p.parse::<u8>().ok())
+        .collect::<Option<Vec<u8>>>()
+    {
+        return match parts[..] {
+            [127, _, _, _] | [10, _, _, _] | [192, 168, _, _] => true,
+            [172, b, _, _] => (16..=31).contains(&b),
+            [100, b, _, _] => (64..=127).contains(&b),
+            _ => false,
+        };
+    }
+    !host.contains('.')
+        || [
+            ".local",
+            ".lan",
+            ".home",
+            ".home.arpa",
+            ".internal",
+            ".fritz.box",
+            ".ts.net",
+        ]
+        .iter()
+        .any(|suffix| host.ends_with(suffix))
+}
+
+pub fn safe_url(url: &str) -> bool {
+    let url = url.trim();
+    let host = host_of(url);
+    if url.starts_with("https://") {
+        return !host.is_empty();
+    }
+    url.starts_with("http://") && private_host(&host)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_http_is_only_safe_inside_the_home_network() {
+        for ok in [
+            "https://dav.example.com/sync",
+            "http://nas:5005/sync",
+            "http://localhost:8088",
+            "http://192.168.1.20:8088",
+            "http://10.0.0.5/dav",
+            "http://172.16.0.1",
+            "http://100.101.102.103",
+            "http://nas.local",
+            "http://nas.fritz.box/dav",
+            "http://nas.tail1234.ts.net",
+            "http://[::1]:8080",
+            "http://[fd12::1]/dav",
+        ] {
+            assert!(safe_url(ok), "{ok}");
+        }
+        for bad in [
+            "http://dav.example.com/sync",
+            "http://172.32.0.1",
+            "http://10.0.0.1.evil.example",
+            "http://192.168.1.1@evil.example",
+            "http://evil.example#@nas.local",
+            "http://evil.example\\.local/dav",
+            "http://evil.example\\@nas.local",
+            "http://nas.local\\@evil.example",
+            "http://evil.example%2f.local",
+            "http://[2001:db8::1]/",
+            "ftp://nas.local",
+            "dav.example.com",
+            "https://",
+        ] {
+            assert!(!safe_url(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_origin_leaves_out_the_path() {
+        assert_eq!(
+            origin("https://NAS.example.com:5006/dav/midas"),
+            "https://nas.example.com:5006"
+        );
+        assert_eq!(
+            origin("http://nas:5005/sync/a"),
+            origin("http://nas:5005/b")
+        );
+    }
 
     #[test]
     fn slugify_handles_umlauts() {

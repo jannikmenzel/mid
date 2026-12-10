@@ -281,12 +281,7 @@ pub struct WebDav {
 impl WebDav {
     pub fn new(config: &Config) -> AppResult<Self> {
         let base = config.url.trim().trim_end_matches('/').to_string();
-        if !(base.starts_with("http://") || base.starts_with("https://")) {
-            return Err(msg(tr!(
-                "Enter the folder address starting with http:// or https://",
-                "Gib die Ordneradresse mit http:// oder https:// ein"
-            )));
-        }
+        check_url(&base)?;
         let token = base64::engine::general_purpose::STANDARD
             .encode(format!("{}:{}", config.user, config.password));
         Ok(Self {
@@ -322,6 +317,16 @@ impl WebDav {
             Err(_) => http_error(failed),
         }
     }
+}
+
+fn check_url(url: &str) -> AppResult<()> {
+    if crate::util::safe_url(url) {
+        return Ok(());
+    }
+    Err(msg(tr!(
+        "Enter the folder address starting with https://. http:// only works inside the home network.",
+        "Gib die Ordneradresse mit https:// ein. http:// geht nur im Heimnetz."
+    )))
 }
 
 fn folders(base: &str) -> Vec<String> {
@@ -535,8 +540,14 @@ fn info(stored: &Stored) -> SyncInfo {
 fn save(dir: &Path, input: SyncInput) -> AppResult<SyncInfo> {
     let mut stored = load(dir)?;
     let url = input.url.trim().trim_end_matches('/').to_string();
+    if !url.is_empty() {
+        check_url(&url)?;
+    }
     if url != stored.config.url || input.user.trim() != stored.config.user {
         stored.state = State::default();
+    }
+    if crate::util::origin(&url) != crate::util::origin(&stored.config.url) {
+        stored.config.password.clear();
     }
     stored.config.url = url;
     stored.config.user = input.user.trim().to_string();
@@ -1216,6 +1227,24 @@ mod tests {
         let stored = load(dir.path()).unwrap();
         assert_eq!(stored.state.version, 0);
         assert_eq!(stored.config.url, "http://nas:5005/sync/app");
+    }
+
+    #[test]
+    fn the_password_stays_with_its_server() {
+        crate::testing::init();
+        let dir = TempDir::new("sync-server");
+        let input = |url: &str, password: Option<&str>| SyncInput {
+            url: url.into(),
+            user: "sync".into(),
+            password: password.map(String::from),
+        };
+        assert!(save(dir.path(), input("http://dav.example.com/app", Some("pw"))).is_err());
+        save(dir.path(), input("https://dav.example.com/app", Some("pw"))).unwrap();
+        let moved = save(dir.path(), input("https://dav.example.com/other", None)).unwrap();
+        assert!(moved.has_password);
+        let elsewhere = save(dir.path(), input("https://other.example.com/app", None)).unwrap();
+        assert!(!elsewhere.has_password);
+        assert!(load(dir.path()).unwrap().config.password.is_empty());
     }
 
     #[test]
