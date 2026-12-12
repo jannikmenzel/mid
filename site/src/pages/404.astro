@@ -1,17 +1,20 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import { apps, skyStyle } from "../data/apps";
 import { getLocalizedPath, t } from "../i18n/ui";
 import { SITE_NAME } from "../lib/seo";
 ---
 
 <Layout lang="de" title={`${t("de", "notFound.title")} | ${SITE_NAME}`} noindex bilingual>
-  <section class="mx-auto flex max-w-xl flex-col items-center px-4 py-28 text-center sm:px-6">
+  <section class="relative isolate flex flex-1 items-center justify-center overflow-hidden px-4 py-28 text-center sm:px-6" style="--sky-height: 100%">
+    <div class="sky sky-app" style={skyStyle(apps.midas)} aria-hidden="true"></div>
+    <div class="sky sky-app sky-fade" style={skyStyle(apps.midnight)} aria-hidden="true"></div>
     {
       (["de", "en"] as const).map((lang) => (
-        <div lang={lang} data-lang-only={lang} data-title={`${t(lang, "notFound.title")} | ${SITE_NAME}`}>
-          <h1 class="font-serif text-4xl font-normal tracking-tight">{t(lang, "notFound.title")}</h1>
-          <p class="mt-3 text-muted">{t(lang, "notFound.text")}</p>
-          <a href={getLocalizedPath(lang, "/")} class="mt-4 inline-block text-sm underline decoration-line underline-offset-4 hover:decoration-fg">
+        <div lang={lang} data-lang-only={lang} data-title={`${t(lang, "notFound.title")} | ${SITE_NAME}`} class="reveal max-w-xl">
+          <h1 class="font-serif text-5xl leading-[1.05] font-normal tracking-[-0.02em] text-balance md:text-6xl">{t(lang, "notFound.title")}</h1>
+          <p class="mt-5 text-lg text-fg/75">{t(lang, "notFound.text")}</p>
+          <a href={getLocalizedPath(lang, "/")} class="mt-6 inline-block underline decoration-line underline-offset-4 hover:decoration-fg">
             {t(lang, "notFound.back")}
           </a>
         </div>

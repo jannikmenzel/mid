@@ -111,7 +111,7 @@ const csp = [
         <Header lang={lang} />
       )
     }
-    <main id="main" class="-mt-14 flex-1">
+    <main id="main" class:list={["-mt-14 flex-1", bilingual && "flex flex-col"]}>
       <slot />
     </main>
     {
