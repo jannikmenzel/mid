@@ -18,6 +18,7 @@ export const queries = {
   documents: (search: string) => ({ key: `documents:${search}`, fn: () => api.listDocuments(search) }),
   tags: () => ({ key: "tags", fn: () => api.listTags() }),
   retention: () => ({ key: "retention", fn: () => api.retentionOverview() }),
+  midas: () => ({ key: "midas", fn: () => api.midasStatus() }),
   projects: (completed: boolean) => ({ key: `projects:${completed}`, fn: () => api.listProjects(completed) }),
   entries: () => ({ key: "entries", fn: () => api.listEntries() }),
   calendar: (month: string, mondayFirst: boolean) => ({

@@ -6,7 +6,7 @@ use serde::Serialize;
 use crate::db::{load_settings, lock, AppState, Db};
 use crate::error::AppResult;
 use crate::i18n::tr;
-use crate::{activities, expense_recurring, invoices, tracker, vault};
+use crate::{activities, expense_recurring, invoices, midas, tracker, vault};
 
 const INTERVAL: Duration = Duration::from_secs(15 * 60);
 
@@ -14,9 +14,11 @@ const INTERVAL: Duration = Duration::from_secs(15 * 60);
 pub struct JobReport {
     pub overdue: Vec<String>,
     pub expenses_created: Vec<String>,
+    pub midas_imported: Vec<String>,
 }
 
-pub fn run_once(db: &Db, files_dir: &Path) -> AppResult<JobReport> {
+pub fn run_once(db: &Db, dir: &Path) -> AppResult<JobReport> {
+    let files_dir = dir.join("files");
     let conn = lock(db)?;
     let notify = load_settings(&conn)?.notify_overdue;
     let overdue = invoices::mark_overdue(&conn).and_then(|numbers| {
@@ -39,12 +41,17 @@ pub fn run_once(db: &Db, files_dir: &Path) -> AppResult<JobReport> {
     if let Err(e) = tracker::check_weekly_limits(&conn) {
         eprintln!("[jobs] weekly limit: {e}");
     }
-    if let Err(e) = vault::backfill(&conn, files_dir) {
+    let midas_imported = midas::sync(&conn, dir).unwrap_or_else(|e| {
+        eprintln!("[jobs] midas: {e}");
+        Vec::new()
+    });
+    if let Err(e) = vault::backfill(&conn, &files_dir) {
         eprintln!("[jobs] vault sync: {e}");
     }
     Ok(JobReport {
         overdue: overdue?,
         expenses_created: expenses_created?,
+        midas_imported,
     })
 }
 
@@ -52,7 +59,7 @@ pub fn spawn(state: AppState) {
     std::thread::spawn(move || {
         mid_core::sync::wait_for_first_sync(&state.dir);
         loop {
-            if let Err(e) = run_once(&state.db, &state.files_dir()) {
+            if let Err(e) = run_once(&state.db, &state.dir) {
                 eprintln!("[jobs] {e}");
             }
             std::thread::sleep(INTERVAL);
@@ -61,5 +68,5 @@ pub fn spawn(state: AppState) {
 }
 
 pub async fn run_jobs_now(state: &AppState) -> AppResult<JobReport> {
-    run_once(&state.db, &state.files_dir())
+    run_once(&state.db, &state.dir)
 }

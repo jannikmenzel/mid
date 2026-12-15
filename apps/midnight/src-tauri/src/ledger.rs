@@ -25,6 +25,7 @@ pub struct LedgerEntry {
     pub invoice_number: Option<String>,
     pub receipt_count: i64,
     pub recurring: bool,
+    pub from_midas: bool,
     pub retention_until: Option<String>,
 }
 
@@ -93,6 +94,7 @@ fn income(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> {
                 invoice_number: Some(number),
                 receipt_count: 0,
                 recurring: false,
+                from_midas: false,
                 retention_until: None,
             })
         },
@@ -107,7 +109,8 @@ fn expenses(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> 
     let like = non_empty(&f.search).map(|s| format!("%{s}%"));
     let mut stmt = conn.prepare(
         "SELECT e.id, e.date, e.name, e.description, e.amount_cents, e.currency, e.category_slug, c.name, c.color,
-                (SELECT COUNT(*) FROM receipts r WHERE r.expense_id = e.id) AS receipts, e.expense_recurring_id IS NOT NULL, e.deductible_percent
+                (SELECT COUNT(*) FROM receipts r WHERE r.expense_id = e.id) AS receipts, e.expense_recurring_id IS NOT NULL, e.deductible_percent,
+                EXISTS (SELECT 1 FROM midas_imports m WHERE m.expense_id = e.id)
          FROM expenses e LEFT JOIN categories c ON c.slug = e.category_slug
          WHERE (?1 IS NULL OR e.date >= ?1) AND (?2 IS NULL OR e.date <= ?2)
            AND (?3 IS NULL OR e.name LIKE ?3 OR COALESCE(e.description, '') LIKE ?3 OR COALESCE(e.note, '') LIKE ?3)
@@ -141,6 +144,7 @@ fn expenses(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> 
                 invoice_number: None,
                 receipt_count: r.get(9)?,
                 recurring: r.get(10)?,
+                from_midas: r.get(12)?,
                 retention_until: None,
             })
         },

@@ -10,6 +10,7 @@ use crate::forecast::Forecast;
 use crate::invoices::{Invoice, InvoiceFilter, InvoiceInput, InvoiceList, RenderedPdf};
 use crate::jobs::JobReport;
 use crate::ledger::{LedgerFilter, LedgerPage};
+use crate::midas::MidasStatus;
 use crate::places::Place;
 use crate::products::Product;
 use crate::reports::{Analysis, MonthRow, ShareRow, Summary};
@@ -25,7 +26,7 @@ use mid_core::settings::McpAccess;
 
 mid_core::commands! {
     #[state] read settings::get_settings() -> Settings, "Reads all settings (company, invoices, limits and allowances, notifications, language).";
-    #[state] write settings::save_settings(settings: Settings) -> Settings, "Saves the complete settings. Read get_settings first and change only the fields you need.";
+    #[state] write settings::save_settings(settings: Settings) -> Settings, "Saves the complete settings. Read get_settings first and change only the fields you need. midas can only be changed inside the app.";
     #[state] read settings::data_location() -> String, "Returns the app's data directory.";
     #[state] app settings::reset_all_data() -> (), "Deletes all data.";
     app settings::get_mcp_access() -> McpAccess, "Reads the MCP access settings.";
@@ -35,7 +36,7 @@ mid_core::commands! {
     #[state] write ledger::export_ledger_csv(filter: LedgerFilter, path: String) -> usize, "Exports filtered transactions as CSV to an absolute file path. Returns the number of rows.";
 
     #[state] read expenses::get_expense(id: String) -> Expense, "Reads an expense.";
-    #[state] write expenses::save_expense(input: ExpenseInput) -> Expense, "Creates an expense (without id) or updates it (with id). Amounts in cents, dates as YYYY-MM-DD.";
+    #[state] write expenses::save_expense(input: ExpenseInput) -> Expense, "Creates an expense (without id) or updates it (with id). Amounts in cents, dates as YYYY-MM-DD. Expenses taken over from Midas keep date, name and amount from there.";
     #[state] delete expenses::delete_expense(id: String) -> (), "Deletes an expense including its receipts.";
     #[state] read expenses::list_receipts(expense_id: String) -> Vec<Receipt>, "Lists the receipts of an expense.";
     #[state] add expenses::add_receipts(expense_id: String, paths: Vec<String>) -> usize, "Attaches local files (absolute paths) to an expense as receipts.";
@@ -99,9 +100,9 @@ mid_core::commands! {
     #[state] delete products::delete_product(id: String) -> (), "Deletes a product.";
 
     #[state] read expense_recurring::list_expense_recurring() -> Vec<ExpenseRecurring>, "Lists recurring expenses (series). amount_cents is the full amount, deductible_cents the deductible share.";
-    #[state] write expense_recurring::save_expense_recurring(input: ExpenseRecurringInput) -> ExpenseRecurringSaved, "Turns an existing expense into a recurring series; it is the first expense and the template. Following expenses are booked automatically on their dates; past dates are booked right away (returned as caught_up). next_date sets the date of the second expense.";
-    #[state] write expense_recurring::update_expense_recurring(input: ExpenseRecurringUpdate) -> ExpenseRecurringSaved, "Changes a recurring expense: the template for later expenses (name, description, amount, category, deductible share, note) and the schedule (frequency, date of the next expense, end). Read it with list_expense_recurring first. Expenses already booked stay as they are, the series keeps its counter. Past dates are booked right away (returned as caught_up).";
-    #[state] write expense_recurring::set_expense_recurring_status(id: String, status: String) -> (), "Sets the status of a recurring expense (active, paused, canceled).";
+    #[state] write expense_recurring::save_expense_recurring(input: ExpenseRecurringInput) -> ExpenseRecurringSaved, "Turns an existing expense into a recurring series; it is the first expense and the template. Following expenses are booked automatically on their dates; past dates are booked right away (returned as caught_up). next_date sets the date of the second expense. Not for expenses from Midas.";
+    #[state] write expense_recurring::update_expense_recurring(input: ExpenseRecurringUpdate) -> ExpenseRecurringSaved, "Changes a recurring expense: the template for later expenses (name, description, amount, category, deductible share, note) and the schedule (frequency, date of the next expense, end). Read it with list_expense_recurring first. Expenses already booked stay as they are, the series keeps its counter. Past dates are booked right away (returned as caught_up). Series from Midas contracts only take category, deductible share, description and note.";
+    #[state] write expense_recurring::set_expense_recurring_status(id: String, status: String) -> (), "Sets the status of a recurring expense (active, paused, canceled). Not for series from Midas contracts.";
     #[state] delete expense_recurring::delete_expense_recurring(id: String) -> (), "Deletes a recurring expense series; expenses already booked are kept.";
 
 
@@ -129,7 +130,9 @@ mid_core::commands! {
     #[state] write activities::mark_activities_read() -> (), "Marks all notifications as read.";
     #[state] delete activities::clear_activities() -> (), "Deletes all notifications.";
 
-    #[state] write jobs::run_jobs_now() -> JobReport, "Runs the background jobs now (marks overdue invoices and books due recurring expenses).";
+    #[state] write jobs::run_jobs_now() -> JobReport, "Runs the background jobs now (marks overdue invoices, books due recurring expenses and takes over business expenses from Midas if switched on in settings.midas).";
+    #[state] app midas::midas_status() -> MidasStatus, "Whether Midas is installed on this computer and new enough, and how many expenses came from it.";
+    #[state] app midas::sync_midas() -> Vec<String>, "Takes over the business expenses marked in Midas now.";
 
     @extra {
         crate::desktop::refresh_menu_bar,

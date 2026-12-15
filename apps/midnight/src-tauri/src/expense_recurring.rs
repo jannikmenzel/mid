@@ -34,6 +34,7 @@ pub struct ExpenseRecurring {
     pub deductible_percent: i64,
     pub deductible_cents: i64,
     pub last_expense_date: Option<String>,
+    pub from_midas: bool,
 }
 
 pub async fn list_expense_recurring(state: &AppState) -> AppResult<Vec<ExpenseRecurring>> {
@@ -41,12 +42,13 @@ pub async fn list_expense_recurring(state: &AppState) -> AppResult<Vec<ExpenseRe
     load_series(&conn)
 }
 
-fn load_series(conn: &Connection) -> AppResult<Vec<ExpenseRecurring>> {
+pub(crate) fn load_series(conn: &Connection) -> AppResult<Vec<ExpenseRecurring>> {
     let mut stmt = conn.prepare(
         "SELECT r.id, r.name, r.description, r.amount_cents, r.currency, r.category_slug, c.name, c.color, r.frequency,
                 r.frequency_interval, r.end_type, r.end_date, r.end_count, r.status, r.expenses_generated,
                 r.next_scheduled_at, r.last_generated_at, r.deductible_percent,
-                (SELECT MAX(e.date) FROM expenses e WHERE e.expense_recurring_id = r.id), r.note
+                (SELECT MAX(e.date) FROM expenses e WHERE e.expense_recurring_id = r.id), r.note,
+                EXISTS (SELECT 1 FROM midas_contracts m WHERE m.series_id = r.id)
          FROM expense_recurring r LEFT JOIN categories c ON c.slug = r.category_slug
          ORDER BY r.status, r.next_scheduled_at",
     )?;
@@ -74,6 +76,7 @@ fn load_series(conn: &Connection) -> AppResult<Vec<ExpenseRecurring>> {
             deductible_percent: percent,
             deductible_cents: crate::tax::deductible_cents(r.get(3)?, percent),
             last_expense_date: r.get(18)?,
+            from_midas: r.get(20)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -137,6 +140,12 @@ pub fn create_series(conn: &Connection, input: &ExpenseRecurringInput) -> AppRes
         input.end_count,
     )?;
     let src = load_expense(conn, &input.expense_id)?;
+    if src.from_midas {
+        return Err(msg(tr!(
+            "Expenses from Midas get their rhythm from there",
+            "Ausgaben aus Midas bekommen ihren Rhythmus von dort"
+        )));
+    }
     let existing: Option<String> = conn
         .query_row(
             "SELECT expense_recurring_id FROM expenses WHERE id = ?1",
@@ -233,7 +242,31 @@ pub async fn save_expense_recurring(
 
 type CurrentSchedule = (String, Option<i64>, String, i64, Option<String>);
 
+fn from_midas(conn: &Connection, id: &str) -> AppResult<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM midas_contracts WHERE series_id = ?1)",
+        params![id],
+        |r| r.get(0),
+    )?)
+}
+
 pub fn update_series(conn: &Connection, input: &ExpenseRecurringUpdate) -> AppResult<()> {
+    if from_midas(conn, &input.id)? {
+        if !(0..=100).contains(&input.deductible_percent) {
+            return Err(msg(tr!(
+                "The deductible share must be between 0 and 100",
+                "Der abziehbare Anteil muss zwischen 0 und 100 liegen"
+            )));
+        }
+        let category = input.category_slug.clone().filter(|s| !s.is_empty());
+        crate::categories::check_kind(conn, category.as_deref(), crate::categories::EXPENSE)?;
+        let blank = |v: &Option<String>| v.clone().filter(|s| !s.trim().is_empty());
+        conn.execute(
+            "UPDATE expense_recurring SET description = ?2, category_slug = ?3, deductible_percent = ?4, note = ?5 WHERE id = ?1",
+            params![input.id, blank(&input.description), category, input.deductible_percent, blank(&input.note)],
+        )?;
+        return Ok(());
+    }
     validate_schedule(
         &input.frequency,
         input.frequency_interval,
@@ -343,6 +376,12 @@ pub async fn set_expense_recurring_status(
     status: String,
 ) -> AppResult<()> {
     let conn = state.conn()?;
+    if from_midas(&conn, &id)? {
+        return Err(msg(tr!(
+            "Contracts from Midas are paused or cancelled there",
+            "Verträge aus Midas werden dort pausiert oder gekündigt"
+        )));
+    }
     set_series_status(
         &conn,
         "expense_recurring",
@@ -376,12 +415,14 @@ struct Series {
     generated: i64,
     next: String,
     deductible_percent: i64,
+    from_midas: bool,
 }
 
 fn active_series(conn: &Connection, due_by: Option<NaiveDate>) -> AppResult<Vec<Series>> {
     let mut stmt = conn.prepare(
         "SELECT id, name, description, amount_cents, currency, category_slug, note, frequency, frequency_interval,
-                anchor_day, end_type, end_date, end_count, expenses_generated, next_scheduled_at, deductible_percent
+                anchor_day, end_type, end_date, end_count, expenses_generated, next_scheduled_at, deductible_percent,
+                EXISTS (SELECT 1 FROM midas_contracts m WHERE m.series_id = expense_recurring.id)
          FROM expense_recurring WHERE status = 'active' AND (?1 IS NULL OR next_scheduled_at <= ?1)",
     )?;
     let rows = stmt.query_map(params![due_by.map(iso)], |r| {
@@ -402,6 +443,7 @@ fn active_series(conn: &Connection, due_by: Option<NaiveDate>) -> AppResult<Vec<
             generated: r.get(13)?,
             next: r.get(14)?,
             deductible_percent: r.get(15)?,
+            from_midas: r.get(16)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -434,9 +476,12 @@ fn walk(
     Ok((next, generated, done))
 }
 
-fn run_due_on(conn: &Connection, today: NaiveDate) -> AppResult<Vec<String>> {
+pub(crate) fn run_due_on(conn: &Connection, today: NaiveDate) -> AppResult<Vec<String>> {
     let mut created = Vec::new();
-    for s in active_series(conn, Some(today))? {
+    for s in active_series(conn, Some(today))?
+        .into_iter()
+        .filter(|s| !s.from_midas)
+    {
         let mut booked = 0;
         let (next, generated, done) = walk(&s, today, |date| {
             let input = ExpenseInput {

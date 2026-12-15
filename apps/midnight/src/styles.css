@@ -2,10 +2,12 @@
 
 :root {
   --dusk: #7d879c;
+  --midas: #d2c89e;
 }
 
 .dark {
   --dusk: #7f8aa6;
+  --midas: #8c8264;
 }
 
 :root.menubar-panel,

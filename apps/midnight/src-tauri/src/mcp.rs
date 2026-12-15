@@ -335,7 +335,26 @@ pub fn before(state: &AppState, name: &str, args: &mut Value) -> Option<String> 
         private_args(name, &mut parsed);
         *args = parsed.clone();
     }
+    if name == "save_settings" {
+        keep_midas(state, &mut parsed);
+        *args = parsed.clone();
+    }
     path_rule(name, &parsed).or_else(|| locked_invoice(state, name, &parsed))
+}
+
+fn keep_midas(state: &AppState, args: &mut Value) {
+    let Some(settings) = args.get_mut("settings").and_then(Value::as_object_mut) else {
+        return;
+    };
+    let stored = state
+        .conn()
+        .ok()
+        .and_then(|conn| crate::db::load_settings(&conn).ok())
+        .map(|s| s.midas)
+        .unwrap_or_default();
+    if let Ok(value) = serde_json::to_value(stored) {
+        settings.insert("midas".into(), value);
+    }
 }
 
 pub fn after(state: &AppState, name: &str, args: &Value, result: &mut Value) -> Result<(), String> {
@@ -584,6 +603,21 @@ mod tests {
             "limits.",
         );
         assert_eq!(call_json(&s, "get_settings", json!({}))["limits"], limits);
+    }
+
+    #[test]
+    fn the_midas_takeover_can_only_be_switched_in_the_app() {
+        let (_dir, s) = state();
+        let mut settings = call_json(&s, "get_settings", json!({}));
+        settings["midas"] = json!({ "enabled": true, "since": "1900-01-01" });
+        settings["company_name"] = json!("Firma");
+        call_json(&s, "save_settings", json!({ "settings": settings }));
+        let stored = call_json(&s, "get_settings", json!({}));
+        assert_eq!(stored["company_name"], "Firma");
+        assert_eq!(stored["midas"], json!({ "enabled": false, "since": "" }));
+
+        settings.as_object_mut().unwrap().remove("midas");
+        call_json(&s, "save_settings", json!({ "settings": settings }));
     }
 
     #[test]

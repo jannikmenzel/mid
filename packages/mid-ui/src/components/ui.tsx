@@ -558,6 +558,7 @@ export function Sheet({
   onClose,
   title,
   children,
+  pinned,
   footer,
   wide,
   extraWide,
@@ -566,6 +567,7 @@ export function Sheet({
   onClose: () => void;
   title: ReactNode;
   children: ReactNode;
+  pinned?: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
   extraWide?: boolean;
@@ -576,11 +578,12 @@ export function Sheet({
   useBackClose(open && !compact, onClose);
   useFocusTrap(open && !compact, panel);
   const { visible, state } = usePresence(open);
-  const content = useFrozen({ title, children, footer }, open);
+  const content = useFrozen({ title, children, pinned, footer }, open);
   if (compact)
     return (
       <BottomSheet open={open} onClose={onClose} title={title} footer={footer}>
         {children}
+        {pinned}
       </BottomSheet>
     );
   if (!visible) return null;
@@ -602,6 +605,7 @@ export function Sheet({
           </IconButton>
         </header>
         <div className="flex-1 overflow-y-scroll p-4 pr-1.5 touch:pr-4">{content.children}</div>
+        {content.pinned && <div className="px-4 pb-3">{content.pinned}</div>}
         {content.footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">{content.footer}</footer>}
       </aside>
     </div>,

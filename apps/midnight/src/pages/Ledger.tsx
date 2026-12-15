@@ -8,6 +8,7 @@ import { queries } from "../lib/queries";
 import { Focus, groupBy, monthLabel } from "../components/layout";
 import { CategorySelect } from "../components/fields";
 import { RetentionValue, retentionTint } from "../components/StatusBadge";
+import { MidasNote } from "../components/Midas";
 
 const PAGE = 300;
 const RECEIPT_TYPES = [{ name: t("Receipts"), extensions: ["pdf", "png", "jpg", "jpeg", "heic"] }];
@@ -133,6 +134,7 @@ function ExpenseSheet({
   const [busy, setBusy] = useState(false);
   const [repeat, setRepeat] = useState<Repeat>(noRepeat);
   const [seriesId, setSeriesId] = useState<string | null>(null);
+  const [fromMidas, setFromMidas] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const id = target && "id" in target ? target.id : null;
 
@@ -140,6 +142,7 @@ function ExpenseSheet({
     setError(null);
     setRepeat(noRepeat());
     setSeriesId(null);
+    setFromMidas(false);
     setCreatedId(null);
     if (!target) return;
     if ("id" in target) {
@@ -149,6 +152,7 @@ function ExpenseSheet({
         .then((e) => {
           setDraft({ date: e.date, name: e.name, amount: centsToInput(e.amount_cents), category: e.category_slug ?? "", deductible: String(e.deductible_percent), description: e.description ?? "", note: e.note ?? "" });
           setSeriesId(e.expense_recurring_id);
+          setFromMidas(e.from_midas);
         })
         .catch((e) => setError(errorMessage(e)));
       api.listReceipts(target.id).then(setReceipts).catch(() => setReceipts([]));
@@ -240,6 +244,7 @@ function ExpenseSheet({
       open={target !== null}
       onClose={onClose}
       title={id ? draft.name || t("Expense") : t("New expense")}
+      pinned={fromMidas && <MidasNote>{t("Expense imported from Midas.")}</MidasNote>}
       footer={
         <>
           {id && (
@@ -257,14 +262,14 @@ function ExpenseSheet({
       <div className="flex flex-col gap-4">
         <section className="flex flex-col gap-3 rounded-lg bg-subtle px-3.5 py-3">
           <Field label={t("What for?")}>
-            <Input value={draft.name} onChange={(e) => set("name", e.target.value)} autoFocus={!id} />
+            <Input value={draft.name} onChange={(e) => set("name", e.target.value)} autoFocus={!id} disabled={fromMidas} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t("Paid on")}>
-              <DateInput value={draft.date} onChange={(v) => set("date", v)} />
+              <DateInput value={draft.date} onChange={(v) => set("date", v)} disabled={fromMidas} />
             </Field>
             <Field label={t("Amount")}>
-              <Input value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder={centsToInput(0)} className="tabular-nums" />
+              <Input value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder={centsToInput(0)} className="tabular-nums" disabled={fromMidas} />
             </Field>
           </div>
           <div className="grid grid-cols-[1fr_6rem] gap-3">
@@ -291,7 +296,7 @@ function ExpenseSheet({
             </Button>
           </div>
         ) : (
-          <RepeatFields value={repeat} onChange={setRepeat} from={draft.date} />
+          !fromMidas && <RepeatFields value={repeat} onChange={setRepeat} from={draft.date} />
         )}
         <Field label={t("Description")}>
           <Input value={draft.description} onChange={(e) => set("description", e.target.value)} />
@@ -453,12 +458,13 @@ function SeriesSheet({
       open={series !== null}
       onClose={onClose}
       title={series?.name ?? t("Recurring expense")}
+      pinned={series?.from_midas && <MidasNote>{t("Contract imported from Midas.")}</MidasNote>}
       footer={
         <>
           {series && (
             <>
               <DeleteButton onConfirm={remove} />
-              {(series.status === "active" || series.status === "paused") && (
+              {!series.from_midas && (series.status === "active" || series.status === "paused") && (
                 <Button
                   variant="ghost"
                   icon={series.status === "active" ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
@@ -481,10 +487,10 @@ function SeriesSheet({
         <section className="flex flex-col gap-3 rounded-lg bg-subtle px-3.5 py-3">
           <div className="grid grid-cols-[1fr_8rem] gap-3">
             <Field label={t("What for?")}>
-              <Input value={draft.name} onChange={(e) => set("name", e.target.value)} />
+              <Input value={draft.name} onChange={(e) => set("name", e.target.value)} disabled={series?.from_midas} />
             </Field>
             <Field label={t("Amount")}>
-              <Input value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder={centsToInput(0)} className="tabular-nums" />
+              <Input value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder={centsToInput(0)} className="tabular-nums" disabled={series?.from_midas} />
             </Field>
           </div>
           <div className="grid grid-cols-[1fr_6rem] gap-3">
@@ -496,7 +502,7 @@ function SeriesSheet({
             </Field>
           </div>
         </section>
-        <RepeatFields value={repeat} onChange={setRepeat} from={from} optional={false} countLabel={t("Number of expenses in total")} />
+        {!series?.from_midas && <RepeatFields value={repeat} onChange={setRepeat} from={from} optional={false} countLabel={t("Number of expenses in total")} />}
         <Field label={t("Description")}>
           <Input value={draft.description} onChange={(e) => set("description", e.target.value)} />
         </Field>
@@ -571,6 +577,7 @@ function RecurringExpenses({ categories }: { categories: Category[] }) {
                 key={r.id}
                 marker={<CategoryDot color={r.category_color} />}
                 title={r.name}
+                tint={r.from_midas ? "var(--midas)" : undefined}
                 meta={[frequencyLabel(r.frequency, r.frequency_interval), r.status === "active" ? t("next {date}", { date: date(r.next_scheduled_at) }) : r.category_name ?? t("Uncategorised")]}
                 value={<Amount cents={-r.deductible_cents} currency={r.currency} />}
                 onClick={() => setEditing(r)}
@@ -817,7 +824,7 @@ export default function Ledger() {
                           <Amount cents={e.amount_cents} currency={e.currency} />
                         </RetentionValue>
                       }
-                      tint={retentionTint(e.retention_until)}
+                      tint={retentionTint(e.retention_until) ?? (e.from_midas ? "var(--midas)" : undefined)}
                       onClick={() => (e.kind === "income" ? go("invoices", { open: e.id }) : setTarget({ id: e.id }))}
                     />
                   ))}

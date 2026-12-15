@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MomentProvider, ToastProvider } from "@mid/ui";
 import { type Settings } from "../lib/api";
 import { AppContext } from "../lib/nav";
-import { RetentionCard } from "./Settings";
+import { MidasCard, RetentionCard } from "./Settings";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => []) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
@@ -19,6 +19,7 @@ vi.mock("../lib/api", async (original) => ({
       ],
       customers: [],
     }),
+    midasStatus: async () => ({ state: "missing", imported: 0 }),
   },
 }));
 
@@ -43,5 +44,34 @@ describe("retention settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(updateSettings).toHaveBeenCalled());
     expect(updateSettings.mock.calls[0]).toEqual([expect.objectContaining({ retention: { receipts_years: 9, records_years: 10, letters_years: 6 } })]);
+  });
+});
+
+describe("midas settings", () => {
+  const renderCard = (midas: { enabled: boolean; since: string }) => {
+    const updateSettings = vi.fn(async () => true);
+    render(
+      <ToastProvider>
+        <MomentProvider>
+          <AppContext.Provider value={{ route: "settings", params: {}, go: () => {}, settings: { ...settings, midas }, reloadSettings: async () => {}, updateSettings }}>
+            <MidasCard />
+          </AppContext.Provider>
+        </MomentProvider>
+      </ToastProvider>,
+    );
+    return updateSettings;
+  };
+
+  it("starts with the current year when switched on", async () => {
+    const updateSettings = renderCard({ enabled: false, since: "" });
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() => expect(updateSettings).toHaveBeenCalled());
+    expect(updateSettings.mock.calls[0]).toEqual([{ midas: { enabled: true, since: `${new Date().getFullYear()}-01-01` } }]);
+  });
+
+  it("says when Midas is missing", async () => {
+    renderCard({ enabled: true, since: "2026-01-01" });
+    expect(await screen.findByText("Midas was not found on this computer.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Take over now" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

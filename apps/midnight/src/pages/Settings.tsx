@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { FolderOpen, RotateCcw, Trash2 } from "lucide-react";
-import { errorMessage, centsToInput, dataChanged, money, parseMoney, useAsync, useDataChanged, useQuery, AppearanceCard, Button, Card, CardBody, CurrencySelect, Dialog, Field, Input, PageHeader, PercentInput, Select, Tabs, Textarea, Toggle, useToast, t, IS_MAC, SyncCard, AppLockCard, McpCard, UpdatesCard } from "@mid/ui";
+import { errorMessage, centsToInput, dataChanged, money, parseMoney, useAsync, useDataChanged, useQuery, AppearanceCard, Button, Card, CardBody, CurrencySelect, DateInput, Dialog, Field, Input, PageHeader, PercentInput, Select, Tabs, Textarea, Toggle, useToast, t, IS_MAC, SyncCard, AppLockCard, McpCard, UpdatesCard } from "@mid/ui";
 import { api, type Limits, type Retention, type Settings, type TaxOverrides, type TaxParamKey } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -260,9 +260,57 @@ function DataTab() {
           {t("Run now")}
         </Button>
       </ActionCard>
+      <MidasCard />
       <RetentionCard />
       <ResetCard />
     </div>
+  );
+}
+
+export function MidasCard() {
+  const { settings, updateSettings } = useApp();
+  const toast = useToast();
+  const status = useQuery(queries.midas());
+  useDataChanged(() => status.reload());
+  const [syncing, setSyncing] = useState(false);
+  const midas = settings.midas;
+  const state = status.data?.state;
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      const n = (await api.syncMidas()).length;
+      dataChanged();
+      toast.success(n === 1 ? t("1 expense taken over") : t("{n} expenses taken over", { n }));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSyncing(false);
+    }
+  };
+  return (
+    <Card title="Midas">
+      <CardBody>
+        <Toggle
+          checked={midas.enabled}
+          onChange={(enabled) => updateSettings({ midas: { since: midas.since || `${new Date().getFullYear()}-01-01`, enabled } })}
+          label={t("Take over business expenses from Midas")}
+          hint={t("Bookings, contracts and accounts marked as business in Midas become expenses here. Checked every 15 minutes.")}
+        />
+        {midas.enabled && (
+          <div className="flex items-end gap-3">
+            <Field label={t("Bookings from")} className="flex-1">
+              <DateInput value={midas.since} onChange={(since) => updateSettings({ midas: { ...midas, since } })} />
+            </Field>
+            <Button onClick={sync} loading={syncing} disabled={state !== "found"}>
+              {t("Take over now")}
+            </Button>
+          </div>
+        )}
+        {midas.enabled && state === "missing" && <p className="text-xs text-warn">{t("Midas was not found on this computer.")}</p>}
+        {midas.enabled && state === "outdated" && <p className="text-xs text-warn">{t("Please update Midas first.")}</p>}
+        {midas.enabled && state === "found" && status.data && <p className="text-xs text-muted">{t("{n} expenses taken over so far.", { n: status.data.imported })}</p>}
+      </CardBody>
+    </Card>
   );
 }
 

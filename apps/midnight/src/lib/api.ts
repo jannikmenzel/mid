@@ -35,6 +35,7 @@ export interface Settings extends CoreSettings {
   weekly_hours_limit: number;
   limits: Limits;
   retention: Retention;
+  midas: MidasSync;
   tax_overrides: Record<string, TaxOverrides>;
 }
 
@@ -110,6 +111,7 @@ export interface LedgerEntry {
   invoice_number: string | null;
   receipt_count: number;
   recurring: boolean;
+  from_midas: boolean;
   retention_until?: string | null;
 }
 
@@ -145,6 +147,7 @@ export interface Expense {
   created_at: string;
   expense_recurring_id: string | null;
   deductible_percent: number;
+  from_midas: boolean;
 }
 
 export interface ExpenseInput {
@@ -379,6 +382,7 @@ export interface ExpenseRecurring {
   deductible_percent: number;
   deductible_cents: number;
   last_expense_date: string | null;
+  from_midas: boolean;
 }
 
 export interface ExpenseRecurringInput {
@@ -534,6 +538,17 @@ export interface Activity {
 export interface JobReport {
   overdue: string[];
   expenses_created: string[];
+  midas_imported: string[];
+}
+
+export interface MidasSync {
+  enabled: boolean;
+  since: string;
+}
+
+export interface MidasStatus {
+  state: "missing" | "outdated" | "found";
+  imported: number;
 }
 
 export interface TaxJob {
@@ -813,6 +828,8 @@ export const api = {
   markActivitiesRead: () => invoke<void>("mark_activities_read"),
   clearActivities: () => invoke<void>("clear_activities"),
   runJobs: () => invoke<JobReport>("run_jobs_now"),
+  midasStatus: () => invoke<MidasStatus>("midas_status"),
+  syncMidas: () => invoke<string[]>("sync_midas"),
 };
 
 export interface LatexFile {

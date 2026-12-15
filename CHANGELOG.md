@@ -3,6 +3,7 @@
 ## 2026-12-16
 
 - `@mid/ui`: `Toggle` takes `disabled`
+- `@mid/ui`: `Sheet` takes `pinned`, a note that stays at the bottom above the buttons
 
 ## 2026-12-10
 

@@ -16,6 +16,8 @@ pub const ALL: &[Migration] = &[
         crate::db::move_core_settings,
     ),
     Migration::sql(include_str!("../migrations/1.1.0.sql")),
+    Migration::sql(include_str!("../migrations/1.2.0.sql")),
+    Migration::sql(include_str!("../migrations/1.2.0-contracts.sql")),
 ];
 
 fn v0_1_4(conn: &Connection) -> AppResult<()> {

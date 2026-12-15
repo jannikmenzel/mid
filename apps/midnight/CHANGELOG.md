@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Retention periods: documents, invoices, expenses and customers are marked once their statutory period has ended and may be deleted under the GDPR. Periods can be changed in the settings
+- Business expenses from Midas: bookings and accounts marked as business there become expenses automatically, business contracts become recurring expenses. Switch it on under Settings → Data
 
 ## [1.1.2] - 2026-12-15
 

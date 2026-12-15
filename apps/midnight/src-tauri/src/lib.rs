@@ -17,6 +17,7 @@ mod jobs;
 mod latex;
 mod ledger;
 mod mcp;
+mod midas;
 mod migrations;
 mod places;
 mod products;

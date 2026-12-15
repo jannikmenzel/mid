@@ -25,10 +25,12 @@ pub struct Expense {
     pub created_at: String,
     pub expense_recurring_id: Option<String>,
     pub deductible_percent: i64,
+    pub from_midas: bool,
 }
 
 const SELECT: &str = "SELECT e.id, e.date, e.name, e.description, e.amount_cents, e.currency, e.category_slug, c.name, c.color,
-    e.note, (SELECT COUNT(*) FROM receipts r WHERE r.expense_id = e.id), e.created_at, e.expense_recurring_id, e.deductible_percent
+    e.note, (SELECT COUNT(*) FROM receipts r WHERE r.expense_id = e.id), e.created_at, e.expense_recurring_id, e.deductible_percent,
+    EXISTS (SELECT 1 FROM midas_imports m WHERE m.expense_id = e.id)
   FROM expenses e LEFT JOIN categories c ON c.slug = e.category_slug";
 
 fn map_row(r: &rusqlite::Row) -> rusqlite::Result<Expense> {
@@ -47,6 +49,7 @@ fn map_row(r: &rusqlite::Row) -> rusqlite::Result<Expense> {
         created_at: r.get(11)?,
         expense_recurring_id: r.get(12)?,
         deductible_percent: r.get(13)?,
+        from_midas: r.get(14)?,
     })
 }
 
@@ -77,7 +80,10 @@ pub struct ExpenseInput {
     pub deductible_percent: Option<i64>,
 }
 
-fn suggested_deductible_percent(conn: &Connection, category: Option<&str>) -> AppResult<i64> {
+pub(crate) fn suggested_deductible_percent(
+    conn: &Connection,
+    category: Option<&str>,
+) -> AppResult<i64> {
     Ok(if category == Some("meals") {
         load_settings(conn)?
             .limits
@@ -88,18 +94,44 @@ fn suggested_deductible_percent(conn: &Connection, category: Option<&str>) -> Ap
     })
 }
 
+type MidasFields = (String, String, i64, String);
+
 pub fn upsert_expense(conn: &Connection, input: &ExpenseInput) -> AppResult<String> {
-    let name = input.name.trim();
+    let midas: Option<MidasFields> = match &input.id {
+        Some(id) => conn
+            .query_row(
+                "SELECT e.date, e.name, e.amount_cents, e.currency FROM expenses e
+                 JOIN midas_imports m ON m.expense_id = e.id WHERE e.id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()?,
+        None => None,
+    };
+    let (date, name, amount_cents, currency) = match &midas {
+        Some((date, name, amount, currency)) => (
+            date.as_str(),
+            name.as_str(),
+            *amount,
+            Some(currency.clone()),
+        ),
+        None => (
+            input.date.as_str(),
+            input.name.trim(),
+            input.amount_cents,
+            input.currency.clone(),
+        ),
+    };
     if name.is_empty() {
         return Err(msg(tr!(
             "Please describe what the expense was for",
             "Bitte gib an, wofür die Ausgabe war"
         )));
     }
-    if parse_date(&input.date).is_none() {
+    if parse_date(date).is_none() {
         return Err(msg(tr!("Invalid date", "Ungültiges Datum")));
     }
-    if input.amount_cents <= 0 {
+    if amount_cents <= 0 {
         return Err(msg(tr!(
             "The amount must be greater than 0",
             "Der Betrag muss größer als 0 sein"
@@ -115,9 +147,7 @@ pub fn upsert_expense(conn: &Connection, input: &ExpenseInput) -> AppResult<Stri
         )));
     }
     let id = input.id.clone().unwrap_or_else(new_id);
-    let currency = input
-        .currency
-        .clone()
+    let currency = currency
         .filter(|c| c.len() == 3)
         .unwrap_or_else(|| "EUR".into());
     let category = input.category_slug.clone().filter(|s| !s.is_empty());
@@ -145,7 +175,7 @@ pub fn upsert_expense(conn: &Connection, input: &ExpenseInput) -> AppResult<Stri
          ON CONFLICT(id) DO UPDATE SET date = excluded.date, name = excluded.name, description = excluded.description,
             amount_cents = excluded.amount_cents, currency = excluded.currency, category_slug = excluded.category_slug,
             note = excluded.note, deductible_percent = excluded.deductible_percent, updated_at = ?9",
-        params![id, input.date, name, blank(&input.description), input.amount_cents, currency, category, blank(&input.note), now_ts(), percent],
+        params![id, date, name, blank(&input.description), amount_cents, currency, category, blank(&input.note), now_ts(), percent],
     )?;
     Ok(id)
 }
