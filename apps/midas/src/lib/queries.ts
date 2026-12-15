@@ -1,5 +1,5 @@
 import { periodRange, type Query } from "@mid/ui";
-import { api, type Range } from "./api";
+import { api, type AllocationKey, type Range, type TaxonomyKey } from "./api";
 
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
@@ -29,6 +29,8 @@ export const queries = {
   portfolio: () => ({ key: "portfolio", fn: () => api.portfolio() }),
   securities: () => ({ key: "securities", fn: () => api.listSecurities() }),
   trades: () => ({ key: "trades", fn: () => api.listTrades(null) }),
+  taxonomy: (taxonomy: TaxonomyKey) => ({ key: `taxonomy:${taxonomy}`, fn: () => api.taxonomy(taxonomy) }),
+  allocation: (taxonomy: AllocationKey, contributionCents: number) => ({ key: `allocation:${taxonomy}:${contributionCents}`, fn: () => api.allocation(taxonomy, contributionCents) }),
   dividends: (months: number) => ({ key: `dividend_calendar:${months}`, fn: () => api.dividendCalendar(months) }),
   contracts: () => ({ key: "contracts", fn: () => api.listContracts() }),
   contractOverview: () => ({ key: "contract_overview", fn: () => api.contractOverview() }),
@@ -70,6 +72,7 @@ export const laterQueries = () => [
   queries.trades(),
   queries.history("1y"),
   queries.dividends(12),
+  queries.allocation("sectors", 0),
   queries.reserve(),
   queries.rules(),
   queries.imports(),

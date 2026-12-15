@@ -2,7 +2,7 @@
 
 The lists in this folder are general knowledge that Midas uses for every user. They are built into the app at compile time. Your own names, categories and decisions never go here, they are stored as rules in your database.
 
-All files are CSV with `;` as separator and a header row. They can be edited with any text editor or spreadsheet app. `cargo test` checks them: every category must exist, and the same pattern, keyword and category may not appear twice.
+The lists are CSV with `;` as separator and a header row. They can be edited with any text editor or spreadsheet app. `cargo test` checks them: every category must exist, and the same pattern, keyword and category may not appear twice.
 
 ## merchants.csv
 
@@ -23,3 +23,7 @@ Generic words that point to a category, such as `Miete`, `Apotheke` or `Gehalt`.
 ## columns.csv
 
 Words in the header row that tell Midas what a column of a bank export contains. The role says what the word stands for, for example `date`, `amount` or `counterparty`. The order within a role is the priority, so `netto` comes before `brutto` for `amount`. `not_amount` lists words that rule a column out as amount, `pending` and `hold` mark rows that are left out. `recipient` and `sender` mark separate columns for who gets and who pays. A header with words of both, like `Beguenstigter/Zahlungspflichtiger`, is one shared column.
+
+## gics.json and regions.json
+
+The categories for sectors and regions, taken from Wealthfolio so that its classifications fit without translation. `gics.json` follows GICS from sector down to sub-industry, `regions.json` goes from region over subregion to country. Each row is `[key, parent, English name, German name, color]`. The colors are muted like the categories of Midas and vary a little from sibling to sibling. `cargo test` checks that keys are unique, every parent exists and both names are set.

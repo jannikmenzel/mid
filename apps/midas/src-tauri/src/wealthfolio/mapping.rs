@@ -4,6 +4,7 @@ use chrono::{DateTime, Local, NaiveDate};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::allocation::{Share, Taxonomy};
 use crate::assets::{valid_isin, QTY};
 use crate::depot_import::{SecurityRef, SyncedTrade};
 use crate::i18n::tr;
@@ -282,10 +283,73 @@ pub fn valuations(value: &Value) -> Vec<(NaiveDate, i64, i64)> {
         .collect()
 }
 
+pub fn classes_of(value: &Value) -> Vec<(Taxonomy, Vec<Share>)> {
+    let mut out: Vec<(Taxonomy, Vec<Share>)> = Vec::new();
+    for a in value
+        .get("assignments")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let taxonomy = match a.get("taxonomyId").and_then(Value::as_str) {
+            Some("industries_gics") => Taxonomy::Sectors,
+            Some("regions") => Taxonomy::Regions,
+            Some("risk_category") => Taxonomy::Risk,
+            _ => continue,
+        };
+        let (Some(category), Some(weight_bp)) = (
+            a.get("categoryKey").and_then(Value::as_str),
+            a.get("weightBasisPoints").and_then(Value::as_i64),
+        ) else {
+            continue;
+        };
+        if !taxonomy.categories().contains(category) || weight_bp <= 0 {
+            continue;
+        }
+        let share = Share {
+            category: category.to_string(),
+            weight_bp,
+        };
+        match out.iter_mut().find(|(t, _)| *t == taxonomy) {
+            Some((_, shares)) => shares.push(share),
+            None => out.push((taxonomy, vec![share])),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn classifications_keep_known_taxonomies_only() {
+        let value = json!({ "assignments": [
+            { "taxonomyId": "industries_gics", "categoryKey": "45", "weightBasisPoints": 2814 },
+            { "taxonomyId": "industries_gics", "categoryKey": "40", "weightBasisPoints": 1627 },
+            { "taxonomyId": "regions", "categoryKey": "country_US", "weightBasisPoints": 7277 },
+            { "taxonomyId": "risk_category", "categoryKey": "4", "weightBasisPoints": 10000 },
+            { "taxonomyId": "asset_classes", "categoryKey": "EQUITY_PUBLIC", "weightBasisPoints": 10000 },
+            { "taxonomyId": "regions", "categoryKey": "atlantis", "weightBasisPoints": 100 }
+        ] });
+        let classes = classes_of(&value);
+        assert_eq!(classes.len(), 3);
+        assert_eq!(classes[0].0, Taxonomy::Sectors);
+        assert_eq!(classes[0].1.len(), 2);
+        assert_eq!(classes[1].1[0].category, "country_US");
+        assert_eq!(
+            classes[2],
+            (
+                Taxonomy::Risk,
+                vec![Share {
+                    category: "4".into(),
+                    weight_bp: 10000
+                }]
+            )
+        );
+        assert!(classes_of(&json!({})).is_empty());
+    }
 
     pub fn activity(
         id: &str,

@@ -11,6 +11,7 @@ import { AccountSheet, type AccountTarget } from "../components/AccountSheet";
 import { SecuritySheet, TradeSheet, type SecurityTarget, type TradeTarget } from "../components/DepotSheets";
 import { EmergencyFund } from "../components/EmergencyFund";
 import { StackBar } from "../components/StackBar";
+import { Allocation } from "../components/Allocation";
 import { Dividends } from "../components/Dividends";
 
 const RANGES: { value: Range; label: string }[] = [
@@ -23,7 +24,7 @@ const RANGES: { value: Range; label: string }[] = [
   { value: "max", label: t("Max") },
 ];
 
-type Tab = "positions" | "dividends" | "orders";
+type Tab = "positions" | "dividends" | "allocation" | "orders";
 
 const SERIES: Series[] = ["total", "depot", "brokerage"];
 const SERIES_LABELS: Record<Series, string> = { total: t("Net worth"), depot: t("Depot"), brokerage: t("Brokerage") };
@@ -453,7 +454,12 @@ export default function Wealth() {
       <Tabs
         items={[
           { value: "positions", label: t("Positions") },
-          ...(hasDepot ? [{ value: "dividends" as Tab, label: t("Dividends") }] : []),
+          ...(hasDepot
+            ? [
+                { value: "dividends" as Tab, label: t("Dividends") },
+                { value: "allocation" as Tab, label: t("Allocation") },
+              ]
+            : []),
           { value: "orders", label: t("Orders") },
         ]}
         value={tab}
@@ -481,6 +487,7 @@ export default function Wealth() {
             )}
           </div>
           {hasDepot && tab === "dividends" && <Dividends />}
+          {hasDepot && tab === "allocation" && <Allocation />}
           <div hidden={tab !== "orders"}>
             <Orders onOpen={(tr) => setTradeSheet(tr)} />
           </div>

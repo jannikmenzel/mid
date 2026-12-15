@@ -9,15 +9,16 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
+use crate::allocation::{merge_synced, Share, Taxonomy};
 use crate::db::AppState;
-use crate::depot_import::{mirror, SecurityRef};
+use crate::depot_import::{mirror, security_id_of, SecurityRef};
 use crate::error::{msg, AppError, AppResult};
 use crate::i18n::tr;
 use crate::import::{ingest_synced, BalanceCheck, Parsed};
 use crate::util::{iso, new_id, now_ts};
 use client::{normalize_url, Client};
 use mapping::{
-    accounts_of, bookings, orders, security_of, valuations, with_securities, Order,
+    accounts_of, bookings, classes_of, orders, security_of, valuations, with_securities, Order,
     WealthfolioAccount,
 };
 
@@ -483,10 +484,13 @@ fn valuation_history(client: &mut Client, remote: &str, from: &str) -> AppResult
     }
 }
 
+type Classes = Vec<(Taxonomy, Vec<Share>)>;
+
 fn load_securities(
     client: &mut Client,
     orders: &[Order],
     securities: &mut HashMap<String, SecurityRef>,
+    classes: &mut HashMap<String, Classes>,
 ) -> AppResult<()> {
     let wanted: HashSet<&String> = orders.iter().map(|o| &o.asset_id).collect();
     for asset_id in wanted {
@@ -497,6 +501,35 @@ fn load_securities(
             security_of(&client.tool("get_asset", json!({ "assetId": asset_id }))?)
         {
             securities.insert(asset_id.clone(), security);
+            if let Ok(found) = client.tool(
+                "get_asset_taxonomy_assignments",
+                json!({ "assetQuery": asset_id }),
+            ) {
+                classes.insert(asset_id.clone(), classes_of(&found));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn store_classes(
+    conn: &Connection,
+    securities: &HashMap<String, SecurityRef>,
+    classes: &HashMap<String, Classes>,
+) -> AppResult<()> {
+    for (asset_id, list) in classes {
+        let Some(security) = securities.get(asset_id) else {
+            continue;
+        };
+        let Some(id) = security_id_of(conn, security)? else {
+            continue;
+        };
+        for taxonomy in Taxonomy::ALL {
+            let shares = list
+                .iter()
+                .find(|(t, _)| *t == taxonomy)
+                .map_or(&[][..], |(_, s)| s.as_slice());
+            merge_synced(conn, &id, taxonomy, shares, SOURCE)?;
         }
     }
     Ok(())
@@ -561,13 +594,14 @@ pub(crate) fn run(state: &AppState, url: &str, key: &str) -> AppResult<SyncSumma
     }
     let mut client = Client::connect(url, key)?;
     let mut securities = HashMap::new();
+    let mut classes = HashMap::new();
     let mut fetched = Vec::new();
     let result = targets.iter().try_for_each(|t| {
         fetched.push(if t.depot {
             let (mut all, mut skipped, mut histories) = (Vec::new(), 0, Vec::new());
             for remote in &t.remotes {
                 let (found, left) = orders(&activities(&mut client, remote, None)?);
-                load_securities(&mut client, &found, &mut securities)?;
+                load_securities(&mut client, &found, &mut securities, &mut classes)?;
                 all.extend(found);
                 skipped += left;
                 histories.push(valuation_history(&mut client, remote, &t.history_from)?);
@@ -624,9 +658,16 @@ pub(crate) fn run(state: &AppState, url: &str, key: &str) -> AppResult<SyncSumma
             }
         });
     }
+    let classes_error = store_classes(&conn, &securities, &classes).err().map(|e| {
+        tr!(
+            "Classification not saved: {}",
+            "Einteilung nicht gespeichert: {}",
+            e
+        )
+    });
     conn.execute(
-        "UPDATE bank_connections SET last_sync_at = ?1, last_error = NULL WHERE kind = 'wealthfolio'",
-        params![now_ts()],
+        "UPDATE bank_connections SET last_sync_at = ?1, last_error = ?2 WHERE kind = 'wealthfolio'",
+        params![now_ts(), classes_error],
     )?;
     Ok(summary)
 }

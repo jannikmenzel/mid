@@ -1,5 +1,6 @@
 mod accounts;
 mod adapters;
+mod allocation;
 mod assets;
 mod bank;
 mod benchmarks;

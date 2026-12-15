@@ -699,6 +699,59 @@ export interface Performance {
   points: ReturnPoint[];
 }
 
+export type TaxonomyKey = "sectors" | "regions" | "risk";
+
+export type AllocationKey = TaxonomyKey | "custom";
+
+export interface AssetCategory {
+  key: string;
+  parent: string | null;
+  name: string;
+  color: string;
+  depth: number;
+}
+
+export interface Share {
+  category: string;
+  weight_bp: number;
+}
+
+export interface Classification extends Share {
+  security_id: string;
+  taxonomy: TaxonomyKey;
+  source: string;
+}
+
+export interface AllocationHolder {
+  security_id: string;
+  name: string;
+  value_cents: number;
+  share_pct: number;
+}
+
+export interface AllocationBucket {
+  key: string;
+  name: string;
+  color: string | null;
+  value_cents: number;
+  actual_pct: number;
+  target_pct: number | null;
+  rebalance_cents: number;
+  buy_cents: number;
+  holders: AllocationHolder[];
+}
+
+export interface Allocation {
+  taxonomy: AllocationKey;
+  value_cents: number;
+  classified_cents: number;
+  unassigned_cents: number;
+  contribution_cents: number;
+  has_targets: boolean;
+  buckets: AllocationBucket[];
+  targets: { category: string; target_bp: number }[];
+}
+
 export type DividendStatus = "received" | "projected";
 
 export interface DividendItem {
@@ -810,6 +863,11 @@ export const api = {
   saveValuation: (input: ValuationInput) => invoke<string>("save_valuation", { input }),
   deleteValuation: (id: string) => invoke<void>("delete_valuation", { id }),
   refreshQuotes: () => invoke<QuoteRefresh>("refresh_quotes"),
+  taxonomy: (taxonomy: TaxonomyKey) => invoke<AssetCategory[]>("taxonomy", { taxonomy }),
+  listClassifications: (securityId: string | null) => invoke<Classification[]>("list_classifications", { securityId }),
+  setClassification: (securityId: string, taxonomy: TaxonomyKey, shares: Share[]) => invoke<void>("set_classification", { securityId, taxonomy, shares }),
+  setTargets: (taxonomy: AllocationKey, targets: Share[]) => invoke<void>("set_targets", { taxonomy, targets }),
+  allocation: (taxonomy: AllocationKey, contributionCents: number) => invoke<Allocation>("allocation", { taxonomy, contributionCents }),
   dividendCalendar: (months: number) => invoke<DividendCalendar>("dividend_calendar", { months }),
   fintsAvailable: () => invoke<boolean>("fints_available"),
   fintsBanks: (query: string) => invoke<BankHit[]>("fints_banks", { query }),

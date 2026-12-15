@@ -742,6 +742,25 @@ pub struct MirrorResult {
     pub removed: usize,
 }
 
+pub fn security_id_of(conn: &Connection, security: &SecurityRef) -> AppResult<Option<String>> {
+    Ok(match &security.isin {
+        Some(isin) => conn
+            .query_row(
+                "SELECT id FROM securities WHERE isin = ?1",
+                params![isin],
+                |r| r.get(0),
+            )
+            .optional()?,
+        None => conn
+            .query_row(
+                "SELECT id FROM securities WHERE name = ?1 COLLATE NOCASE ORDER BY created_at LIMIT 1",
+                params![security.name],
+                |r| r.get(0),
+            )
+            .optional()?,
+    })
+}
+
 fn security_for(
     conn: &Connection,
     cache: &mut HashMap<String, String>,

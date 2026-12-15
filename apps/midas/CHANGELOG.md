@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Dividend calendar with received and expected dividends for the next 12 months. Expected dividends follow the rhythm of past payments, for new positions from the price service
+- Target allocation by sector, region and risk class, plus a custom split of chosen positions with a rebalancing suggestion, either shifting or investing a new amount. Categories follow GICS and Wealthfolio, and the Wealthfolio sync brings the classification along
 
 ## [1.2.1] - 2026-12-10
 

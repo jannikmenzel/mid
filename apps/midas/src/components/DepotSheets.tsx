@@ -4,6 +4,7 @@ import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataC
 import { api, type Account, type Price, type Security, type SecurityInput, type SecurityKind, type Trade, type TradeKind } from "../lib/api";
 import { SECURITY_KINDS, TRADE_KINDS } from "../lib/labels";
 import { MICROS, parseDecimal, price, QTY, quantity, toInput } from "../lib/units";
+import { ClassificationFields, draftOf, emptyDraft, saveDraft, type ClassDraft } from "./Classification";
 
 export type SecurityTarget = Security | { new: true } | null;
 
@@ -65,24 +66,44 @@ export function SecuritySheet({ target, onClose, onSaved }: { target: SecurityTa
   const existing = target && "id" in target ? target : null;
   const [form, setForm] = useState<SecurityInput>(emptySecurity());
   const [saving, setSaving] = useState(false);
+  const [classes, setClasses] = useState<{ before: ClassDraft; draft: ClassDraft; synced: boolean }>({ before: emptyDraft(), draft: emptyDraft(), synced: false });
 
   useEffect(() => {
     if (!target) return;
     setForm(existing ?? emptySecurity());
+    setClasses({ before: emptyDraft(), draft: emptyDraft(), synced: false });
+    if (!existing) return;
+    let live = true;
+    api
+      .listClassifications(existing.id)
+      .then((list) => {
+        if (!live) return;
+        const draft = draftOf(list);
+        setClasses({ before: draft, draft, synced: list.some((c) => c.source !== "manual") });
+      })
+      .catch((e) => live && toast.error(errorMessage(e)));
+    return () => {
+      live = false;
+    };
   }, [target]);
 
   const set = <K extends keyof SecurityInput>(key: K, value: SecurityInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const save = async () => {
     setSaving(true);
+    let id: string | null = null;
     try {
-      const id = await api.saveSecurity(form);
+      id = await api.saveSecurity(form);
+      const saved = id;
+      setForm((f) => ({ ...f, id: saved }));
+      dataChanged();
+      await saveDraft(saved, classes.draft, classes.before);
       toast.success(existing ? t("Security saved") : t("Security added"));
       dataChanged();
-      onSaved?.(id);
+      onSaved?.(saved);
       onClose();
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(id ? t("Security saved, but not its classification: {error}", { error: errorMessage(e) }) : errorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -131,6 +152,7 @@ export function SecuritySheet({ target, onClose, onSaved }: { target: SecurityTa
             <Input value={form.symbol ?? ""} onChange={(e) => set("symbol", e.target.value || null)} placeholder="EUNL.DE" />
           </Field>
         </div>
+        <ClassificationFields draft={classes.draft} onChange={(draft) => setClasses((c) => ({ ...c, draft }))} synced={classes.synced} />
         {existing && <Prices security={existing} />}
       </div>
     </Sheet>
