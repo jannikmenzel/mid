@@ -11,6 +11,7 @@ import { AccountSheet, type AccountTarget } from "../components/AccountSheet";
 import { SecuritySheet, TradeSheet, type SecurityTarget, type TradeTarget } from "../components/DepotSheets";
 import { EmergencyFund } from "../components/EmergencyFund";
 import { StackBar } from "../components/StackBar";
+import { Dividends } from "../components/Dividends";
 
 const RANGES: { value: Range; label: string }[] = [
   { value: "1m", label: t("1M") },
@@ -22,7 +23,7 @@ const RANGES: { value: Range; label: string }[] = [
   { value: "max", label: t("Max") },
 ];
 
-type Tab = "positions" | "orders";
+type Tab = "positions" | "dividends" | "orders";
 
 const SERIES: Series[] = ["total", "depot", "brokerage"];
 const SERIES_LABELS: Record<Series, string> = { total: t("Net worth"), depot: t("Depot"), brokerage: t("Brokerage") };
@@ -355,7 +356,7 @@ function Orders({ onOpen }: { onOpen: (t: Trade) => void }) {
 export default function Wealth() {
   const [range, setRange] = useState<Range>("1y");
   const [series, setSeries] = useState<Series>("total");
-  const [tab, setTab] = useState<Tab>("positions");
+  const [picked, setTab] = useState<Tab>("positions");
   const [accountSheet, setAccountSheet] = useState<AccountTarget>(null);
   const [securitySheet, setSecuritySheet] = useState<SecurityTarget>(null);
   const [tradeSheet, setTradeSheet] = useState<TradeTarget>(null);
@@ -380,7 +381,7 @@ export default function Wealth() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useLayoutEffect(() => setPanelHeight(0), [tab]);
+  useLayoutEffect(() => setPanelHeight(0), [picked]);
 
   const w = worth.data;
   const points = visibleHistory(history.data ?? [], series);
@@ -391,6 +392,7 @@ export default function Wealth() {
   const pct = first !== 0 ? (delta / Math.abs(first)) * 100 : null;
   const accountList = accounts.data ?? [];
   const hasDepot = accountList.some((a) => a.kind === "depot" || a.kind === "crypto");
+  const tab: Tab = hasDepot || picked === "positions" || picked === "orders" ? picked : "positions";
   const next = SERIES[(SERIES.indexOf(series) + 1) % SERIES.length];
   const switcher = hasDepot && (
     <>
@@ -451,6 +453,7 @@ export default function Wealth() {
       <Tabs
         items={[
           { value: "positions", label: t("Positions") },
+          ...(hasDepot ? [{ value: "dividends" as Tab, label: t("Dividends") }] : []),
           { value: "orders", label: t("Orders") },
         ]}
         value={tab}
@@ -477,6 +480,7 @@ export default function Wealth() {
               </Card>
             )}
           </div>
+          {hasDepot && tab === "dividends" && <Dividends />}
           <div hidden={tab !== "orders"}>
             <Orders onOpen={(tr) => setTradeSheet(tr)} />
           </div>

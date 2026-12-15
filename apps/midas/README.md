@@ -28,6 +28,7 @@ Midas keeps track of your accounts, spending, contracts and investments without 
 | Sorting | Categories, rules and review cards. Every decision becomes a visible rule |
 | Contracts | Fixed costs and regular income, notice periods, price changes, detected from bookings |
 | Wealth | Net worth history, emergency fund, depot with gains and dividends, brokerage return against an index or inflation |
+| Depot | Dividend calendar with forecast |
 | Other | App lock, sync over WebDAV, MCP server, search, hidden amounts, light and dark theme, English and German, Android |
 
 ## Screenshots

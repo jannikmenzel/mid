@@ -236,6 +236,7 @@ mod tests {
             Ok(Chart {
                 currency: "EUR".into(),
                 closes: vec![(today() - chrono::Duration::days(1), 99_000_000)],
+                dividends: Vec::new(),
             })
         }
     }

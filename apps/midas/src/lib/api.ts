@@ -699,6 +699,34 @@ export interface Performance {
   points: ReturnPoint[];
 }
 
+export type DividendStatus = "received" | "projected";
+
+export interface DividendItem {
+  date: string;
+  security_id: string;
+  name: string;
+  status: DividendStatus;
+  amount_cents: number;
+  per_share_micros: number | null;
+  quantity: number | null;
+  basis: "orders" | "yahoo" | null;
+}
+
+export interface DividendMonth {
+  month: string;
+  received_cents: number;
+  projected_cents: number;
+}
+
+export interface DividendCalendar {
+  months: DividendMonth[];
+  items: DividendItem[];
+  received_cents: number;
+  expected_cents: number;
+  value_cents: number;
+  yield_pct: number | null;
+}
+
 export interface QuoteRefresh {
   updated: number;
   prices: number;
@@ -782,6 +810,7 @@ export const api = {
   saveValuation: (input: ValuationInput) => invoke<string>("save_valuation", { input }),
   deleteValuation: (id: string) => invoke<void>("delete_valuation", { id }),
   refreshQuotes: () => invoke<QuoteRefresh>("refresh_quotes"),
+  dividendCalendar: (months: number) => invoke<DividendCalendar>("dividend_calendar", { months }),
   fintsAvailable: () => invoke<boolean>("fints_available"),
   fintsBanks: (query: string) => invoke<BankHit[]>("fints_banks", { query }),
   bankConnections: () => invoke<BankConnection[]>("bank_connections"),

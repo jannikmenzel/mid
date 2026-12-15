@@ -10,6 +10,7 @@ mod contracts;
 mod db;
 mod depot_import;
 mod detect;
+mod dividends;
 mod export;
 mod fints;
 mod i18n;

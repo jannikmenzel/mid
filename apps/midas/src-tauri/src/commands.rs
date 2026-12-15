@@ -7,6 +7,7 @@ use crate::contracts::{Contract, ContractInput, ContractOverview};
 use crate::db::AppState;
 use crate::depot_import::{TradeDraft, TradeMapping};
 use crate::detect::Suggestion;
+use crate::dividends::DividendCalendar;
 use crate::error::{AppError, AppResult};
 use crate::import::{CsvMapping, ImportDraft, ImportLogPage, ImportPreview, ImportResult};
 use crate::networth::{NetWorth, Performance, Point};
@@ -101,6 +102,7 @@ mid_core::commands! {
     read networth::brokerage_performance(range: String) -> Performance, "Market return of the depot and crypto accounts with deposits and withdrawals taken out (time-weighted), next to the chosen benchmark. Percent values are plain numbers, 5.2 means 5.2 %. range is 1m, 3m, 6m, ytd, 1y, 5y or max.";
     read reserve::emergency_fund() -> Reserve, "The emergency fund: money on checking, savings and cash accounts (no depot cash) against a target based on the last 12 full months. The target covers 3 months of average expenses plus up to 2 months for swinging income and up to 1 month for the share of fixed costs. Months are plain numbers, 4.5 means four and a half months. target_cents is null with fewer than 3 months of data.";
     write benchmarks::set_benchmark(key: Option<String>) -> (), "Sets the index the brokerage return is compared with: msci_world, msci_acwi, msci_acwi_imi, sp500 or inflation. null clears it.";
+    read dividends::dividend_calendar(months: i64) -> DividendCalendar, "Dividends received in the last 12 months and expected in the next months (1 to 24), per item and per month, gross before taxes. status is received or projected (repeats the rhythm of the last two years for the current holding, with the latest amount per share, for half-yearly and yearly payers with the amount of a year before). basis says whether a projection comes from own dividend orders or the price service. received_cents covers the last 12 months, expected_cents and yield_pct the next 12 months; yield_pct is null for fewer than 12 months.";
 
     @extra {
         refresh_quotes,

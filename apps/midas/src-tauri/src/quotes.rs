@@ -21,6 +21,7 @@ pub trait QuoteProvider {
 pub struct Chart {
     pub currency: String,
     pub closes: Vec<(NaiveDate, i64)>,
+    pub dividends: Vec<(NaiveDate, i64)>,
 }
 
 pub struct Yahoo {
@@ -71,7 +72,7 @@ impl QuoteProvider for Yahoo {
             )));
         }
         let json = self.get(&format!(
-            "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range}&interval=1d"
+            "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range}&interval=1d&events=div"
         ))?;
         parse_chart(&json)
             .ok_or_else(|| msg(tr!("No prices for {symbol}", "Keine Kurse für {symbol}")))
@@ -135,9 +136,32 @@ pub fn parse_chart(json: &Value) -> Option<Chart> {
             _ => out.push((day, micros)),
         }
     }
+    let mut dividends: Vec<(NaiveDate, i64)> = result
+        .get("events")
+        .and_then(|e| e.get("dividends"))
+        .and_then(Value::as_object)
+        .map(|m| {
+            m.values()
+                .filter_map(|d| {
+                    let day = DateTime::from_timestamp(d.get("date")?.as_i64()?, 0)?.date_naive();
+                    let micros = (d.get("amount")?.as_f64()? * scale * 1_000_000.0).round() as i64;
+                    (micros > 0).then_some((day, micros))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    dividends.sort();
+    dividends.dedup_by(|b, a| {
+        let same = a.0 == b.0;
+        if same {
+            a.1 += b.1;
+        }
+        same
+    });
     (!out.is_empty()).then_some(Chart {
         currency,
         closes: out,
+        dividends,
     })
 }
 
@@ -148,11 +172,13 @@ struct Target {
     symbol: Option<String>,
     currency: String,
     has_prices: bool,
+    dividends_checked: Option<NaiveDate>,
 }
 
 fn targets(conn: &Connection) -> AppResult<Vec<Target>> {
     let mut stmt = conn.prepare(
-        "SELECT s.id, s.name, s.isin, s.symbol, s.currency, EXISTS (SELECT 1 FROM prices p WHERE p.security_id = s.id)
+        "SELECT s.id, s.name, s.isin, s.symbol, s.currency, EXISTS (SELECT 1 FROM prices p WHERE p.security_id = s.id),
+                substr(s.dividends_checked_at, 1, 10)
          FROM securities s WHERE EXISTS (SELECT 1 FROM trades t WHERE t.security_id = s.id)",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -163,6 +189,9 @@ fn targets(conn: &Connection) -> AppResult<Vec<Target>> {
             symbol: r.get(3)?,
             currency: r.get(4)?,
             has_prices: r.get(5)?,
+            dividends_checked: r
+                .get::<_, Option<String>>(6)?
+                .and_then(|d| crate::util::parse_date(&d)),
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -180,6 +209,7 @@ enum Fetched {
         id: String,
         symbol: Option<String>,
         closes: Vec<(NaiveDate, i64)>,
+        dividends: Vec<(NaiveDate, i64)>,
     },
     Failed(String),
 }
@@ -193,13 +223,24 @@ fn fetch(provider: &dyn QuoteProvider, t: &Target) -> Fetched {
     let Ok(Some(symbol)) = symbol else {
         return Fetched::Failed(t.name.clone());
     };
-    let range = if t.has_prices { "1mo" } else { "1y" };
+    let range = match t.dividends_checked {
+        None => "2y",
+        Some(day) if (crate::util::today() - day).num_days() > 25 => "1y",
+        Some(_) if t.has_prices => "1mo",
+        Some(_) => "1y",
+    };
     let closes = match provider.history(&symbol, range) {
-        Ok(chart) if chart.currency == t.currency => Some(chart.closes),
+        Ok(chart) if chart.currency == t.currency => Some((chart.closes, chart.dividends)),
         Ok(chart) => {
             let fx = provider.history(&format!("{}{}=X", chart.currency, t.currency), range);
-            match fx.ok().and_then(|fx| convert(&chart.closes, &fx.closes)) {
-                Some(closes) => Some(closes),
+            let converted = fx.ok().and_then(|fx| {
+                Some((
+                    convert(&chart.closes, &fx.closes)?,
+                    convert(&chart.dividends, &fx.closes).unwrap_or_default(),
+                ))
+            });
+            match converted {
+                Some(both) => Some(both),
                 None => {
                     return Fetched::Failed(tr!(
                         "{} (quoted in {})",
@@ -213,10 +254,11 @@ fn fetch(provider: &dyn QuoteProvider, t: &Target) -> Fetched {
         Err(_) => None,
     };
     match closes {
-        Some(closes) => Fetched::Ok {
+        Some((closes, dividends)) => Fetched::Ok {
             id: t.id.clone(),
             symbol: t.symbol.is_none().then_some(symbol),
             closes,
+            dividends,
         },
         None => Fetched::Failed(t.name.clone()),
     }
@@ -251,7 +293,12 @@ fn store(conn: &Connection, provider: &str, fetched: Vec<Fetched>) -> AppResult<
     };
     for f in fetched {
         match f {
-            Fetched::Ok { id, symbol, closes } => {
+            Fetched::Ok {
+                id,
+                symbol,
+                closes,
+                dividends,
+            } => {
                 if let Some(symbol) = symbol {
                     tx.execute(
                         "UPDATE securities SET symbol = ?2 WHERE id = ?1 AND symbol IS NULL",
@@ -267,6 +314,17 @@ fn store(conn: &Connection, provider: &str, fetched: Vec<Fetched>) -> AppResult<
                     )?;
                     result.prices += 1;
                 }
+                for (day, amount) in dividends {
+                    tx.execute(
+                        "INSERT INTO security_dividends (security_id, ex_date, amount_micros) VALUES (?1, ?2, ?3)
+                         ON CONFLICT(security_id, ex_date) DO UPDATE SET amount_micros = excluded.amount_micros",
+                        params![id, iso(day), amount],
+                    )?;
+                }
+                tx.execute(
+                    "UPDATE securities SET dividends_checked_at = ?2 WHERE id = ?1",
+                    params![id, now_ts()],
+                )?;
                 result.updated += 1;
             }
             Fetched::Failed(name) => result.failed.push(name),
@@ -349,7 +407,8 @@ mod tests {
             parse_chart(&json).unwrap(),
             Chart {
                 currency: "GBP".into(),
-                closes: vec![(NaiveDate::from_ymd_opt(2025, 11, 20).unwrap(), 2_500_000)]
+                closes: vec![(NaiveDate::from_ymd_opt(2025, 11, 20).unwrap(), 2_500_000)],
+                dividends: Vec::new(),
             }
         );
     }
@@ -371,6 +430,7 @@ mod tests {
             Ok(Chart {
                 currency: "EUR".into(),
                 closes: vec![(NaiveDate::from_ymd_opt(2026, 11, 20).unwrap(), 99_000_000)],
+                dividends: vec![(NaiveDate::from_ymd_opt(2026, 6, 15).unwrap(), 450_000)],
             })
         }
     }
@@ -397,8 +457,10 @@ mod tests {
         assert_eq!((r.updated, r.failed.len()), (1, 0));
         assert_eq!(
             *fake.calls.borrow(),
-            vec!["IE00B4L5Y983".to_string(), "EUNL.DE:1mo".to_string()]
+            vec!["IE00B4L5Y983".to_string(), "EUNL.DE:2y".to_string()]
         );
+        refresh_with(&state, &fake).unwrap();
+        assert_eq!(fake.calls.borrow().last().unwrap(), "EUNL.DE:1mo");
         let conn = state.conn().unwrap();
         assert_eq!(
             crate::assets::list_prices(&conn, s.clone()).unwrap()[0].price_micros,
@@ -412,5 +474,32 @@ mod tests {
             )
             .unwrap();
         assert_eq!(symbol.as_deref(), Some("EUNL.DE"));
+        let stored: (i64, String) = conn
+            .query_row(
+                "SELECT count(*), ex_date FROM security_dividends WHERE security_id = ?1",
+                params![s],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(stored, (1, "2026-06-15".to_string()));
+    }
+
+    #[test]
+    fn dividend_events_come_with_the_chart() {
+        let json = json!({ "chart": { "result": [{
+            "meta": { "currency": "USD" },
+            "timestamp": [1763625600],
+            "indicators": { "quote": [{ "close": [101.5] }] },
+            "events": { "dividends": {
+                "1755000000": { "amount": 0.26, "date": 1755000000 },
+                "1755000001": { "amount": 0.10, "date": 1755000001 },
+                "1747000000": { "amount": 0.25, "date": 1747000000 }
+            } }
+        }] } });
+        let chart = parse_chart(&json).unwrap();
+        assert_eq!(chart.dividends.len(), 2);
+        assert_eq!(chart.dividends[0].1, 250_000);
+        assert_eq!(chart.dividends[1].1, 360_000);
+        assert!(chart.dividends[0].0 < chart.dividends[1].0);
     }
 }

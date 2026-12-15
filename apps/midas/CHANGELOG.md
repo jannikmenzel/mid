@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Dividend calendar with received and expected dividends for the next 12 months. Expected dividends follow the rhythm of past payments, for new positions from the price service
+
 ## [1.2.1] - 2026-12-10
 
 ### Changed
