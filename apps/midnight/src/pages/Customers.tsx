@@ -13,6 +13,13 @@ const emptyContact = (): CustomerContact => ({ name: null, email: null, phone: n
 
 const filled = (k: CustomerContact) => [k.name, k.email, k.phone].some((v) => v?.trim());
 
+const numberOf = (c: Customer) => {
+  const digits = c.customer_number?.match(/\d+/);
+  return digits ? Number(digits[0]) : -1;
+};
+
+const byNumberDesc = (a: Customer, b: Customer) => numberOf(b) - numberOf(a) || a.name.localeCompare(b.name, locale());
+
 function ContactList({ contacts, onChange }: { contacts: CustomerContact[]; onChange: (contacts: CustomerContact[]) => void }) {
   const rows = contacts.length ? contacts : [emptyContact()];
   const update = (i: number, patch: Partial<CustomerContact>) => onChange(rows.map((k, idx) => (idx === i ? { ...k, ...patch } : k)));
@@ -265,7 +272,7 @@ export default function Customers() {
   const cur = settings.base_currency;
   const everyone = all.data ?? [];
   const active = everyone.filter((c) => !c.is_archived);
-  const shown = (found.data ?? []).filter((c) => Boolean(c.is_archived) === (tab === "archived")).sort((a, b) => a.name.localeCompare(b.name, locale()));
+  const shown = (found.data ?? []).filter((c) => Boolean(c.is_archived) === (tab === "archived")).sort(byNumberDesc);
   const a = year.data;
   const yearIncome = (a?.customers ?? []).reduce((s, c) => s + c.revenue_cents, 0);
   const paying = (a?.customers ?? []).filter((c) => c.revenue_cents > 0).length;

@@ -8,7 +8,7 @@ import { api, type Category, type Customer, type Invoice, type InvoiceStatus, ty
 import { HOURS, hours, parseQuantity, quantityInput } from "../lib/format";
 import { useApp } from "../lib/nav";
 import { PaidDialog } from "../components/PaidDialog";
-import { CategorySelect, UnitSelect } from "../components/fields";
+import { CategorySelect, UnitSelect, useUnits } from "../components/fields";
 import { AsideCard, AsideRow, History, INK, PaperColumn, Stamp, useReorder } from "../components/invoice";
 
 interface LineDraft {
@@ -20,7 +20,8 @@ interface LineDraft {
 }
 
 const DEFAULT_CATEGORY = "income-services";
-const LINE_GRID = "grid grid-cols-[minmax(0,1fr)_64px_88px_96px_104px] gap-x-4";
+const LINE_GRID = "grid gap-x-4";
+const widest = (texts: string[], min: number) => `${Math.max(min, ...texts.map((s) => s.length)) + 1}ch`;
 let lineKey = 0;
 const emptyLine = (): LineDraft => ({ key: ++lineKey, name: "", quantity: "1", price: "", unit: "" });
 const toLine = (l: { name: string; quantity: number; price_cents: number; unit?: string | null }): LineDraft => ({
@@ -192,6 +193,14 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
 
   const rate = Number(vatRate.replace(",", ".")) || 0;
   const sum = useMemo(() => totals(lines, rate, parseMoney(discount) ?? 0), [lines, rate, discount]);
+  const units = useUnits();
+  const lineColumns = [
+    "minmax(0,1fr)",
+    `calc(${widest([t("Qty"), ...lines.map((l) => l.quantity)], 2)} + 12px)`,
+    `calc(${widest([t("Unit"), ...lines.map((l) => units.find((u) => u.code === l.unit)?.label ?? "–")], 2)} + 30px)`,
+    `calc(${widest([t("Price"), ...lines.map((l) => l.price)], 5)} + 12px)`,
+    widest([t("Amount"), ...lines.map((l) => money(lineTotal(l), currency))], 7),
+  ].join(" ");
 
   const onCustomer = (id: string) => {
     setCustomerId(id);
@@ -610,7 +619,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
                     </div>
 
                     <div className="mt-10">
-                      <div className={cx(LINE_GRID, "border-b border-line pb-1.5 font-semibold")}>
+                      <div className={cx(LINE_GRID, "border-b border-line pb-1.5 font-semibold")} style={{ gridTemplateColumns: lineColumns }}>
                         <span>{t("Description")}</span>
                         <span className="text-right">{t("Qty")}</span>
                         <span>{t("Unit")}</span>
@@ -619,7 +628,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
                       </div>
                       <div ref={reorder.body} className="py-1.5">
                         {lines.map((l, i) => (
-                          <div key={l.key} data-row className={cx("group relative items-center rounded-md py-0.5", LINE_GRID, reorder.dragging === i && "bg-subtle")}>
+                          <div key={l.key} data-row className={cx("group relative items-center rounded-md py-0.5", LINE_GRID, reorder.dragging === i && "bg-subtle")} style={{ gridTemplateColumns: lineColumns }}>
                             {!locked && lines.length > 1 && (
                               <button
                                 type="button"
@@ -630,13 +639,16 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
                                 <GripVertical className="size-3.5" />
                               </button>
                             )}
-                            <Input
+                            <Textarea
                               value={l.name}
-                              onChange={(e) => setLine(i, { name: e.target.value })}
+                              onChange={(e) => setLine(i, { name: e.target.value.replace(/\s*\n\s*/g, " ") })}
+                              onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                              rows={1}
                               disabled={locked}
                               placeholder={t("Description")}
                               aria-label={t("Description")}
                               className={INK}
+                              style={{ paddingBlock: 5, lineHeight: "20px" }}
                             />
                             <Input
                               value={l.quantity}
@@ -704,7 +716,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
 
                     <div className="mt-5 flex items-start justify-between gap-8">
                       <div className="flex min-h-16 flex-1 items-center pl-6">
-                        {invoice && locked ? <Stamp invoice={invoice} /> : smallBusinessNote && <span className="text-xs text-muted">{t("The § 19 UStG notice is printed on the PDF.")}</span>}
+                        {invoice && locked && <Stamp invoice={invoice} />}
                       </div>
                       <div className="grid w-72 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1">
                         <span className="text-muted">{t("Subtotal")}</span>

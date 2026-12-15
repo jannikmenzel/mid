@@ -164,3 +164,23 @@ describe("reordering line items", () => {
     expect(mocks.saveInvoice.mock.calls[0][0].line_items.map((l: { name: string }) => l.name)).toEqual(["Workshop", "Beratung"]);
   });
 });
+
+describe("the line description", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.listCategories.mockResolvedValue(categories);
+    mocks.getInvoice.mockResolvedValue(draft);
+    mocks.saveInvoice.mockImplementation(async (input: InvoiceInput) => ({ ...draft, line_items: input.line_items }));
+  });
+
+  it("wraps long names but saves them as one line", async () => {
+    await openInvoice();
+    const [description] = await screen.findAllByRole("textbox", { name: "Description" });
+    expect(description.tagName).toBe("TEXTAREA");
+    fireEvent.change(description, { target: { value: "Konzeption und Umsetzung\nder Website" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mocks.saveInvoice).toHaveBeenCalledOnce());
+    expect(mocks.saveInvoice.mock.calls[0][0].line_items[0].name).toBe("Konzeption und Umsetzung der Website");
+  });
+});

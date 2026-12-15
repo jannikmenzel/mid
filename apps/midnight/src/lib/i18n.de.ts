@@ -522,7 +522,6 @@ export const de = {
   "Taxable portion:": "Davon steuerpflichtig:",
   "Th": "Do",
   "Thank you for your business.": "Vielen Dank für Ihren Auftrag.",
-  "The § 19 UStG notice is printed on the PDF.": "Hinweis nach § 19 UStG steht auf dem PDF.",
   "The database could not be loaded:": "Die Datenbank konnte nicht geladen werden:",
   "The income counts in the period in which the money was received.": "Die Einnahme zählt in dem Zeitraum, in dem das Geld eingegangen ist.",
   "These details appear on your invoices. You can change them later in the settings.": "Diese Angaben stehen auf deinen Rechnungen. Du kannst sie später in den Einstellungen ändern.",

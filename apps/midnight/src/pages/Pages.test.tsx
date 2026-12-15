@@ -87,6 +87,18 @@ describe("pages load their data", () => {
     expect(await screen.findByText("Acme GmbH")).toBeTruthy();
   });
 
+  it("customers are sorted by number, newest first", async () => {
+    mocks.data.listCustomers = [
+      { id: "c1", name: "Acme GmbH", customer_number: "CUS-002", invoice_count: 0, open_cents: 0, paid_cents: 0 },
+      { id: "c2", name: "Blau Studio", customer_number: null, invoice_count: 0, open_cents: 0, paid_cents: 0 },
+      { id: "c3", name: "Nordlicht KG", customer_number: "CUS-010", invoice_count: 0, open_cents: 0, paid_cents: 0 },
+    ];
+    wrap(<Customers />);
+    await screen.findByText("Acme GmbH");
+    const names = screen.getAllByText(/Acme GmbH|Blau Studio|Nordlicht KG/).map((el) => el.textContent);
+    expect(names).toEqual(["Nordlicht KG", "Acme GmbH", "Blau Studio"]);
+  });
+
   it("invoices asks for the invoice list", async () => {
     wrap(<Invoices />);
     await waitFor(() => expect(mocks.calls.listInvoices).toBeGreaterThan(0));

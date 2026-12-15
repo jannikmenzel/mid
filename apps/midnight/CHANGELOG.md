@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Customers are sorted by customer number, newest first
+- Line items in the invoice editor size their columns to the content and wrap long descriptions instead of cutting them off. The § 19 UStG hint below the items is gone
+
 ## [1.1.1] - 2026-12-10
 
 ### Security
