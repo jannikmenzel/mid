@@ -13,6 +13,7 @@ import { EmergencyFund } from "../components/EmergencyFund";
 import { StackBar } from "../components/StackBar";
 import { Allocation } from "../components/Allocation";
 import { Dividends } from "../components/Dividends";
+import { Swings } from "../components/Swings";
 
 const RANGES: { value: Range; label: string }[] = [
   { value: "1m", label: t("1M") },
@@ -448,6 +449,8 @@ export default function Wealth() {
           </Card>
         )}
       </div>
+
+      {hasDepot && <Swings range={range} />}
 
       <EmergencyFund />
 

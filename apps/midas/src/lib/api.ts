@@ -780,6 +780,12 @@ export interface DividendCalendar {
   yield_pct: number | null;
 }
 
+export interface RiskMetrics {
+  volatility_pct: number | null;
+  max_drawdown: { pct: number; peak: string; trough: string; recovered: string | null } | null;
+  current_drawdown_pct: number | null;
+}
+
 export interface QuoteRefresh {
   updated: number;
   prices: number;
@@ -869,6 +875,7 @@ export const api = {
   setTargets: (taxonomy: AllocationKey, targets: Share[]) => invoke<void>("set_targets", { taxonomy, targets }),
   allocation: (taxonomy: AllocationKey, contributionCents: number) => invoke<Allocation>("allocation", { taxonomy, contributionCents }),
   dividendCalendar: (months: number) => invoke<DividendCalendar>("dividend_calendar", { months }),
+  riskMetrics: (range: Range) => invoke<RiskMetrics>("risk_metrics", { range }),
   fintsAvailable: () => invoke<boolean>("fints_available"),
   fintsBanks: (query: string) => invoke<BankHit[]>("fints_banks", { query }),
   bankConnections: () => invoke<BankConnection[]>("bank_connections"),

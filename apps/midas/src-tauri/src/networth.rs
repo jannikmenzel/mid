@@ -475,7 +475,17 @@ fn history_value(series: &[(NaiveDate, i64, i64)], day: NaiveDate) -> i64 {
     }
 }
 
+pub type Growth = Vec<(NaiveDate, f64)>;
+
 pub fn performance_at(conn: &Connection, range: &str, now: NaiveDate) -> AppResult<Performance> {
+    Ok(performance_series(conn, range, now)?.0)
+}
+
+pub fn performance_series(
+    conn: &Connection,
+    range: &str,
+    now: NaiveDate,
+) -> AppResult<(Performance, Growth)> {
     let data = Data::load(conn)?;
     let mut history = data.history.clone();
     let ids = data.brokerage();
@@ -521,7 +531,7 @@ pub fn performance_at(conn: &Connection, range: &str, now: NaiveDate) -> AppResu
         None => Vec::new(),
     };
     let Some(first) = first.filter(|d| *d <= now) else {
-        return Ok(Performance {
+        let empty = Performance {
             value_cents: value(now),
             gain_cents: 0,
             flows_cents: 0,
@@ -532,7 +542,8 @@ pub fn performance_at(conn: &Connection, range: &str, now: NaiveDate) -> AppResu
                 return_pct: None,
             }),
             points: Vec::new(),
-        });
+        };
+        return Ok((empty, Vec::new()));
     };
     let start = range_start(range, now, Some(first));
     let samples: HashSet<NaiveDate> = sample_dates(start, now).into_iter().collect();
@@ -557,6 +568,7 @@ pub fn performance_at(conn: &Connection, range: &str, now: NaiveDate) -> AppResu
         return_pct: 0.0,
         benchmark_pct: bench(start),
     }];
+    let mut daily = vec![(start, 1.0)];
     let mut day = start;
     while day < now {
         day += Duration::days(1);
@@ -568,6 +580,7 @@ pub fn performance_at(conn: &Connection, range: &str, now: NaiveDate) -> AppResu
         }
         net += inflow - outflow;
         prev = current;
+        daily.push((day, growth));
         if samples.contains(&day) {
             points.push(ReturnPoint {
                 date: iso(day),
@@ -577,7 +590,7 @@ pub fn performance_at(conn: &Connection, range: &str, now: NaiveDate) -> AppResu
             });
         }
     }
-    Ok(Performance {
+    let performance = Performance {
         value_cents: prev,
         gain_cents: prev - first_value - net,
         flows_cents: net,
@@ -588,7 +601,8 @@ pub fn performance_at(conn: &Connection, range: &str, now: NaiveDate) -> AppResu
             return_pct: points.last().and_then(|p| p.benchmark_pct),
         }),
         points,
-    })
+    };
+    Ok((performance, daily))
 }
 
 pub fn brokerage_performance(conn: &Connection, range: String) -> AppResult<Performance> {

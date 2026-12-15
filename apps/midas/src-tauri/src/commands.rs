@@ -15,6 +15,7 @@ use crate::networth::{NetWorth, Performance, Point};
 use crate::quotes::{QuoteRefresh, Yahoo};
 use crate::reserve::Reserve;
 use crate::review::{ReviewCard, ReviewDecision};
+use crate::risk::RiskMetrics;
 use crate::rules::{Rule, RuleInput};
 use crate::settings::{McpAccess, Settings};
 use crate::transactions::{
@@ -109,6 +110,7 @@ mid_core::commands! {
     write allocation::set_targets(taxonomy: String, targets: Vec<Share>) -> (), "Replaces the target allocation of sectors, regions, risk or custom. targets lists keys with weight_bp, together exactly 10000; an empty list clears the targets. For sectors and regions the keys are categories on any level that must not contain each other, for risk the groups low, medium and high, for custom security ids.";
     read allocation::allocation(taxonomy: String, contribution_cents: i64) -> Allocation, "The depot split by sectors, regions or risk, looking through the weights of each security, against the target allocation. Without targets the split is by top-level category. Percentages are of the classified value, unassigned_cents was not classified. Classified value outside every target lands in the bucket other with target 0. With taxonomy custom the buckets are the securities picked with set_targets, percentages are of their value and unassigned_cents is the rest of the depot, left out. rebalance_cents is what to buy (positive) or sell (negative) per bucket to reach the targets; buy_cents spreads contribution_cents of new money without selling. contribution_cents is at most 100,000,000,000.";
     read dividends::dividend_calendar(months: i64) -> DividendCalendar, "Dividends received in the last 12 months and expected in the next months (1 to 24), per item and per month, gross before taxes. status is received or projected (repeats the rhythm of the last two years for the current holding, with the latest amount per share, for half-yearly and yearly payers with the amount of a year before). basis says whether a projection comes from own dividend orders or the price service. received_cents covers the last 12 months, expected_cents and yield_pct the next 12 months; yield_pct is null for fewer than 12 months.";
+    read risk::risk_metrics(range: String) -> RiskMetrics, "Swings of the depot and crypto accounts: yearly volatility from weekly time-weighted returns, the largest fall from a high (max_drawdown with peak, trough and recovery date) and the current fall below the high. Percent values are plain numbers, -12.5 means -12.5 %. range is 1m, 3m, 6m, ytd, 1y, 5y or max. Volatility needs at least 4 weeks.";
 
     @extra {
         refresh_quotes,

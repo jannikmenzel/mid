@@ -24,6 +24,7 @@ mod quotes;
 mod refunds;
 mod reserve;
 mod review;
+mod risk;
 mod rules;
 mod schedule;
 mod settings;
