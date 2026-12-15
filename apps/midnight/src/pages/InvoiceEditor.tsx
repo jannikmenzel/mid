@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowUpRight, Ban, CheckCircle2, Copy, Download, ExternalLin
 import { errorMessage, dataChanged, addDays, centsToInput, locale, money, parseMoney, todayIso, useAsync, useBackClose, useEscape, useFocusTrap, useMoment, usePresence, useDataChanged, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, PickSelect, Textarea, useToast, t, maskName, MomentStroke, cx, IS_MAC, type PickOption } from "@mid/ui";
 import { StatusBadge } from "../components/StatusBadge";
 import { api, type Category, type Customer, type Invoice, type InvoiceStatus, type Product, type Project, type TrackerInvoiceDraft } from "../lib/api";
-import { HOURS, hours, parseQuantity, quantityInput } from "../lib/format";
+import { HOURS, hours, keepHint, parseQuantity, quantityInput } from "../lib/format";
 import { useApp } from "../lib/nav";
 import { PaidDialog } from "../components/PaidDialog";
 import { CategorySelect, UnitSelect, useUnits } from "../components/fields";
@@ -343,7 +343,8 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
 
   const remove = async () => {
     if (!invoice) return;
-    if (!(await ask(t("Delete invoice {number}? Linked time entries will be marked as unbilled again.", { number: invoice.invoice_number }), { title: t("Delete"), kind: "warning" }))) return;
+    const message = [t("Delete invoice {number}? Linked time entries will be marked as unbilled again.", { number: invoice.invoice_number }), keepHint(invoice.retention_until)].filter(Boolean).join(" ");
+    if (!(await ask(message, { title: t("Delete"), kind: "warning" }))) return;
     try {
       await api.deleteInvoice(invoice.id);
       dataChanged();

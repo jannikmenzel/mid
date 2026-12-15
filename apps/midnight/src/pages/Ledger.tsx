@@ -7,6 +7,7 @@ import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import { Focus, groupBy, monthLabel } from "../components/layout";
 import { CategorySelect } from "../components/fields";
+import { RetentionValue, retentionTint } from "../components/StatusBadge";
 
 const PAGE = 300;
 const RECEIPT_TYPES = [{ name: t("Receipts"), extensions: ["pdf", "png", "jpg", "jpeg", "heic"] }];
@@ -811,7 +812,12 @@ export default function Ledger() {
                         ) : null
                       }
                       meta={[date(e.date), e.kind === "income" ? (e.invoice_number ?? t("Income")) : (e.category_name ?? t("Uncategorised")), e.kind === "income" && e.category_name]}
-                      value={<Amount cents={e.amount_cents} currency={e.currency} />}
+                      value={
+                        <RetentionValue until={e.retention_until}>
+                          <Amount cents={e.amount_cents} currency={e.currency} />
+                        </RetentionValue>
+                      }
+                      tint={retentionTint(e.retention_until)}
                       onClick={() => (e.kind === "income" ? go("invoices", { open: e.id }) : setTarget({ id: e.id }))}
                     />
                   ))}

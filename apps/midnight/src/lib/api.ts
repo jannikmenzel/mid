@@ -34,7 +34,27 @@ export interface Settings extends CoreSettings {
   menu_bar_keep_running: boolean;
   weekly_hours_limit: number;
   limits: Limits;
+  retention: Retention;
   tax_overrides: Record<string, TaxOverrides>;
+}
+
+export interface Retention {
+  receipts_years: number;
+  records_years: number;
+  letters_years: number;
+}
+
+export interface Expired {
+  id: string;
+  name: string | null;
+  retention_until: string;
+}
+
+export interface RetentionOverview {
+  documents: Expired[];
+  invoices: Expired[];
+  expenses: Expired[];
+  customers: { id: string; customer_name: string | null; retention_until: string }[];
 }
 
 export interface WeeklyHours {
@@ -90,6 +110,7 @@ export interface LedgerEntry {
   invoice_number: string | null;
   receipt_count: number;
   recurring: boolean;
+  retention_until?: string | null;
 }
 
 export interface LedgerFilter {
@@ -198,6 +219,7 @@ export interface Customer {
   open_cents?: number;
   tracked_seconds?: number;
   contacts?: CustomerContact[] | null;
+  retention_until?: string | null;
 }
 
 export interface CustomerContact {
@@ -301,6 +323,7 @@ export interface Invoice {
   customer_number: string | null;
   tracked_entries: number;
   category_slug: string | null;
+  retention_until?: string | null;
 }
 
 export interface InvoiceInput {
@@ -414,6 +437,7 @@ export interface DocumentItem {
   invoice_number: string | null;
   expense_id: string | null;
   expense_name: string | null;
+  retention_until?: string | null;
 }
 
 export interface SmallBusiness {
@@ -784,6 +808,7 @@ export const api = {
   reportMonthly: (from: string, to: string) => invoke<MonthRow[]>("report_monthly", { from, to }),
   reportAnalysis: (from: string, to: string) => invoke<Analysis>("report_analysis", { from, to }),
   search: (query: string) => invoke<SearchHit[]>("global_search", { query }),
+  retentionOverview: () => invoke<RetentionOverview>("retention_overview"),
   listActivities: () => invoke<Activity[]>("list_activities"),
   markActivitiesRead: () => invoke<void>("mark_activities_read"),
   clearActivities: () => invoke<void>("clear_activities"),

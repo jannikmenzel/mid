@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { Building2, ExternalLink, FileText, FolderLock, Hash, Link2, Upload, X } from "lucide-react";
+import { Archive, Building2, ExternalLink, FileText, FolderLock, Hash, Link2, Upload, X } from "lucide-react";
 import { errorMessage, date, fileSize, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Badge, Button, Card, CardSearch, DateInput, DeleteButton, Empty, Field, Input, MultiSelect, PageHeader, PickSelect, Select, Sheet, Skeleton, Tabs, TagInput, cx, useToast, locale, t, maskName, Meta, ListGroup, ListRow } from "@mid/ui";
 import { api, type Customer, type DocumentItem } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
+import { RetentionValue, retentionTint } from "../components/StatusBadge";
+import { retentionEnded } from "../lib/format";
 
 const DEFAULT_TYPES = [t("Contract"), t("Quote"), t("Invoice"), t("Receipt"), t("Tax"), t("Insurance"), t("Correspondence"), t("Other")];
 
@@ -136,9 +138,16 @@ function DocumentSheet({
               </datalist>
             </Field>
           </div>
-          <Field label={t("Date")}>
-            <DateInput value={docDate} onChange={(v) => setDocDate(v)} />
-          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("Date")}>
+              <DateInput value={docDate} onChange={(v) => setDocDate(v)} />
+            </Field>
+            {doc.retention_until && (
+              <Field label={t("Keep until")}>
+                <DateInput value={doc.retention_until} onChange={() => {}} disabled aria-label={t("Keep until")} />
+              </Field>
+            )}
+          </div>
           <Field label={t("Tags")}>
             <TagInput value={tags} onChange={setTags} suggestions={tagSuggestions} />
           </Field>
@@ -155,6 +164,7 @@ export default function Vault() {
   const [selCustomers, setSelCustomers] = useState<string[]>([]);
   const [docType, setDocType] = useState(ALL);
   const [tag, setTag] = useState(ALL);
+  const [ended, setEnded] = useState(false);
   const [openDoc, setOpenDoc] = useState<DocumentItem | null>(null);
   const debounced = useDebounced(search);
   const docs = useQuery(queries.documents(debounced));
@@ -192,7 +202,8 @@ export default function Vault() {
   const matches = (d: DocumentItem, skip?: "customer" | "type") =>
     (skip === "customer" || selCustomers.length === 0 || selCustomers.includes(d.customer_id ?? NONE)) &&
     (skip === "type" || docType === ALL || (docType === NONE ? !d.doc_type : d.doc_type === docType)) &&
-    (tag === ALL || d.tags.includes(tag));
+    (tag === ALL || d.tags.includes(tag)) &&
+    (!ended || retentionEnded(d.retention_until));
 
   const count = (list: DocumentItem[], key: (d: DocumentItem) => string) => {
     const m = new Map<string, number>();
@@ -231,11 +242,13 @@ export default function Vault() {
           .map((key) => ({ key, title: key === NONE ? t("No customer") : customerName(key), items: visible.filter((d) => (d.customer_id ?? NONE) === key) }))
           .sort((a, b) => (a.key === NONE ? 1 : b.key === NONE ? -1 : a.title.localeCompare(b.title, locale())));
 
-  const filtersActive = selCustomers.length > 0 || docType !== ALL || tag !== ALL;
+  const endedCount = all.filter((d) => retentionEnded(d.retention_until)).length;
+  const filtersActive = selCustomers.length > 0 || docType !== ALL || tag !== ALL || ended;
   const resetFilters = () => {
     setSelCustomers([]);
     setDocType(ALL);
     setTag(ALL);
+    setEnded(false);
   };
 
   const pick = async () => {
@@ -262,6 +275,11 @@ export default function Vault() {
             {filtersActive && (
               <Button size="sm" variant="ghost" icon={<X className="size-3" />} onClick={resetFilters}>
                 {t("Reset filters")}
+              </Button>
+            )}
+            {(endedCount > 0 || ended) && (
+              <Button size="sm" variant={ended ? "primary" : "ghost"} icon={<Archive className="size-3" />} aria-pressed={ended} onClick={() => setEnded(!ended)}>
+                {t("Retention ended")} <span className="tabular opacity-70">{endedCount}</span>
               </Button>
             )}
             <MultiSelect options={customerOptions} value={selCustomers} onChange={setSelCustomers} label={t("Customers")} icon={<Building2 className="size-4" />} />
@@ -291,6 +309,8 @@ export default function Vault() {
                   title={d.title ?? d.name}
                   badge={docType === ALL && d.doc_type && <Badge tone="info">{d.doc_type}</Badge>}
                   meta={d.snippet ? [d.snippet] : [d.date ? date(d.date) : date(d.created_at.slice(0, 10)), fileSize(d.size), d.tags.length > 0 && d.tags.map((x) => `#${x}`).join(" ")]}
+                  value={retentionEnded(d.retention_until) ? <RetentionValue until={d.retention_until} /> : undefined}
+                  tint={retentionTint(d.retention_until)}
                   onClick={() => setOpenDoc(d)}
                 />
               ))}

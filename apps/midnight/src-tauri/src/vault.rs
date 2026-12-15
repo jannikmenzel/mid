@@ -2,11 +2,12 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::activities;
-use crate::db::AppState;
+use crate::db::{load_settings, AppState};
 use crate::error::{msg, AppResult, Context};
 use crate::extract::extract;
 use crate::files::{extract_text, remove_file_quietly, store_file};
 use crate::i18n::tr;
+use crate::retention::{kind_of_type, Kind, Retention};
 use crate::util::{content_type_for, fts_query, new_id, safe_file_name};
 
 #[derive(Debug, Serialize)]
@@ -29,6 +30,7 @@ pub struct Document {
     pub invoice_number: Option<String>,
     pub expense_id: Option<String>,
     pub expense_name: Option<String>,
+    pub retention_until: Option<String>,
 }
 
 const COLUMNS: &str = "d.id, d.name, d.title, d.path, d.content_type, d.size, d.date, d.created_at,
@@ -36,11 +38,29 @@ const COLUMNS: &str = "d.id, d.name, d.title, d.path, d.content_type, d.size, d.
     d.content IS NOT NULL, d.customer_id, (SELECT c.name FROM customers c WHERE c.id = d.customer_id), d.doc_type,
     d.invoice_id, (SELECT i.invoice_number FROM invoices i WHERE i.id = d.invoice_id),
     (SELECT r.expense_id FROM receipts r WHERE r.id = d.receipt_id),
-    (SELECT e.name FROM receipts r JOIN expenses e ON e.id = r.expense_id WHERE r.id = d.receipt_id)";
+    (SELECT e.name FROM receipts r JOIN expenses e ON e.id = r.expense_id WHERE r.id = d.receipt_id),
+    COALESCE(
+      (SELECT MAX(i.issue_date, COALESCE(i.paid_at, i.issue_date)) FROM invoices i WHERE i.id = d.invoice_id),
+      (SELECT e.date FROM receipts r JOIN expenses e ON e.id = r.expense_id WHERE r.id = d.receipt_id))";
 
-fn map_row(r: &rusqlite::Row, snippet: Option<String>) -> rusqlite::Result<Document> {
+pub fn retention_of(
+    rules: &Retention,
+    source: Option<Kind>,
+    doc_type: Option<&str>,
+    date: &str,
+) -> Option<String> {
+    source
+        .or_else(|| doc_type.and_then(kind_of_type))
+        .and_then(|kind| rules.until(kind, date))
+}
+
+fn map_row(
+    r: &rusqlite::Row,
+    snippet: Option<String>,
+    rules: &Retention,
+) -> rusqlite::Result<Document> {
     let tags: Option<String> = r.get(8)?;
-    Ok(Document {
+    let mut doc = Document {
         id: r.get(0)?,
         name: r.get(1)?,
         title: r.get(2)?,
@@ -61,7 +81,17 @@ fn map_row(r: &rusqlite::Row, snippet: Option<String>) -> rusqlite::Result<Docum
         invoice_number: r.get(14)?,
         expense_id: r.get(15)?,
         expense_name: r.get(16)?,
-    })
+        retention_until: None,
+    };
+    let source_date: Option<String> = r.get(17)?;
+    let date = source_date
+        .or_else(|| doc.date.clone())
+        .unwrap_or_else(|| doc.created_at.clone());
+    let source = (doc.invoice_id.is_some() || doc.expense_id.is_some()).then_some(Kind::Record);
+    if doc.customer_id.is_some() {
+        doc.retention_until = retention_of(rules, source, doc.doc_type.as_deref(), &date);
+    }
+    Ok(doc)
 }
 
 pub async fn vault_upload(state: &AppState, paths: Vec<String>) -> AppResult<usize> {
@@ -97,6 +127,7 @@ pub fn search_documents(
     tag: Option<&str>,
     limit: i64,
 ) -> AppResult<Vec<Document>> {
+    let rules = load_settings(conn)?.retention;
     let tag = tag.filter(|t| !t.is_empty());
     let tag_clause = "(?2 IS NULL OR d.id IN (SELECT dt.document_id FROM document_tags dt JOIN tags t ON t.id = dt.tag_id WHERE t.name = ?2))";
     match search.and_then(fts_query) {
@@ -108,8 +139,8 @@ pub fn search_documents(
                  ORDER BY rank LIMIT ?3"
             ))?;
             let rows = stmt.query_map(params![q, tag, limit], |r| {
-                let snippet: Option<String> = r.get(17)?;
-                map_row(r, snippet)
+                let snippet: Option<String> = r.get(18)?;
+                map_row(r, snippet, &rules)
             })?;
             Ok(rows.collect::<Result<_, _>>()?)
         }
@@ -119,7 +150,7 @@ pub fn search_documents(
                  ORDER BY d.created_at DESC LIMIT ?3"
             ))?;
             let rows = stmt.query_map(params![Option::<String>::None, tag, limit], |r| {
-                map_row(r, None)
+                map_row(r, None, &rules)
             })?;
             Ok(rows.collect::<Result<_, _>>()?)
         }
@@ -494,6 +525,44 @@ mod tests {
         assert_eq!(hits.len(), 1);
         let hits = search_documents(&conn, Some("munchen"), None, 10).unwrap();
         assert_eq!(hits.len(), 1, "diacritics are folded by the tokenizer");
+    }
+
+    #[test]
+    fn documents_carry_their_retention_period() {
+        let conn = crate::db::open_in_memory().unwrap();
+        conn.execute_batch(
+            "INSERT INTO customers (id, name) VALUES ('c', 'Acme GmbH');
+             INSERT INTO invoices (id, invoice_number, status, issue_date, due_date, paid_at) VALUES ('i1', 'RE-1', 'paid', '2025-12-20', '2026-01-03', '2026-01-05');
+             INSERT INTO documents (id, name, path, date, invoice_id, customer_id) VALUES ('linked', 'RE-1.pdf', '/x', '2025-12-20', 'i1', 'c');
+             INSERT INTO documents (id, name, path, date, doc_type, customer_id) VALUES ('contract', 'v.pdf', '/x', '2020-03-01', 'Vertrag', 'c');
+             INSERT INTO documents (id, name, path, date, doc_type, customer_id) VALUES ('other', 'o.pdf', '/x', '2020-03-01', 'Versicherung', 'c');
+             INSERT INTO documents (id, name, path, date, doc_type) VALUES ('tax', 's.pdf', '/x', '2020-03-01', 'Steuer');
+             INSERT INTO expenses (id, date, name, amount_cents) VALUES ('e1', '2019-05-01', 'Monitor', 19900);
+             INSERT INTO receipts (id, expense_id, name, path) VALUES ('r1', 'e1', 'beleg.pdf', '/x');
+             INSERT INTO documents (id, name, path, date, receipt_id, customer_id) VALUES ('receipt', 'beleg.pdf', '/x', '2025-01-01', 'r1', 'c');",
+        )
+        .unwrap();
+        let docs = search_documents(&conn, None, None, 10).unwrap();
+        let until = |id: &str| {
+            docs.iter()
+                .find(|d| d.id == id)
+                .unwrap()
+                .retention_until
+                .clone()
+        };
+        assert_eq!(
+            until("linked").as_deref(),
+            Some("2036-12-31"),
+            "a synced invoice follows the invoice, counted from the payment"
+        );
+        assert_eq!(until("contract").as_deref(), Some("2026-12-31"));
+        assert_eq!(
+            until("receipt").as_deref(),
+            Some("2029-12-31"),
+            "a synced receipt counts from the expense, not its own date"
+        );
+        assert_eq!(until("other"), None, "no period for this type");
+        assert_eq!(until("tax"), None, "own documents have no deadline");
     }
 
     #[test]

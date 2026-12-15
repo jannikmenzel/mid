@@ -13,6 +13,7 @@ use crate::ledger::{LedgerFilter, LedgerPage};
 use crate::places::Place;
 use crate::products::Product;
 use crate::reports::{Analysis, MonthRow, ShareRow, Summary};
+use crate::retention::RetentionOverview;
 use crate::search::SearchHit;
 use crate::tax::{Params, TaxInput, TaxReport};
 use crate::tax_export::TaxExport;
@@ -119,6 +120,8 @@ mid_core::commands! {
     #[state] read reports::report_monthly(from: String, to: String) -> Vec<MonthRow>, "Monthly figures for a period (YYYY-MM-DD). Expenses count with their deductible share.";
     #[state] read reports::report_categories(from: String, to: String, kind: Option<String>) -> Vec<ShareRow>, "Shares by category for a period. Expenses count with their deductible share.";
     #[state] read reports::report_analysis(from: String, to: String) -> Analysis, "Analysis for a period (YYYY-MM-DD): revenue, tracked hours, payment days and open amounts per customer, expenses per category against the previous period, hours per project and monthly fixed costs from active recurring expenses. Expenses and fixed costs count with their deductible share.";
+
+    #[state] read retention::retention_overview() -> RetentionOverview, "Lists what may be deleted because its retention period has ended: vault documents, invoices and expenses, and customers whose longest period has ended. Periods come from settings.retention and end on 31 December. Documents synced with an invoice or expense follow their source. Deletes nothing.";
 
     #[state] read search::global_search(query: String) -> Vec<SearchHit>, "Searches expenses, invoices, customers, projects and documents. Expense amounts are the deductible share.";
 

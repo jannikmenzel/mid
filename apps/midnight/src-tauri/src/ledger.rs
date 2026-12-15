@@ -25,6 +25,7 @@ pub struct LedgerEntry {
     pub invoice_number: Option<String>,
     pub receipt_count: i64,
     pub recurring: bool,
+    pub retention_until: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Default, schemars::JsonSchema)]
@@ -92,6 +93,7 @@ fn income(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> {
                 invoice_number: Some(number),
                 receipt_count: 0,
                 recurring: false,
+                retention_until: None,
             })
         },
     )?;
@@ -139,6 +141,7 @@ fn expenses(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> 
                 invoice_number: None,
                 receipt_count: r.get(9)?,
                 recurring: r.get(10)?,
+                retention_until: None,
             })
         },
     )?;
@@ -161,6 +164,10 @@ pub fn query_ledger(conn: &Connection, f: &LedgerFilter) -> AppResult<LedgerPage
         .sum::<i64>();
     let total = items.len();
     items.truncate(f.limit.unwrap_or(500));
+    let rules = crate::db::load_settings(conn)?.retention;
+    for e in &mut items {
+        e.retention_until = rules.until(crate::retention::Kind::Record, &e.date);
+    }
     Ok(LedgerPage {
         items,
         total,

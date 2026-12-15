@@ -10,6 +10,7 @@ use crate::einvoice::{self, Profile};
 use crate::error::{msg, AppResult};
 use crate::files::remove_file_quietly;
 use crate::i18n::tr;
+use crate::retention::{self, Retention};
 use crate::util::{fmt_money, iso, new_id, now_ts, parse_date, safe_file_name, today_iso};
 use crate::{activities, categories, latex, units, vault};
 
@@ -86,6 +87,7 @@ pub struct Invoice {
     pub customer_number: Option<String>,
     pub tracked_entries: i64,
     pub category_slug: Option<String>,
+    pub retention_until: Option<String>,
 }
 
 const SELECT: &str = "SELECT i.id, i.invoice_number, i.customer_id, i.customer_name, i.customer_details,
@@ -122,13 +124,22 @@ fn map_row(r: &rusqlite::Row) -> rusqlite::Result<Invoice> {
         customer_number: r.get(21)?,
         tracked_entries: r.get(22)?,
         category_slug: r.get(23)?,
+        retention_until: None,
     })
 }
 
+fn with_retention(rules: &Retention, mut inv: Invoice) -> Invoice {
+    inv.retention_until =
+        retention::invoice_until(rules, &inv.status, &inv.issue_date, inv.paid_at.as_deref());
+    inv
+}
+
 pub fn load_invoice(conn: &Connection, id: &str) -> AppResult<Invoice> {
-    conn.query_row(&format!("{SELECT} WHERE i.id = ?1"), params![id], map_row)
+    let inv = conn
+        .query_row(&format!("{SELECT} WHERE i.id = ?1"), params![id], map_row)
         .optional()?
-        .ok_or_else(|| msg(tr!("Invoice not found", "Rechnung nicht gefunden")))
+        .ok_or_else(|| msg(tr!("Invoice not found", "Rechnung nicht gefunden")))?;
+    Ok(with_retention(&load_settings(conn)?.retention, inv))
 }
 
 pub fn next_number(conn: &Connection, settings: &Settings, year: i32) -> AppResult<String> {
@@ -344,8 +355,10 @@ pub async fn list_invoices(state: &AppState, filter: InvoiceFilter) -> AppResult
            AND (i.invoice_number LIKE ?3 OR COALESCE(i.customer_name, '') LIKE ?3)
          ORDER BY i.issue_date DESC, i.invoice_number DESC"
     ))?;
+    let rules = load_settings(&conn)?.retention;
     let items = stmt
         .query_map(params![status, filter.customer_id, pattern], map_row)?
+        .map(|inv| inv.map(|inv| with_retention(&rules, inv)))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(InvoiceList {
         items,

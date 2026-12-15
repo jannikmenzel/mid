@@ -21,6 +21,7 @@ mod migrations;
 mod places;
 mod products;
 mod reports;
+mod retention;
 mod schedule;
 mod search;
 mod security;

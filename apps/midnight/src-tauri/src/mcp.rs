@@ -49,6 +49,7 @@ pub const FULL_WRITES: &[FullWrite] = &[
         "paid_cents",
         "open_cents",
         "tracked_seconds",
+        "retention_until",
     ]),
     FullWrite::new("save_project", "project"),
     FullWrite::new("save_entry", "entry"),
@@ -148,6 +149,15 @@ fn redact(name: &str, args: &Value, result: &mut Value) {
                     doc["snippet"] = Value::Null;
                 }
             }
+        }
+        "retention_overview" => {
+            if let Some(docs) = result["documents"].as_array_mut() {
+                docs.retain(|d| d["customer_id"].is_null());
+                for doc in docs.iter_mut() {
+                    doc["name"] = Value::Null;
+                }
+            }
+            result["customers"] = Value::Array(Vec::new());
         }
         _ => {}
     }
@@ -953,6 +963,38 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("read-only"));
+    }
+
+    #[test]
+    fn private_access_hides_names_in_the_retention_overview() {
+        let (_dir, s) = state();
+        s.conn()
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO customers (id, name) VALUES ('c1', 'Acme GmbH');
+                 INSERT INTO invoices (id, invoice_number, customer_id, status, issue_date, due_date) VALUES ('i1', 'RE-2010-1', 'c1', 'paid', '2010-01-01', '2010-01-15');
+                 INSERT INTO documents (id, name, title, path, date, doc_type) VALUES ('d1', 'a.pdf', 'Vertrag Acme', '/x', '2010-01-01', 'Vertrag');
+                 INSERT INTO documents (id, name, title, path, date, doc_type, customer_id) VALUES ('d2', 'b.pdf', 'Angebot', '/x', '2010-01-01', 'Angebot', 'c1');",
+            )
+            .unwrap();
+        let open = call_json(&s, "retention_overview", json!({}));
+        assert_eq!(open["customers"][0]["customer_name"], "Acme GmbH");
+        assert_eq!(
+            open["documents"].as_array().map(Vec::len),
+            Some(1),
+            "only documents of a customer have a deadline"
+        );
+        assert_eq!(open["documents"][0]["name"], "Angebot");
+
+        set_access(&s, false, true);
+        let hidden = call_json(&s, "retention_overview", json!({}));
+        assert_eq!(hidden["customers"], json!([]), "{hidden}");
+        assert_eq!(
+            hidden["documents"],
+            json!([]),
+            "documents of a customer are left out"
+        );
+        assert_eq!(hidden["invoices"][0]["name"], "RE-2010-1");
     }
 
     #[test]

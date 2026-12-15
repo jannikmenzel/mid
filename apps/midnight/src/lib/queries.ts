@@ -17,6 +17,7 @@ export const queries = {
   products: () => ({ key: "products", fn: () => api.listProducts() }),
   documents: (search: string) => ({ key: `documents:${search}`, fn: () => api.listDocuments(search) }),
   tags: () => ({ key: "tags", fn: () => api.listTags() }),
+  retention: () => ({ key: "retention", fn: () => api.retentionOverview() }),
   projects: (completed: boolean) => ({ key: `projects:${completed}`, fn: () => api.listProjects(completed) }),
   entries: () => ({ key: "entries", fn: () => api.listEntries() }),
   calendar: (month: string, mondayFirst: boolean) => ({

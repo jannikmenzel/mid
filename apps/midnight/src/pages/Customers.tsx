@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Archive, ChevronDown, Plus, Star, Users, X } from "lucide-react";
-import { errorMessage, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, DeleteButton, Fact, Meta, cx, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
+import { Archive, CalendarClock, ChevronDown, Plus, Star, Users, X } from "lucide-react";
+import { errorMessage, date, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, DeleteButton, Fact, Meta, cx, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
 import { api, type Customer, type CustomerContact } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import { CountrySelect, DaysInput, PlaceInput } from "../components/fields";
 import { Focus } from "../components/layout";
+import { RetentionValue, retentionTint } from "../components/StatusBadge";
+import { retentionEnded } from "../lib/format";
 
 const EMPTY: Customer = { name: "", is_archived: false, contacts: [] };
 
@@ -161,6 +163,16 @@ function CustomerSheet({ customer, onClose }: { customer: Customer | null; onClo
             <Fact label={t("Invoices")} value={form.invoice_count ?? 0} />
             <Fact label={t("Tracked time")} value={duration(form.tracked_seconds ?? 0)} />
           </dl>
+        )}
+        {form.id && form.retention_until && (
+          <div className={cx("flex items-center gap-3 rounded-lg border px-4 py-3 text-body", retentionEnded(form.retention_until) ? "border-warn/40 text-warn" : "border-line")}>
+            <CalendarClock className="size-4 shrink-0 text-muted" />
+            <span className="min-w-0 flex-1">
+              {retentionEnded(form.retention_until)
+                ? t("Retention ended on {date}. You may delete this customer.", { date: date(form.retention_until) })
+                : t("Keep records until {date}", { date: date(form.retention_until) })}
+            </span>
+          </div>
         )}
 
         <section className="flex flex-col gap-3 rounded-lg bg-subtle px-3.5 py-3">
@@ -342,7 +354,8 @@ export default function Customers() {
                   title={maskName(c.name)}
                   badge={(c.open_cents ?? 0) > 0 && <Badge tone="warn">{t("{amount} open", { amount: money(c.open_cents ?? 0, cur) })}</Badge>}
                   meta={[maskName(c.city), c.contact && `${maskName(c.contact)}${(c.contacts?.length ?? 0) > 1 ? ` +${c.contacts!.length - 1}` : ""}`]}
-                  value={(c.paid_cents ?? 0) > 0 ? money(c.paid_cents ?? 0, cur) : <span className="text-muted">{t("No revenue yet")}</span>}
+                  value={<RetentionValue until={c.retention_until}>{(c.paid_cents ?? 0) > 0 ? money(c.paid_cents ?? 0, cur) : <span className="text-muted">{t("No revenue yet")}</span>}</RetentionValue>}
+                  tint={retentionTint(c.retention_until)}
                   onClick={() => setOpen(c)}
                 />
               ))}

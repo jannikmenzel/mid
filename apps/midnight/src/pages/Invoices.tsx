@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Package, Plus } from "lucide-react";
 import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, AnimatedMoney, Button, CategoryDot, Card, CurrencySelect, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Placeholder, Sheet, Skeleton, Tabs, useToast, t, maskName, ListGroup, ListRow, CardSearch } from "@mid/ui";
-import { StatusBadge } from "../components/StatusBadge";
+import { RetentionValue, retentionTint, StatusBadge } from "../components/StatusBadge";
 import { api, type Invoice, type Product, type TrackerInvoiceDraft } from "../lib/api";
 import { HOURS } from "../lib/format";
 import { useApp } from "../lib/nav";
@@ -271,7 +271,12 @@ export default function Invoices() {
                   title={maskName(inv.customer_name) ?? <span className="text-muted">{t("No customer")}</span>}
                   badge={flagged(inv, view.tab) && <StatusBadge status={inv.status} />}
                   meta={[inv.invoice_number, when(inv)]}
-                  value={<span className={inv.status === "canceled" ? "text-muted line-through" : undefined}>{money(inv.amount_cents, inv.currency)}</span>}
+                  value={
+                    <RetentionValue until={inv.retention_until}>
+                      <span className={inv.status === "canceled" ? "text-muted line-through" : undefined}>{money(inv.amount_cents, inv.currency)}</span>
+                    </RetentionValue>
+                  }
+                  tint={retentionTint(inv.retention_until)}
                   onClick={() => setOpenId(inv.id)}
                 />
               ))}

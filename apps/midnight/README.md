@@ -26,7 +26,7 @@ Midnight handles invoices, expenses, time tracking and the tax estimate without 
 | Invoices | Number sequences, line items, VAT and discounts, small business scheme under § 19 UStG, PDF export via LaTeX, e-invoices (ZUGFeRD/Factur-X EN 16931 and XRechnung 3.0), duplicating, saved products |
 | Customers | Customer and order numbers, revenue and tracked time per customer, archive |
 | Time tracking | Projects with hourly rate, budget or fixed price, timer, manual entries, billing unbilled time as a draft invoice, timesheet export |
-| Vault | Document storage with document type, customer and tags, full-text search in PDF text |
+| Vault | Document storage with document type, customer and tags, full-text search in PDF text, retention periods |
 | Reports | Monthly trend, margin, categories, forecast for the next three months |
 | Tax | Annual income tax estimate: self-employment, employment, home office allowance, volunteering, health insurance, special expenses, hints on deadlines and limits, ZIP export with profit statement, lists, invoices and receipts |
 | Other | App lock with PIN and Touch ID, sync between devices through a WebDAV folder on your own NAS, MCP server for Claude and other AI assistants, ⌘K / Ctrl+K search, notifications, background jobs every 15 minutes, light and dark theme, English and German UI |
@@ -64,6 +64,8 @@ Midnight only goes online for:
 
 - **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
 - **Sync:** off by default. Midnight copies the database and the `files/` folder to a WebDAV folder you choose under **Settings / Data / Sync**, for example on your NAS, and asks which version to keep when both sides changed. Use a server user limited to that folder, and a VPN instead of an open port for access from outside.
+
+Midnight marks invoices, expenses, customers and customer documents once their retention period is over (10 years for invoices and other records, 8 for receipts, 6 for letters, changeable under **Settings / Data**). Nothing is deleted automatically.
 
 Passwords are kept in the secure storage of the system. The optional app lock uses a 5-digit PIN plus Touch ID, applies to each device on its own and cannot be reset when the PIN is forgotten.
 

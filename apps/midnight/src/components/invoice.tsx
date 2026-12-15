@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { cx, date, t } from "@mid/ui";
+import { addDays, cx, date, t } from "@mid/ui";
+import { retentionEnded } from "../lib/format";
 import type { Invoice } from "../lib/api";
 
 export const INK = "-mx-[7px] w-[calc(100%+14px)]";
@@ -70,6 +71,7 @@ export function History({ invoice }: { invoice: Invoice | null }) {
       : status === "paid" || status === "draft"
         ? { label: t("Paid"), value: invoice?.paid_at ? date(invoice.paid_at) : undefined, done: status === "paid" }
         : { label: status === "overdue" ? t("Overdue") : t("Due"), value: invoice ? date(invoice.due_date) : undefined, done: false, tone: status === "overdue" ? "text-neg" : undefined },
+    ...(invoice?.retention_until ? [{ label: t("Deletion"), value: date(addDays(invoice.retention_until, 1)), done: retentionEnded(invoice.retention_until) }] : []),
   ];
   return (
     <ol className="flex flex-col">

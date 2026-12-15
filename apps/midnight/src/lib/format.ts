@@ -1,4 +1,4 @@
-import { lang, t } from "@mid/ui";
+import { date, lang, t, todayIso } from "@mid/ui";
 
 function decimalInput(n: number): string {
   const s = String(n);
@@ -32,3 +32,11 @@ export const STATUS_LABELS: Record<string, string> = {
   scheduled: t("Scheduled"),
   refunded: t("Refunded"),
 };
+
+export function retentionEnded(until: string | null | undefined, today = todayIso()): boolean {
+  return !!until && until < today;
+}
+
+export function keepHint(until: string | null | undefined, today = todayIso()): string {
+  return until && !retentionEnded(until, today) ? t("By law, keep it until {date}.", { date: date(until) }) : "";
+}

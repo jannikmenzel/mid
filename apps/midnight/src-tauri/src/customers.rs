@@ -45,6 +45,7 @@ pub struct Customer {
     pub open_cents: i64,
     pub tracked_seconds: i64,
     pub contacts: Option<Vec<CustomerContact>>,
+    pub retention_until: Option<String>,
 }
 
 const SELECT: &str = "SELECT c.id, c.name, c.contact, c.email, c.billing_email, c.phone, c.website, c.address_line1,
@@ -82,7 +83,17 @@ fn map_row(r: &rusqlite::Row) -> rusqlite::Result<Customer> {
         open_cents: r.get(21)?,
         tracked_seconds: r.get(22)?,
         contacts: Some(Vec::new()),
+        retention_until: None,
     })
+}
+
+fn attach_retention(conn: &Connection, customers: &mut [Customer]) -> AppResult<()> {
+    let rules = crate::db::load_settings(conn)?.retention;
+    let deadlines = crate::retention::customer_deadlines(conn, &rules)?;
+    for c in customers {
+        c.retention_until = c.id.as_ref().and_then(|id| deadlines.get(id).cloned());
+    }
+    Ok(())
 }
 
 fn attach_contacts(conn: &Connection, customers: &mut [Customer]) -> AppResult<()> {
@@ -142,6 +153,7 @@ pub fn get_customer(conn: &Connection, id: &str) -> AppResult<Customer> {
         .optional()?
         .ok_or_else(|| msg(tr!("Customer not found", "Kunde nicht gefunden")))?;
     attach_contacts(conn, std::slice::from_mut(&mut c))?;
+    attach_retention(conn, std::slice::from_mut(&mut c))?;
     Ok(c)
 }
 
@@ -210,6 +222,7 @@ pub async fn list_customers(
         .query_map(params![pattern, archived], map_row)?
         .collect::<Result<Vec<_>, _>>()?;
     attach_contacts(&conn, &mut customers)?;
+    attach_retention(&conn, &mut customers)?;
     Ok(customers)
 }
 

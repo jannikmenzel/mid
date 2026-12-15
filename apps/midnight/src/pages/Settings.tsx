@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { FolderOpen, RotateCcw, Trash2 } from "lucide-react";
-import { errorMessage, centsToInput, money, parseMoney, useAsync, useQuery, AppearanceCard, Button, Card, CardBody, CurrencySelect, Dialog, Field, Input, PageHeader, PercentInput, Select, Tabs, Textarea, Toggle, useToast, t, IS_MAC, SyncCard, AppLockCard, McpCard, UpdatesCard } from "@mid/ui";
-import { api, type Limits, type Settings, type TaxOverrides, type TaxParamKey } from "../lib/api";
+import { errorMessage, centsToInput, dataChanged, money, parseMoney, useAsync, useDataChanged, useQuery, AppearanceCard, Button, Card, CardBody, CurrencySelect, Dialog, Field, Input, PageHeader, PercentInput, Select, Tabs, Textarea, Toggle, useToast, t, IS_MAC, SyncCard, AppLockCard, McpCard, UpdatesCard } from "@mid/ui";
+import { api, type Limits, type Retention, type Settings, type TaxOverrides, type TaxParamKey } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import LatexTemplates from "../components/LatexTemplates";
@@ -31,9 +31,10 @@ function useSettingsForm() {
   return { form, set, setMany, text, save, busy, dirty, settings };
 }
 
-function SaveBar({ onSave, busy, dirty }: { onSave: () => void; busy: boolean; dirty: boolean }) {
+function SaveBar({ onSave, busy, dirty, note }: { onSave: () => void; busy: boolean; dirty: boolean; note?: ReactNode }) {
   return (
-    <div className="flex justify-end border-t border-line px-4 py-3">
+    <div className="flex items-center justify-end gap-3 border-t border-line px-4 py-3">
+      {note && <span className="mr-auto text-xs text-muted">{note}</span>}
       <Button variant="primary" onClick={onSave} loading={busy} disabled={!dirty}>
         {t("Save")}
       </Button>
@@ -259,8 +260,71 @@ function DataTab() {
           {t("Run now")}
         </Button>
       </ActionCard>
+      <RetentionCard />
       <ResetCard />
     </div>
+  );
+}
+
+function YearsInput({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = (raw: string) => Math.min(99, Math.max(1, Math.round(Number(raw)) || value));
+  return (
+    <Input
+      type="number"
+      min={1}
+      max={99}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        if (e.target.value.trim()) onChange(commit(e.target.value));
+      }}
+      onBlur={() => setText(String(value))}
+    />
+  );
+}
+
+const count = (n: number, one: string, many: string) => (n === 1 ? one : many.replace("{n}", String(n)));
+
+export function RetentionCard() {
+  const { form, set, save, busy, dirty } = useSettingsForm();
+  const overview = useQuery(queries.retention());
+  useDataChanged(() => overview.reload());
+  const r = form.retention;
+  const years = (key: keyof Retention) => ({ value: r[key], onChange: (n: number) => set("retention", { ...r, [key]: n }) });
+  const o = overview.data;
+  const ended = o
+    ? [
+        o.documents.length > 0 && count(o.documents.length, t("1 document"), t("{n} documents")),
+        o.invoices.length > 0 && count(o.invoices.length, t("1 invoice"), t("{n} invoices")),
+        o.expenses.length > 0 && count(o.expenses.length, t("1 expense"), t("{n} expenses")),
+        o.customers.length > 0 && count(o.customers.length, t("1 customer"), t("{n} customers")),
+      ].filter((x): x is string => !!x)
+    : [];
+  return (
+    <Card title={t("Retention periods")}>
+      <div className="grid gap-x-6 gap-y-4 p-4 md:grid-cols-3">
+          <Field label={t("Receipts")}>
+            <YearsInput {...years("receipts_years")} />
+          </Field>
+          <Field label={t("Records and invoices")}>
+            <YearsInput {...years("records_years")} />
+          </Field>
+          <Field label={t("Contracts and letters")}>
+            <YearsInput {...years("letters_years")} />
+          </Field>
+      </div>
+      <SaveBar
+        note={o && (ended.length > 0 ? t("Retention has ended for {list}.", { list: ended.join(", ") }) : t("No retention period has ended yet."))}
+        onSave={async () => {
+          await save();
+          dataChanged();
+        }}
+        busy={busy}
+        dirty={dirty}
+      />
+    </Card>
   );
 }
 

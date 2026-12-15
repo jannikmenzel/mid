@@ -292,6 +292,7 @@ pub struct Settings {
     pub check_updates: bool,
     pub weekly_hours_limit: f64,
     pub limits: Limits,
+    pub retention: crate::retention::Retention,
     pub tax_overrides: BTreeMap<i32, crate::tax::ParamOverrides>,
 }
 
@@ -353,6 +354,7 @@ impl Default for Settings {
             check_updates: true,
             weekly_hours_limit: 0.0,
             limits: Limits::default(),
+            retention: crate::retention::Retention::default(),
             tax_overrides: BTreeMap::new(),
         }
     }
