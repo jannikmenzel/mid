@@ -41,6 +41,9 @@ pub struct Transaction {
     pub source: String,
     pub imported: bool,
     pub mirror: bool,
+    pub business: bool,
+    pub business_account: bool,
+    pub business_expense: bool,
     pub learned: usize,
     pub renamed: usize,
     pub remembered: bool,
@@ -49,7 +52,8 @@ pub struct Transaction {
 const SELECT: &str = "SELECT t.id, t.account_id, a.name, a.color, t.date, t.value_date, t.amount_cents, t.currency, t.counterparty,
         t.counterparty_iban, t.purpose, t.note, t.category_id, c.name, c.color, COALESCE(c.builtin, 0), c.kind, t.contract_id, k.name,
         t.transfer_peer_id, p.account_id, pa.name, t.status, t.source, t.category_source, t.rule_id, r.name, t.name, t.refund_peer_id,
-        t.category_locked, t.contract_locked, t.source <> 'manual', t.mirror
+        t.category_locked, t.contract_locked, t.source <> 'manual', t.mirror, t.business, a.business,
+        EXISTS (SELECT 1 FROM business_expenses b WHERE b.id = t.id)
     FROM transactions t
     JOIN accounts a ON a.id = t.account_id
     LEFT JOIN categories c ON c.id = t.category_id
@@ -93,6 +97,9 @@ fn row(r: &Row) -> rusqlite::Result<Transaction> {
         name: r.get(27)?,
         imported: r.get(31)?,
         mirror: r.get(32)?,
+        business: r.get(33)?,
+        business_account: r.get(34)?,
+        business_expense: r.get(35)?,
         learned: 0,
         renamed: 0,
         remembered: false,
@@ -256,6 +263,11 @@ pub struct TransactionInput {
     pub status: Option<String>,
     pub transfer_account_id: Option<String>,
     pub name: Option<String>,
+    #[serde(default)]
+    #[schemars(
+        description = "Business expense, picked up by Midnight. Only outgoing bookings that are no transfer can be marked."
+    )]
+    pub business: bool,
 }
 
 struct Stored {
@@ -412,6 +424,7 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
     let rename = name.filter(|n| {
         transfer_account.is_none() && stored.as_ref().is_some_and(|s| s.name.as_ref() != Some(n))
     });
+    let business = input.business && input.amount_cents < 0 && transfer_account.is_none();
     let now = now_ts();
     let tx = conn.unchecked_transaction()?;
     let id = match input.id {
@@ -419,9 +432,9 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
             let changed = tx.execute(
                 "UPDATE transactions SET account_id = ?2, date = ?3, value_date = ?4, amount_cents = ?5, currency = ?6, counterparty = ?7,
                      counterparty_iban = ?8, purpose = ?9, note = ?10, category_id = ?11, category_locked = ?12, contract_id = ?13,
-                     contract_locked = CASE WHEN ?16 THEN 1 ELSE contract_locked END, status = ?14, updated_at = ?15
+                     contract_locked = CASE WHEN ?16 THEN 1 ELSE contract_locked END, status = ?14, updated_at = ?15, business = ?17
                  WHERE id = ?1",
-                params![id, input.account_id, date, value_date, input.amount_cents, currency, counterparty, iban, purpose, note, category, locked, contract, status, now, contract_locked],
+                params![id, input.account_id, date, value_date, input.amount_cents, currency, counterparty, iban, purpose, note, category, locked, contract, status, now, contract_locked, business],
             )?;
             if changed == 0 {
                 return Err(msg(tr!("Transaction not found", "Buchung nicht gefunden")));
@@ -432,9 +445,9 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
             let id = new_id();
             tx.execute(
                 "INSERT INTO transactions (id, account_id, date, value_date, amount_cents, currency, counterparty, counterparty_iban, purpose,
-                     note, category_id, category_locked, contract_id, contract_locked, status, source, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0, ?14, 'manual', ?15, ?15)",
-                params![id, input.account_id, date, value_date, input.amount_cents, currency, counterparty, iban, purpose, note, category, locked, contract, status, now],
+                     note, category_id, category_locked, contract_id, contract_locked, status, source, created_at, updated_at, business)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0, ?14, 'manual', ?15, ?15, ?16)",
+                params![id, input.account_id, date, value_date, input.amount_cents, currency, counterparty, iban, purpose, note, category, locked, contract, status, now, business],
             )?;
             id
         }
@@ -628,6 +641,8 @@ pub struct BulkEdit {
     pub category_id: Option<String>,
     pub set_contract: bool,
     pub contract_id: Option<String>,
+    pub set_business: bool,
+    pub business: bool,
 }
 
 pub fn bulk_edit(conn: &Connection, edit: BulkEdit) -> AppResult<usize> {
@@ -650,6 +665,15 @@ pub fn bulk_edit(conn: &Connection, edit: BulkEdit) -> AppResult<usize> {
             tx.execute(
                 "UPDATE transactions SET contract_id = ?2, contract_locked = 1, updated_at = ?3 WHERE id = ?1",
                 params![id, contract, now_ts()],
+            )?;
+        }
+        if edit.set_business {
+            tx.execute(
+                &format!(
+                    "UPDATE transactions AS t SET business = ?2, updated_at = ?3
+                     WHERE t.id = ?1 AND t.amount_cents < 0 AND NOT {IS_TRANSFER}"
+                ),
+                params![id, edit.business, now_ts()],
             )?;
         }
     }
@@ -844,6 +868,7 @@ pub mod tests {
             status: None,
             transfer_account_id: None,
             name: None,
+            business: false,
         }
     }
 
@@ -863,6 +888,7 @@ pub mod tests {
             status: Some(tx.status.clone()),
             transfer_account_id: tx.transfer_account_id.clone(),
             name: tx.name.clone(),
+            business: tx.business,
         }
     }
 
@@ -1349,6 +1375,186 @@ pub mod tests {
                 Some("travel")
             );
         }
+    }
+
+    #[test]
+    fn only_outgoing_bookings_can_be_business() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        account(&conn, "savings");
+        let mark = |cents: i64, transfer: Option<&str>| {
+            save_transaction(
+                &conn,
+                TransactionInput {
+                    business: true,
+                    transfer_account_id: transfer.map(String::from),
+                    ..input("giro", "2026-03-01", cents, "Figma")
+                },
+            )
+            .unwrap()
+            .business
+        };
+        assert!(mark(-1440, None));
+        assert!(!mark(5000, None), "income is never a business expense");
+        assert!(!mark(-5000, Some("savings")), "transfers are left out");
+    }
+
+    #[test]
+    fn saving_keeps_or_clears_the_business_mark() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let tx = save_transaction(
+            &conn,
+            TransactionInput {
+                business: true,
+                ..input("giro", "2026-03-01", -1440, "Figma")
+            },
+        )
+        .unwrap();
+        let kept = save_transaction(&conn, edit(&tx)).unwrap();
+        assert!(kept.business);
+        let cleared = save_transaction(
+            &conn,
+            TransactionInput {
+                business: false,
+                ..edit(&kept)
+            },
+        )
+        .unwrap();
+        assert!(!cleared.business);
+    }
+
+    #[test]
+    fn bulk_edit_marks_outgoing_bookings_as_business() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let out = save_transaction(&conn, input("giro", "2026-03-01", -100, "A")).unwrap();
+        let income = save_transaction(&conn, input("giro", "2026-03-02", 200, "B")).unwrap();
+        let mark = |business: bool| {
+            bulk_edit(
+                &conn,
+                BulkEdit {
+                    ids: vec![out.id.clone(), income.id.clone()],
+                    set_business: true,
+                    business,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+        };
+        mark(true);
+        assert!(get_transaction(&conn, out.id.clone()).unwrap().business);
+        assert!(!get_transaction(&conn, income.id.clone()).unwrap().business);
+        mark(false);
+        assert!(!get_transaction(&conn, out.id.clone()).unwrap().business);
+    }
+
+    #[test]
+    fn business_expenses_are_marked_bookings_and_payments_of_business_accounts() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        account(&conn, "firm");
+        conn.execute("UPDATE accounts SET business = 1 WHERE id = 'firm'", [])
+            .unwrap();
+        let save = |input: TransactionInput| save_transaction(&conn, input).unwrap();
+        let marked = save(TransactionInput {
+            business: true,
+            purpose: Some("Plan Pro".into()),
+            ..input("giro", "2026-03-01", -1440, "Figma")
+        });
+        let private = save(input("giro", "2026-03-02", -900, "Bakery"));
+        let paid = save(TransactionInput {
+            category_id: Some("software".into()),
+            ..input("firm", "2026-03-03", -2500, "Hosting")
+        });
+        let tax = save(TransactionInput {
+            category_id: Some("taxes".into()),
+            ..input("firm", "2026-03-04", -50_000, "Finanzamt")
+        });
+        let income = save(input("firm", "2026-03-05", 90_000, "Customer"));
+        let transfer = save(TransactionInput {
+            transfer_account_id: Some("giro".into()),
+            ..input("firm", "2026-03-06", -20_000, "Me")
+        });
+        let pending = save(TransactionInput {
+            status: Some("pending".into()),
+            ..input("firm", "2026-03-07", -300, "Shop")
+        });
+
+        type Row = (
+            String,
+            String,
+            i64,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        );
+        let listed: Vec<Row> = conn
+            .prepare(
+                "SELECT id, date, amount_cents, currency, name, purpose, category_id, category_parent_id
+                 FROM business_expenses ORDER BY date",
+            )
+            .unwrap()
+            .query_map([], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            listed,
+            [
+                (
+                    marked.id.clone(),
+                    "2026-03-01".into(),
+                    1440,
+                    "EUR".into(),
+                    Some("Figma".into()),
+                    Some("Plan Pro".into()),
+                    None,
+                    None
+                ),
+                (
+                    paid.id.clone(),
+                    "2026-03-03".into(),
+                    2500,
+                    "EUR".into(),
+                    Some("Hosting".into()),
+                    None,
+                    Some("software".into()),
+                    Some("subscriptions".into())
+                ),
+            ]
+        );
+        for tx in [&marked, &paid] {
+            assert!(
+                get_transaction(&conn, tx.id.clone())
+                    .unwrap()
+                    .business_expense
+            );
+        }
+        for tx in [&private, &tax, &income, &transfer, &pending] {
+            assert!(
+                !get_transaction(&conn, tx.id.clone())
+                    .unwrap()
+                    .business_expense
+            );
+        }
+    }
+
+    #[test]
+    fn bookings_show_whether_their_account_is_a_business_account() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let tx = save_transaction(&conn, input("giro", "2026-03-01", -100, "A")).unwrap();
+        assert!(!tx.business_account);
+        conn.execute("UPDATE accounts SET business = 1 WHERE id = 'giro'", [])
+            .unwrap();
+        let tx = get_transaction(&conn, tx.id).unwrap();
+        assert!(tx.business_account);
+        assert!(!tx.business, "the booking itself stays unmarked");
     }
 
     #[test]

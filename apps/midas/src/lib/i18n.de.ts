@@ -541,4 +541,11 @@ export const de = {
   "Risk class": "Risikoklasse",
   "1 is low risk, 7 is high risk, as on the key information sheet.": "1 ist niedriges, 7 hohes Risiko, wie im Basisinformationsblatt.",
   "Regions and countries": "Regionen und Länder",
+  "Business account": "Geschäftskonto",
+  "Business expense": "Betriebsausgabe",
+  "Not a business expense": "Keine Betriebsausgabe",
+  "1 transaction marked as business": "1 Buchung als Betriebsausgabe markiert",
+  "{n} transactions marked as business": "{n} Buchungen als Betriebsausgabe markiert",
+  "Business mark removed from 1 transaction": "Markierung bei 1 Buchung entfernt",
+  "Business mark removed from {n} transactions": "Markierung bei {n} Buchungen entfernt",
 } satisfies Record<string, string>;

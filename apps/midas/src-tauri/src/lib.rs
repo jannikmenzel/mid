@@ -177,7 +177,7 @@ mod tests {
     fn account(id: Option<&str>) -> Value {
         json!({
             "id": id, "name": "Giro", "kind": "checking", "institution": null, "iban": null,
-            "currency": "EUR", "opening_balance_cents": 0, "color": "#4f7a8a", "in_net_worth": true, "archived": false,
+            "currency": "EUR", "opening_balance_cents": 0, "color": "#4f7a8a", "in_net_worth": true, "archived": false, "business": false,
         })
     }
 

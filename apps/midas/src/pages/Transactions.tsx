@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeftRight, CheckCheck, Clock, Diff, Link2, ListChecks, Plus, RotateCcw, Shapes, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, Briefcase, CheckCheck, Clock, Diff, Link2, ListChecks, Plus, RotateCcw, Shapes, Wallet, X } from "lucide-react";
 import { errorMessage, date, money, PERIODS, periodRange, type PeriodKey, useAsync, useDebounced, useQuery, locale, t, dataChanged, useDataChanged, useCompact, useBackClose, useEscape, DeleteButton, Amount, Badge, Button, Card, CategoryBadge, CategoryDot, Checkbox, cx, Empty, ErrorNote, IconButton, Input, MultiSelect, PageHeader, PickSelect, Select, Skeleton, useToast } from "@mid/ui";
 import { api, canResetTransaction, type Contract, type Transaction, type TransactionFilter, type TransactionKind, type TransactionPage } from "../lib/api";
 import { queries } from "../lib/queries";
@@ -134,6 +134,7 @@ function Row({
             {fresh && <span className="sr-only">{t("New")}</span>}
             {tx.refund_peer_id && <RotateCcw className="size-3 shrink-0 text-muted" aria-label={t("Linked refund")} />}
             {tx.status === "pending" && <Clock className="size-3 shrink-0 text-warn" aria-label={t("Pending")} />}
+            {tx.business_expense && <Briefcase className="size-3 shrink-0 text-muted" aria-label={t("Business expense")} />}
           </span>
           <span className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted">
             {transfer ? (
@@ -198,6 +199,18 @@ function BulkBar({ ids, allIds, categories, contracts, resettableIds, onSelectAl
           : t("Contract removed from {n} transactions", { n }),
     );
   };
+  const setBusiness = (v: string) => {
+    const business = v === "business";
+    run(api.bulkEdit({ ids, set_business: true, business }), (n) =>
+      business
+        ? n === 1
+          ? t("1 transaction marked as business")
+          : t("{n} transactions marked as business", { n })
+        : n === 1
+          ? t("Business mark removed from 1 transaction")
+          : t("Business mark removed from {n} transactions", { n }),
+    );
+  };
   return (
     <div className="floating anim-pop fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-2xl items-center gap-1 rounded-lg md:flex-wrap md:gap-2 border border-line bg-panel px-3 py-2 md:inset-x-4 md:bottom-6 md:left-[248px] touch:rounded-2xl touch:p-3">
       <IconButton label={t("Clear selection")} onClick={onDone}>
@@ -225,6 +238,16 @@ function BulkBar({ ids, allIds, categories, contracts, resettableIds, onSelectAl
         icon={<Link2 className="size-4" />}
         options={[{ value: NONE, label: t("None") }, ...contracts.map((c) => ({ value: c.id, label: c.name, description: c.match_counterparty }))]}
         onChange={setContract}
+      />
+      <PickSelect
+        value=""
+        aria-label={t("Business expense")}
+        icon={<Briefcase className="size-4" />}
+        options={[
+          { value: "business", label: t("Business expense") },
+          { value: "private", label: t("Not a business expense") },
+        ]}
+        onChange={setBusiness}
       />
       {resetIds.length > 0 && (
         <Button size="sm" collapse icon={<RotateCcw className="size-3.5" />} onClick={reset}>

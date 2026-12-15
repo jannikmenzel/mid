@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link2, Plus, Unlink } from "lucide-react";
-import { errorMessage, centsToInput, date, parseMoney, todayIso, t, dataChanged, useDataChanged, Amount, Button, DateInput, Field, IconButton, Input, PickSelect, Sheet, useToast, DeleteButton, FREQUENCIES } from "@mid/ui";
+import { errorMessage, centsToInput, date, parseMoney, todayIso, t, dataChanged, useDataChanged, Amount, Button, DateInput, Field, IconButton, Input, PickSelect, Sheet, Toggle, useToast, DeleteButton, FREQUENCIES } from "@mid/ui";
 import { api, type Account, type Category, type Contract, type ContractInput, type Frequency, type NoticeUnit, type Transaction } from "../lib/api";
 import { categoryOptions } from "../lib/labels";
 import { TransactionSheet, type TransactionTarget } from "./TransactionSheet";
@@ -28,6 +28,7 @@ interface Form {
   contract_number: string;
   customer_number: string;
   note: string;
+  business: boolean;
 }
 
 const num = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -54,6 +55,7 @@ function toForm(c: Partial<ContractInput> & { name: string; variable?: boolean }
     contract_number: c.contract_number ?? "",
     customer_number: c.customer_number ?? "",
     note: c.note ?? "",
+    business: c.business ?? false,
   };
 }
 
@@ -176,6 +178,7 @@ export function ContractSheet({
         customer_number: form.customer_number || null,
         match_counterparty: form.match_counterparty || null,
         note: form.note || null,
+        business: form.kind === "cost" && form.business,
       });
       toast.success(existing ? t("Contract saved") : t("Contract added"));
       dataChanged();
@@ -293,6 +296,7 @@ export function ContractSheet({
               </Field>
             )}
           </div>
+          {form.kind === "cost" && <Toggle checked={form.business} onChange={(v) => set("business", v)} label={t("Business expense")} />}
 
           {existing && <Payments contract={existing} onOpen={setPayment} onAdd={addPayment} />}
         </div>

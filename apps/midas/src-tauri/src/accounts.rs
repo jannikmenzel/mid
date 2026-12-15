@@ -31,6 +31,7 @@ pub struct Account {
     pub color: String,
     pub in_net_worth: bool,
     pub archived: bool,
+    pub business: bool,
     pub balance_cents: i64,
     pub transaction_count: i64,
 }
@@ -49,6 +50,11 @@ pub struct AccountInput {
     pub in_net_worth: bool,
     #[serde(default)]
     pub archived: bool,
+    #[serde(default)]
+    #[schemars(
+        description = "Business account: every outgoing booking counts as a business expense for Midnight."
+    )]
+    pub business: bool,
 }
 
 pub fn valid_iban(iban: &str) -> bool {
@@ -82,7 +88,7 @@ pub fn list_accounts(conn: &Connection) -> AppResult<Vec<Account>> {
     let values = account_values(conn, today())?;
     let mut stmt = conn.prepare(
         "SELECT a.id, a.name, a.kind, a.institution, a.iban, a.currency, a.opening_balance_cents, a.color, a.in_net_worth, a.archived,
-                (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id)
+                (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id), a.business
          FROM accounts a ORDER BY a.archived, a.sort, a.name COLLATE NOCASE",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -98,6 +104,7 @@ pub fn list_accounts(conn: &Connection) -> AppResult<Vec<Account>> {
             in_net_worth: r.get(8)?,
             archived: r.get(9)?,
             transaction_count: r.get(10)?,
+            business: r.get(11)?,
             balance_cents: 0,
         })
     })?;
@@ -133,18 +140,18 @@ pub fn save_account(conn: &Connection, input: AccountInput) -> AppResult<String>
         Some(id) => {
             conn.execute(
                 "UPDATE accounts SET name = ?2, kind = ?3, institution = ?4, iban = ?5, currency = ?6, opening_balance_cents = ?7, color = ?8,
-                     in_net_worth = ?9, archived = ?10
+                     in_net_worth = ?9, archived = ?10, business = ?11
                  WHERE id = ?1",
-                params![id, name, input.kind, institution, iban, currency, input.opening_balance_cents, input.color, input.in_net_worth, input.archived],
+                params![id, name, input.kind, institution, iban, currency, input.opening_balance_cents, input.color, input.in_net_worth, input.archived, input.business],
             )?;
             Ok(id)
         }
         None => {
             let id = new_id();
             conn.execute(
-                "INSERT INTO accounts (id, name, kind, institution, iban, currency, opening_balance_cents, color, in_net_worth, archived, sort, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, (SELECT COALESCE(MAX(sort), 0) + 1 FROM accounts), ?11)",
-                params![id, name, input.kind, institution, iban, currency, input.opening_balance_cents, input.color, input.in_net_worth, input.archived, now_ts()],
+                "INSERT INTO accounts (id, name, kind, institution, iban, currency, opening_balance_cents, color, in_net_worth, archived, business, sort, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?12, (SELECT COALESCE(MAX(sort), 0) + 1 FROM accounts), ?11)",
+                params![id, name, input.kind, institution, iban, currency, input.opening_balance_cents, input.color, input.in_net_worth, input.archived, now_ts(), input.business],
             )?;
             Ok(id)
         }
@@ -175,7 +182,31 @@ mod tests {
             color: "#111".into(),
             in_net_worth: true,
             archived: false,
+            business: false,
         }
+    }
+
+    #[test]
+    fn stores_the_business_flag() {
+        let conn = open_in_memory();
+        let id = save_account(
+            &conn,
+            AccountInput {
+                business: true,
+                ..account("Business", "checking", None)
+            },
+        )
+        .unwrap();
+        assert!(list_accounts(&conn).unwrap()[0].business);
+        save_account(
+            &conn,
+            AccountInput {
+                id: Some(id),
+                ..account("Business", "checking", None)
+            },
+        )
+        .unwrap();
+        assert!(!list_accounts(&conn).unwrap()[0].business);
     }
 
     #[test]

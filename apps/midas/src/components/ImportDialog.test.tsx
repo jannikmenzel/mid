@@ -30,6 +30,7 @@ const account = (id: string, name: string, kind: Account["kind"]): Account => ({
   color: "#a3842c",
   in_net_worth: true,
   archived: false,
+  business: false,
   balance_cents: 0,
   transaction_count: 0,
 });

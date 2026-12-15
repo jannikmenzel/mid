@@ -30,7 +30,7 @@ mid_core::commands! {
     app settings::save_mcp_access(access: McpAccess) -> McpAccess, "Saves the MCP access settings.";
 
     read accounts::list_accounts() -> Vec<Account>, "Lists all accounts with kind, institution, IBAN, currency and current balance. Archived accounts have archived = true.";
-    write accounts::save_account(input: AccountInput) -> String, "Creates an account (without id) or updates it (with id) and returns its id. kind is checking, savings, credit_card, cash, depot, crypto, loan, property, vehicle or other. color is a hex color such as #4f7a8a.";
+    write accounts::save_account(input: AccountInput) -> String, "Creates an account (without id) or updates it (with id) and returns its id. kind is checking, savings, credit_card, cash, depot, crypto, loan, property, vehicle or other. color is a hex color such as #4f7a8a. business marks a business account whose outgoing bookings Midnight takes over as business expenses.";
     delete accounts::delete_account(id: String) -> (), "Deletes an account together with its transactions, orders, value entries and the rules limited to it.";
 
     read categories::list_categories() -> Vec<Category>, "Lists all categories with parent, kind (expense, income or transfer), color and number of transactions.";
@@ -43,7 +43,7 @@ mid_core::commands! {
     write transactions::reset_transaction(id: String) -> (), "Clears manual category and contract locks on one transaction and reruns detection as if it had just been imported.";
     write transactions::reset_transactions(ids: Vec<String>) -> usize, "Clears manual category and contract locks on several transactions and reruns detection.";
     delete transactions::delete_transactions(ids: Vec<String>) -> Deleted, "Deletes transactions by id. A linked transfer booking that Midas created is deleted too, a real booking on the other side is only unlinked and gets its normal category back. Returns the deleted ids, the ids of opposite bookings deleted with them and the ids that were only unlinked.";
-    write transactions::bulk_edit(edit: BulkEdit) -> usize, "Changes many transactions at once. set_category and set_contract choose which field to change, and a null id clears it. Returns the number of changed transactions.";
+    write transactions::bulk_edit(edit: BulkEdit) -> usize, "Changes many transactions at once. set_category, set_contract and set_business choose which field to change, and a null id clears it. business marks outgoing bookings that are no transfer as business expenses for Midnight, others are left alone. Returns the number of transactions in the request.";
     read transactions::spending_by_category(from: String, to: String) -> Vec<CategorySpend>, "Expenses per category between two dates, both included.";
     read transactions::cashflow(from: String, to: String) -> Vec<MonthFlow>, "Income and expenses per month between two dates. Transfers between own accounts are left out.";
     read transactions::category_flow(from: String, to: String) -> Vec<CategoryFlow>, "Income and expenses per category and month between two dates.";
@@ -76,7 +76,7 @@ mid_core::commands! {
     app import::rollback_import(id: String) -> usize, "Deletes all bookings and orders from one import and returns how many were removed.";
 
     read contracts::list_contracts() -> Vec<Contract>, "Lists contracts such as subscriptions, fixed costs and regular income, with frequency, next due date and monthly amount. amount_cents is negative for costs.";
-    write contracts::save_contract(input: ContractInput) -> String, "Creates a contract (without id) or updates it (with id) and returns its id. frequency is weekly, biweekly, monthly, monthly_last_day, quarterly, half_yearly, yearly or custom with interval_days. status is active, paused or cancelled. notice_unit is days, weeks or months. Transactions whose counterparty contains match_counterparty belong to the contract.";
+    write contracts::save_contract(input: ContractInput) -> String, "Creates a contract (without id) or updates it (with id) and returns its id. frequency is weekly, biweekly, monthly, monthly_last_day, quarterly, half_yearly, yearly or custom with interval_days. status is active, paused or cancelled. notice_unit is days, weeks or months. Transactions whose counterparty contains match_counterparty belong to the contract. business marks a business contract: Midnight shows it as a recurring expense and takes over its bookings.";
     delete contracts::delete_contract(id: String) -> (), "Deletes a contract. Its payments stay and are no longer suggested as a contract until the hidden suggestions are cleared.";
     read contracts::contract_overview() -> ContractOverview, "Monthly costs and income of all active contracts, their number, and payments due in the next 30 days.";
     write contracts::link_contract_transactions(id: String) -> usize, "Links existing transactions that match the contract's match_counterparty to it and returns how many were linked.";

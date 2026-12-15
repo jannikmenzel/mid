@@ -54,9 +54,9 @@ export function Section({ title, children, framed }: { title: string; children: 
   );
 }
 
-export function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+export function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4">
+    <label className={cx("flex items-start justify-between gap-4", disabled ? "cursor-default" : "cursor-pointer")}>
       <span className="flex flex-col">
         <span className="text-body">{label}</span>
         {hint && <span className="text-xs text-muted">{hint}</span>}
@@ -65,8 +65,9 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
         type="button"
         role="switch"
         aria-checked={checked}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={cx("relative mt-0.5 h-5 w-9 shrink-0 rounded-full shadow-[inset_0_1px_2px_rgb(0_0_0/0.18)] transition-colors touch:h-7 touch:w-12", checked ? "bg-accent" : "bg-line")}
+        className={cx("relative mt-0.5 h-5 w-9 shrink-0 rounded-full shadow-[inset_0_1px_2px_rgb(0_0_0/0.18)] transition-colors touch:h-7 touch:w-12 disabled:opacity-50", checked ? "bg-accent" : "bg-line")}
       >
         <span
           className={cx(

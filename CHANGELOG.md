@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16
+
+- `@mid/ui`: `Toggle` takes `disabled`
+
 ## 2026-12-10
 
 - Website: questions and answers on each app page, clearer titles and descriptions for search, structured data, `sitemap.xml`, `robots.txt` and `llms.txt`. The 404 page shows only one language, centered on the sky

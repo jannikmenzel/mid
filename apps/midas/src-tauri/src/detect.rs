@@ -418,6 +418,7 @@ pub fn adopt_at(conn: &Connection, now: NaiveDate) -> AppResult<usize> {
                 customer_number: None,
                 match_counterparty: Some(s.counterparty),
                 note: None,
+                business: false,
             },
         )?;
         dismiss_suggestion(conn, s.key)?;

@@ -10,7 +10,7 @@ import { WealthfolioSource } from "./Wealthfolio";
 export type AccountTarget = Account | { kind: AccountKind } | null;
 
 function empty(kind: AccountKind): AccountInput {
-  return { name: "", kind, institution: null, iban: null, currency: "EUR", opening_balance_cents: 0, color: DEFAULT_COLOR, in_net_worth: true, archived: false };
+  return { name: "", kind, institution: null, iban: null, currency: "EUR", opening_balance_cents: 0, color: DEFAULT_COLOR, in_net_worth: true, archived: false, business: false };
 }
 
 export function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
@@ -103,7 +103,8 @@ export function AccountSheet({ target, onClose, onSaved }: { target: AccountTarg
   const save = async () => {
     setSaving(true);
     try {
-      const id = await api.saveAccount({ ...form, opening_balance_cents: handValued ? 0 : (parseMoney(opening) ?? 0) });
+      const businessKind = !handValued && form.kind !== "depot" && form.kind !== "crypto";
+      const id = await api.saveAccount({ ...form, business: businessKind && !!form.business, opening_balance_cents: handValued ? 0 : (parseMoney(opening) ?? 0) });
       toast.success(existing ? t("Account saved") : t("Account created"));
       dataChanged();
       onSaved?.(id);
@@ -164,6 +165,9 @@ export function AccountSheet({ target, onClose, onSaved }: { target: AccountTarg
           <ColorPicker value={form.color} onChange={(c) => set("color", c)} />
         </Field>
         <Toggle checked={form.in_net_worth} onChange={(v) => set("in_net_worth", v)} label={t("Count towards net worth")} />
+        {!handValued && form.kind !== "depot" && form.kind !== "crypto" && (
+          <Toggle checked={form.business ?? false} onChange={(v) => set("business", v)} label={t("Business account")} />
+        )}
         {existing && !handValued && (
           <WealthfolioSource
             accountId={existing.id}

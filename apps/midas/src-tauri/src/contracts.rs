@@ -43,6 +43,7 @@ pub struct Contract {
     pub payment_count: i64,
     pub last_payment: Option<String>,
     pub price_change_cents: Option<i64>,
+    pub business: bool,
 }
 
 fn select() -> String {
@@ -51,7 +52,8 @@ fn select() -> String {
         k.currency, k.frequency, k.interval_days, k.first_due, k.start_date, k.min_term_months, k.renewal_months, k.notice_value,
         k.notice_unit, k.status, k.end_date, k.contract_number, k.customer_number, k.match_counterparty, k.note,
         (SELECT COUNT(*) FROM transactions t WHERE t.contract_id = k.id AND coalesce(t.status, '') <> 'pending' AND NOT {IS_REFUND}),
-        (SELECT MAX(t.date) FROM transactions t WHERE t.contract_id = k.id AND coalesce(t.status, '') <> 'pending' AND NOT {IS_REFUND})
+        (SELECT MAX(t.date) FROM transactions t WHERE t.contract_id = k.id AND coalesce(t.status, '') <> 'pending' AND NOT {IS_REFUND}),
+        k.business
     FROM contracts k
     LEFT JOIN categories c ON c.id = k.category_id
     LEFT JOIN accounts a ON a.id = k.account_id"
@@ -87,6 +89,7 @@ fn row(r: &Row) -> rusqlite::Result<Contract> {
         note: r.get(23)?,
         payment_count: r.get(24)?,
         last_payment: r.get(25)?,
+        business: r.get(26)?,
         next_due: None,
         monthly_cents: 0,
         ends_on: None,
@@ -237,6 +240,11 @@ pub struct ContractInput {
     pub customer_number: Option<String>,
     pub match_counterparty: Option<String>,
     pub note: Option<String>,
+    #[serde(default)]
+    #[schemars(
+        description = "Business contract: Midnight shows it as a recurring expense and takes over its bookings."
+    )]
+    pub business: bool,
 }
 
 fn opt_date(v: Option<String>) -> AppResult<Option<String>> {
@@ -305,7 +313,8 @@ pub fn save_contract(conn: &Connection, input: ContractInput) -> AppResult<Strin
         clean(input.customer_number),
         matcher,
         clean(input.note),
-        now
+        now,
+        input.business
     ];
     let id = match input.id {
         Some(id) => {
@@ -313,8 +322,8 @@ pub fn save_contract(conn: &Connection, input: ContractInput) -> AppResult<Strin
                 "UPDATE contracts SET name = ?1, category_id = ?2, account_id = ?3, amount_cents = ?4, currency = ?5, frequency = ?6,
                      interval_days = ?7, first_due = ?8, start_date = ?9, min_term_months = ?10, renewal_months = ?11, notice_value = ?12,
                      notice_unit = ?13, status = ?14, end_date = ?15, contract_number = ?16, customer_number = ?17, match_counterparty = ?18,
-                     note = ?19, updated_at = ?20
-                 WHERE id = ?21",
+                     note = ?19, updated_at = ?20, business = ?21
+                 WHERE id = ?22",
                 rusqlite::params_from_iter(values.iter().copied().chain(std::iter::once(&id as &dyn rusqlite::ToSql))),
             )?;
             id
@@ -324,8 +333,8 @@ pub fn save_contract(conn: &Connection, input: ContractInput) -> AppResult<Strin
             tx.execute(
                 "INSERT INTO contracts (name, category_id, account_id, amount_cents, currency, frequency, interval_days, first_due, start_date,
                      min_term_months, renewal_months, notice_value, notice_unit, status, end_date, contract_number, customer_number,
-                     match_counterparty, note, updated_at, created_at, id)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?20, ?21)",
+                     match_counterparty, note, updated_at, business, created_at, id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?20, ?22)",
                 rusqlite::params_from_iter(values.iter().copied().chain(std::iter::once(&id as &dyn rusqlite::ToSql))),
             )?;
             id
@@ -485,7 +494,97 @@ pub mod tests {
             customer_number: None,
             match_counterparty: None,
             note: None,
+            business: false,
         }
+    }
+
+    #[test]
+    fn business_contracts_and_their_bookings_reach_midnight() {
+        let conn = open_in_memory();
+        crate::transactions::tests::account(&conn, "giro");
+        crate::transactions::tests::account(&conn, "firm");
+        conn.execute("UPDATE accounts SET business = 1 WHERE id = 'firm'", [])
+            .unwrap();
+        let marked = save_contract(
+            &conn,
+            ContractInput {
+                business: true,
+                account_id: Some("giro".into()),
+                category_id: Some("software".into()),
+                ..input("Figma", -1440, "monthly", "2026-01-05")
+            },
+        )
+        .unwrap();
+        let firm = save_contract(
+            &conn,
+            ContractInput {
+                account_id: Some("firm".into()),
+                ..input("Hosting", -500, "yearly", "2026-03-01")
+            },
+        )
+        .unwrap();
+        save_contract(
+            &conn,
+            ContractInput {
+                account_id: Some("firm".into()),
+                category_id: Some("taxes".into()),
+                ..input("Finanzamt", -90_000, "quarterly", "2026-03-10")
+            },
+        )
+        .unwrap();
+        save_contract(
+            &conn,
+            ContractInput {
+                account_id: Some("giro".into()),
+                ..input("Streaming", -1299, "monthly", "2026-01-05")
+            },
+        )
+        .unwrap();
+        assert!(list_contracts(&conn)
+            .unwrap()
+            .iter()
+            .any(|c| c.id == marked && c.business));
+
+        let listed: Vec<(String, i64, String, Option<String>)> = conn
+            .prepare("SELECT id, amount_cents, frequency, category_parent_id FROM business_contracts ORDER BY name")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            listed,
+            [
+                (
+                    marked.clone(),
+                    1440,
+                    "monthly".into(),
+                    Some("subscriptions".into())
+                ),
+                (firm, 500, "yearly".into(), None),
+            ]
+        );
+
+        let paid = save_transaction(
+            &conn,
+            crate::transactions::TransactionInput {
+                contract_id: Some(marked.clone()),
+                ..crate::transactions::tests::input("giro", "2026-02-05", -1440, "Figma")
+            },
+        )
+        .unwrap();
+        let contract: Option<String> = conn
+            .query_row(
+                "SELECT contract_id FROM business_expenses WHERE id = ?1",
+                params![paid.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            contract,
+            Some(marked),
+            "bookings of a business contract count too"
+        );
     }
 
     #[test]

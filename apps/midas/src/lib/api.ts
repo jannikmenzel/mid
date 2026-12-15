@@ -19,6 +19,7 @@ export interface Account {
   color: string;
   in_net_worth: boolean;
   archived: boolean;
+  business: boolean;
   balance_cents: number;
   transaction_count: number;
 }
@@ -34,6 +35,7 @@ export interface AccountInput {
   color: string;
   in_net_worth: boolean;
   archived: boolean;
+  business?: boolean;
 }
 
 export type CategoryKind = "expense" | "income" | "transfer";
@@ -94,6 +96,9 @@ export interface Transaction {
   source: string;
   imported: boolean;
   mirror: boolean;
+  business: boolean;
+  business_account: boolean;
+  business_expense: boolean;
   learned: number;
   renamed: number;
   remembered: boolean;
@@ -118,6 +123,7 @@ export interface TransactionInput {
   status: "booked" | "pending";
   transfer_account_id: string | null;
   name: string | null;
+  business: boolean;
 }
 
 export type TransactionKind = "in" | "out" | "transfer";
@@ -149,6 +155,8 @@ export interface BulkEdit {
   category_id?: string | null;
   set_contract?: boolean;
   contract_id?: string | null;
+  set_business?: boolean;
+  business?: boolean;
 }
 
 export interface CategorySpend {
@@ -470,6 +478,7 @@ export interface Contract {
   payment_count: number;
   last_payment: string | null;
   price_change_cents: number | null;
+  business: boolean;
 }
 
 export interface ContractInput {
@@ -492,6 +501,7 @@ export interface ContractInput {
   customer_number: string | null;
   match_counterparty: string | null;
   note: string | null;
+  business?: boolean;
 }
 
 export interface ContractOverview {

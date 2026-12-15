@@ -71,6 +71,8 @@ pub const ALL: &[Migration] = &[
     Migration::with_data("", migrate_1_1_0),
     Migration::with_data("", migrate_1_1_1),
     Migration::sql(include_str!("../migrations/1.3.0.sql")),
+    Migration::sql(include_str!("../migrations/1.3.0-business.sql")),
+    Migration::sql(include_str!("../migrations/1.3.0-contracts.sql")),
 ];
 
 #[cfg(test)]

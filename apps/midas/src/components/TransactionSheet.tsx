@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Plus, RotateCcw, Unlink } from "lucide-react";
-import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Amount, Button, cx, DateInput, Field, IconButton, Input, PickSelect, Sheet, Textarea, useToast, DeleteButton } from "@mid/ui";
+import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Amount, Button, cx, DateInput, Field, IconButton, Input, PickSelect, Sheet, Textarea, Toggle, useToast, DeleteButton } from "@mid/ui";
 import { api, canResetTransaction, type Account, type Category, type Contract, type Transaction } from "../lib/api";
 import { categoryOptions } from "../lib/labels";
 import { useApp } from "../lib/nav";
@@ -25,6 +25,7 @@ interface Form {
   category_id: string;
   contract_id: string;
   pending: boolean;
+  business: boolean;
 }
 
 function fromTransaction(tx: Transaction): Form {
@@ -43,6 +44,7 @@ function fromTransaction(tx: Transaction): Form {
     category_id: tx.category_id ?? "",
     contract_id: tx.contract_id ?? "",
     pending: tx.status === "pending",
+    business: tx.business,
   };
 }
 
@@ -62,6 +64,7 @@ function blank(accountId: string): Form {
     category_id: "",
     contract_id: "",
     pending: false,
+    business: false,
   };
 }
 
@@ -204,6 +207,7 @@ export function TransactionSheet({
   }, [target]);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const inherited = !!base && base.business_expense && !base.business;
   const kinds = form.kind === "transfer" ? (["transfer"] as const) : form.kind === "expense" ? (["expense", "transfer"] as const) : (["income", "transfer"] as const);
 
   const act = async (action: Promise<unknown>, done: string) => {
@@ -245,6 +249,7 @@ export function TransactionSheet({
         status: form.pending ? "pending" : "booked",
         transfer_account_id: form.kind === "transfer" ? form.transfer_account_id : null,
         name: form.kind === "transfer" ? null : form.name.trim() || null,
+        business: form.kind === "expense" && form.business,
       });
       const label = saved.name ?? saved.counterparty ?? "";
       if (saved.renamed > 0) toast.success(t("Saved. {n} more renamed to {name}", { n: saved.renamed, name: label }));
@@ -373,6 +378,9 @@ export function TransactionSheet({
         <Field label={t("Category")}>
           <PickSelect value={form.category_id} onChange={(v) => set("category_id", v)} options={categoryOptions(categories, [...kinds], t("Uncategorized"))} />
         </Field>
+        {form.kind === "expense" && (
+          <Toggle checked={form.business || inherited} disabled={inherited} onChange={(v) => set("business", v)} label={t("Business expense")} />
+        )}
         {base && transferPeer && !transferPeer.mirror && (
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted">{t("Linked transfer")}</span>
