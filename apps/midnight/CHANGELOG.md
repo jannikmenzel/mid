@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-15
+
 ### Changed
 
 - Customers are sorted by customer number, newest first
