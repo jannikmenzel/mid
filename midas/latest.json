@@ -1,56 +1,56 @@
 {
-  "version": "1.3.1",
-  "notes": "### Changed\n\n- On phones, the figures for swings and dividends sit side by side and allocation targets have their own button at the top. Tabs on the wealth page no longer keep the height of the tallest tab",
-  "pub_date": "2026-12-16T19:51:07.985Z",
+  "version": "1.3.2",
+  "notes": "### Changed\n\n- The update window keeps the same size, no matter how long the release notes are\n\n### Fixed\n\n- Trade Republic bookings from the Wealthfolio sync now carry the real recipient, IBAN, purpose and date, the same as from the CSV export\n- The number next to a rule in the settings counts every booking its conditions match, including refunds and bookings with a fixed category",
+  "pub_date": "2026-12-16T22:02:35.928Z",
   "platforms": {
-    "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSnk1RFVNdk9Cd2NCN1lyNUVSNVRVQ1MzM2NPcnBsN1ZLQ3hxKzFSK2YyTFZCOW44SWZOODdlbEVicGZheVdTR01naWF6QzRVb1l1UFovVVlVWDViVWdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNDUwCWZpbGU6TWlkYXNfMS4zLjFfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjoxLjMuMQpQdmZ6eWtCcmJuMWpLa240YXNlRCs4YnMrOENMM2VOTzUrSzV3UVNEWDV5T0RFb0hWRUxkMVlPMHpmbGIxY21MM050dThUU2xsNUN2YVBvOXBVcUNEdz09Cg==",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_1.3.1_amd64.AppImage"
-    },
-    "linux-x86_64-appimage": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSnk1RFVNdk9Cd2NCN1lyNUVSNVRVQ1MzM2NPcnBsN1ZLQ3hxKzFSK2YyTFZCOW44SWZOODdlbEVicGZheVdTR01naWF6QzRVb1l1UFovVVlVWDViVWdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNDUwCWZpbGU6TWlkYXNfMS4zLjFfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjoxLjMuMQpQdmZ6eWtCcmJuMWpLa240YXNlRCs4YnMrOENMM2VOTzUrSzV3UVNEWDV5T0RFb0hWRUxkMVlPMHpmbGIxY21MM050dThUU2xsNUN2YVBvOXBVcUNEdz09Cg==",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_1.3.1_amd64.AppImage"
-    },
-    "linux-x86_64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjlNOVMvcVMxNnoybmZYUWVsVlVNQldBRXJQYnE5Q2MvU3cyVVRZZG51dEt4aHArczkwa1JlMlFnUlBHMmI1NnhzU0tibXF2c1ZhTC9RbFhDU1ZUYndnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNDUwCWZpbGU6TWlkYXNfMS4zLjFfYW1kNjQuZGViCXZlcnNpb246MS4zLjEKWXE1OWk4ZmNJMXFIRDhHY1paYnBqMWlmcy9ETTVwTG45M0xMeHJPZzVNcHBkbzlNYWEwTERLeVZvYUJYU3k1VUZzY3lVRmt4MTVUc3VtNENOa2tIQkE9PQo=",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_1.3.1_amd64.deb"
-    },
-    "linux-x86_64-rpm": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjdlb3Q3VW05WG9JL2NWVVV6YmkrcFRCZ3pHVHVpbHZKbEhSSklHR1pHQlpaWmhkc3kzeVpYZjV6MlhqYXp2MDY1L3ZKT0x2MzJvQSt2TXZUbDA0OUFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNDUwCWZpbGU6TWlkYXMtMS4zLjEtMS54ODZfNjQucnBtCXZlcnNpb246MS4zLjEKRkVHRFR3djRqVjNyNWZ3L3gvditva1JEYUtMMEQzc1pFLzA0Mi9VczIrcXE2clpBU1ZLcGFiR0djSlV3K3VRc280SFQwelNRVkNDOERURFpvWlBIQnc9PQo=",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas-1.3.1-1.x86_64.rpm"
-    },
-    "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjZXRDZqLzJtR2NRUElmbVNrOEkrM1MySG4zaVc3UytBN0VLSkV3N2l1dnpNVDNwRFdKOWdmTnFnYWhITG5NMC9Va2g3NjY0dUw3bWhUbWVwV29DNHdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNTEwCWZpbGU6TWlkYXNfMS4zLjFfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuMy4xClNFVGlGajBVQWZlSlQ5aFprVGprZWRocHM1Y1hURXdGZUF0MTZqRE5INXg3SVIvQ2Q3YjFZZVVHdWY2ekFKVmxiMkhWUDQ3ZUNqNmNsd2tBYTU1VkFnPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_1.3.1_x64_en-US.msi"
-    },
-    "windows-x86_64-msi": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjZXRDZqLzJtR2NRUElmbVNrOEkrM1MySG4zaVc3UytBN0VLSkV3N2l1dnpNVDNwRFdKOWdmTnFnYWhITG5NMC9Va2g3NjY0dUw3bWhUbWVwV29DNHdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNTEwCWZpbGU6TWlkYXNfMS4zLjFfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuMy4xClNFVGlGajBVQWZlSlQ5aFprVGprZWRocHM1Y1hURXdGZUF0MTZqRE5INXg3SVIvQ2Q3YjFZZVVHdWY2ekFKVmxiMkhWUDQ3ZUNqNmNsd2tBYTU1VkFnPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_1.3.1_x64_en-US.msi"
-    },
-    "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjZRTU5GaGR1Smo5UUM5ZU50dE9Db2ExbTlqcjQrdUZWQjZnMDlESkZabmh5ajQzajk1ODhwNk1JN2ZvOUNESXNxOW12RkcxSFhteng0dXFxazFodndFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNTEwCWZpbGU6TWlkYXNfMS4zLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMy4xCk5EQzI0OXM3Z1pWaVU5V2c4MUl6N05XbXpxTnZZWlNsRnY4dTArTjgrbTVKdlFzL2g4VGx5UkVHSExTREVjVzFZelhyV2hwVVlIRjlGUlhNM0JtR0NBPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_1.3.1_x64-setup.exe"
-    },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSnhKc0VTaW95VkUwYThTSVNPNEdEYyt0TVBYVHVRZytJb0pJT0NiRzREWTM3MTkzRXByVVV0WEdrK1ZBMk8zWmZHRG9hYloxWDNPdzc0Z2F5ZzFTK3c0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNTMzCWZpbGU6TWlkYXMuYXBwLnRhci5negl2ZXJzaW9uOjEuMy4xCjhtTWJaajdPUkhPaUtnTGxveXl2NStvRE1YakJxWXFMVzhjdFRHZk0rZEtEeFNOdWp0Q011SmdVN09KalNGY05VUDV5VmkwZ3VYaW5VcTc2LzZHWENRPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_x64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSngyLy93dW56ZWhUZVllYkM0NXBEblZWb043UXJvUTlkeU1qTlhGc2gvU3RBVDRVeXBUU2RveWVYNWpYbmlaM3M4V21ZSU9UeGlSUVk3OTFFckNCS2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4MzMyCWZpbGU6TWlkYXMuYXBwLnRhci5negl2ZXJzaW9uOjEuMy4yClNtZXJZVjdVZGZ3djFQQTdJMkY1RmdXSzFMQ21NZ0hSMU1ORko0THpLclNySnFZNnF2Z3VmL2VGcXhvUnFnWjFyRVV1SXRyeEJJT2dBTUNCTVh3ekFRPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_x64.app.tar.gz"
     },
     "darwin-x86_64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSnhKc0VTaW95VkUwYThTSVNPNEdEYyt0TVBYVHVRZytJb0pJT0NiRzREWTM3MTkzRXByVVV0WEdrK1ZBMk8zWmZHRG9hYloxWDNPdzc0Z2F5ZzFTK3c0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNTMzCWZpbGU6TWlkYXMuYXBwLnRhci5negl2ZXJzaW9uOjEuMy4xCjhtTWJaajdPUkhPaUtnTGxveXl2NStvRE1YakJxWXFMVzhjdFRHZk0rZEtEeFNOdWp0Q011SmdVN09KalNGY05VUDV5VmkwZ3VYaW5VcTc2LzZHWENRPT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_x64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSngyLy93dW56ZWhUZVllYkM0NXBEblZWb043UXJvUTlkeU1qTlhGc2gvU3RBVDRVeXBUU2RveWVYNWpYbmlaM3M4V21ZSU9UeGlSUVk3OTFFckNCS2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4MzMyCWZpbGU6TWlkYXMuYXBwLnRhci5negl2ZXJzaW9uOjEuMy4yClNtZXJZVjdVZGZ3djFQQTdJMkY1RmdXSzFMQ21NZ0hSMU1ORko0THpLclNySnFZNnF2Z3VmL2VGcXhvUnFnWjFyRVV1SXRyeEJJT2dBTUNCTVh3ekFRPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_x64.app.tar.gz"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSndpSVZmZnFnQUNkZ0xoZ0kvOTduM1JsZFVqTWlXdkZnOHpiOWxsck9wRzJsTkVTMmtVOFI0ZkNZNjJSRHdGdklsd1J4bk9hcm11S2VuRk0zMDdHS1FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4MzM0CWZpbGU6TWlkYXNfMS4zLjJfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjoxLjMuMgpmeWpicjFucGErN0ZGaTFrdzFRYml5TDdrd0hMTDltYTBNUTVCUHBIaEgrM3BCQjJ5bkZSZEJJRUdXK0FhSkRpZWk5V1hNMUt4OG93KzlSSkV4dG9BQT09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_1.3.2_amd64.AppImage"
+    },
+    "linux-x86_64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSndpSVZmZnFnQUNkZ0xoZ0kvOTduM1JsZFVqTWlXdkZnOHpiOWxsck9wRzJsTkVTMmtVOFI0ZkNZNjJSRHdGdklsd1J4bk9hcm11S2VuRk0zMDdHS1FRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4MzM0CWZpbGU6TWlkYXNfMS4zLjJfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjoxLjMuMgpmeWpicjFucGErN0ZGaTFrdzFRYml5TDdrd0hMTDltYTBNUTVCUHBIaEgrM3BCQjJ5bkZSZEJJRUdXK0FhSkRpZWk5V1hNMUt4OG93KzlSSkV4dG9BQT09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_1.3.2_amd64.AppImage"
+    },
+    "linux-x86_64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSitlUElpZWRCZ0dsdFVHTW1nY1JSU0QrM1FUS0N0NWZwczFkRDRyZlR1dlJlSkpxNTFCRDZtYkN6RXAxc21VbGZtSHo1aW1sVUd0QlVEOXIyQkNCQVEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4MzM0CWZpbGU6TWlkYXNfMS4zLjJfYW1kNjQuZGViCXZlcnNpb246MS4zLjIKekxBSThDS0JUTWJFYW1KSHpWMlptbzNPNVpsNnNrZmRyNS9CU21ZRlpSTUI5V1FtandGYUFpQXdET05FMElkZDdJM1RmdHE4ZGN1WVZpSjFkckMrRFE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_1.3.2_amd64.deb"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSnlOdll6aTFHanc4R1UxL0VJQURJWVQ3Mit3dThQQk8zd1A3YTVFWEFIenlqemJ0Vi9EZDNhRnBCUi9MeWxTMkVrZGVzN0pMVnM4YnY3QlFjT2JrYkFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4MzM0CWZpbGU6TWlkYXMtMS4zLjItMS54ODZfNjQucnBtCXZlcnNpb246MS4zLjIKQlBZOFdNSWNrRGErQUU4c1ZyeVpoYkJ5WjZXME1YY28zRmVoZ3AyeVRnQXZUTHVXOVVUU0t1RTBaYWhmQWRRVm5ETVIxL0xjTjlaSkFwaW45YUx2QkE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas-1.3.2-1.x86_64.rpm"
     },
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSnhscm9YUnF3cTA4MGdGT0xaeHYveTg2ZzNOc2d0SVphc25lRXBrVlYzcjdXRDdnWUFRMnNMU1pOUi9IOEgyYXZneXFlWFlaR0psbEdwaXd5RWh2dEFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNjYwCWZpbGU6TWlkYXMuYXBwLnRhci5negl2ZXJzaW9uOjEuMy4xCnlkUzRYd2lkTWx2U2hsNW1FUG43dzlKZHZ2dHBiaTlMd0p6ekRyb05wL2cxRHNTYk1wVXNNZkNVVEZXVG1WK3pjV2ZYU1NFOGUyemVUR0JhNVMyeEF3PT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjZyMEpyVkUyNTY1RUJqNTdURmlwdytZSE9DQUhiWkM4ODhOZ0M0Q0JmSG1vMXU2SDg3M1hGTE9vT2xFMTk4bWNqRThadWJtZ0lBNGxMN2lxWDB1N3dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4Mzc0CWZpbGU6TWlkYXMuYXBwLnRhci5negl2ZXJzaW9uOjEuMy4yClNOZGhoaFJDUENBbmQybHBNcVRZcVhGSDQ5aVg3QWd2SEZraHNmT2VqSjhkUXVOYVBYT0xMRndseUdjL2FOaGdxYi85R3l1Q1U2YnlJWlBLRFVCdUJnPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_aarch64.app.tar.gz"
     },
     "darwin-aarch64-app": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSnhscm9YUnF3cTA4MGdGT0xaeHYveTg2ZzNOc2d0SVphc25lRXBrVlYzcjdXRDdnWUFRMnNMU1pOUi9IOEgyYXZneXFlWFlaR0psbEdwaXd5RWh2dEFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDUwNjYwCWZpbGU6TWlkYXMuYXBwLnRhci5negl2ZXJzaW9uOjEuMy4xCnlkUzRYd2lkTWx2U2hsNW1FUG43dzlKZHZ2dHBiaTlMd0p6ekRyb05wL2cxRHNTYk1wVXNNZkNVVEZXVG1WK3pjV2ZYU1NFOGUyemVUR0JhNVMyeEF3PT0K",
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjZyMEpyVkUyNTY1RUJqNTdURmlwdytZSE9DQUhiWkM4ODhOZ0M0Q0JmSG1vMXU2SDg3M1hGTE9vT2xFMTk4bWNqRThadWJtZ0lBNGxMN2lxWDB1N3dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4Mzc0CWZpbGU6TWlkYXMuYXBwLnRhci5negl2ZXJzaW9uOjEuMy4yClNOZGhoaFJDUENBbmQybHBNcVRZcVhGSDQ5aVg3QWd2SEZraHNmT2VqSjhkUXVOYVBYT0xMRndseUdjL2FOaGdxYi85R3l1Q1U2YnlJWlBLRFVCdUJnPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_aarch64.app.tar.gz"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjI1d2R1ME1RMVhvbTlNWDBDeU85djNIVDdBbGV4ZXRlNi9ER3ZvSDdlUGhJaVFTM3A5bnFJTXdGTGhzNzBrbHQvOUU0Z1VXbktmdDNzSzdrQTREYVFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4NTUwCWZpbGU6TWlkYXNfMS4zLjJfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuMy4yCnJ1MzM1UXg3ckpncEpRaWY2OEtMem1yelZkQWZvQ3ZKU01ZK2VjWFpnM3hhNGdSY2tnem16Q1Rkc3dzNElMVkhjbFd0TWRhOWl0NGF0UWR3cldoZUJBPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_1.3.2_x64_en-US.msi"
+    },
+    "windows-x86_64-msi": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjI1d2R1ME1RMVhvbTlNWDBDeU85djNIVDdBbGV4ZXRlNi9ER3ZvSDdlUGhJaVFTM3A5bnFJTXdGTGhzNzBrbHQvOUU0Z1VXbktmdDNzSzdrQTREYVFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4NTUwCWZpbGU6TWlkYXNfMS4zLjJfeDY0X2VuLVVTLm1zaQl2ZXJzaW9uOjEuMy4yCnJ1MzM1UXg3ckpncEpRaWY2OEtMem1yelZkQWZvQ3ZKU01ZK2VjWFpnM3hhNGdSY2tnem16Q1Rkc3dzNElMVkhjbFd0TWRhOWl0NGF0UWR3cldoZUJBPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_1.3.2_x64_en-US.msi"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUZnl4cTdRYTIwSjNKSDlmMzdERFVFRjFrNVNFUlpISGRFand4dkdvMmxwczJ5bkxxd0ZpOWtCalF4d2ZJZGVHa2JYWDJqSnIwTVBTL2o2ZHAxTU00Y052WnAxaCtjNndvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDU4NTUwCWZpbGU6TWlkYXNfMS4zLjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMy4yCmNIWERDOWJRckVzY1FkbTRXWjA5Ry9mTDBnVnllUXhTbXF6d3pRSkVscGRYQU03VmhWVkhROTZUd3lNbFN0WmU5R3daU1pBNWRGd2t6Y1Q2YnZJWEJnPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_1.3.2_x64-setup.exe"
     },
     "android-aarch64": {
-      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.1/Midas_1.3.1_android_aarch64.apk",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midas-v1.3.2/Midas_1.3.2_android_aarch64.apk",
       "signature": "",
-      "sha256": "69d1e887e1033ced86a6509a310192951319fa76be68ee4ed7b6942e51b926f5"
+      "sha256": "41191904a1f87f8b82b0058a29b0cc35bf638377c841be08c094957238a04e37"
     }
   }
 }
