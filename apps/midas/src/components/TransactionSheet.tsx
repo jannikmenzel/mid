@@ -207,7 +207,7 @@ export function TransactionSheet({
   }, [target]);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const inherited = !!base && base.business_expense && !base.business;
+  const inherited = !!base && (base.business_expense || base.business_income) && !base.business;
   const kinds = form.kind === "transfer" ? (["transfer"] as const) : form.kind === "expense" ? (["expense", "transfer"] as const) : (["income", "transfer"] as const);
 
   const act = async (action: Promise<unknown>, done: string) => {
@@ -249,7 +249,7 @@ export function TransactionSheet({
         status: form.pending ? "pending" : "booked",
         transfer_account_id: form.kind === "transfer" ? form.transfer_account_id : null,
         name: form.kind === "transfer" ? null : form.name.trim() || null,
-        business: form.kind === "expense" && form.business,
+        business: form.kind !== "transfer" && form.business,
       });
       const label = saved.name ?? saved.counterparty ?? "";
       if (saved.renamed > 0) toast.success(t("Saved. {n} more renamed to {name}", { n: saved.renamed, name: label }));
@@ -378,8 +378,8 @@ export function TransactionSheet({
         <Field label={t("Category")}>
           <PickSelect value={form.category_id} onChange={(v) => set("category_id", v)} options={categoryOptions(categories, [...kinds], t("Uncategorized"))} />
         </Field>
-        {form.kind === "expense" && (
-          <Toggle checked={form.business || inherited} disabled={inherited} onChange={(v) => set("business", v)} label={t("Business expense")} />
+        {form.kind !== "transfer" && (
+          <Toggle checked={form.business || inherited} disabled={inherited} onChange={(v) => set("business", v)} label={form.kind === "expense" ? t("Business expense") : t("Business payment")} />
         )}
         {base && transferPeer && !transferPeer.mirror && (
           <div className="flex flex-col gap-1">

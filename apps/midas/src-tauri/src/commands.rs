@@ -30,7 +30,7 @@ mid_core::commands! {
     app settings::save_mcp_access(access: McpAccess) -> McpAccess, "Saves the MCP access settings.";
 
     read accounts::list_accounts() -> Vec<Account>, "Lists all accounts with kind, institution, IBAN, currency and current balance. Archived accounts have archived = true.";
-    write accounts::save_account(input: AccountInput) -> String, "Creates an account (without id) or updates it (with id) and returns its id. kind is checking, savings, credit_card, cash, depot, crypto, loan, property, vehicle or other. color is a hex color such as #4f7a8a. business marks a business account whose outgoing bookings Midnight takes over as business expenses.";
+    write accounts::save_account(input: AccountInput) -> String, "Creates an account (without id) or updates it (with id) and returns its id. kind is checking, savings, credit_card, cash, depot, crypto, loan, property, vehicle or other. color is a hex color such as #4f7a8a. business marks a business account whose bookings Midnight takes over: outgoing ones as business expenses, incoming ones to settle invoices.";
     delete accounts::delete_account(id: String) -> (), "Deletes an account together with its transactions, orders, value entries and the rules limited to it.";
 
     read categories::list_categories() -> Vec<Category>, "Lists all categories with parent, kind (expense, income or transfer), color and number of transactions.";
@@ -43,7 +43,7 @@ mid_core::commands! {
     write transactions::reset_transaction(id: String) -> (), "Clears manual category and contract locks on one transaction and reruns detection as if it had just been imported.";
     write transactions::reset_transactions(ids: Vec<String>) -> usize, "Clears manual category and contract locks on several transactions and reruns detection.";
     delete transactions::delete_transactions(ids: Vec<String>) -> Deleted, "Deletes transactions by id. A linked transfer booking that Midas created is deleted too, a real booking on the other side is only unlinked and gets its normal category back. Returns the deleted ids, the ids of opposite bookings deleted with them and the ids that were only unlinked.";
-    write transactions::bulk_edit(edit: BulkEdit) -> usize, "Changes many transactions at once. set_category, set_contract and set_business choose which field to change, and a null id clears it. business marks outgoing bookings that are no transfer as business expenses for Midnight, others are left alone. Returns the number of transactions in the request.";
+    write transactions::bulk_edit(edit: BulkEdit) -> usize, "Changes many transactions at once. set_category, set_contract and set_business choose which field to change, and a null id clears it. business marks bookings that are no transfer as business for Midnight: outgoing ones become business expenses, incoming ones settle invoices. Transfers are left alone. Returns the number of transactions in the request.";
     read transactions::spending_by_category(from: String, to: String) -> Vec<CategorySpend>, "Expenses per category between two dates, both included.";
     read transactions::cashflow(from: String, to: String) -> Vec<MonthFlow>, "Income and expenses per month between two dates. Transfers between own accounts are left out.";
     read transactions::category_flow(from: String, to: String) -> Vec<CategoryFlow>, "Income and expenses per category and month between two dates.";

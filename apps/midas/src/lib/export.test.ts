@@ -40,6 +40,7 @@ function tx(over: Partial<Transaction>): Transaction {
     business: false,
     business_account: false,
     business_expense: false,
+    business_income: false,
     learned: 0,
     renamed: 0,
     remembered: false,

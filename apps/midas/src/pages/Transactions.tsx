@@ -134,7 +134,7 @@ function Row({
             {fresh && <span className="sr-only">{t("New")}</span>}
             {tx.refund_peer_id && <RotateCcw className="size-3 shrink-0 text-muted" aria-label={t("Linked refund")} />}
             {tx.status === "pending" && <Clock className="size-3 shrink-0 text-warn" aria-label={t("Pending")} />}
-            {tx.business_expense && <Briefcase className="size-3 shrink-0 text-muted" aria-label={t("Business expense")} />}
+            {(tx.business_expense || tx.business_income) && <Briefcase className="size-3 shrink-0 text-muted" aria-label={tx.business_income ? t("Business payment") : t("Business expense")} />}
           </span>
           <span className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted">
             {transfer ? (
@@ -241,11 +241,11 @@ function BulkBar({ ids, allIds, categories, contracts, resettableIds, onSelectAl
       />
       <PickSelect
         value=""
-        aria-label={t("Business expense")}
+        aria-label={t("Business")}
         icon={<Briefcase className="size-4" />}
         options={[
-          { value: "business", label: t("Business expense") },
-          { value: "private", label: t("Not a business expense") },
+          { value: "business", label: t("Business") },
+          { value: "private", label: t("Not business") },
         ]}
         onChange={setBusiness}
       />

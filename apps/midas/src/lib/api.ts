@@ -99,6 +99,7 @@ export interface Transaction {
   business: boolean;
   business_account: boolean;
   business_expense: boolean;
+  business_income: boolean;
   learned: number;
   renamed: number;
   remembered: boolean;
