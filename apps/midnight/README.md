@@ -65,7 +65,7 @@ Midnight only goes online for:
 - **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
 - **Sync:** off by default. Midnight copies the database and the `files/` folder to a WebDAV folder you choose under **Settings / Data / Sync**, for example on your NAS, and asks which version to keep when both sides changed. Use a server user limited to that folder, and a VPN instead of an open port for access from outside.
 
-Midnight marks invoices, expenses, customers and customer documents once their retention period is over (10 years for invoices and other records, 8 for receipts, 6 for letters, changeable under **Settings / Data**). Nothing is deleted automatically.
+Midnight marks invoices, expenses, customers and customer documents once their retention period is over (8 years for invoices and receipts, 10 for tax documents and records, 6 for contracts and letters, changeable under **Settings / Data**). Nothing is deleted automatically.
 
 Passwords are kept in the secure storage of the system. The optional app lock uses a 5-digit PIN plus Touch ID, applies to each device on its own and cannot be reset when the PIN is forgotten.
 

@@ -39,7 +39,7 @@ describe("retention settings", () => {
       </ToastProvider>,
     );
     expect(await screen.findByText(/1 document, 2 expenses/)).toBeTruthy();
-    const receipts = screen.getByLabelText("Receipts") as HTMLInputElement;
+    const receipts = screen.getByLabelText("Invoices and receipts") as HTMLInputElement;
     expect(receipts.value).toBe("8");
     fireEvent.change(receipts, { target: { value: "9" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

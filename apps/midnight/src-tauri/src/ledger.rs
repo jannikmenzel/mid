@@ -171,7 +171,7 @@ pub fn query_ledger(conn: &Connection, f: &LedgerFilter) -> AppResult<LedgerPage
     items.truncate(f.limit.unwrap_or(500));
     let rules = crate::db::load_settings(conn)?.retention;
     for e in &mut items {
-        e.retention_until = rules.until(crate::retention::Kind::Record, &e.date);
+        e.retention_until = rules.until(crate::retention::Kind::Receipt, &e.date);
     }
     Ok(LedgerPage {
         items,

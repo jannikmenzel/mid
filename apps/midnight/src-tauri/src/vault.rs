@@ -87,7 +87,7 @@ fn map_row(
     let date = source_date
         .or_else(|| doc.date.clone())
         .unwrap_or_else(|| doc.created_at.clone());
-    let source = (doc.invoice_id.is_some() || doc.expense_id.is_some()).then_some(Kind::Record);
+    let source = (doc.invoice_id.is_some() || doc.expense_id.is_some()).then_some(Kind::Receipt);
     if doc.customer_id.is_some() {
         doc.retention_until = retention_of(rules, source, doc.doc_type.as_deref(), &date);
     }
@@ -552,13 +552,13 @@ mod tests {
         };
         assert_eq!(
             until("linked").as_deref(),
-            Some("2036-12-31"),
+            Some("2034-12-31"),
             "a synced invoice follows the invoice, counted from the payment"
         );
         assert_eq!(until("contract").as_deref(), Some("2026-12-31"));
         assert_eq!(
             until("receipt").as_deref(),
-            Some("2029-12-31"),
+            Some("2027-12-31"),
             "a synced receipt counts from the expense, not its own date"
         );
         assert_eq!(until("other"), None, "no period for this type");

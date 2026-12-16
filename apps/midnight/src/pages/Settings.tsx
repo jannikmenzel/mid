@@ -355,10 +355,10 @@ export function RetentionCard() {
   return (
     <Card title={t("Retention periods")}>
       <div className="grid gap-x-6 gap-y-4 p-4 md:grid-cols-3">
-          <Field label={t("Receipts")}>
+          <Field label={t("Invoices and receipts")}>
             <YearsInput {...years("receipts_years")} />
           </Field>
-          <Field label={t("Records and invoices")}>
+          <Field label={t("Tax and records")}>
             <YearsInput {...years("records_years")} />
           </Field>
           <Field label={t("Contracts and letters")}>

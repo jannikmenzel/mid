@@ -12,8 +12,11 @@ use crate::util::{parse_date, today_iso};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(default)]
 pub struct Retention {
+    #[schemars(description = "Invoices, expenses and their receipts.")]
     pub receipts_years: u32,
+    #[schemars(description = "Tax documents and records.")]
     pub records_years: u32,
+    #[schemars(description = "Contracts, quotes and correspondence.")]
     pub letters_years: u32,
 }
 
@@ -75,7 +78,7 @@ pub fn invoice_until(
         return None;
     }
     let basis = paid_at.filter(|p| *p > issue_date).unwrap_or(issue_date);
-    rules.until(Kind::Record, basis)
+    rules.until(Kind::Receipt, basis)
 }
 
 type InvoiceRow = (
@@ -160,7 +163,7 @@ pub fn customer_deadlines(
     })?;
     for row in rows {
         let (customer, invoice, receipt, doc_type, date) = row?;
-        let source = (invoice || receipt).then_some(Kind::Record);
+        let source = (invoice || receipt).then_some(Kind::Receipt);
         let until = crate::vault::retention_of(rules, source, doc_type.as_deref(), &date);
         latest(&mut map, customer, until);
     }
@@ -214,7 +217,7 @@ pub fn overview(conn: &Connection, today: &str) -> AppResult<RetentionOverview> 
         .collect::<Result<Vec<_>, _>>()?
         .into_iter()
         .filter_map(|(id, name, date)| {
-            let until = rules.until(Kind::Record, &date);
+            let until = rules.until(Kind::Receipt, &date);
             gone(&until).then_some(Expired {
                 id,
                 name,
@@ -338,20 +341,20 @@ mod tests {
         let r = Retention::default();
         assert_eq!(
             invoice_until(&r, "paid", "2025-12-20", Some("2026-01-05")).as_deref(),
-            Some("2036-12-31")
+            Some("2034-12-31")
         );
         assert_eq!(
             invoice_until(&r, "unpaid", "2025-12-20", None).as_deref(),
-            Some("2035-12-31")
+            Some("2033-12-31")
         );
         let short = Retention {
-            records_years: 1,
+            receipts_years: 1,
             ..Retention::default()
         };
         assert_eq!(
             invoice_until(&short, "paid", "2025-12-20", Some("2026-01-05")).as_deref(),
             Some("2027-12-31"),
-            "invoices are records of income and follow that period"
+            "invoices follow the period for receipts, not the one for records"
         );
         assert_eq!(invoice_until(&r, "draft", "2010-01-01", None), None);
         assert_eq!(invoice_until(&r, "scheduled", "2010-01-01", None), None);
@@ -383,12 +386,12 @@ mod tests {
         let conn = seed();
         let map = customer_deadlines(&conn, &Retention::default()).unwrap();
         assert_eq!(map.get("old").map(String::as_str), Some("2025-12-31"));
-        assert_eq!(map.get("new").map(String::as_str), Some("2035-12-31"));
+        assert_eq!(map.get("new").map(String::as_str), Some("2033-12-31"));
         assert!(!map.contains_key("none"), "no records, no deadline");
     }
 
     #[test]
-    fn ledger_entries_are_records() {
+    fn ledger_entries_follow_the_period_for_receipts() {
         let conn = seed();
         let page = crate::ledger::query_ledger(&conn, &Default::default()).unwrap();
         let until = |id: &str| {
@@ -397,8 +400,8 @@ mod tests {
                 .find(|e| e.id == id)
                 .and_then(|e| e.retention_until.clone())
         };
-        assert_eq!(until("i-old").as_deref(), Some("2024-12-31"));
-        assert_eq!(until("e-old").as_deref(), Some("2025-12-31"));
+        assert_eq!(until("i-old").as_deref(), Some("2022-12-31"));
+        assert_eq!(until("e-old").as_deref(), Some("2023-12-31"));
     }
 
     #[test]
@@ -413,7 +416,7 @@ mod tests {
         );
         assert_eq!(ids(&o.invoices), ["i-old"]);
         assert_eq!(o.invoices[0].name, "RE-2014-1");
-        assert_eq!(o.invoices[0].retention_until, "2024-12-31");
+        assert_eq!(o.invoices[0].retention_until, "2022-12-31");
         assert_eq!(ids(&o.expenses), ["e-old"]);
         assert_eq!(o.customers.len(), 1);
         assert_eq!(o.customers[0].id, "old");
