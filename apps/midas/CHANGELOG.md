@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-16
+
 ### Changed
 
 - The update window keeps the same size, no matter how long the release notes are
