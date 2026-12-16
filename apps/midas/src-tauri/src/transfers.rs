@@ -7,6 +7,7 @@ use crate::transactions::{get_transaction, release, uncategorize_transfer, Trans
 use crate::util::{fold, iso, parse_date};
 
 const WINDOW_DAYS: i64 = 4;
+const PAYPAL_DAYS: i64 = 7;
 const FEE_PERCENT: i64 = 2;
 
 struct Own {
@@ -22,6 +23,7 @@ struct Booking {
     amount: i64,
     counterparty: String,
     iban: String,
+    source: String,
 }
 
 fn squash(s: &str) -> String {
@@ -64,11 +66,23 @@ fn booking(r: &rusqlite::Row) -> rusqlite::Result<Booking> {
         amount: r.get(3)?,
         counterparty: r.get(4)?,
         iban: r.get(5)?,
+        source: r.get(6)?,
     })
 }
 
 const COLUMNS: &str =
-    "id, account_id, date, amount_cents, coalesce(counterparty, ''), coalesce(counterparty_iban, '')";
+    "id, account_id, date, amount_cents, coalesce(counterparty, ''), coalesce(counterparty_iban, ''), coalesce(source, '')";
+
+fn close(a: &Booking, b: &Booking) -> bool {
+    let (Some(x), Some(y)) = (parse_date(&a.date), parse_date(&b.date)) else {
+        return false;
+    };
+    let days = (y - x).num_days();
+    let late = |first: &Booking, gap: i64| {
+        first.source == crate::paypal::SOURCE && (0..=PAYPAL_DAYS).contains(&gap)
+    };
+    days.abs() <= WINDOW_DAYS || late(a, days) || late(b, -days)
+}
 
 fn max_fee(received: i64) -> i64 {
     (received * FEE_PERCENT + 99) / 100
@@ -135,7 +149,7 @@ fn link(conn: &Connection, ids: &[String], pairs: Pairs) -> AppResult<usize> {
         let (Some(home), Some(day)) = (own(&t.account), parse_date(&t.date)) else {
             continue;
         };
-        let span = Duration::days(WINDOW_DAYS);
+        let span = Duration::days(PAYPAL_DAYS);
         let (low, high) = opposite_range(t.amount);
         let found = others
             .query_map(
@@ -150,6 +164,7 @@ fn link(conn: &Connection, ids: &[String], pairs: Pairs) -> AppResult<usize> {
                 booking,
             )?
             .filter_map(Result::ok)
+            .filter(|u| close(&t, u))
             .filter_map(|u| fee(t.amount, u.amount).map(|f| (f > 0, u)))
             .filter(|(_, u)| {
                 own(&u.account).is_some_and(|there| refers_to(&t, there) || refers_to(u, home))
@@ -628,6 +643,39 @@ mod tests {
             "",
         );
         assert_eq!(link_new(&conn, &["g-pp".to_string()]).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_paypal_top_up_waits_a_week_for_the_later_bank_debit() {
+        let conn = setup();
+        insert(&conn, "pp-in", "paypal", "2026-12-03", 866, "", "");
+        insert(&conn, "pp-late", "paypal", "2026-12-10", 1250, "", "");
+        conn.execute("UPDATE transactions SET source = 'paypal'", [])
+            .unwrap();
+        insert(
+            &conn,
+            "g-pp",
+            "giro",
+            "2026-12-08",
+            -866,
+            "PayPal Europe",
+            "",
+        );
+        insert(
+            &conn,
+            "g-early",
+            "giro",
+            "2026-12-04",
+            -1250,
+            "PayPal Europe",
+            "",
+        );
+        assert_eq!(link_new(&conn, &["g-pp".to_string()]).unwrap(), 1);
+        assert_eq!(link_new(&conn, &["pp-late".to_string()]).unwrap(), 0);
+        let peer = get_transaction(&conn, "pp-in".into())
+            .unwrap()
+            .transfer_peer_id;
+        assert_eq!(peer.as_deref(), Some("g-pp"));
     }
 
     #[test]

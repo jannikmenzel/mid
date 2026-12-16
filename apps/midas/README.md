@@ -23,7 +23,7 @@ Midas keeps track of your accounts, spending, contracts and investments without 
 | Overview | Net worth, this month's income and spending, cash flow, upcoming contract payments |
 | Statistics | Monthly averages, savings rate, spending and income by category, biggest payees |
 | Transactions | All accounts in one list with search, filters, transfers and bulk edits |
-| Bank sync | Bookings and balances from German banks over FinTS |
+| Bank sync | Bookings and balances from German banks over FinTS, PayPal from its receipt mails |
 | Import | CSV from banks, PayPal and brokers with column detection, duplicate check and backup |
 | Sorting | Categories, rules and review cards. Every decision becomes a visible rule |
 | Contracts | Fixed costs and regular income, notice periods, price changes, detected from bookings |
@@ -62,6 +62,7 @@ Midas only goes online for:
 - **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
 - **Bank sync:** directly to your bank's FinTS server, off until you add a bank. TANs are never stored.
 - **Wealthfolio:** your own server with a read-only API key, off until you connect it.
+- **PayPal:** your mailbox over IMAP, read only, off until you connect it.
 - **Prices:** ISINs or tickers to Yahoo Finance, off by default.
 - **Inflation:** the German consumer price index from Eurostat, only when you compare with inflation.
 - **Sync:** a WebDAV folder you choose, off by default.
@@ -75,6 +76,8 @@ Export a CSV from online banking or your broker and choose **Import** under **+*
 Duplicates are recognised, transfers between own accounts are linked and payments are matched to contracts. Before every import Midas saves a copy of the database in `backups/`.
 
 Depots and accounts can also come from [Wealthfolio](https://wealthfolio.app). Create an API key with `accounts:read`, `activities:read` and `holdings:read` and enter it under **Settings**.
+
+PayPal bookings can come straight from the receipt mails. Enter the IMAP server, user name and password of the mailbox under **Settings** and choose the PayPal account. Gmail needs an app password. Midas reads German PayPal mails with a valid signature and leaves them unread. The signature check relies on the mail server, as Gmail and most large providers do it. Without that, forged mails are not recognised. A purchase paid from the bank also gets the top-up, which is linked with the PayPal debit on the checking account.
 
 Known merchants, keywords and column names are in [`src-tauri/data/`](src-tauri/data/README.md).
 

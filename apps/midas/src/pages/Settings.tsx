@@ -12,6 +12,7 @@ import { useApp } from "../lib/nav";
 import { AccountSheet, ColorPicker, type AccountTarget } from "../components/AccountSheet";
 import { BankAutoToggle } from "../components/BankSync";
 import { WealthfolioCard } from "../components/Wealthfolio";
+import { PaypalCard } from "../components/PayPal";
 
 type Tab = "general" | "accounts" | "categories" | "rules";
 
@@ -50,6 +51,7 @@ function General() {
       <UpdatesCard checkUpdates={settings.check_updates} onCheckUpdates={(v) => void updateSettings({ check_updates: v })} />
       <SyncCard />
       <WealthfolioCard />
+      <PaypalCard />
       <McpCard />
     </div>
   );
@@ -69,7 +71,7 @@ function ImportLogRow({ log }: { log: ImportLogEntry }) {
     <li className="flex h-14 shrink-0 items-center gap-3 px-4">
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate text-body font-medium">
-          {log.file_name || (log.source === "broker" ? t("Broker CSV") : log.source === "wealthfolio" ? "Wealthfolio" : log.source === "fints" ? t("Bank sync") : t("Bank CSV"))}
+          {log.file_name || (log.source === "broker" ? t("Broker CSV") : log.source === "wealthfolio" ? "Wealthfolio" : log.source === "paypal" ? t("PayPal mail") : log.source === "fints" ? t("Bank sync") : t("Bank CSV"))}
         </span>
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 truncate text-xs text-muted">{log.account_name}</span>

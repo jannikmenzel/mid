@@ -20,6 +20,7 @@ mod matching;
 mod migrations;
 mod names;
 mod networth;
+mod paypal;
 mod quotes;
 mod refunds;
 mod reserve;

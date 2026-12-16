@@ -33,6 +33,11 @@ sha2 = "0.10"
 ureq = "2"
 schemars = "1"
 fints-client = "0.1.0"
+imap = { version = "=3.0.0-alpha.15", default-features = false }
+mail-parser = "0.11"
+regex = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "0.26"
 
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-fs = "2"

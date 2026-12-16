@@ -128,7 +128,11 @@ mid_core::commands! {
         crate::wealthfolio::save_wealthfolio,
         crate::wealthfolio::wealthfolio_accounts,
         crate::wealthfolio::link_wealthfolio,
-        crate::wealthfolio::wealthfolio_sync
+        crate::wealthfolio::wealthfolio_sync,
+        crate::paypal::paypal_info,
+        crate::paypal::save_paypal,
+        crate::paypal::delete_paypal,
+        crate::paypal::paypal_sync
     }
 }
 

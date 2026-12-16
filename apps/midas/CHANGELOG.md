@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file. The format is b
 - Target allocation by sector, region and risk class, plus a custom split of chosen positions with a rebalancing suggestion, either shifting or investing a new amount. Categories follow GICS and Wealthfolio, and the Wealthfolio sync brings the classification along
 - Swings of the depot on the wealth page: volatility, largest fall from a high and how far it is below the high
 - Bookings, contracts and whole accounts can be marked as business. Midnight takes them over as business expenses and recurring expenses, business payments received settle its invoices
+- PayPal sync from the receipt mails over IMAP: purchases, money from and to people, refunds and payouts are booked, purchases paid from the bank are linked with the checking account
 
 ## [1.2.1] - 2026-12-10
 

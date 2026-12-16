@@ -353,6 +353,34 @@ export interface WealthfolioSync {
   accounts: { account_id: string; account_name: string; added: number; updated: number; removed: number; skipped: number; history: number; balance: BalanceCheck | null }[];
 }
 
+export interface PaypalInfo {
+  host: string;
+  port: number;
+  user: string;
+  folder: string;
+  account_id: string | null;
+  has_password: boolean;
+  synced_at: string | null;
+  error: string | null;
+}
+
+export interface PaypalInput {
+  host: string;
+  user: string;
+  password: string | null;
+  folder: string | null;
+  account_id: string;
+}
+
+export interface PaypalSync {
+  account_id: string;
+  imported: number;
+  duplicates: number;
+  other_currency: number;
+  unverified: number;
+  new_ids: string[];
+}
+
 export interface BankHit {
   blz: string;
   name: string;
@@ -901,6 +929,10 @@ export const api = {
   wealthfolioAccounts: () => invoke<WealthfolioAccount[]>("wealthfolio_accounts"),
   linkWealthfolio: (wealthfolioId: string, name: string, accountId: string | null) => invoke<WealthfolioInfo>("link_wealthfolio", { wealthfolioId, name, accountId }),
   wealthfolioSync: () => invoke<WealthfolioSync>("wealthfolio_sync"),
+  paypalInfo: () => invoke<PaypalInfo | null>("paypal_info"),
+  savePaypal: (input: PaypalInput) => invoke<PaypalInfo | null>("save_paypal", { input }),
+  deletePaypal: () => invoke<void>("delete_paypal"),
+  paypalSync: () => invoke<PaypalSync>("paypal_sync"),
 
   netWorth: () => invoke<NetWorth>("net_worth"),
   emergencyFund: () => invoke<Reserve>("emergency_fund"),

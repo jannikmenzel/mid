@@ -8,6 +8,7 @@ import { laterQueries, startQueries } from "./lib/queries";
 import { BankSyncHost, useBankAutoSync } from "./components/BankSync";
 import { ImportHost, openImport } from "./components/ImportDialog";
 import { useWealthfolioAutoSync } from "./components/Wealthfolio";
+import { usePaypalAutoSync } from "./components/PayPal";
 import Overview from "./pages/Overview";
 import Statistics from "./pages/Statistics";
 import Transactions from "./pages/Transactions";
@@ -61,6 +62,7 @@ export default function App() {
 
   useBankAutoSync(Boolean(settings) && locked === false);
   useWealthfolioAutoSync(Boolean(settings) && locked === false);
+  usePaypalAutoSync(Boolean(settings) && locked === false);
 
   const quotesOn = Boolean(settings?.quotes_enabled);
   const quotesAsked = useRef(false);

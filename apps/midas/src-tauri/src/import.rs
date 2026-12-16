@@ -217,10 +217,20 @@ fn duplicates(
     account_id: &str,
     rows: &[RawTransaction],
 ) -> AppResult<Vec<bool>> {
+    duplicates_besides(conn, account_id, rows, None)
+}
+
+fn duplicates_besides(
+    conn: &Connection,
+    account_id: &str,
+    rows: &[RawTransaction],
+    besides: Option<&str>,
+) -> AppResult<Vec<bool>> {
     let mut stmt = conn.prepare(
         "SELECT t.id, coalesce(t.name, ''), coalesce(t.counterparty, ''), coalesce(t.purpose, ''), coalesce(t.counterparty_iban, ''),
                 coalesce((SELECT c.kind FROM categories c WHERE c.id = t.category_id), '')
          FROM transactions t WHERE t.account_id = ?1 AND t.amount_cents = ?2 AND t.date BETWEEN ?3 AND ?4
+           AND (?6 IS NULL OR t.source IS NOT ?6)
          ORDER BY abs(julianday(t.date) - julianday(?5)), t.id",
     )?;
     let mut found = vec![false; rows.len()];
@@ -237,7 +247,8 @@ fn duplicates(
                     row.amount_cents,
                     iso(row.date - span),
                     iso(row.date + span),
-                    iso(row.date)
+                    iso(row.date),
+                    besides
                 ],
                 |r| {
                     Ok((
@@ -276,6 +287,17 @@ pub fn ingest(
     file_name: Option<String>,
     parsed: Parsed,
 ) -> AppResult<ImportResult> {
+    ingest_besides(conn, account_id, source, file_name, parsed, None)
+}
+
+fn ingest_besides(
+    conn: &Connection,
+    account_id: &str,
+    source: &str,
+    file_name: Option<String>,
+    parsed: Parsed,
+    besides: Option<&str>,
+) -> AppResult<ImportResult> {
     let currency = account_currency(conn, account_id)?;
     let Parsed {
         rows,
@@ -291,7 +313,7 @@ pub fn ingest(
         "INSERT INTO imports (id, account_id, source, file_name, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![import_id, account_id, source, file_name, now],
     )?;
-    let known = duplicates(&tx, account_id, &rows)?;
+    let known = duplicates_besides(&tx, account_id, &rows, besides)?;
     let mut seen: HashMap<String, usize> = HashMap::new();
     let mut inserted = Vec::new();
     let mut duplicates = 0;
@@ -409,9 +431,11 @@ fn known_by_amount(
     conn: &Connection,
     account_id: &str,
     rows: &[RawTransaction],
+    besides: Option<&str>,
 ) -> AppResult<Vec<bool>> {
     let mut stmt = conn.prepare(
         "SELECT id FROM transactions WHERE account_id = ?1 AND amount_cents = ?2 AND date BETWEEN ?3 AND ?4
+           AND (?6 IS NULL OR source IS NOT ?6)
          ORDER BY abs(julianday(date) - julianday(?5)), id",
     )?;
     let mut found = vec![false; rows.len()];
@@ -429,7 +453,8 @@ fn known_by_amount(
                         row.amount_cents,
                         iso(row.date - span),
                         iso(row.date + span),
-                        iso(row.date)
+                        iso(row.date),
+                        besides
                     ],
                     |r| r.get::<_, String>(0),
                 )?
@@ -447,12 +472,31 @@ pub fn ingest_synced(
     conn: &Connection,
     account_id: &str,
     source: &str,
+    parsed: Parsed,
+) -> AppResult<ImportResult> {
+    ingest_matched(conn, account_id, source, parsed, None)
+}
+
+pub fn ingest_stable(
+    conn: &Connection,
+    account_id: &str,
+    source: &str,
+    parsed: Parsed,
+) -> AppResult<ImportResult> {
+    ingest_matched(conn, account_id, source, parsed, Some(source))
+}
+
+fn ingest_matched(
+    conn: &Connection,
+    account_id: &str,
+    source: &str,
     mut parsed: Parsed,
+    besides: Option<&str>,
 ) -> AppResult<ImportResult> {
     let all = parsed.rows.len();
     parsed.rows.retain(|r| r.amount_cents != 0);
     parsed.skipped += all - parsed.rows.len();
-    let known = known_by_amount(conn, account_id, &parsed.rows)?;
+    let known = known_by_amount(conn, account_id, &parsed.rows, besides)?;
     let before = parsed.rows.len();
     parsed.rows = parsed
         .rows
@@ -461,7 +505,7 @@ pub fn ingest_synced(
         .filter_map(|(row, known)| (!known).then_some(row))
         .collect();
     let dropped = before - parsed.rows.len();
-    let mut result = ingest(conn, account_id, source, None, parsed)?;
+    let mut result = ingest_besides(conn, account_id, source, None, parsed, besides)?;
     result.duplicates += dropped;
     if result.imported == 0 {
         drop_empty_log(conn, account_id, source)?;

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
-use crate::import::{ingest_synced, ImportResult, Parsed, RawTransaction};
+use crate::import::{ingest_stable, ingest_synced, ImportResult, Parsed, RawTransaction};
 use crate::util::{clean, new_id, now_ts};
 
 pub const OVERLAP_DAYS: i64 = 14;
@@ -212,6 +212,22 @@ pub fn store(
     bookings: Vec<Booking>,
     balance: Option<(NaiveDate, i64)>,
 ) -> AppResult<ImportResult> {
+    let result = store_as(conn, account_id, "fints", bookings, balance, false)?;
+    conn.execute(
+        "UPDATE accounts SET fints_fetched_at = ?2 WHERE id = ?1",
+        params![account_id, now_ts()],
+    )?;
+    Ok(result)
+}
+
+pub fn store_as(
+    conn: &Connection,
+    account_id: &str,
+    source: &str,
+    bookings: Vec<Booking>,
+    balance: Option<(NaiveDate, i64)>,
+    stable: bool,
+) -> AppResult<ImportResult> {
     let currency: String = conn.query_row(
         "SELECT currency FROM accounts WHERE id = ?1",
         params![account_id],
@@ -239,12 +255,11 @@ pub fn store(
         balance,
         ..Default::default()
     };
-    let result = ingest_synced(conn, account_id, "fints", parsed)?;
-    conn.execute(
-        "UPDATE accounts SET fints_fetched_at = ?2 WHERE id = ?1",
-        params![account_id, now_ts()],
-    )?;
-    Ok(result)
+    if stable {
+        ingest_stable(conn, account_id, source, parsed)
+    } else {
+        ingest_synced(conn, account_id, source, parsed)
+    }
 }
 
 pub fn finish(conn: &Connection, id: &str, error: Option<&str>) -> AppResult<()> {
