@@ -253,10 +253,6 @@ const CANDIDATES: &str = "SELECT id, account_id, date, amount_cents, COALESCE(co
         rule_id
     FROM transactions WHERE transfer_peer_id IS NULL";
 
-fn candidates(conn: &Connection) -> AppResult<Vec<Candidate>> {
-    Ok(all_candidates(conn)?.0)
-}
-
 fn all_candidates(conn: &Connection) -> AppResult<(Vec<Candidate>, Vec<Candidate>)> {
     let linked = crate::refunds::linked_positive_ids(conn)?;
     let mut stmt = conn.prepare(CANDIDATES)?;
@@ -907,16 +903,39 @@ pub fn learned_to_rules(conn: &Connection) -> AppResult<()> {
     Ok(())
 }
 
+struct Countable(Vec<(Candidate, Hay)>);
+
+impl Countable {
+    fn load(conn: &Connection) -> AppResult<Self> {
+        let (candidates, refunds) = all_candidates(conn)?;
+        let with_hay = |c: Candidate| {
+            let display = crate::names::suggest(&c.counterparty, &c.purpose);
+            let hay = Hay::of(&c, display.as_deref().unwrap_or(""));
+            (c, hay)
+        };
+        Ok(Countable(
+            candidates
+                .into_iter()
+                .chain(refunds)
+                .map(with_hay)
+                .collect(),
+        ))
+    }
+
+    fn matching(&self, m: &Matcher) -> i64 {
+        self.0.iter().filter(|(c, hay)| m.matches(c, hay)).count() as i64
+    }
+}
+
 pub fn list_rules(conn: &Connection) -> AppResult<Vec<Rule>> {
     let mut stmt = conn.prepare(
         "SELECT r.id, r.name, r.enabled, r.match_counterparty, r.match_purpose, r.match_iban, r.match_account_id, r.direction, r.min_cents,
-                r.max_cents, r.set_name, r.set_category_id, r.origin,
-                (SELECT COUNT(*) FROM transactions t WHERE t.rule_id = r.id)
+                r.max_cents, r.set_name, r.set_category_id, r.origin
          FROM rules r
          ORDER BY (r.match_purpose IS NOT NULL OR r.match_iban IS NOT NULL OR r.match_account_id IS NOT NULL
                    OR r.min_cents IS NOT NULL OR r.max_cents IS NOT NULL) DESC, r.sort, r.created_at",
     )?;
-    let rules = stmt
+    let mut rules = stmt
         .query_map([], |r| {
             Ok(Rule {
                 id: r.get(0)?,
@@ -932,10 +951,27 @@ pub fn list_rules(conn: &Connection) -> AppResult<Vec<Rule>> {
                 set_name: r.get(10)?,
                 set_category_id: r.get(11)?,
                 origin: r.get(12)?,
-                matches: r.get(13)?,
+                matches: 0,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
+    let bookings = Countable::load(conn)?;
+    for r in &mut rules {
+        let m = Matcher {
+            rule: None,
+            counterparty: r.match_counterparty.clone(),
+            purpose: r.match_purpose.clone(),
+            iban: r.match_iban.clone(),
+            account: r.match_account_id.clone(),
+            direction: r.direction.clone(),
+            min: r.min_cents,
+            max: r.max_cents,
+            name: None,
+            category: None,
+        }
+        .prepared();
+        r.matches = bookings.matching(&m);
+    }
     Ok(rules)
 }
 
@@ -1036,10 +1072,7 @@ pub fn preview_rule(conn: &Connection, input: RuleInput) -> AppResult<i64> {
         category: None,
     }
     .prepared();
-    Ok(candidates(conn)?
-        .iter()
-        .filter(|cand| m.matches(cand, &Hay::of(cand, cand.name.as_deref().unwrap_or(""))))
-        .count() as i64)
+    Ok(Countable::load(conn)?.matching(&m))
 }
 
 #[cfg(test)]
@@ -1093,6 +1126,63 @@ mod tests {
         assert_eq!(t.name.as_deref(), Some("Sonnenkiosk"));
         assert_eq!(list_rules(&conn).unwrap()[0].matches, 1);
         assert_eq!(source_of(&conn, &t.id).2.as_deref(), Some(id.as_str()));
+    }
+
+    #[test]
+    fn a_rule_counts_every_booking_its_conditions_match() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        account(&conn, "spar");
+        let renames = || RuleInput {
+            set_name: Some("Sonnenkiosk".into()),
+            ..rule("kiosk sonne", "groceries")
+        };
+        let incoming = || RuleInput {
+            direction: "in".into(),
+            set_name: Some("Kiosk zurück".into()),
+            set_category_id: None,
+            ..rule("kiosk sonne", "")
+        };
+        let renamed_only = || rule("sonnenkiosk", "groceries");
+        let switched_off = || RuleInput {
+            enabled: false,
+            ..rule("kiosk", "household")
+        };
+        for r in [renames(), incoming(), renamed_only(), switched_off()] {
+            save_rule(&conn, r).unwrap();
+        }
+        let booking = |date: &str, cents: i64, category: Option<&str>| {
+            let mut t = input("giro", date, cents, "KIOSK SONNE");
+            t.category_id = category.map(str::to_string);
+            save_transaction(&conn, t).unwrap()
+        };
+        let locked = booking("2026-02-01", -350, Some("household"));
+        booking("2026-02-02", -420, None);
+        let refund = booking("2026-02-03", 350, Some("refunds"));
+        let moved = booking("2026-02-04", -900, None);
+        let peer = save_transaction(&conn, input("spar", "2026-02-04", 900, "Giro")).unwrap();
+        for (a, b) in [(&moved.id, &peer.id), (&peer.id, &moved.id)] {
+            conn.execute(
+                "UPDATE transactions SET transfer_peer_id = ?2 WHERE id = ?1",
+                params![a, b],
+            )
+            .unwrap();
+        }
+        apply_rules(&conn).unwrap();
+        for t in [&locked, &refund] {
+            assert_eq!(source_of(&conn, &t.id).2, None);
+        }
+        let counts: Vec<i64> = list_rules(&conn)
+            .unwrap()
+            .iter()
+            .map(|r| r.matches)
+            .collect();
+        assert_eq!(counts, vec![2, 1, 0, 2]);
+        let previews: Vec<i64> = [renames(), incoming(), renamed_only(), switched_off()]
+            .into_iter()
+            .map(|r| preview_rule(&conn, r).unwrap())
+            .collect();
+        assert_eq!(previews, counts);
     }
 
     #[test]

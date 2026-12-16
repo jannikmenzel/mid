@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - Trade Republic bookings from the Wealthfolio sync now carry the real recipient, IBAN, purpose and date, the same as from the CSV export
+- The number next to a rule in the settings counts every booking its conditions match, including refunds and bookings with a fixed category
 
 ## [1.3.1] - 2026-12-16
 
