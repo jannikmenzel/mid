@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
 ### Added
 
 - Retention periods: documents, invoices, expenses and customers are marked once their statutory period has ended and may be deleted under the GDPR. Periods can be changed in the settings
