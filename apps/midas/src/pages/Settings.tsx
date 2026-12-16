@@ -549,6 +549,11 @@ function RuleDialog({ target, categories, accounts, onClose }: { target: RuleInp
   );
 }
 
+export function byAction(rules: Rule[]): Rule[] {
+  const rank = (r: Rule) => (r.set_category_id && r.set_name ? 0 : r.set_category_id ? 1 : r.set_name ? 2 : 3);
+  return [...rules].sort((x, y) => rank(x) - rank(y));
+}
+
 function Rules() {
   const toast = useToast();
   const { params } = useApp();
@@ -567,7 +572,7 @@ function Rules() {
     if (rule) setEdit(rule);
   }, [params.rule, rules.data]);
   const needle = query.trim().toLowerCase();
-  const list = all.filter((r) => !needle || [r.name, r.match_counterparty, r.match_purpose, r.set_name].some((v) => v?.toLowerCase().includes(needle)));
+  const list = byAction(all).filter((r) => !needle || [r.name, r.match_counterparty, r.match_purpose, r.set_name].some((v) => v?.toLowerCase().includes(needle)));
   const cats = new Map((categories.data ?? []).map((c) => [c.id, c]));
   const applyAll = async () => {
     try {
