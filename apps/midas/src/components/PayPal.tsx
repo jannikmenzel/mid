@@ -155,7 +155,6 @@ export function PaypalCard() {
   return (
     <Card title="PayPal" actions={connected && info.synced_at && <Badge>{t("Fetched {time}", { time: relativeTime(info.synced_at) })}</Badge>}>
       <div className="flex flex-col gap-4 p-4">
-        <p className="text-sm text-muted">{t("Midas reads your PayPal receipts from your mailbox and books them. Mails stay unread.")}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("IMAP server")}>
             <Input value={host} onChange={(e) => setHost(e.target.value)} placeholder="imap.gmail.com" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} />

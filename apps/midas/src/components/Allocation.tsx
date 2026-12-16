@@ -108,7 +108,6 @@ function CategorySheet({ taxonomy, ...props }: SheetProps & { taxonomy: Taxonomy
       taxonomy={taxonomy}
       options={categoryOptions(categories.data ?? [], (c) => taxonomy !== "risk" || c.depth === 0)}
       current={current}
-      hint={taxonomy === "risk" ? t("Set a share for low (1-2), medium (3-5) and high (6-7) risk.") : t("Pick categories on any level, such as Europe and United States. Together they make 100 %.")}
       placeholder={t("Pick a category")}
     />
   );
@@ -132,7 +131,6 @@ function PositionSheet(props: SheetProps) {
         ...(props.data?.buckets ?? []).filter((b) => !list.some(([id]) => id === b.key)).map((b) => ({ value: b.key, label: b.name })),
       ]}
       current={list.map(([id, h]) => ({ key: id, pct: total > 0 ? (h.value / total) * 100 : 0 }))}
-      hint={t("Pick positions and give each a share. Together they make 100 %.")}
       placeholder={t("Pick a position")}
     />
   );
@@ -145,9 +143,8 @@ function TargetSheet({
   onClose,
   options,
   current,
-  hint,
   placeholder,
-}: SheetProps & { taxonomy: AllocationKey; options: PickOption[]; current: { key: string; pct: number }[]; hint: string; placeholder: string }) {
+}: SheetProps & { taxonomy: AllocationKey; options: PickOption[]; current: { key: string; pct: number }[]; placeholder: string }) {
   const toast = useToast();
   const [rows, setRows] = useState<TargetRow[]>([]);
   const [saving, setSaving] = useState(false);
@@ -199,7 +196,6 @@ function TargetSheet({
       }
     >
       <div className="flex flex-col gap-3">
-        <p className="text-body text-muted">{hint}</p>
         {rows.map((r, i) => (
           <div key={i} className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-center gap-2">
             <PickSelect value={r.category} options={options} onChange={(v) => set(i, { category: v })} placeholder={placeholder} aria-label={placeholder} />
