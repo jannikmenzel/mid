@@ -39,6 +39,15 @@ pub enum MidasState {
 pub struct MidasStatus {
     pub state: MidasState,
     pub imported: i64,
+    pub payments: i64,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct MidasSynced {
+    pub expenses: Vec<String>,
+    pub invoices: Vec<String>,
+    #[serde(skip)]
+    paid: Vec<String>,
 }
 
 struct Booking {
@@ -51,6 +60,27 @@ struct Booking {
     category: Option<String>,
     parent: Option<String>,
     contract: Option<String>,
+}
+
+struct Payment {
+    id: String,
+    date: String,
+    amount_cents: i64,
+    currency: String,
+    name: Option<String>,
+    counterparty: Option<String>,
+    purpose: Option<String>,
+}
+
+struct Billed {
+    id: String,
+    number: String,
+    amount_cents: i64,
+    currency: String,
+    customer: Option<String>,
+    issue_date: String,
+    received: i64,
+    paid: bool,
 }
 
 struct Contract {
@@ -106,15 +136,24 @@ fn open(path: &Path) -> AppResult<Option<Connection>> {
 
 fn has_view(midas: &Connection) -> AppResult<bool> {
     let found: i64 = midas.query_row(
-        "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('business_expenses', 'business_contracts')",
+        "SELECT COUNT(*) FROM sqlite_master
+         WHERE name IN ('business_expenses', 'business_contracts', 'business_income')",
         [],
         |r| r.get(0),
     )?;
-    Ok(found == 2)
+    Ok(found == 3)
 }
 
 fn imported_count(conn: &Connection) -> AppResult<i64> {
     Ok(conn.query_row("SELECT COUNT(*) FROM midas_imports", [], |r| r.get(0))?)
+}
+
+fn payment_count(conn: &Connection) -> AppResult<i64> {
+    Ok(conn.query_row(
+        "SELECT COUNT(*) FROM midas_payments WHERE invoice_id IS NOT NULL",
+        [],
+        |r| r.get(0),
+    )?)
 }
 
 pub fn status_of(conn: &Connection, midas_db: &Path) -> AppResult<MidasStatus> {
@@ -126,6 +165,7 @@ pub fn status_of(conn: &Connection, midas_db: &Path) -> AppResult<MidasStatus> {
     Ok(MidasStatus {
         state,
         imported: imported_count(conn)?,
+        payments: payment_count(conn)?,
     })
 }
 
@@ -154,6 +194,199 @@ fn bookings(midas: &Connection, from: &str) -> AppResult<Vec<Booking>> {
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn payments(midas: &Connection, from: &str) -> AppResult<Vec<Payment>> {
+    let mut stmt = midas.prepare(
+        "SELECT id, date, amount_cents, currency, name, counterparty, purpose
+         FROM business_income WHERE date >= ?1 AND amount_cents > 0 ORDER BY date, id",
+    )?;
+    let rows = stmt.query_map(params![from], |r| {
+        Ok(Payment {
+            id: r.get(0)?,
+            date: r.get(1)?,
+            amount_cents: r.get(2)?,
+            currency: r.get(3)?,
+            name: r.get(4)?,
+            counterparty: r.get(5)?,
+            purpose: r.get(6)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn billed(conn: &Connection) -> AppResult<Vec<Billed>> {
+    let mut stmt = conn.prepare(
+        "SELECT i.id, i.invoice_number, i.amount_cents, i.currency, COALESCE(i.customer_name, c.name), i.issue_date,
+                (SELECT COALESCE(SUM(p.amount_cents), 0) FROM midas_payments p WHERE p.invoice_id = i.id),
+                i.status = 'paid'
+         FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
+         WHERE i.status IN ('unpaid', 'overdue', 'paid') AND i.amount_cents > 0
+         ORDER BY i.issue_date, i.invoice_number",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(Billed {
+            id: r.get(0)?,
+            number: r.get(1)?,
+            amount_cents: r.get(2)?,
+            currency: r.get(3)?,
+            customer: r.get(4)?,
+            issue_date: r.get(5)?,
+            received: r.get(6)?,
+            paid: r.get(7)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+#[derive(Clone, Copy)]
+enum Gap {
+    Adjacent,
+    Joined,
+    Apart,
+}
+
+fn mentions(text: &str, number: &str) -> bool {
+    let upper = |c: char| c.to_uppercase().next().unwrap_or(c);
+    let want: Vec<char> = number
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .map(upper)
+        .collect();
+    if want.len() < 3 {
+        return false;
+    }
+    let mut stream: Vec<(char, Gap)> = Vec::new();
+    let mut between = String::new();
+    for c in text.chars() {
+        if c.is_alphanumeric() {
+            let gap = match between.as_str() {
+                _ if stream.is_empty() => Gap::Apart,
+                "" => Gap::Adjacent,
+                "-" | "." | "/" | "_" => Gap::Joined,
+                _ => Gap::Apart,
+            };
+            stream.push((upper(c), gap));
+            between.clear();
+        } else {
+            between.push(c);
+        }
+    }
+    let digit = |c: char| c.is_ascii_digit();
+    let apart = |near: char, gap: Gap, own: char| match gap {
+        Gap::Apart => true,
+        Gap::Joined => !(digit(near) && digit(own)),
+        Gap::Adjacent => digit(near) != digit(own),
+    };
+    let n = want.len();
+    (0..stream.len().saturating_sub(n - 1)).any(|start| {
+        let end = start + n;
+        stream[start..end]
+            .iter()
+            .map(|(c, _)| *c)
+            .eq(want.iter().copied())
+            && (start == 0 || apart(stream[start - 1].0, stream[start].1, want[0]))
+            && (end == stream.len() || apart(stream[end].0, stream[end].1, want[n - 1]))
+    })
+}
+
+fn squash(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+fn from_customer(payment: &Payment, customer: Option<&str>) -> bool {
+    let customer = squash(customer.unwrap_or_default());
+    customer.len() >= 3
+        && [&payment.counterparty, &payment.name]
+            .into_iter()
+            .flatten()
+            .map(|p| squash(p))
+            .any(|payer| {
+                payer.contains(&customer) || (payer.len() >= 6 && customer.contains(&payer))
+            })
+}
+
+fn settles(payment: &Payment, billed: &[Billed]) -> Option<usize> {
+    let text = [&payment.purpose, &payment.name]
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let same = |i: &Billed| i.currency == payment.currency;
+    let named: Vec<usize> = (0..billed.len())
+        .filter(|&k| same(&billed[k]) && mentions(&text, &billed[k].number))
+        .collect();
+    if !named.is_empty() {
+        let open = |i: &Billed| !i.paid || i.received < i.amount_cents;
+        return (named.len() == 1 && open(&billed[named[0]])).then(|| named[0]);
+    }
+    let fitting: Vec<usize> = (0..billed.len())
+        .filter(|&k| {
+            let i = &billed[k];
+            same(i)
+                && !i.paid
+                && i.received == 0
+                && i.amount_cents == payment.amount_cents
+                && i.issue_date <= payment.date
+                && from_customer(payment, i.customer.as_deref())
+        })
+        .collect();
+    (fitting.len() == 1).then(|| fitting[0])
+}
+
+fn settle(conn: &Connection, found: &[Payment], synced: &mut MidasSynced) -> AppResult<()> {
+    let mut billed = billed(conn)?;
+    for payment in found {
+        let known = conn
+            .query_row(
+                "SELECT 1 FROM midas_payments WHERE transaction_id = ?1",
+                params![payment.id],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some();
+        if known {
+            continue;
+        }
+        let Some(k) = settles(payment, &billed) else {
+            continue;
+        };
+        let invoice = &mut billed[k];
+        invoice.received += payment.amount_cents;
+        let paid = !invoice.paid && invoice.received >= invoice.amount_cents;
+        let tx = conn.unchecked_transaction()?;
+        tx.execute(
+            "INSERT INTO midas_payments (transaction_id, invoice_id, date, amount_cents) VALUES (?1, ?2, ?3, ?4)",
+            params![payment.id, invoice.id, payment.date, payment.amount_cents],
+        )?;
+        if paid {
+            crate::invoices::apply_status(&tx, &invoice.id, "paid", Some(&payment.date))?;
+        }
+        tx.commit()?;
+        if paid {
+            let number = invoice.number.clone();
+            let logged = activities::log(
+                conn,
+                "invoice_paid",
+                &tr!(
+                    "Invoice {number} marked as paid with a payment from Midas",
+                    "Rechnung {number} mit Zahlungseingang aus Midas als bezahlt markiert"
+                ),
+                Some(serde_json::json!({ "invoice_id": invoice.id })),
+            );
+            if let Err(e) = logged {
+                eprintln!("[midas] activity: {e}");
+            }
+            invoice.paid = true;
+            synced.paid.push(invoice.id.clone());
+            synced.invoices.push(number);
+        }
+    }
+    Ok(())
 }
 
 fn contracts(midas: &Connection) -> AppResult<Vec<Contract>> {
@@ -366,21 +599,26 @@ pub fn sync_from(
     midas_db: &Path,
     settings: &MidasSync,
     today: NaiveDate,
-) -> AppResult<Vec<String>> {
+) -> AppResult<MidasSynced> {
+    let mut synced = MidasSynced::default();
     if !settings.enabled {
-        return Ok(Vec::new());
+        return Ok(synced);
     }
     let Some(midas) = open(midas_db)? else {
-        return Ok(Vec::new());
+        return Ok(synced);
     };
     if !has_view(&midas)? {
-        return Ok(Vec::new());
+        return Ok(synced);
     }
-    let found = bookings(&midas, &start(&settings.since, today))?;
+    let from = start(&settings.since, today);
+    let found = bookings(&midas, &from)?;
     let agreed = contracts(&midas)?;
+    let received = payments(&midas, &from).unwrap_or_else(|e| {
+        eprintln!("[midas] payments: {e}");
+        Vec::new()
+    });
     drop(midas);
     let series = sync_contracts(conn, &agreed, today)?;
-    let mut created = Vec::new();
     for booking in &found {
         let known = conn
             .query_row(
@@ -394,11 +632,14 @@ pub fn sync_from(
             continue;
         }
         match take_over(conn, booking) {
-            Ok(name) => created.push(name),
+            Ok(name) => synced.expenses.push(name),
             Err(e) => eprintln!("[midas] {}: {e}", booking.id),
         }
     }
     link(conn, &found)?;
+    if let Err(e) = settle(conn, &received, &mut synced) {
+        eprintln!("[midas] payments: {e}");
+    }
     for name in series {
         let logged = activities::log(
             conn,
@@ -413,14 +654,17 @@ pub fn sync_from(
             eprintln!("[midas] activity: {e}");
         }
     }
-    Ok(created)
+    Ok(synced)
 }
 
-pub fn sync(conn: &Connection, own_dir: &Path) -> AppResult<Vec<String>> {
+pub fn sync(conn: &Connection, own_dir: &Path) -> AppResult<MidasSynced> {
     let settings = load_settings(conn)?.midas;
-    let created = sync_from(conn, &midas_db(own_dir), &settings, today())?;
-    if !created.is_empty() {
-        let n = created.len();
+    let synced = sync_from(conn, &midas_db(own_dir), &settings, today())?;
+    for id in &synced.paid {
+        crate::invoices::sync_vault(conn, &own_dir.join("files"), id, false);
+    }
+    if !synced.expenses.is_empty() {
+        let n = synced.expenses.len();
         let logged = activities::log(
             conn,
             "midas_imported",
@@ -441,7 +685,7 @@ pub fn sync(conn: &Connection, own_dir: &Path) -> AppResult<Vec<String>> {
             eprintln!("[midas] activity: {e}");
         }
     }
-    Ok(created)
+    Ok(synced)
 }
 
 pub async fn midas_status(state: &AppState) -> AppResult<MidasStatus> {
@@ -449,7 +693,7 @@ pub async fn midas_status(state: &AppState) -> AppResult<MidasStatus> {
     status_of(&conn, &midas_db(&state.dir))
 }
 
-pub async fn sync_midas(state: &AppState) -> AppResult<Vec<String>> {
+pub async fn sync_midas(state: &AppState) -> AppResult<MidasSynced> {
     let conn = state.conn()?;
     sync(&conn, &state.dir)
 }
@@ -476,7 +720,9 @@ mod tests {
             "CREATE TABLE business_expenses (id TEXT, date TEXT, amount_cents INTEGER, currency TEXT, name TEXT,
                  purpose TEXT, category_id TEXT, category_parent_id TEXT, contract_id TEXT);
              CREATE TABLE business_contracts (id TEXT, name TEXT, amount_cents INTEGER, currency TEXT, category_id TEXT,
-                 category_parent_id TEXT, frequency TEXT, interval_days INTEGER, first_due TEXT, end_date TEXT, status TEXT);",
+                 category_parent_id TEXT, frequency TEXT, interval_days INTEGER, first_due TEXT, end_date TEXT, status TEXT);
+             CREATE TABLE business_income (id TEXT, date TEXT, amount_cents INTEGER, currency TEXT, name TEXT,
+                 counterparty TEXT, purpose TEXT);",
         )
         .unwrap();
         for (id, date, cents, name, purpose, category, parent) in rows {
@@ -532,7 +778,7 @@ mod tests {
         );
         let conn = crate::db::open_in_memory().unwrap();
         let created = sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-01")).unwrap();
-        assert_eq!(created, ["Figma"]);
+        assert_eq!(created.expenses, ["Figma"]);
         let e = load_expense(&conn, &imported(&conn, "t1").unwrap()).unwrap();
         assert_eq!(
             (
@@ -555,6 +801,7 @@ mod tests {
         assert!(
             sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-01"))
                 .unwrap()
+                .expenses
                 .is_empty()
         );
         let count: i64 = conn
@@ -576,6 +823,7 @@ mod tests {
         assert!(
             sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-01"))
                 .unwrap()
+                .expenses
                 .is_empty()
         );
         let count: i64 = conn
@@ -681,11 +929,13 @@ mod tests {
         };
         assert!(sync_from(&conn, &path, &off, day("2026-03-01"))
             .unwrap()
+            .expenses
             .is_empty());
         let missing = dir.path().join("nowhere").join("midas.db");
         assert!(
             sync_from(&conn, &missing, &on("2026-01-01"), day("2026-03-01"))
                 .unwrap()
+                .expenses
                 .is_empty()
         );
         assert!(!missing.exists(), "reading never creates a database");
@@ -703,7 +953,7 @@ mod tests {
         );
         let conn = crate::db::open_in_memory().unwrap();
         let created = sync_from(&conn, &path, &on(""), day("2026-06-15")).unwrap();
-        assert_eq!(created, ["New"]);
+        assert_eq!(created.expenses, ["New"]);
     }
 
     #[test]
@@ -973,6 +1223,295 @@ mod tests {
         conn.execute("DELETE FROM expense_recurring", []).unwrap();
         sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-10")).unwrap();
         assert!(series(&conn).is_empty());
+    }
+
+    fn received(path: &Path, id: &str, date: &str, cents: i64, from: &str, purpose: Option<&str>) {
+        Connection::open(path)
+            .unwrap()
+            .execute(
+                "INSERT INTO business_income VALUES (?1, ?2, ?3, 'EUR', ?4, ?4, ?5)",
+                params![id, date, cents, from, purpose],
+            )
+            .unwrap();
+    }
+
+    fn invoice(
+        conn: &Connection,
+        number: &str,
+        cents: i64,
+        customer: &str,
+        issued: &str,
+    ) -> String {
+        let id = new_id();
+        conn.execute(
+            "INSERT INTO invoices (id, invoice_number, customer_name, status, issue_date, due_date, amount_cents)
+             VALUES (?1, ?2, ?3, 'unpaid', ?4, ?4, ?5)",
+            params![id, number, customer, issued, cents],
+        )
+        .unwrap();
+        id
+    }
+
+    fn state_of(conn: &Connection, id: &str) -> (String, Option<String>, i64) {
+        let inv = crate::invoices::load_invoice(conn, id).unwrap();
+        (inv.status, inv.paid_at, inv.midas_received_cents)
+    }
+
+    #[test]
+    fn a_payment_naming_the_invoice_marks_it_paid() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = midas(dir.path(), &[]);
+        let conn = crate::db::open_in_memory().unwrap();
+        let id = invoice(&conn, "RE-2026-001", 119_000, "Acme GmbH", "2026-03-01");
+        received(
+            &path,
+            "p1",
+            "2026-03-10",
+            119_000,
+            "Someone else",
+            Some("Rechnung RE 2026 001, danke"),
+        );
+        let synced = sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-12")).unwrap();
+        assert_eq!(synced.invoices, ["RE-2026-001"]);
+        assert_eq!(
+            state_of(&conn, &id),
+            ("paid".into(), Some("2026-03-10".into()), 119_000)
+        );
+        let logged: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM activities WHERE type = 'invoice_paid' AND message LIKE '%RE-2026-001%'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(logged, 1);
+        let ledger =
+            crate::ledger::query_ledger(&conn, &crate::ledger::LedgerFilter::default()).unwrap();
+        assert!(ledger
+            .items
+            .iter()
+            .any(|e| e.kind == "income" && e.from_midas));
+
+        crate::invoices::apply_status(&conn, &id, "unpaid", None).unwrap();
+        let again = sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-12")).unwrap();
+        assert!(again.invoices.is_empty(), "a payment counts only once");
+        assert_eq!(state_of(&conn, &id).0, "unpaid");
+    }
+
+    #[test]
+    fn partial_payments_add_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = midas(dir.path(), &[]);
+        let conn = crate::db::open_in_memory().unwrap();
+        let id = invoice(&conn, "2026-007", 100_000, "Acme GmbH", "2026-03-01");
+        received(
+            &path,
+            "p1",
+            "2026-03-10",
+            40_000,
+            "Acme GmbH",
+            Some("Anzahlung 2026-007"),
+        );
+        sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-12")).unwrap();
+        assert_eq!(state_of(&conn, &id), ("unpaid".into(), None, 40_000));
+
+        received(
+            &path,
+            "p2",
+            "2026-04-02",
+            60_000,
+            "Acme GmbH",
+            Some("Rest 2026-007"),
+        );
+        let synced = sync_from(&conn, &path, &on("2026-01-01"), day("2026-04-05")).unwrap();
+        assert_eq!(synced.invoices, ["2026-007"]);
+        assert_eq!(
+            state_of(&conn, &id),
+            ("paid".into(), Some("2026-04-02".into()), 100_000)
+        );
+    }
+
+    #[test]
+    fn numbers_only_count_as_a_whole() {
+        assert!(mentions("Rechnung RE-2026-001", "RE-2026-001"));
+        assert!(mentions("re2026001 vom 1.3.", "RE-2026-001"));
+        assert!(mentions("Rechnungsnr.2026/12", "2026-12"));
+        assert!(mentions("Kd 4711 2026-12", "2026-12"));
+        assert!(!mentions("Rechnung 2026-120", "2026-12"));
+        assert!(!mentions("Rechnung 12026-12", "2026-12"));
+        assert!(!mentions("ARE-2026-001", "RE-2026-001"));
+        assert!(!mentions("Kauf 1 Stück", "1"), "too short to tell");
+        assert!(
+            !mentions("Re 12 vom 2026-01-05", "2026-01"),
+            "part of a date"
+        );
+        assert!(!mentions("Lieferung 05.2026-01", "2026-01"));
+        assert!(mentions("2026-01, 2026-02", "2026-01"));
+        assert!(mentions("RE-2026-01", "2026-01"));
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = midas(dir.path(), &[]);
+        let conn = crate::db::open_in_memory().unwrap();
+        let short = invoice(&conn, "2026-1", 5000, "Acme GmbH", "2026-03-01");
+        let long = invoice(&conn, "2026-10", 7000, "Example AG", "2026-03-01");
+        received(&path, "p1", "2026-03-10", 7000, "Someone", Some("2026-10"));
+        sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-12")).unwrap();
+        assert_eq!(state_of(&conn, &short).0, "unpaid");
+        assert_eq!(state_of(&conn, &long).0, "paid");
+    }
+
+    #[test]
+    fn without_a_number_amount_and_customer_decide() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = midas(dir.path(), &[]);
+        let conn = crate::db::open_in_memory().unwrap();
+        let acme = invoice(&conn, "A-1001", 60_000, "Acme GmbH", "2026-03-01");
+        let twin = invoice(&conn, "A-1002", 30_000, "Example AG", "2026-03-01");
+        let other = invoice(&conn, "A-1003", 30_000, "Example AG", "2026-03-02");
+        let later = invoice(&conn, "A-1004", 20_000, "Muster KG", "2026-03-20");
+        received(
+            &path,
+            "p1",
+            "2026-03-05",
+            60_000,
+            "ACME GMBH",
+            Some("Danke"),
+        );
+        received(&path, "p2", "2026-03-06", 30_000, "Example AG", None);
+        received(&path, "p3", "2026-03-07", 59_000, "Acme GmbH", None);
+        received(&path, "p4", "2026-03-08", 20_000, "Muster KG", None);
+        sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-25")).unwrap();
+        assert_eq!(
+            state_of(&conn, &acme),
+            ("paid".into(), Some("2026-03-05".into()), 60_000)
+        );
+        assert_eq!(state_of(&conn, &twin).0, "unpaid", "two invoices fit");
+        assert_eq!(state_of(&conn, &other).0, "unpaid");
+        assert_eq!(
+            state_of(&conn, &later).0,
+            "unpaid",
+            "paid before the invoice was written"
+        );
+    }
+
+    #[test]
+    fn only_open_invoices_in_the_same_currency_are_settled() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = midas(dir.path(), &[]);
+        let conn = crate::db::open_in_memory().unwrap();
+        let draft = invoice(&conn, "D-1001", 1000, "Acme GmbH", "2026-03-01");
+        conn.execute(
+            "UPDATE invoices SET status = 'draft' WHERE id = ?1",
+            params![draft],
+        )
+        .unwrap();
+        let dollars = invoice(&conn, "U-1001", 2000, "Acme GmbH", "2026-03-01");
+        conn.execute(
+            "UPDATE invoices SET currency = 'USD' WHERE id = ?1",
+            params![dollars],
+        )
+        .unwrap();
+        let overdue = invoice(&conn, "O-1001", 3000, "Acme GmbH", "2026-01-01");
+        conn.execute(
+            "UPDATE invoices SET status = 'overdue' WHERE id = ?1",
+            params![overdue],
+        )
+        .unwrap();
+        received(&path, "p1", "2026-03-05", 1000, "Acme GmbH", Some("D-1001"));
+        received(&path, "p2", "2026-03-05", 2000, "Acme GmbH", Some("U-1001"));
+        received(&path, "p3", "2026-03-05", 3000, "Acme GmbH", Some("O-1001"));
+        received(&path, "p4", "2025-12-30", 3000, "Acme GmbH", Some("O-1001"));
+        let credit = invoice(&conn, "G-1001", 0, "Acme GmbH", "2026-03-01");
+        received(&path, "p5", "2026-03-05", 500, "Acme GmbH", Some("G-1001"));
+        sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-10")).unwrap();
+        assert_eq!(state_of(&conn, &credit).0, "unpaid", "nothing to pay");
+        assert_eq!(state_of(&conn, &draft).0, "draft");
+        assert_eq!(state_of(&conn, &dollars).0, "unpaid");
+        assert_eq!(
+            state_of(&conn, &overdue),
+            ("paid".into(), Some("2026-03-05".into()), 3000),
+            "the payment before the start date is left out"
+        );
+    }
+
+    #[test]
+    fn paid_invoices_are_linked_by_their_number_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = midas(dir.path(), &[]);
+        let conn = crate::db::open_in_memory().unwrap();
+        let named = invoice(&conn, "B-3001", 80_000, "Acme GmbH", "2026-03-01");
+        let unnamed = invoice(&conn, "B-3002", 25_000, "Example AG", "2026-03-01");
+        for id in [&named, &unnamed] {
+            crate::invoices::apply_status(&conn, id, "paid", Some("2026-03-09")).unwrap();
+        }
+        received(
+            &path,
+            "p1",
+            "2026-03-08",
+            80_000,
+            "Acme GmbH",
+            Some("Rechnung B-3001"),
+        );
+        received(
+            &path,
+            "p2",
+            "2026-03-20",
+            80_000,
+            "Acme GmbH",
+            Some("B-3001 nochmal"),
+        );
+        received(&path, "p3", "2026-03-08", 25_000, "Example AG", None);
+        let next = invoice(&conn, "B-3003", 80_000, "Acme GmbH", "2026-03-15");
+        let synced = sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-25")).unwrap();
+        assert!(synced.invoices.is_empty(), "nothing newly paid");
+        assert_eq!(
+            state_of(&conn, &named),
+            ("paid".into(), Some("2026-03-09".into()), 80_000),
+            "status and date stay as set"
+        );
+        assert_eq!(
+            state_of(&conn, &unnamed).2,
+            0,
+            "amount and customer are not enough"
+        );
+        assert_eq!(imported_payment(&conn, "p2"), None, "already covered");
+        assert_eq!(
+            state_of(&conn, &next).0,
+            "unpaid",
+            "it names another invoice"
+        );
+        assert_eq!(status_of(&conn, &path).unwrap().payments, 1);
+    }
+
+    fn imported_payment(conn: &Connection, transaction: &str) -> Option<String> {
+        conn.query_row(
+            "SELECT invoice_id FROM midas_payments WHERE transaction_id = ?1",
+            params![transaction],
+            |r| r.get(0),
+        )
+        .optional()
+        .unwrap()
+        .flatten()
+    }
+
+    #[test]
+    fn a_short_payer_name_only_counts_when_it_is_distinct() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = midas(dir.path(), &[]);
+        let conn = crate::db::open_in_memory().unwrap();
+        let acme = invoice(&conn, "A-2001", 40_000, "Acme GmbH", "2026-03-01");
+        let max = invoice(
+            &conn,
+            "A-2002",
+            50_000,
+            "Max Mustermann Webdesign",
+            "2026-03-01",
+        );
+        received(&path, "p1", "2026-03-05", 40_000, "GmbH", None);
+        received(&path, "p2", "2026-03-05", 50_000, "Max Mustermann", None);
+        sync_from(&conn, &path, &on("2026-01-01"), day("2026-03-10")).unwrap();
+        assert_eq!(state_of(&conn, &acme).0, "unpaid");
+        assert_eq!(state_of(&conn, &max).0, "paid");
     }
 
     #[test]

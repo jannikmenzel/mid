@@ -88,13 +88,15 @@ pub struct Invoice {
     pub tracked_entries: i64,
     pub category_slug: Option<String>,
     pub retention_until: Option<String>,
+    pub midas_received_cents: i64,
 }
 
 const SELECT: &str = "SELECT i.id, i.invoice_number, i.customer_id, i.customer_name, i.customer_details,
     i.status, i.issue_date, i.due_date, i.currency, i.line_items, i.vat_rate,
     i.discount_cents, i.subtotal_cents, i.vat_cents, i.amount_cents, i.note, i.internal_note, i.paid_at,
     i.file_path, i.created_at, i.order_number, c.customer_number,
-    (SELECT COUNT(*) FROM tracker_entries e WHERE e.invoice_id = i.id), i.category_slug
+    (SELECT COUNT(*) FROM tracker_entries e WHERE e.invoice_id = i.id), i.category_slug,
+    (SELECT COALESCE(SUM(p.amount_cents), 0) FROM midas_payments p WHERE p.invoice_id = i.id)
   FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id";
 
 fn map_row(r: &rusqlite::Row) -> rusqlite::Result<Invoice> {
@@ -125,6 +127,7 @@ fn map_row(r: &rusqlite::Row) -> rusqlite::Result<Invoice> {
         tracked_entries: r.get(22)?,
         category_slug: r.get(23)?,
         retention_until: None,
+        midas_received_cents: r.get(24)?,
     })
 }
 

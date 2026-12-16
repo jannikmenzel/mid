@@ -18,6 +18,7 @@ pub const ALL: &[Migration] = &[
     Migration::sql(include_str!("../migrations/1.1.0.sql")),
     Migration::sql(include_str!("../migrations/1.2.0.sql")),
     Migration::sql(include_str!("../migrations/1.2.0-contracts.sql")),
+    Migration::sql(include_str!("../migrations/1.2.0-payments.sql")),
 ];
 
 fn v0_1_4(conn: &Connection) -> AppResult<()> {

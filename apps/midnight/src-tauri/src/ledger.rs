@@ -60,7 +60,8 @@ fn income(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> {
     let like = non_empty(&f.search).map(|s| format!("%{s}%"));
     let mut stmt = conn.prepare(
         "SELECT i.id, i.paid_at, COALESCE(i.customer_name, ?4), i.invoice_number, i.amount_cents, i.currency,
-                i.category_slug, c.name, c.color
+                i.category_slug, c.name, c.color,
+                EXISTS (SELECT 1 FROM midas_payments m WHERE m.invoice_id = i.id)
          FROM invoices i LEFT JOIN categories c ON c.slug = i.category_slug
          WHERE i.status = 'paid' AND i.paid_at IS NOT NULL
            AND (?1 IS NULL OR i.paid_at >= ?1) AND (?2 IS NULL OR i.paid_at <= ?2)
@@ -94,7 +95,7 @@ fn income(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> {
                 invoice_number: Some(number),
                 receipt_count: 0,
                 recurring: false,
-                from_midas: false,
+                from_midas: r.get(9)?,
                 retention_until: None,
             })
         },

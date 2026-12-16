@@ -244,7 +244,7 @@ function ExpenseSheet({
       open={target !== null}
       onClose={onClose}
       title={id ? draft.name || t("Expense") : t("New expense")}
-      pinned={fromMidas && <MidasNote>{t("Expense imported from Midas.")}</MidasNote>}
+      pinned={fromMidas && <MidasNote>{t("Payment from Midas.")}</MidasNote>}
       footer={
         <>
           {id && (

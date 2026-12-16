@@ -42,6 +42,7 @@ const draft: Invoice = {
   customer_number: null,
   tracked_entries: 0,
   category_slug: "income-services",
+  midas_received_cents: 0,
 };
 
 const categories: Category[] = [

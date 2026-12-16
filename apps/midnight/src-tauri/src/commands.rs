@@ -10,7 +10,7 @@ use crate::forecast::Forecast;
 use crate::invoices::{Invoice, InvoiceFilter, InvoiceInput, InvoiceList, RenderedPdf};
 use crate::jobs::JobReport;
 use crate::ledger::{LedgerFilter, LedgerPage};
-use crate::midas::MidasStatus;
+use crate::midas::{MidasStatus, MidasSynced};
 use crate::places::Place;
 use crate::products::Product;
 use crate::reports::{Analysis, MonthRow, ShareRow, Summary};
@@ -130,9 +130,9 @@ mid_core::commands! {
     #[state] write activities::mark_activities_read() -> (), "Marks all notifications as read.";
     #[state] delete activities::clear_activities() -> (), "Deletes all notifications.";
 
-    #[state] write jobs::run_jobs_now() -> JobReport, "Runs the background jobs now (marks overdue invoices, books due recurring expenses and takes over business expenses from Midas if switched on in settings.midas).";
-    #[state] app midas::midas_status() -> MidasStatus, "Whether Midas is installed on this computer and new enough, and how many expenses came from it.";
-    #[state] app midas::sync_midas() -> Vec<String>, "Takes over the business expenses marked in Midas now.";
+    #[state] write jobs::run_jobs_now() -> JobReport, "Runs the background jobs now (marks overdue invoices, books due recurring expenses and takes over business expenses from Midas and settles open invoices with business payments received there, if switched on in settings.midas).";
+    #[state] app midas::midas_status() -> MidasStatus, "Whether Midas is installed on this computer and new enough, how many expenses came from it and how many payments from it were linked to invoices.";
+    #[state] app midas::sync_midas() -> MidasSynced, "Takes over the business expenses marked in Midas now and links business payments received there to invoices: open invoices are marked as paid when the payment names the invoice number or matches amount and customer, paid invoices are only linked by their number.";
 
     @extra {
         crate::desktop::refresh_menu_bar,

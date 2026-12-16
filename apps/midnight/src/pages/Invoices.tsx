@@ -276,7 +276,7 @@ export default function Invoices() {
                       <span className={inv.status === "canceled" ? "text-muted line-through" : undefined}>{money(inv.amount_cents, inv.currency)}</span>
                     </RetentionValue>
                   }
-                  tint={retentionTint(inv.retention_until)}
+                  tint={retentionTint(inv.retention_until) ?? (inv.midas_received_cents > 0 ? "var(--midas)" : undefined)}
                   onClick={() => setOpenId(inv.id)}
                 />
               ))}

@@ -10,6 +10,7 @@ import { useApp } from "../lib/nav";
 import { PaidDialog } from "../components/PaidDialog";
 import { CategorySelect, UnitSelect, useUnits } from "../components/fields";
 import { AsideCard, AsideRow, History, INK, PaperColumn, Stamp, useReorder } from "../components/invoice";
+import { MidasPayment } from "../components/Midas";
 
 interface LineDraft {
   key: number;
@@ -839,6 +840,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
                   )}
                   <AsideCard title={t("History")}>
                     <History invoice={invoice} />
+                    {invoice && <MidasPayment invoice={invoice} />}
                   </AsideCard>
                 </aside>
               </div>

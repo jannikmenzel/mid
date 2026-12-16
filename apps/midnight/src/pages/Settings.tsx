@@ -278,9 +278,12 @@ export function MidasCard() {
   const sync = async () => {
     setSyncing(true);
     try {
-      const n = (await api.syncMidas()).length;
+      const synced = await api.syncMidas();
       dataChanged();
+      const n = synced.expenses.length;
+      const paid = synced.invoices.length;
       toast.success(n === 1 ? t("1 expense taken over") : t("{n} expenses taken over", { n }));
+      if (paid > 0) toast.success(paid === 1 ? t("1 invoice marked as paid") : t("{n} invoices marked as paid", { n: paid }));
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -293,8 +296,8 @@ export function MidasCard() {
         <Toggle
           checked={midas.enabled}
           onChange={(enabled) => updateSettings({ midas: { since: midas.since || `${new Date().getFullYear()}-01-01`, enabled } })}
-          label={t("Take over business expenses from Midas")}
-          hint={t("Bookings, contracts and accounts marked as business in Midas become expenses here. Checked every 15 minutes.")}
+          label={t("Take over business expenses and income from Midas")}
+          hint={t("Bookings, contracts and accounts marked as business in Midas become expenses here. Payments received there mark open invoices as paid. Checked every 15 minutes.")}
         />
         {midas.enabled && (
           <div className="flex items-end gap-3">
@@ -308,7 +311,9 @@ export function MidasCard() {
         )}
         {midas.enabled && state === "missing" && <p className="text-xs text-warn">{t("Midas was not found on this computer.")}</p>}
         {midas.enabled && state === "outdated" && <p className="text-xs text-warn">{t("Please update Midas first.")}</p>}
-        {midas.enabled && state === "found" && status.data && <p className="text-xs text-muted">{t("{n} expenses taken over so far.", { n: status.data.imported })}</p>}
+        {midas.enabled && state === "found" && status.data && (
+          <p className="text-xs text-muted">{t("{n} expenses and {m} payments taken over so far.", { n: status.data.imported, m: status.data.payments })}</p>
+        )}
       </CardBody>
     </Card>
   );

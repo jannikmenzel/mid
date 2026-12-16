@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MomentProvider, ToastProvider } from "@mid/ui";
-import { type Settings } from "../lib/api";
+import { api, type Settings } from "../lib/api";
 import { AppContext } from "../lib/nav";
 import { MidasCard, RetentionCard } from "./Settings";
 
@@ -19,7 +19,8 @@ vi.mock("../lib/api", async (original) => ({
       ],
       customers: [],
     }),
-    midasStatus: async () => ({ state: "missing", imported: 0 }),
+    midasStatus: vi.fn(async () => ({ state: "missing", imported: 0, payments: 0 })),
+    syncMidas: vi.fn(async () => ({ expenses: ["Figma"], invoices: ["RE-2026-001", "RE-2026-002"] })),
   },
 }));
 
@@ -73,5 +74,15 @@ describe("midas settings", () => {
     renderCard({ enabled: true, since: "2026-01-01" });
     expect(await screen.findByText("Midas was not found on this computer.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Take over now" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("counts expenses and payments taken over from Midas", async () => {
+    vi.mocked(api.midasStatus).mockResolvedValue({ state: "found", imported: 3, payments: 0 });
+    renderCard({ enabled: true, since: "2026-01-01" });
+    expect(screen.getByText("Take over business expenses and income from Midas")).toBeTruthy();
+    expect(await screen.findByText("3 expenses and 0 payments taken over so far.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Take over now" }));
+    expect(await screen.findByText("1 expense taken over")).toBeTruthy();
+    expect(await screen.findByText("2 invoices marked as paid")).toBeTruthy();
   });
 });

@@ -15,6 +15,7 @@ pub struct JobReport {
     pub overdue: Vec<String>,
     pub expenses_created: Vec<String>,
     pub midas_imported: Vec<String>,
+    pub midas_paid: Vec<String>,
 }
 
 pub fn run_once(db: &Db, dir: &Path) -> AppResult<JobReport> {
@@ -41,9 +42,9 @@ pub fn run_once(db: &Db, dir: &Path) -> AppResult<JobReport> {
     if let Err(e) = tracker::check_weekly_limits(&conn) {
         eprintln!("[jobs] weekly limit: {e}");
     }
-    let midas_imported = midas::sync(&conn, dir).unwrap_or_else(|e| {
+    let midas = midas::sync(&conn, dir).unwrap_or_else(|e| {
         eprintln!("[jobs] midas: {e}");
-        Vec::new()
+        midas::MidasSynced::default()
     });
     if let Err(e) = vault::backfill(&conn, &files_dir) {
         eprintln!("[jobs] vault sync: {e}");
@@ -51,7 +52,8 @@ pub fn run_once(db: &Db, dir: &Path) -> AppResult<JobReport> {
     Ok(JobReport {
         overdue: overdue?,
         expenses_created: expenses_created?,
-        midas_imported,
+        midas_imported: midas.expenses,
+        midas_paid: midas.invoices,
     })
 }
 

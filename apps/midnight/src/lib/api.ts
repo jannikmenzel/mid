@@ -327,6 +327,7 @@ export interface Invoice {
   tracked_entries: number;
   category_slug: string | null;
   retention_until?: string | null;
+  midas_received_cents: number;
 }
 
 export interface InvoiceInput {
@@ -539,6 +540,7 @@ export interface JobReport {
   overdue: string[];
   expenses_created: string[];
   midas_imported: string[];
+  midas_paid: string[];
 }
 
 export interface MidasSync {
@@ -549,6 +551,12 @@ export interface MidasSync {
 export interface MidasStatus {
   state: "missing" | "outdated" | "found";
   imported: number;
+  payments: number;
+}
+
+export interface MidasSynced {
+  expenses: string[];
+  invoices: string[];
 }
 
 export interface TaxJob {
@@ -829,7 +837,7 @@ export const api = {
   clearActivities: () => invoke<void>("clear_activities"),
   runJobs: () => invoke<JobReport>("run_jobs_now"),
   midasStatus: () => invoke<MidasStatus>("midas_status"),
-  syncMidas: () => invoke<string[]>("sync_midas"),
+  syncMidas: () => invoke<MidasSynced>("sync_midas"),
 };
 
 export interface LatexFile {
