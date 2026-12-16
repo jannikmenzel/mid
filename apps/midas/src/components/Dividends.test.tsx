@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@mid/ui";
 import type { DividendCalendar } from "../lib/api";
@@ -42,6 +42,21 @@ describe("Dividends", () => {
     expect(screen.queryByText("Announced")).toBeNull();
     expect(screen.getByText("Received (1)")).toBeTruthy();
     expect(mock.dividendCalendar).toHaveBeenCalledWith(12);
+  });
+
+  it("shows the month's amounts on hover", async () => {
+    render(
+      <ToastProvider>
+        <Dividends />
+      </ToastProvider>,
+    );
+    const chart = await screen.findByRole("img", { name: "Dividends per month" });
+    expect(screen.queryByText("Total")).toBeNull();
+    fireEvent.pointerOver(chart.children[0]);
+    expect(screen.getByText("Total")).toBeTruthy();
+    expect(screen.getAllByText(/14[.,]00/).length).toBeGreaterThan(1);
+    fireEvent.pointerLeave(chart);
+    expect(screen.queryByText("Total")).toBeNull();
   });
 
   it("trims empty months at both ends", () => {

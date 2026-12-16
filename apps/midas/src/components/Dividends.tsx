@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CalendarClock, ChevronDown } from "lucide-react";
-import { date, money, todayIso, t, locale, useDataChanged, useQuery, Amount, Card, cx, Empty, ErrorNote, Skeleton } from "@mid/ui";
+import { date, money, periodLabel, todayIso, t, locale, useDataChanged, useQuery, Amount, Card, CHART_TIP, cx, Empty, ErrorNote, Skeleton, Swatch, TipRow } from "@mid/ui";
 import type { DividendItem, DividendMonth, DividendStatus } from "../lib/api";
 import { queries } from "../lib/queries";
 import { percent, price, quantity } from "../lib/units";
@@ -24,16 +24,19 @@ export function trimMonths(months: DividendMonth[]): DividendMonth[] {
 }
 
 function MonthBars({ months }: { months: DividendMonth[] }) {
+  const [hover, setHover] = useState<number | null>(null);
   const current = todayIso().slice(0, 7);
   const max = Math.max(1, ...months.map((m) => m.received_cents + m.projected_cents));
   const parts = (m: DividendMonth) => (Object.keys(STATUS) as DividendStatus[]).map((s) => [s, m[`${s}_cents`]] as const).filter(([, v]) => v > 0);
   const total = (m: DividendMonth) => m.received_cents + m.projected_cents;
   const label = (m: DividendMonth) => cx("text-2xs", m.month === current ? "font-medium text-fg" : "text-muted");
+  const active = hover === null ? null : months[hover];
+  const tipLeft = hover !== null && (hover + 0.5) / months.length > 0.5;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex h-36 gap-1 max-sm:hidden" role="img" aria-label={t("Dividends per month")}>
-        {months.map((m) => (
-          <div key={m.month} className="flex min-w-0 flex-1 flex-col gap-1" title={`${monthLabel(m.month)} ${m.month.slice(0, 4)}: ${money(total(m))}`}>
+      <div className="relative flex h-36 gap-1 max-sm:hidden" role="img" aria-label={t("Dividends per month")} onPointerLeave={() => setHover(null)}>
+        {months.map((m, i) => (
+          <div key={m.month} className={cx("flex min-w-0 flex-1 flex-col gap-1 rounded-md", hover === i && "bg-subtle")} onPointerEnter={() => setHover(i)}>
             <div className="flex min-h-0 flex-1 flex-col justify-end">
               <div className="flex flex-col-reverse overflow-hidden rounded-t-sm" style={{ height: `${(total(m) / max) * 100}%` }}>
                 {parts(m).map(([status, v]) => (
@@ -41,9 +44,23 @@ function MonthBars({ months }: { months: DividendMonth[] }) {
                 ))}
               </div>
             </div>
-            <span className={cx("truncate text-center", label(m))}>{monthLabel(m.month)}</span>
+            <span className={cx("truncate text-center", label(m), hover === i && "font-semibold text-fg")}>{monthLabel(m.month)}</span>
           </div>
         ))}
+        {active && hover !== null && (
+          <div
+            className={CHART_TIP}
+            style={tipLeft ? { right: `calc(${(1 - hover / months.length) * 100}% + 6px)` } : { left: `calc(${((hover + 1) / months.length) * 100}% + 6px)` }}
+          >
+            <div className="mb-1 font-medium">{periodLabel(active.month, true)}</div>
+            {(Object.keys(STATUS) as DividendStatus[]).map((s) => (
+              <TipRow key={s} label={STATUS[s].label} value={money(active[`${s}_cents`])} marker={<Swatch color={STATUS[s].color} />} />
+            ))}
+            <div className="mt-1 border-t border-line pt-1 font-medium">
+              <TipRow label={t("Total")} value={money(total(active))} />
+            </div>
+          </div>
+        )}
       </div>
       <ul className="flex flex-col gap-1.5 sm:hidden" aria-label={t("Dividends per month")}>
         {months.map((m) => (

@@ -531,6 +531,7 @@ export const de = {
   "{amount} in other positions, left out": "{amount} in anderen Positionen, nicht berücksichtigt",
   "Received": "Erhalten",
   "Expected": "Erwartet",
+  "Total": "Summe",
   "Dividends per month": "Dividenden pro Monat",
   "Dividends": "Dividenden",
   "Next 12 months": "Nächste 12 Monate",
