@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-16
+
 ### Changed
 
 - Retention periods: invoices and expenses now follow the period for receipts (8 years), tax documents and records have their own (10 years)
