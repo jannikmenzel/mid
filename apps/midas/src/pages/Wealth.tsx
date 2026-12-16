@@ -379,7 +379,10 @@ export default function Wealth() {
   useLayoutEffect(() => {
     const el = panels.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([entry]) => setPanelHeight((h) => Math.max(h, Math.ceil(entry.contentRect.height))));
+    const ro = new ResizeObserver(([entry]) => {
+      const height = Math.ceil(entry.contentRect.height);
+      setPanelHeight((h) => (el.querySelector(":scope > :not([hidden]) .skeleton-in") ? Math.max(h, height) : height));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -417,7 +420,7 @@ export default function Wealth() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={t("Wealth")}
-        subtitle={t("Net worth, depot and everything you own or owe.")}
+        subtitle={t("Net worth, depot, assets and debts.")}
         primary={{
           label: t("Add account"),
           icon: <Plus className="size-3.5" />,

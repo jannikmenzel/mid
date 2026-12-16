@@ -364,7 +364,7 @@ export const de = {
   "Record a buy order to start tracking your depot.": "Trag eine Kauforder ein, um dein Depot zu verfolgen.",
   "Closed positions ({n})": "Geschlossene Positionen ({n})",
   "No orders yet": "Noch keine Orders",
-  "Net worth, depot and everything you own or owe.": "Nettovermögen, Depot und alles, was du besitzt oder schuldest.",
+  "Net worth, depot, assets and debts.": "Nettovermögen, Depot, Besitz und Schulden.",
   "Orders": "Orders",
   "No depot yet": "Noch kein Depot",
   "Add a brokerage account to track stocks, ETFs and crypto.": "Leg ein Depot an, um Aktien, ETFs und Krypto zu verfolgen.",

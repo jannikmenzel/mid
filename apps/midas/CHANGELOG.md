@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- On phones, the figures for swings and dividends sit side by side and allocation targets have their own button at the top. Tabs on the wealth page no longer keep the height of the tallest tab
+
 ## [1.3.0] - 2026-12-16
 
 ### Added

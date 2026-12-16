@@ -230,14 +230,18 @@ export function Allocation() {
   const stale = view !== a;
   const viewCustom = view?.taxonomy === "custom";
   const picker = <Segmented items={TAXONOMIES} value={taxonomy} onChange={setTaxonomy} />;
+  const targetLabel = view?.has_targets ? t("Edit targets") : t("Set targets");
 
   return (
     <div className="flex flex-col gap-4">
+      <Button variant="primary" onClick={() => setEditing(true)} disabled={!a || a.value_cents === 0} className="md:hidden">
+        {targetLabel}
+      </Button>
       <Card
         title={t("Allocation")}
         actions={
-          <Button size="sm" onClick={() => setEditing(true)} disabled={!a || a.value_cents === 0}>
-            {view?.has_targets ? t("Edit targets") : t("Set targets")}
+          <Button size="sm" variant="primary" onClick={() => setEditing(true)} disabled={!a || a.value_cents === 0} className="max-md:hidden">
+            {targetLabel}
           </Button>
         }
       >
