@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The update window keeps the same size, no matter how long the release notes are
+
 ### Fixed
 
 - Trade Republic bookings from the Wealthfolio sync now carry the real recipient, IBAN, purpose and date, the same as from the CSV export

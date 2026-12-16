@@ -207,7 +207,7 @@ export function UpdateDialog({ update, open, onClose }: { update: UpdateState; o
   if (compact)
     return (
       <BottomSheet open={open} onClose={onClose} label={label} bodyClassName="" layer="z-50">
-        <div className="relative isolate overflow-hidden [--sky-height:100%]">
+        <div className="relative isolate min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-3.0625rem)] overflow-hidden [--sky-height:100%]">
           <div className="sky update-sky" aria-hidden />
           <UpdateHero release={release} action={action} className="pt-9 pb-6" />
           <UpdateNotes release={release} className="px-4 pt-1 pb-5" />
@@ -224,11 +224,11 @@ export function UpdateDialog({ update, open, onClose }: { update: UpdateState; o
         aria-modal="true"
         tabIndex={-1}
         aria-label={label}
-        className="floating anim-dialog relative isolate flex max-h-[min(640px,calc(100dvh-2rem))] w-full max-w-4xl overflow-hidden rounded-xl border border-line bg-panel [--sky-height:100%]"
+        className="floating anim-dialog relative isolate flex h-[min(640px,calc(100dvh-2rem))] w-full max-w-4xl overflow-hidden rounded-xl border border-line bg-panel [--sky-height:100%]"
       >
         <div className="sky update-sky" aria-hidden />
         <UpdateHero release={release} action={action} className="w-[38%] shrink-0 justify-center py-10" />
-        <UpdateNotes release={release} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6" />
+        <UpdateNotes release={release} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6 [&>:first-child]:mt-auto [&>:last-child]:mb-auto" />
       </div>
     </div>,
     document.body,
