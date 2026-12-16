@@ -76,11 +76,12 @@ describe("midas settings", () => {
     expect((screen.getByRole("button", { name: "Take over now" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("counts expenses and payments taken over from Midas", async () => {
+  it("reports what a sync took over", async () => {
     vi.mocked(api.midasStatus).mockResolvedValue({ state: "found", imported: 3, payments: 0 });
     renderCard({ enabled: true, since: "2026-01-01" });
     expect(screen.getByText("Take over business expenses and income from Midas")).toBeTruthy();
-    expect(await screen.findByText("3 expenses and 0 payments taken over so far.")).toBeTruthy();
+    expect(screen.queryByText(/taken over so far/)).toBeNull();
+    await waitFor(() => expect((screen.getByRole("button", { name: "Take over now" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Take over now" }));
     expect(await screen.findByText("1 expense taken over")).toBeTruthy();
     expect(await screen.findByText("2 invoices marked as paid")).toBeTruthy();

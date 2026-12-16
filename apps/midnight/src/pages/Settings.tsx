@@ -297,7 +297,7 @@ export function MidasCard() {
           checked={midas.enabled}
           onChange={(enabled) => updateSettings({ midas: { since: midas.since || `${new Date().getFullYear()}-01-01`, enabled } })}
           label={t("Take over business expenses and income from Midas")}
-          hint={t("Bookings, contracts and accounts marked as business in Midas become expenses here. Payments received there mark open invoices as paid. Checked every 15 minutes.")}
+          hint={t("Bookings, contracts and accounts marked as business in Midas become expenses here. Payments received there mark open invoices as paid.")}
         />
         {midas.enabled && (
           <div className="flex items-end gap-3">
@@ -311,9 +311,6 @@ export function MidasCard() {
         )}
         {midas.enabled && state === "missing" && <p className="text-xs text-warn">{t("Midas was not found on this computer.")}</p>}
         {midas.enabled && state === "outdated" && <p className="text-xs text-warn">{t("Please update Midas first.")}</p>}
-        {midas.enabled && state === "found" && status.data && (
-          <p className="text-xs text-muted">{t("{n} expenses and {m} payments taken over so far.", { n: status.data.imported, m: status.data.payments })}</p>
-        )}
       </CardBody>
     </Card>
   );
