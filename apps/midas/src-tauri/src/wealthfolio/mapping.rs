@@ -1,9 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
-use chrono::{DateTime, Local, NaiveDate};
+use chrono::{DateTime, Local, NaiveDate, Utc};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::adapters::{booking_of, Activity};
 use crate::allocation::{Share, Taxonomy};
 use crate::assets::{valid_isin, QTY};
 use crate::depot_import::{SecurityRef, SyncedTrade};
@@ -92,6 +93,13 @@ fn day_of(raw: &str) -> Option<NaiveDate> {
         .map(|d| d.with_timezone(&Local).date_naive())
         .ok()
         .or_else(|| NaiveDate::parse_from_str(raw.get(..10)?, "%Y-%m-%d").ok())
+}
+
+fn moment_of(raw: &str) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(raw)
+        .map(|d| d.to_utc())
+        .ok()
+        .or_else(|| Some(day_of(raw)?.and_time(Default::default()).and_utc()))
 }
 
 fn posted(a: &Value) -> bool {
@@ -211,16 +219,37 @@ fn note(raw: Option<&str>) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
-pub fn bookings(activities: &[Value], currency: &str) -> Parsed {
+pub fn trades<'a>(
+    activities: impl IntoIterator<Item = &'a Value>,
+    securities: &'a HashMap<String, SecurityRef>,
+) -> Vec<Activity<'a>> {
+    activities
+        .into_iter()
+        .filter(|a| posted(a))
+        .filter_map(|a| {
+            let text = |k: &str| a.get(k).and_then(Value::as_str);
+            let asset_id = text("assetId")?;
+            Some(Activity {
+                at: moment_of(text("date")?)?,
+                amount_cents: scaled(a.get("amount").and_then(Value::as_f64), 100.0),
+                note: text("notes")?,
+                isin: securities.get(asset_id).and_then(|s| s.isin.as_deref()),
+            })
+        })
+        .collect()
+}
+
+pub fn bookings(activities: &[Value], currency: &str, trades: &[Activity]) -> Parsed {
     let mut rows = Vec::new();
     let mut skipped = 0;
     let mut other_currency = 0;
-    let mut balance: Option<(NaiveDate, i64)> = None;
+    let mut balance: Option<(DateTime<Utc>, NaiveDate, i64)> = None;
     for a in activities {
         let text = |k: &str| a.get(k).and_then(Value::as_str);
         let number = |k: &str| a.get(k).and_then(Value::as_f64);
-        let (Some(date), Some((sign, label)), true) = (
+        let (Some(date), Some(at), Some((sign, label)), true) = (
             text("date").and_then(day_of),
+            text("date").and_then(moment_of),
             cash_label(text("activityType").unwrap_or_default()),
             posted(a),
         ) else {
@@ -236,12 +265,16 @@ pub fn bookings(activities: &[Value], currency: &str) -> Parsed {
             skipped += 1;
             continue;
         }
-        if text("cashBalanceScope") == Some("ROW") && balance.is_none_or(|(d, _)| date > d) {
-            if let Some(b) = number("cashBalance") {
-                balance = Some((date, (b * 100.0).round() as i64));
-            }
-        }
-        rows.push(RawTransaction {
+        let known = booking_of(
+            &Activity {
+                at,
+                amount_cents: sign * cents,
+                note: text("notes").unwrap_or_default(),
+                isin: None,
+            },
+            trades,
+        );
+        let row = known.unwrap_or_else(|| RawTransaction {
             date,
             value_date: None,
             amount_cents: sign * cents,
@@ -252,12 +285,21 @@ pub fn bookings(activities: &[Value], currency: &str) -> Parsed {
             mandate: None,
             order: false,
         });
+        if let Some(b) = number("cashBalance").filter(|_| text("cashBalanceScope") == Some("ROW")) {
+            let cents = (b * 100.0).round() as i64;
+            balance = Some(match balance {
+                Some((newest, day, known)) if at <= newest => (newest, day.max(row.date), known),
+                Some((_, day, _)) => (at, day.max(row.date), cents),
+                None => (at, row.date, cents),
+            });
+        }
+        rows.push(row);
     }
     Parsed {
         rows,
         skipped,
         other_currency,
-        balance,
+        balance: balance.map(|(_, day, cents)| (day, cents)),
         ..Default::default()
     }
 }
@@ -468,6 +510,7 @@ pub mod tests {
                 cash("d", "BUY", "2026-11-02", 5.0, 0.0),
             ],
             "EUR",
+            &[],
         );
         assert_eq!(parsed.skipped, 1);
         let amounts: Vec<i64> = parsed.rows.iter().map(|r| r.amount_cents).collect();

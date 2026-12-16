@@ -1,5 +1,7 @@
 mod client;
 mod mapping;
+#[cfg(test)]
+mod parity;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
@@ -18,8 +20,8 @@ use crate::import::{ingest_synced, BalanceCheck, Parsed};
 use crate::util::{iso, new_id, now_ts};
 use client::{normalize_url, Client};
 use mapping::{
-    accounts_of, bookings, classes_of, orders, security_of, valuations, with_securities, Order,
-    WealthfolioAccount,
+    accounts_of, bookings, classes_of, orders, security_of, trades, valuations, with_securities,
+    Order, WealthfolioAccount,
 };
 
 const SECRET: &str = "wealthfolio-key";
@@ -566,9 +568,69 @@ fn combine(mut parts: Vec<History>) -> History {
         .collect()
 }
 
-enum Fetched {
-    Depot(Vec<Order>, usize, History),
-    Cash(Parsed),
+struct Fetched {
+    activities: Vec<Vec<Value>>,
+    depot: Option<(Vec<Order>, usize, History)>,
+}
+
+fn store(
+    conn: &Connection,
+    targets: &[Target],
+    fetched: Vec<Fetched>,
+    securities: &HashMap<String, SecurityRef>,
+) -> AppResult<SyncSummary> {
+    let trades = trades(
+        fetched.iter().flat_map(|f| f.activities.iter().flatten()),
+        securities,
+    );
+    let cash: Vec<Parsed> = targets
+        .iter()
+        .zip(&fetched)
+        .map(|(t, f)| {
+            let mut parsed = Parsed::default();
+            for remote in f.activities.iter().filter(|_| !t.depot) {
+                let part = bookings(remote, &t.currency, &trades);
+                parsed.rows.extend(part.rows);
+                parsed.skipped += part.skipped;
+                parsed.other_currency += part.other_currency;
+                parsed.balance = part.balance.filter(|_| t.remotes.len() == 1);
+            }
+            parsed
+        })
+        .collect();
+    let mut summary = SyncSummary::default();
+    for ((t, parsed), data) in targets.iter().zip(cash).zip(fetched) {
+        let base = AccountSync {
+            account_id: t.account_id.clone(),
+            account_name: t.account_name.clone(),
+            ..Default::default()
+        };
+        summary.accounts.push(match data.depot {
+            Some((orders, skipped, history)) => {
+                let (trades, unknown) = with_securities(orders, securities);
+                let done = mirror(conn, &t.account_id, SOURCE, &trades, &unknown)?;
+                store_history(conn, &t.account_id, &history)?;
+                AccountSync {
+                    history: history.len(),
+                    added: done.added,
+                    updated: done.updated,
+                    removed: done.removed,
+                    skipped: skipped + unknown.len(),
+                    ..base
+                }
+            }
+            None => {
+                let done = ingest_synced(conn, &t.account_id, SOURCE, parsed)?;
+                AccountSync {
+                    added: done.imported,
+                    skipped: done.skipped + done.other_currency,
+                    balance: done.balance,
+                    ..base
+                }
+            }
+        });
+    }
+    Ok(summary)
 }
 
 fn store_history(conn: &Connection, account_id: &str, history: &History) -> AppResult<()> {
@@ -597,67 +659,32 @@ pub(crate) fn run(state: &AppState, url: &str, key: &str) -> AppResult<SyncSumma
     let mut classes = HashMap::new();
     let mut fetched = Vec::new();
     let result = targets.iter().try_for_each(|t| {
-        fetched.push(if t.depot {
+        let mut data = Fetched {
+            activities: Vec::new(),
+            depot: None,
+        };
+        for remote in &t.remotes {
+            data.activities
+                .push(activities(&mut client, remote, t.from.as_deref())?);
+        }
+        if t.depot {
             let (mut all, mut skipped, mut histories) = (Vec::new(), 0, Vec::new());
-            for remote in &t.remotes {
-                let (found, left) = orders(&activities(&mut client, remote, None)?);
+            for (remote, found) in t.remotes.iter().zip(&data.activities) {
+                let (found, left) = orders(found);
                 load_securities(&mut client, &found, &mut securities, &mut classes)?;
                 all.extend(found);
                 skipped += left;
                 histories.push(valuation_history(&mut client, remote, &t.history_from)?);
             }
-            Fetched::Depot(all, skipped, combine(histories))
-        } else {
-            let mut parsed = Parsed::default();
-            for remote in &t.remotes {
-                let part = bookings(
-                    &activities(&mut client, remote, t.from.as_deref())?,
-                    &t.currency,
-                );
-                parsed.rows.extend(part.rows);
-                parsed.skipped += part.skipped;
-                parsed.other_currency += part.other_currency;
-                parsed.balance = part.balance.filter(|_| t.remotes.len() == 1);
-            }
-            Fetched::Cash(parsed)
-        });
+            data.depot = Some((all, skipped, combine(histories)));
+        }
+        fetched.push(data);
         Ok::<_, AppError>(())
     });
     client.close();
     result?;
     let conn = state.conn()?;
-    let mut summary = SyncSummary::default();
-    for (t, data) in targets.iter().zip(fetched) {
-        let base = AccountSync {
-            account_id: t.account_id.clone(),
-            account_name: t.account_name.clone(),
-            ..Default::default()
-        };
-        summary.accounts.push(match data {
-            Fetched::Depot(orders, skipped, history) => {
-                let (trades, unknown) = with_securities(orders, &securities);
-                let done = mirror(&conn, &t.account_id, SOURCE, &trades, &unknown)?;
-                store_history(&conn, &t.account_id, &history)?;
-                AccountSync {
-                    history: history.len(),
-                    added: done.added,
-                    updated: done.updated,
-                    removed: done.removed,
-                    skipped: skipped + unknown.len(),
-                    ..base
-                }
-            }
-            Fetched::Cash(parsed) => {
-                let done = ingest_synced(&conn, &t.account_id, SOURCE, parsed)?;
-                AccountSync {
-                    added: done.imported,
-                    skipped: done.skipped + done.other_currency,
-                    balance: done.balance,
-                    ..base
-                }
-            }
-        });
-    }
+    let summary = store(&conn, &targets, fetched, &securities)?;
     let classes_error = store_classes(&conn, &securities, &classes).err().map(|e| {
         tr!(
             "Classification not saved: {}",

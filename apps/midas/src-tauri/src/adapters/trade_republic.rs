@@ -1,4 +1,6 @@
-use super::{header_of, Adapter, Orders};
+use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
+
+use super::{header_of, Activity, Adapter, Orders};
 use crate::depot_import::{parse_with, TradeMapping};
 use crate::i18n::tr;
 use crate::import::{summary, Parsed, RawTransaction, Skipped, MAX_CENTS};
@@ -10,6 +12,7 @@ pub const ADAPTER: Adapter = Adapter {
     detect: |rows| header_of(rows, HEADER).is_some(),
     bookings,
     orders,
+    activity,
 };
 
 const HEADER: &[&str] = &[
@@ -218,6 +221,147 @@ fn orders(rows: &[Vec<String>]) -> Orders {
     parse_with(rows, &mapping).unwrap_or_default()
 }
 
+fn timed(note: &str) -> Option<(&str, NaiveTime)> {
+    let (text, time) = note.trim().strip_suffix(']')?.rsplit_once('[')?;
+    let time = NaiveTime::parse_from_str(time.trim_end_matches('Z'), "%H:%M:%S%.f").ok()?;
+    let text = text.trim();
+    (!text.is_empty()).then_some((text, time))
+}
+
+fn day_of(at: DateTime<Utc>, time: NaiveTime) -> NaiveDate {
+    let day = at.date_naive();
+    [day.pred_opt(), day.succ_opt()]
+        .into_iter()
+        .flatten()
+        .find(|d| (d.and_time(time) - at.naive_utc()).abs() <= Duration::minutes(1))
+        .unwrap_or(day)
+}
+
+fn between<'a>(text: &'a str, start: &str, end: &str) -> Option<&'a str> {
+    text.strip_prefix(start)?
+        .strip_suffix(end)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+fn security_in(text: &str) -> (&str, Option<&str>) {
+    match text.split_once(" (") {
+        Some((symbol, name)) => (symbol, name.strip_suffix(')')),
+        None => (text, None),
+    }
+}
+
+fn without_code(text: &str) -> Option<&str> {
+    let (merchant, code) = text.strip_suffix(')')?.rsplit_once(" (MCC ")?;
+    let merchant = merchant.trim();
+    (!merchant.is_empty() && !code.is_empty() && code.chars().all(|c| c.is_ascii_digit()))
+        .then_some(merchant)
+}
+
+fn person_in<'a>(text: &'a str, start: &str) -> (&'a str, Option<&'a str>) {
+    let end = match iban_in(text).and_then(|i| Some(text.find(&i)? + i.len())) {
+        Some(end) => end + usize::from(text[end..].starts_with(')')),
+        None => {
+            let named = &text[start.len()..];
+            let doubled = named
+                .match_indices(" (")
+                .find(|(i, _)| named[i + 2..].strip_suffix(')') == Some(&named[..*i]));
+            match doubled {
+                Some((i, _)) => start.len() + i,
+                None => return (text, None),
+            }
+        }
+    };
+    match between(&text[end..], " (", ")") {
+        Some(name) => (&text[..end], Some(name)),
+        None => (text, None),
+    }
+}
+
+fn traded<'a>(
+    trades: &[Activity<'a>],
+    cents: i64,
+    day: NaiveDate,
+    time: NaiveTime,
+    mentions: &str,
+) -> Option<(&'a str, Option<&'a str>)> {
+    trades
+        .iter()
+        .filter(|t| t.amount_cents.abs() == cents.abs())
+        .find_map(|t| {
+            let (text, at) = timed(t.note)?;
+            (at == time && day_of(t.at, at) == day && text.contains(mentions))
+                .then_some((text, t.isin))
+        })
+}
+
+fn activity(cash: &Activity, trades: &[Activity]) -> Option<RawTransaction> {
+    let (text, time) = timed(cash.note)?;
+    let date = day_of(cash.at, time);
+    let trade = |mentions: &str| traded(trades, cash.amount_cents, date, time, mentions);
+    let own = |s: &str| Some(s.to_string());
+    let mut order = false;
+    let (counterparty, purpose) = if let Some(security) =
+        between(text, "Funds for ", " buy -> Portfolio")
+            .or_else(|| between(text, "Proceeds from ", " sell from Portfolio"))
+    {
+        order = true;
+        let (symbol, name) = security_in(security);
+        let found = trade(symbol).and_then(|(note, _)| {
+            name.and_then(|n| Some((n, note.strip_prefix(n)?.strip_prefix(" - ")?)))
+                .or_else(|| note.split_once(" - "))
+        });
+        match found {
+            Some((name, purpose)) => (own(name), own(purpose)),
+            None => (own(name?), own(text)),
+        }
+    } else if let Some(security) = between(text, "Funds for ", " IPO pre-payment -> Portfolio") {
+        order = true;
+        (own(security_in(security).1?), own(text))
+    } else if let Some(name) = between(
+        text,
+        "Partial reimbursement IPO pre-payment ",
+        " from Portfolio",
+    ) {
+        order = true;
+        (own(name), own(text))
+    } else if let Some(name) = between(text, "Dividend ", " from Portfolio") {
+        let purpose = trade(name).and_then(|(note, isin)| {
+            let told = note.strip_prefix(name).and_then(|n| n.strip_prefix(" - "));
+            told.map(str::to_string)
+                .or_else(|| Some(format!("Cash Dividend for ISIN {}", isin?)))
+        });
+        (own(name), purpose.or_else(|| own(text)))
+    } else if let Some(merchant) = without_code(text) {
+        (own(merchant), own(merchant))
+    } else if text.starts_with("Interest payment") {
+        (label("INTEREST_PAYMENT"), own(text))
+    } else if text.starts_with("Google Pay Top up") {
+        (label("CUSTOMER_INPAYMENT"), own(text))
+    } else {
+        let (start, kind) = [
+            ("Direct Debit Top up with ", "CUSTOMER_INPAYMENT"),
+            ("Incoming transfer from ", "TRANSFER_INBOUND"),
+            ("Outgoing transfer for ", "TRANSFER_OUTBOUND"),
+        ]
+        .into_iter()
+        .find(|(start, _)| text.starts_with(start))?;
+        let (purpose, name) = person_in(text, start);
+        (name.and_then(own).or_else(|| label(kind)), own(purpose))
+    };
+    Some(RawTransaction {
+        date,
+        value_date: None,
+        amount_cents: cash.amount_cents,
+        counterparty,
+        iban: purpose.as_deref().and_then(iban_in),
+        purpose,
+        creditor: None,
+        mandate: None,
+        order,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -300,5 +444,54 @@ mod tests {
         assert_eq!(trades[2].taxes_cents, 40);
         assert_eq!(skipped.len(), 3);
         assert!(skipped[0].reason.contains("CUSTOMER_INPAYMENT"));
+    }
+
+    #[test]
+    fn people_keep_their_brackets() {
+        let iban = "DE89370400440532013000";
+        let person = |text: &str| {
+            let note = format!("{text} [10:00:00.000000]");
+            let booking = activity(
+                &Activity {
+                    at: "2026-03-01T10:00:00Z".parse().unwrap(),
+                    amount_cents: 100,
+                    note: &note,
+                    isin: None,
+                },
+                &[],
+            )
+            .unwrap();
+            (booking.counterparty, booking.purpose.unwrap())
+        };
+        let cases = [
+            (
+                format!("Incoming transfer from Muster (Nord) ({iban}) (Muster (Nord))"),
+                Some("Muster (Nord)"),
+                format!("Incoming transfer from Muster (Nord) ({iban})"),
+            ),
+            (
+                format!("Incoming transfer from Muster ({iban}) (Muster (No)"),
+                Some("Muster (No"),
+                format!("Incoming transfer from Muster ({iban})"),
+            ),
+            (
+                format!("Incoming transfer from Muster (Nord) ({iban})"),
+                None,
+                format!("Incoming transfer from Muster (Nord) ({iban})"),
+            ),
+            (
+                "Outgoing transfer for Muster (Nord) (Muster (Nord))".to_string(),
+                Some("Muster (Nord)"),
+                "Outgoing transfer for Muster (Nord)".to_string(),
+            ),
+            (
+                "Incoming transfer from Muster (Nord)".to_string(),
+                None,
+                "Incoming transfer from Muster (Nord)".to_string(),
+            ),
+        ];
+        for (text, name, purpose) in cases {
+            assert_eq!(person(&text), (name.map(str::to_string), purpose));
+        }
     }
 }
