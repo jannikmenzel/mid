@@ -130,7 +130,7 @@ describe("PayPal", () => {
     expect(mock.savePaypal).toHaveBeenLastCalledWith(expect.objectContaining({ host: "imap.example.org", account_id: "pp" }));
   });
 
-  it("fetches on start unless it just did", async () => {
+  it("fetches on start unless it already did today", async () => {
     const Start = () => {
       usePaypalAutoSync(true);
       return null;

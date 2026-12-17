@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { errorMessage, relativeTime, useQuery, t, dataChanged, useDataChanged, afterFirstSync, DeleteButton, setSyncStatus, Badge, Button, Card, ErrorNote, Field, Input, PickSelect, useToast } from "@mid/ui";
+import { errorMessage, isToday, relativeTime, useQuery, t, dataChanged, useDataChanged, afterFirstSync, DeleteButton, setSyncStatus, Badge, Button, Card, ErrorNote, Field, Input, PickSelect, useToast } from "@mid/ui";
 import { api, type PaypalInfo, type PaypalSync } from "../lib/api";
 import { COLORS } from "../lib/labels";
 import { queries } from "../lib/queries";
@@ -8,7 +8,6 @@ import { queries } from "../lib/queries";
 const CHANGED = "paypal-changed";
 const NEW = "new";
 const PORT = 993;
-const AUTO_AFTER_MS = 30 * 60 * 1000;
 
 let running: Promise<PaypalSync> | null = null;
 
@@ -31,8 +30,6 @@ const idle = () => (running ?? Promise.resolve()).then(
 
 export const paypalReady = (info: PaypalInfo | null | undefined): info is PaypalInfo => Boolean(info?.has_password && info.account_id);
 
-const due = (info: PaypalInfo) => !info.synced_at || Date.now() - Date.parse(info.synced_at) > AUTO_AFTER_MS;
-
 function report(toast: ReturnType<typeof useToast>, result: PaypalSync) {
   if (result.imported) {
     dataChanged();
@@ -53,7 +50,7 @@ export function usePaypalAutoSync(ready: boolean) {
     afterFirstSync()
       .then(() => api.paypalInfo())
       .then(async (info) => {
-        if (!paypalReady(info) || !due(info)) return;
+        if (!paypalReady(info) || isToday(info.synced_at)) return;
         report(toast, await runPaypalSync());
       })
       .catch(() => {});

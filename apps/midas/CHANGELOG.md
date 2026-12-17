@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file. The format is b
 - On phones, dividends show as a calendar with three months per row. Dividends are green instead of blue
 - The allocation card keeps its size when you switch between sectors, regions, risk and custom, and rebalancing is part of it
 - The positions table no longer shows the average price and the weight, and the hint below the risk class is gone
+- PayPal is fetched automatically only once a day, like the banks
 - The swings of the depot moved into the positions tab
 
 ## [1.3.2] - 2026-12-16
