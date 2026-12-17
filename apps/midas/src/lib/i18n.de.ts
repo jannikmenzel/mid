@@ -195,6 +195,8 @@ export const de = {
   "Crypto": "Krypto",
   "Commodity": "Rohstoff",
   "Other": "Sonstiges",
+  "Others": "Andere",
+  "Everything without its own target": "Alles ohne eigenes Ziel",
   "Buy": "Kauf",
   "Sell": "Verkauf",
   "Dividend": "Dividende",

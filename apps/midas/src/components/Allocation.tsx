@@ -42,6 +42,8 @@ const TAXONOMIES: { value: AllocationKey; label: string }[] = [
 
 type Mode = "rebalance" | "buy";
 
+const OTHERS: PickOption = { value: "other", label: t("Others"), description: t("Everything without its own target") };
+
 function BucketRow({ b, targets }: { b: AllocationBucket; targets: boolean }) {
   const target = b.target_pct === null ? null : t("Target {pct}", { pct: percent(b.target_pct, false) });
   return (
@@ -105,7 +107,10 @@ function CategorySheet({ taxonomy, ...props }: SheetProps & { taxonomy: Taxonomy
     <TargetSheet
       {...props}
       taxonomy={taxonomy}
-      options={categoryOptions(categories.data ?? [], (c) => taxonomy !== "risk" || c.depth === 0)}
+      options={[
+        OTHERS,
+        ...categoryOptions(categories.data ?? [], (c) => taxonomy !== "risk" || c.depth === 0),
+      ]}
       current={current}
       placeholder={t("Pick a category")}
     />
@@ -126,8 +131,9 @@ function PositionSheet(props: SheetProps) {
       {...props}
       taxonomy="custom"
       options={[
+        OTHERS,
         ...list.map(([id, h]) => ({ value: id, label: h.name })),
-        ...(props.data?.buckets ?? []).filter((b) => !list.some(([id]) => id === b.key)).map((b) => ({ value: b.key, label: b.name })),
+        ...(props.data?.buckets ?? []).filter((b) => b.key !== OTHERS.value && !list.some(([id]) => id === b.key)).map((b) => ({ value: b.key, label: b.name })),
       ]}
       current={list.map(([id, h]) => ({ key: id, pct: total > 0 ? (h.value / total) * 100 : 0 }))}
       placeholder={t("Pick a position")}

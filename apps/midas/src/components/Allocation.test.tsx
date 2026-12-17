@@ -4,7 +4,7 @@ import { ToastProvider } from "@mid/ui";
 import type { Allocation as AllocationData } from "../lib/api";
 import { Allocation } from "./Allocation";
 
-const mock = vi.hoisted(() => ({ allocation: vi.fn(), taxonomy: vi.fn(), setTargets: vi.fn() }));
+const mock = vi.hoisted(() => ({ allocation: vi.fn(), taxonomy: vi.fn(), setTargets: vi.fn(), portfolio: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
@@ -78,6 +78,7 @@ describe("Allocation", () => {
     vi.clearAllMocks();
     mock.allocation.mockImplementation((taxonomy: string) => Promise.resolve(all[taxonomy]));
     mock.taxonomy.mockResolvedValue([]);
+    mock.portfolio.mockResolvedValue({ open: [] });
   });
 
   it("shows shares against targets without a suggestion", async () => {
@@ -129,6 +130,27 @@ describe("Allocation", () => {
     expect(await panel.findByText("Amount too large")).toBeTruthy();
     fireEvent.change(input, { target: { value: "" } });
     await waitFor(() => expect(panel.queryByText("Amount too large")).toBeNull());
+  });
+
+  it("offers others first when setting targets", async () => {
+    mock.taxonomy.mockResolvedValue([{ key: "45", name: "Information Technology", parent: null, depth: 0, color: "#123456" }]);
+    view();
+    expect(await screen.findByText("Information Technology")).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit targets" })[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Pick a category" }))[0]);
+    const options = await screen.findAllByRole("option");
+    expect(options[0].textContent).toContain("Others");
+    expect(options[0].textContent).toContain("Everything without its own target");
+  });
+
+  it("offers others first for a custom allocation too", async () => {
+    view();
+    open("Custom");
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit targets" })[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Pick a position" }))[0]);
+    const options = await screen.findAllByRole("option");
+    expect(options[0].textContent).toContain("Others");
+    expect(options.filter((o) => o.textContent?.includes("Others"))).toHaveLength(1);
   });
 
   it("asks for the amount when buying only", async () => {

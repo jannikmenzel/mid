@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - Transactions can be filtered by business and not business
+- Allocation targets can include "Others" for everything without its own target
 
 ### Changed
 

@@ -464,7 +464,11 @@ fn set_custom_targets(conn: &Connection, targets: Vec<Share>) -> AppResult<()> {
     let names = security_names(conn)?;
     let mut keys = HashSet::new();
     for t in &targets {
-        let Some(name) = names.get(&t.category) else {
+        let name = if t.category == OTHER {
+            tr!("Others", "Andere")
+        } else if let Some(name) = names.get(&t.category) {
+            name.clone()
+        } else {
             return Err(msg(tr!(
                 "Unknown security {}",
                 "Unbekanntes Wertpapier {}",
@@ -513,7 +517,7 @@ pub fn set_targets(conn: &Connection, taxonomy: String, targets: Vec<Share>) -> 
     let tree = taxonomy.categories();
     let mut keys = HashSet::new();
     for t in &targets {
-        if !tree.contains(&t.category) {
+        if t.category != OTHER && !tree.contains(&t.category) {
             return Err(msg(tr!(
                 "Unknown category {}",
                 "Unbekannte Kategorie {}",
@@ -524,11 +528,11 @@ pub fn set_targets(conn: &Connection, taxonomy: String, targets: Vec<Share>) -> 
             return Err(msg(tr!(
                 "{} is listed twice",
                 "{} steht doppelt in der Liste",
-                tree.name(&t.category)
+                bucket_name(tree, &t.category, true)
             )));
         }
     }
-    for t in &targets {
+    for t in targets.iter().filter(|t| t.category != OTHER) {
         if let Some(ancestor) = tree.lineage(&t.category).skip(1).find(|k| keys.contains(k)) {
             return Err(msg(tr!(
                 "{} already lies in {}",
@@ -626,6 +630,14 @@ pub struct Allocation {
     pub has_targets: bool,
     pub buckets: Vec<Bucket>,
     pub targets: Vec<Target>,
+}
+
+fn bucket_name(tree: &Tree, key: &str, targeted: bool) -> String {
+    match (key == OTHER, targeted) {
+        (true, true) => tr!("Others", "Andere"),
+        (true, false) => tr!("Without target", "Ohne Ziel"),
+        _ => tree.name(key),
+    }
 }
 
 fn bucket_of(tree: &Tree, category: &str, targets: &HashSet<&str>) -> String {
@@ -769,11 +781,7 @@ pub fn compute(
                 .collect();
             list.sort_by_key(|h| std::cmp::Reverse(h.value_cents));
             Bucket {
-                name: if key == OTHER {
-                    tr!("Without target", "Ohne Ziel")
-                } else {
-                    tree.name(&key)
-                },
+                name: bucket_name(tree, &key, target.is_some()),
                 color: tree.color(&key),
                 actual_pct: if classified > 0 {
                     value as f64 / classified as f64 * 100.0
@@ -801,16 +809,45 @@ pub fn compute(
     }
 }
 
+fn untargeted(held: &BTreeMap<String, (String, i64)>, targets: &[Target]) -> Vec<Holder> {
+    let mut list: Vec<Holder> = held
+        .iter()
+        .filter(|(id, h)| h.1 > 0 && !targets.iter().any(|t| &t.category == *id))
+        .map(|(id, (name, v))| Holder {
+            security_id: id.clone(),
+            name: name.clone(),
+            value_cents: *v,
+            share_pct: 0.0,
+        })
+        .collect();
+    list.sort_by_key(|h| std::cmp::Reverse(h.value_cents));
+    let rest: i64 = list.iter().map(|h| h.value_cents).sum();
+    for h in &mut list {
+        h.share_pct = h.value_cents as f64 / rest as f64 * 100.0;
+    }
+    list
+}
+
 pub fn compute_custom(
     held: &BTreeMap<String, (String, i64)>,
     names: &HashMap<String, String>,
     targets: &[Target],
     contribution_cents: i64,
 ) -> Allocation {
+    let mut targets = targets.to_vec();
+    targets.sort_by_key(|t| t.category == OTHER);
     let total: i64 = held.values().map(|h| h.1).sum();
+    let mut others = untargeted(held, &targets);
+    let rest: i64 = others.iter().map(|h| h.value_cents).sum();
     let current: Vec<i64> = targets
         .iter()
-        .map(|t| held.get(&t.category).map_or(0, |h| h.1))
+        .map(|t| {
+            if t.category == OTHER {
+                rest
+            } else {
+                held.get(&t.category).map_or(0, |h| h.1)
+            }
+        })
         .collect();
     let picked: i64 = current.iter().sum();
     let bp = split(
@@ -826,23 +863,34 @@ pub fn compute_custom(
     let buckets = targets
         .iter()
         .enumerate()
-        .map(|(i, t)| Bucket {
-            key: t.category.clone(),
-            name: names
-                .get(&t.category)
-                .cloned()
-                .unwrap_or_else(|| t.category.clone()),
-            color: Some(PALETTE[i % PALETTE.len()].to_string()),
-            value_cents: current[i],
-            actual_pct: if picked > 0 {
-                current[i] as f64 / picked as f64 * 100.0
-            } else {
-                0.0
-            },
-            target_pct: Some(bp[i] as f64 / 100.0),
-            rebalance_cents: wanted[i] - current[i],
-            buy_cents: buy[i],
-            holders: Vec::new(),
+        .map(|(i, t)| {
+            let other = t.category == OTHER;
+            Bucket {
+                key: t.category.clone(),
+                name: if other {
+                    tr!("Others", "Andere")
+                } else {
+                    names
+                        .get(&t.category)
+                        .cloned()
+                        .unwrap_or_else(|| t.category.clone())
+                },
+                color: (!other).then(|| PALETTE[i % PALETTE.len()].to_string()),
+                value_cents: current[i],
+                actual_pct: if picked > 0 {
+                    current[i] as f64 / picked as f64 * 100.0
+                } else {
+                    0.0
+                },
+                target_pct: Some(bp[i] as f64 / 100.0),
+                rebalance_cents: wanted[i] - current[i],
+                buy_cents: buy[i],
+                holders: if other {
+                    std::mem::take(&mut others)
+                } else {
+                    Vec::new()
+                },
+            }
         })
         .collect();
     Allocation {
@@ -853,7 +901,7 @@ pub fn compute_custom(
         contribution_cents: contribution,
         has_targets: !targets.is_empty(),
         buckets,
-        targets: targets.to_vec(),
+        targets,
     }
 }
 
@@ -1038,6 +1086,30 @@ mod tests {
         assert_eq!((other.value_cents, other.rebalance_cents), (4_000, -4_000));
         assert_eq!(a.buckets[0].rebalance_cents, 4_000);
         assert_eq!(a.buckets.last().unwrap().key, OTHER);
+    }
+
+    #[test]
+    fn others_take_everything_without_a_target_of_its_own() {
+        let list = [
+            exposure("tech", 6_000, vec![share("45103010", FULL)]),
+            exposure("bank", 2_000, vec![share("40", FULL)]),
+            exposure("care", 2_000, vec![share("35", FULL)]),
+        ];
+        let targets = [target("45", 5000), target(OTHER, 5000)];
+        let a = compute(Taxonomy::Sectors, &list, &targets, 0);
+        let other = a.buckets.iter().find(|b| b.key == OTHER).unwrap();
+        assert_eq!(other.value_cents, 4_000);
+        assert_eq!(other.target_pct, Some(50.0));
+        assert_eq!(other.rebalance_cents, 1_000);
+        assert_eq!(
+            other.name,
+            bucket_name(Taxonomy::Sectors.categories(), OTHER, true)
+        );
+        let conn = open_in_memory();
+        let t = || "sectors".to_string();
+        set_targets(&conn, t(), vec![share("45", 5000), share(OTHER, 5000)]).unwrap();
+        assert!(set_targets(&conn, t(), vec![share(OTHER, 5000), share(OTHER, 5000)]).is_err());
+        set_targets(&conn, "risk".into(), vec![share(OTHER, FULL)]).unwrap();
     }
 
     #[test]
@@ -1244,5 +1316,29 @@ mod tests {
         let empty = allocation(&conn, "custom".into(), 0).unwrap();
         assert!(!empty.has_targets && empty.buckets.is_empty());
         assert_eq!(empty.unassigned_cents, 250_000);
+
+        set_targets(
+            &conn,
+            "custom".into(),
+            vec![share(OTHER, 5000), share(&world, 5000)],
+        )
+        .unwrap();
+        let mixed = allocation(&conn, "custom".into(), 0).unwrap();
+        assert_eq!(
+            (mixed.classified_cents, mixed.unassigned_cents),
+            (250_000, 0)
+        );
+        let other = mixed.buckets.last().unwrap();
+        assert_eq!(other.key, OTHER);
+        assert_eq!(
+            (other.value_cents, other.rebalance_cents),
+            (150_000, -25_000)
+        );
+        assert_eq!(other.color, None);
+        let holders: Vec<&str> = other.holders.iter().map(|h| h.name.as_str()).collect();
+        assert_eq!(holders, vec!["SAP", "Bund"]);
+
+        crate::assets::delete_security(&conn, world.clone()).unwrap();
+        assert_eq!(load_custom(&conn).unwrap(), vec![target(OTHER, 5000)]);
     }
 }
