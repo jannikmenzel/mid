@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PieChart, Plus, X } from "lucide-react";
 import {
   errorMessage,
@@ -245,6 +245,51 @@ function Shares({ a }: { a: AllocationData }) {
   );
 }
 
+const MARGIN = 16;
+const FOLLOW_MS = 400;
+
+function useGrowingPanel() {
+  const ref = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const until = useRef(0);
+  const [height, setHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const inner = ref.current;
+    const outer = frame.current;
+    if (!inner || !outer || typeof ResizeObserver === "undefined") return;
+    let last = outer.offsetHeight;
+    const follow = () => {
+      const grown = outer.offsetHeight > last;
+      last = outer.offsetHeight;
+      const main = outer.closest("main");
+      if (!grown || !main || performance.now() > until.current) return;
+      const view = main.getBoundingClientRect();
+      const bar = document.querySelector(".tabbar")?.getBoundingClientRect();
+      const bottom = bar?.height ? Math.min(view.bottom, bar.top) : view.bottom;
+      const top = (outer.closest("section") ?? outer).getBoundingClientRect().top;
+      const by = Math.min(outer.getBoundingClientRect().bottom + MARGIN - bottom, top - view.top);
+      if (by > 0) main.scrollTop += by;
+    };
+    const settled = (e: TransitionEvent) => {
+      if (e.target === outer && e.propertyName === "height") until.current = 0;
+    };
+    const content = new ResizeObserver(() => setHeight(inner.offsetHeight));
+    const box = new ResizeObserver(follow);
+    content.observe(inner);
+    box.observe(outer);
+    outer.addEventListener("transitionend", settled);
+    return () => {
+      content.disconnect();
+      box.disconnect();
+      outer.removeEventListener("transitionend", settled);
+    };
+  }, []);
+  const reveal = () => {
+    until.current = performance.now() + FOLLOW_MS;
+  };
+  return { ref, frame, height, reveal };
+}
+
 function useAllocation(taxonomy: AllocationKey, contribution = 0) {
   const query = useQuery(queries.allocation(taxonomy, contribution));
   useDataChanged(query.reload);
@@ -264,9 +309,10 @@ export function Allocation() {
     risk: useAllocation("risk"),
     custom: useAllocation("custom", contribution),
   };
-  const a = all[taxonomy].data;
+  const { data: a, error } = all[taxonomy];
   const targetLabel = a?.has_targets ? t("Edit targets") : t("Set targets");
   const updating = all.custom.loading || (mode === "buy" && contribution !== wanted);
+  const panel = useGrowingPanel();
 
   return (
     <div className="flex flex-col gap-4">
@@ -282,56 +328,61 @@ export function Allocation() {
         }
       >
         <div className="border-b border-line px-4 py-3">
-          <Segmented items={TAXONOMIES} value={taxonomy} onChange={setTaxonomy} />
+          <Segmented
+            items={TAXONOMIES}
+            value={taxonomy}
+            onChange={(v) => {
+              panel.reveal();
+              setTaxonomy(v);
+            }}
+          />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)]">
-          {TAXONOMIES.map(({ value, label }) => {
-            const { data, error } = all[value];
-            return (
-              <div key={value} role="group" aria-label={label} className="col-start-1 row-start-1" style={{ visibility: value === taxonomy ? "visible" : "hidden" }}>
-                {data ? (
-                  <Shares a={data} />
-                ) : error ? (
-                  <div className="p-4">
-                    <ErrorNote message={error} />
-                  </div>
-                ) : (
-                  <Skeleton rows={4} />
-                )}
-                {value === "custom" && data?.has_targets && (
-                  <section className="border-t border-line">
-                    <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-1">
-                      <h3 className="text-body font-medium">{t("Rebalancing")}</h3>
-                      <Segmented
-                        items={[
-                          { value: "rebalance" as Mode, label: t("Shift") },
-                          { value: "buy" as Mode, label: t("Buy only") },
-                        ]}
-                        value={mode}
-                        onChange={setMode}
-                      />
-                    </div>
-                    {mode === "buy" && (
-                      <div className="px-4 py-3">
-                        <Field label={t("Amount to invest")}>
-                          <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="500,00" />
-                        </Field>
-                      </div>
-                    )}
-                    <div className={cx("transition-opacity", updating && "opacity-50")} aria-busy={updating}>
-                      {error ? (
-                        <div className="px-4 pt-1 pb-4">
-                          <ErrorNote message={error} />
-                        </div>
-                      ) : (
-                        <Suggestion a={data} mode={mode} />
-                      )}
-                    </div>
-                  </section>
-                )}
+        <div ref={panel.frame} className="overflow-hidden transition-[height] duration-200 ease-out motion-reduce:transition-none" style={{ height: panel.height }}>
+          <div ref={panel.ref} role="group" aria-label={TAXONOMIES.find((x) => x.value === taxonomy)?.label}>
+            {a ? (
+              <Shares a={a} />
+            ) : error ? (
+              <div className="p-4">
+                <ErrorNote message={error} />
               </div>
-            );
-          })}
+            ) : (
+              <Skeleton rows={4} />
+            )}
+            {taxonomy === "custom" && a?.has_targets && (
+              <section className="border-t border-line">
+                <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-1">
+                  <h3 className="text-body font-medium">{t("Rebalancing")}</h3>
+                  <Segmented
+                    items={[
+                      { value: "rebalance" as Mode, label: t("Shift") },
+                      { value: "buy" as Mode, label: t("Buy only") },
+                    ]}
+                    value={mode}
+                    onChange={(v) => {
+                      panel.reveal();
+                      setMode(v);
+                    }}
+                  />
+                </div>
+                {mode === "buy" && (
+                  <div className="px-4 py-3">
+                    <Field label={t("Amount to invest")}>
+                      <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="500,00" />
+                    </Field>
+                  </div>
+                )}
+                <div className={cx("transition-opacity", updating && "opacity-50")} aria-busy={updating}>
+                  {error ? (
+                    <div className="px-4 pt-1 pb-4">
+                      <ErrorNote message={error} />
+                    </div>
+                  ) : (
+                    <Suggestion a={a} mode={mode} />
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
         </div>
       </Card>
       {taxonomy === "custom" ? (

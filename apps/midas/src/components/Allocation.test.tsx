@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@mid/ui";
 import type { Allocation as AllocationData } from "../lib/api";
@@ -108,14 +108,14 @@ describe("Allocation", () => {
     expect(panel.queryByText("Your depot matches the targets.")).toBeNull();
   });
 
-  it("keeps every tab laid out and shows only the picked one", async () => {
+  it("loads every tab up front and shows only the picked one", async () => {
     view();
     expect(await screen.findByText("Information Technology")).toBeTruthy();
-    expect(await screen.findByText("Europe")).toBeTruthy();
-    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Sectors"]);
-    open("Regions");
-    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Regions"]);
-    expect(screen.getByText("Information Technology")).toBeTruthy();
+    await waitFor(() => expect(mock.allocation).toHaveBeenCalledTimes(4));
+    await act(async () => {});
+    const panel = open("Regions");
+    expect(panel.getByText("Europe")).toBeTruthy();
+    expect(screen.queryByText("Information Technology")).toBeNull();
     expect(mock.allocation).toHaveBeenCalledTimes(4);
   });
 
