@@ -84,7 +84,7 @@ export function ClassificationFields({ draft, onChange, synced }: { draft: Class
         <span className="text-body font-medium">{t("Classification")}</span>
         {synced && <span className="text-xs text-muted">{t("From Wealthfolio until you change it")}</span>}
       </div>
-      <Field label={t("Risk class")} hint={t("1 is low risk, 7 is high risk, as on the key information sheet.")}>
+      <Field label={t("Risk class")}>
         <PickSelect value={draft.risk[0]?.category ?? ""} options={riskOptions} onChange={(v) => set("risk", v ? [{ category: v, text: "100" }] : [])} aria-label={t("Risk class")} />
       </Field>
       <Shares taxonomy="sectors" label={t("Sectors")} rows={draft.sectors} onChange={(rows) => set("sectors", rows)} />

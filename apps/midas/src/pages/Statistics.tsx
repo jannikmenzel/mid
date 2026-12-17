@@ -213,7 +213,7 @@ function AccountsCard() {
   const archived = new Set(accounts.data?.filter((a) => a.archived).map((a) => a.id));
   const parts = worth.data && accounts.data ? worth.data.accounts.filter((a) => !archived.has(a.id) && a.value_cents !== 0).map((a) => ({ key: a.id, label: a.name, value: a.value_cents })) : null;
   return (
-    <Card title={t("Accounts")} meta={<span className="text-xs text-muted">{t("As of today")}</span>}>
+    <Card title={t("Accounts")}>
       {!parts ? (
         <Skeleton rows={2} />
       ) : parts.some((p) => p.value > 0) ? (

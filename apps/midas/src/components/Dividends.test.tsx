@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@mid/ui";
 import type { DividendCalendar } from "../lib/api";
-import { Dividends, monthLabel, trimMonths } from "./Dividends";
+import { calendarYears, Dividends, monthLabel, trimMonths } from "./Dividends";
 
 const mock = vi.hoisted(() => ({ dividendCalendar: vi.fn() }));
 
@@ -59,11 +59,32 @@ describe("Dividends", () => {
     expect(screen.queryByText("Total")).toBeNull();
   });
 
+  it("names the calendar of each year", async () => {
+    render(
+      <ToastProvider>
+        <Dividends />
+      </ToastProvider>,
+    );
+    expect(await screen.findByRole("list", { name: "Dividends per month 2026" })).toBeTruthy();
+  });
+
   it("trims empty months at both ends", () => {
     const m = (month: string, received_cents: number, projected_cents = 0) => ({ month, received_cents, projected_cents });
     const months = [m("2026-07", 0), m("2026-08", 0), m("2026-09", 500), m("2026-10", 0), m("2026-11", 0, 300), m("2026-12", 0)];
     expect(trimMonths(months).map((x) => x.month)).toEqual(["2026-09", "2026-10", "2026-11"]);
     expect(trimMonths([m("2026-07", 0)])).toEqual([]);
+  });
+
+  it("fills the calendar up to whole quarters per year", () => {
+    const m = (month: string) => ({ month, received_cents: 100, projected_cents: 0 });
+    const years = calendarYears([m("2026-11"), m("2026-12"), m("2027-01"), m("2027-02"), m("2027-03"), m("2027-04")]);
+    expect(years.map((y) => [y.year, y.months.length])).toEqual([
+      ["2026", 3],
+      ["2027", 6],
+    ]);
+    expect(years[0].months[0]).toEqual({ month: "2026-10", received_cents: 0, projected_cents: 0 });
+    expect(years[1].months[5].month).toBe("2027-06");
+    expect(calendarYears([])).toEqual([]);
   });
 
   it("names months short", () => {

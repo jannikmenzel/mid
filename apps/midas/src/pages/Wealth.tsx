@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, LineChart, Plus, RefreshCw } from "lucide-react";
-import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG, Meta, TABLE_HEAD } from "@mid/ui";
+import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, ErrorNote, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG, Meta, TABLE_HEAD } from "@mid/ui";
 import { api, type Holding, type Point, type Range, type Security, type Trade } from "../lib/api";
 import { queries } from "../lib/queries";
 import { SECURITY_KINDS, TRADE_KINDS } from "../lib/labels";
@@ -51,15 +51,13 @@ function Change({ cents, pct, className }: { cents: number; pct: number | null; 
   );
 }
 
-const HOLDING_COLS = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-3 md:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_4.5rem_10.5rem] md:px-4";
+const HOLDING_COLS = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-3 md:grid-cols-[minmax(0,1fr)_7.5rem_10.5rem] md:px-4";
 
 function HoldingHeader() {
   return (
     <div className={cx(HOLDING_COLS, TABLE_HEAD, "max-md:hidden")}>
       <span>{t("Security")}</span>
-      <span className="text-right">{t("Avg. price")}</span>
       <span className="text-right">{t("Price")}</span>
-      <span className="text-right">{t("Weight")}</span>
       <span className="text-right">{t("Value")}</span>
     </div>
   );
@@ -78,12 +76,10 @@ function HoldingRow({ h, onOpen }: { h: Holding; onOpen: () => void }) {
             </span>
           </span>
         </span>
-        <span className="tabular hidden text-right text-body md:block">{price(h.avg_price_micros, h.currency)}</span>
         <span className="hidden text-right md:block">
           <span className="tabular block text-body">{price(h.price_micros, h.currency)}</span>
           <span className="tabular block text-xs text-muted">{h.price_date ? date(h.price_date) : t("Last order")}</span>
         </span>
-        <span className="tabular hidden text-right text-body md:block">{percent(h.weight_pct, false)}</span>
         <span className="flex flex-col items-end">
           <span className="tabular text-body font-medium">{money(h.value_cents, h.currency)}</span>
           <Change cents={h.unrealized_cents} pct={h.unrealized_pct} className="text-xs whitespace-nowrap" />
@@ -93,7 +89,7 @@ function HoldingRow({ h, onOpen }: { h: Holding; onOpen: () => void }) {
   );
 }
 
-function Positions({ onSecurity, onTrade }: { onSecurity: (s: Security) => void; onTrade: (t: TradeTarget) => void }) {
+function Positions({ range, onSecurity, onTrade }: { range: Range; onSecurity: (s: Security) => void; onTrade: (t: TradeTarget) => void }) {
   const toast = useToast();
   const { settings, reloadSettings } = useApp();
   const portfolio = useQuery(queries.portfolio());
@@ -127,9 +123,18 @@ function Positions({ onSecurity, onTrade }: { onSecurity: (s: Security) => void;
 
   if (!p)
     return (
-      <Card title={t("Positions")}>
-        <Skeleton rows={4} />
-      </Card>
+      <div className="flex flex-col gap-4">
+        <Swings key="swings" range={range} />
+        <Card title={t("Positions")}>
+          {portfolio.error ? (
+            <div className="p-4">
+              <ErrorNote message={portfolio.error} />
+            </div>
+          ) : (
+            <Skeleton rows={4} />
+          )}
+        </Card>
+      </div>
     );
   const total = p.unrealized_cents + p.realized_cents + p.dividends_cents;
   const pricesFrom = settings.quotes_refreshed_at ? t("Prices from {when}", { when: relativeTime(settings.quotes_refreshed_at) }) : undefined;
@@ -146,6 +151,7 @@ function Positions({ onSecurity, onTrade }: { onSecurity: (s: Security) => void;
           {t("Order")}
         </Button>
       </div>
+      <Swings key="swings" range={range} />
       <Card
         title={t("Positions")}
         meta={(p.open.length > 0 || p.closed.length > 0) && <Change cents={total} pct={p.cost_cents > 0 ? (total / p.cost_cents) * 100 : null} className="truncate text-xs" />}
@@ -453,8 +459,6 @@ export default function Wealth() {
         )}
       </div>
 
-      {hasDepot && <Swings range={range} />}
-
       <EmergencyFund />
 
       <Tabs
@@ -476,7 +480,7 @@ export default function Wealth() {
         <div ref={panels}>
           <div hidden={tab !== "positions"}>
             {hasDepot ? (
-              <Positions onSecurity={(s) => setSecuritySheet(s)} onTrade={setTradeSheet} />
+              <Positions range={range} onSecurity={(s) => setSecuritySheet(s)} onTrade={setTradeSheet} />
             ) : (
               <Card>
                 <Empty

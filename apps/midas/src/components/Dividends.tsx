@@ -7,8 +7,8 @@ import { percent, price, quantity } from "../lib/units";
 import { Stat, StatRow } from "./Stats";
 
 const STATUS: Record<DividendStatus, { label: string; color: string }> = {
-  received: { label: t("Received"), color: "var(--fg)" },
-  projected: { label: t("Expected"), color: "var(--info)" },
+  received: { label: t("Received"), color: "var(--pos)" },
+  projected: { label: t("Expected"), color: "repeating-linear-gradient(135deg, var(--pos) 0 2px, color-mix(in srgb, var(--pos) 30%, var(--panel)) 2px 4px)" },
 };
 
 export function monthLabel(month: string): string {
@@ -21,6 +21,21 @@ export function trimMonths(months: DividendMonth[]): DividendMonth[] {
   const first = months.findIndex(paid);
   const last = months.length - 1 - [...months].reverse().findIndex(paid);
   return first < 0 ? [] : months.slice(first, last + 1);
+}
+
+export function calendarYears(months: DividendMonth[]): { year: string; months: DividendMonth[] }[] {
+  const years = [...new Set(months.map((m) => m.month.slice(0, 4)))];
+  return years.map((year) => {
+    const known = months.filter((m) => m.month.startsWith(year));
+    const quarter = (m: DividendMonth) => Math.floor((Number(m.month.slice(5)) - 1) / 3);
+    const first = quarter(known[0]) * 3;
+    const count = (quarter(known[known.length - 1]) + 1) * 3 - first;
+    const cells = Array.from({ length: count }, (_, i) => {
+      const month = `${year}-${String(first + i + 1).padStart(2, "0")}`;
+      return known.find((m) => m.month === month) ?? { month, received_cents: 0, projected_cents: 0 };
+    });
+    return { year, months: cells };
+  });
 }
 
 function MonthBars({ months }: { months: DividendMonth[] }) {
@@ -40,7 +55,7 @@ function MonthBars({ months }: { months: DividendMonth[] }) {
             <div className="flex min-h-0 flex-1 flex-col justify-end">
               <div className="flex flex-col-reverse overflow-hidden rounded-t-sm" style={{ height: `${(total(m) / max) * 100}%` }}>
                 {parts(m).map(([status, v]) => (
-                  <span key={status} className={cx("w-full", status !== "received" && "opacity-70")} style={{ flexGrow: v, background: STATUS[status].color }} />
+                  <span key={status} className="w-full" style={{ flexGrow: v, background: STATUS[status].color }} />
                 ))}
               </div>
             </div>
@@ -62,21 +77,30 @@ function MonthBars({ months }: { months: DividendMonth[] }) {
           </div>
         )}
       </div>
-      <ul className="flex flex-col gap-1.5 sm:hidden" aria-label={t("Dividends per month")}>
-        {months.map((m) => (
-          <li key={m.month} className="flex items-center gap-2">
-            <span className={cx("w-8 shrink-0", label(m))}>{monthLabel(m.month)}</span>
-            <span className="flex h-3 min-w-0 flex-1">
-              <span className="flex overflow-hidden rounded-r-sm" style={{ width: `${(total(m) / max) * 100}%` }}>
-                {parts(m).map(([status, v]) => (
-                  <span key={status} className={cx("h-full", status !== "received" && "opacity-70")} style={{ flexGrow: v, background: STATUS[status].color }} />
-                ))}
-              </span>
-            </span>
-            <span className={cx("tabular w-16 shrink-0 text-right", label(m))}>{total(m) > 0 ? money(total(m)) : ""}</span>
-          </li>
+      <div className="flex flex-col gap-4 sm:hidden">
+        {calendarYears(months).map(({ year, months: cells }) => (
+          <section key={year} className="flex flex-col gap-2">
+            <h3 className="text-xs font-medium text-muted">{year}</h3>
+            <ul className="grid grid-cols-3 gap-2" aria-label={`${t("Dividends per month")} ${year}`}>
+              {cells.map((m) => (
+                <li key={m.month} className={cx("flex h-16 min-w-0 flex-col rounded-md border p-2", total(m) > 0 && "bg-subtle", m.month === current ? "border-muted" : "border-line")}>
+                  <span className={label(m)}>{monthLabel(m.month)}</span>
+                  {total(m) > 0 && (
+                    <>
+                      <span className="tabular truncate text-xs font-medium">{money(total(m))}</span>
+                      <span className="mt-auto flex h-1 overflow-hidden rounded-full">
+                        {parts(m).map(([status, v]) => (
+                          <span key={status} style={{ flexGrow: v, background: STATUS[status].color }} />
+                        ))}
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {(Object.keys(STATUS) as DividendStatus[]).map((s) => (
           <span key={s} className="flex items-center gap-1.5">

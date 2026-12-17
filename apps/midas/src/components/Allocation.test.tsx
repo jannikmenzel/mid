@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@mid/ui";
 import type { Allocation as AllocationData } from "../lib/api";
@@ -54,6 +54,18 @@ const custom: AllocationData = {
   ],
 };
 
+const all: Record<string, AllocationData> = {
+  sectors: data,
+  regions: { ...data, taxonomy: "regions", buckets: [bucket("R20", "Europe", 80_000, 100, 100, 0)] },
+  risk: { ...data, taxonomy: "risk", buckets: [bucket("high", "High", 80_000, 100, 100, 0)] },
+  custom,
+};
+
+const open = (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  return within(screen.getByRole("group", { name }));
+};
+
 const view = () =>
   render(
     <ToastProvider>
@@ -64,53 +76,66 @@ const view = () =>
 describe("Allocation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mock.allocation.mockImplementation((taxonomy: string) => Promise.resolve(taxonomy === "custom" ? custom : data));
+    mock.allocation.mockImplementation((taxonomy: string) => Promise.resolve(all[taxonomy]));
     mock.taxonomy.mockResolvedValue([]);
   });
 
   it("shows shares against targets without a suggestion", async () => {
     view();
-    expect(await screen.findByText("Information Technology")).toBeTruthy();
-    expect(screen.getByText(/not classified/)).toBeTruthy();
-    expect(screen.queryByText("Rebalancing")).toBeNull();
-    expect(screen.queryByText("Sell Information Technology")).toBeNull();
+    const panel = within(screen.getByRole("group", { name: "Sectors" }));
+    expect(await panel.findByText("Information Technology")).toBeTruthy();
+    expect(panel.getByText(/not classified/)).toBeTruthy();
+    expect(panel.queryByText("Rebalancing")).toBeNull();
+    expect(panel.queryByText("Sell Information Technology")).toBeNull();
     expect(mock.allocation).toHaveBeenCalledWith("sectors", 0);
   });
 
   it("rebalances the positions of a custom allocation", async () => {
     view();
-    fireEvent.click(await screen.findByText("Custom"));
-    expect(await screen.findByText("Sell Beispiel World ETF")).toBeTruthy();
-    expect(screen.getByText("Buy Beispiel EM ETF")).toBeTruthy();
-    expect(screen.getByText(/in other positions/)).toBeTruthy();
+    const panel = open("Custom");
+    expect(await panel.findByText("Sell Beispiel World ETF")).toBeTruthy();
+    expect(panel.getByText("Buy Beispiel EM ETF")).toBeTruthy();
+    expect(panel.getByText(/in other positions/)).toBeTruthy();
     expect(mock.allocation).toHaveBeenCalledWith("custom", 0);
   });
 
   it("has nothing to shift while the picked positions hold no value", async () => {
-    mock.allocation.mockResolvedValue({ ...custom, classified_cents: 0, unassigned_cents: 100_000, buckets: custom.buckets.map((b) => ({ ...b, value_cents: 0, actual_pct: 0 })) });
+    const empty = { ...custom, classified_cents: 0, unassigned_cents: 100_000, buckets: custom.buckets.map((b) => ({ ...b, value_cents: 0, actual_pct: 0 })) };
+    mock.allocation.mockImplementation((taxonomy: string) => Promise.resolve(taxonomy === "custom" ? empty : all[taxonomy]));
     view();
-    fireEvent.click(await screen.findByText("Custom"));
-    expect(await screen.findByText("Nothing to shift")).toBeTruthy();
-    expect(screen.queryByText("Your depot matches the targets.")).toBeNull();
+    const panel = open("Custom");
+    expect(await panel.findByText("Nothing to shift")).toBeTruthy();
+    expect(panel.queryByText("Your depot matches the targets.")).toBeNull();
   });
 
-  it("keeps the last shares visible while switching", async () => {
+  it("keeps every tab laid out and shows only the picked one", async () => {
     view();
     expect(await screen.findByText("Information Technology")).toBeTruthy();
-    let resolve: (a: AllocationData) => void = () => undefined;
-    mock.allocation.mockImplementation(() => new Promise((r) => (resolve = r)));
-    fireEvent.click(screen.getByText("Regions"));
-    expect(screen.getByText("Information Technology")).toBeTruthy();
-    resolve({ ...data, taxonomy: "regions", buckets: [bucket("R20", "Europe", 80_000, 100, 100, 0)] });
     expect(await screen.findByText("Europe")).toBeTruthy();
-    expect(screen.queryByText("Information Technology")).toBeNull();
+    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Sectors"]);
+    open("Regions");
+    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Regions"]);
+    expect(screen.getByText("Information Technology")).toBeTruthy();
+    expect(mock.allocation).toHaveBeenCalledTimes(4);
+  });
+
+  it("says why an amount cannot be invested", async () => {
+    mock.allocation.mockImplementation((taxonomy: string, cents: number) => (cents > 0 ? Promise.reject("Amount too large") : Promise.resolve(all[taxonomy])));
+    view();
+    const panel = open("Custom");
+    fireEvent.click(await panel.findByText("Buy only"));
+    const input = panel.getByPlaceholderText("500,00");
+    fireEvent.change(input, { target: { value: "500" } });
+    expect(await panel.findByText("Amount too large")).toBeTruthy();
+    fireEvent.change(input, { target: { value: "" } });
+    await waitFor(() => expect(panel.queryByText("Amount too large")).toBeNull());
   });
 
   it("asks for the amount when buying only", async () => {
     view();
-    fireEvent.click(await screen.findByText("Custom"));
-    fireEvent.click(await screen.findByText("Buy only"));
-    fireEvent.change(screen.getByPlaceholderText("500,00"), { target: { value: "500" } });
+    const panel = open("Custom");
+    fireEvent.click(await panel.findByText("Buy only"));
+    fireEvent.change(panel.getByPlaceholderText("500,00"), { target: { value: "500" } });
     await waitFor(() => expect(mock.allocation).toHaveBeenCalledWith("custom", 50_000));
   });
 });

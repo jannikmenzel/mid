@@ -9,7 +9,6 @@ import {
   useDataChanged,
   useDebounced,
   useQuery,
-  useRetained,
   useToast,
   Amount,
   Button,
@@ -216,21 +215,58 @@ function TargetSheet({
   );
 }
 
+function Shares({ a }: { a: AllocationData }) {
+  const custom = a.taxonomy === "custom";
+  if (a.value_cents === 0) return <Empty icon={<PieChart className="size-6" />} title={t("No positions yet")} />;
+  if (custom && !a.has_targets) return <Empty icon={<PieChart className="size-6" />} title={t("No custom allocation yet")} />;
+  if (a.classified_cents === 0 && !a.has_targets)
+    return (
+      <Empty
+        icon={<PieChart className="size-6" />}
+        title={t("Nothing classified yet")}
+        text={t("Open a security under Positions and set its risk class, sectors and regions. A Wealthfolio sync brings them along.")}
+      />
+    );
+  return (
+    <>
+      <ul className="max-md:divide-y max-md:divide-line md:grid md:grid-cols-2 md:py-1.5">
+        {a.buckets.map((b) => (
+          <BucketRow key={b.key} b={b} targets={a.has_targets} />
+        ))}
+      </ul>
+      {a.unassigned_cents > 0 && (
+        <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
+          {custom
+            ? t("{amount} in other positions, left out", { amount: money(a.unassigned_cents) })
+            : t("{amount} not classified and left out of the shares", { amount: money(a.unassigned_cents) })}
+        </p>
+      )}
+    </>
+  );
+}
+
+function useAllocation(taxonomy: AllocationKey, contribution = 0) {
+  const query = useQuery(queries.allocation(taxonomy, contribution));
+  useDataChanged(query.reload);
+  return query;
+}
+
 export function Allocation() {
   const [taxonomy, setTaxonomy] = useState<AllocationKey>("sectors");
   const [mode, setMode] = useState<Mode>("rebalance");
   const [amount, setAmount] = useState("");
   const [editing, setEditing] = useState(false);
-  const custom = taxonomy === "custom";
-  const contribution = useDebounced(custom && mode === "buy" ? Math.max(0, parseMoney(amount) ?? 0) : 0, 300);
-  const alloc = useQuery(queries.allocation(taxonomy, contribution));
-  useDataChanged(alloc.reload);
-  const a = alloc.data && alloc.data.taxonomy === taxonomy ? alloc.data : null;
-  const view = useRetained(a);
-  const stale = view !== a;
-  const viewCustom = view?.taxonomy === "custom";
-  const picker = <Segmented items={TAXONOMIES} value={taxonomy} onChange={setTaxonomy} />;
-  const targetLabel = view?.has_targets ? t("Edit targets") : t("Set targets");
+  const wanted = mode === "buy" ? Math.max(0, parseMoney(amount) ?? 0) : 0;
+  const contribution = useDebounced(wanted, 300);
+  const all = {
+    sectors: useAllocation("sectors"),
+    regions: useAllocation("regions"),
+    risk: useAllocation("risk"),
+    custom: useAllocation("custom", contribution),
+  };
+  const a = all[taxonomy].data;
+  const targetLabel = a?.has_targets ? t("Edit targets") : t("Set targets");
+  const updating = all.custom.loading || (mode === "buy" && contribution !== wanted);
 
   return (
     <div className="flex flex-col gap-4">
@@ -245,80 +281,64 @@ export function Allocation() {
           </Button>
         }
       >
-        <div className="border-b border-line px-4 py-3">{picker}</div>
-        {!view ? (
-          alloc.error ? (
-            <div className="p-4">
-              <ErrorNote message={alloc.error} />
-            </div>
-          ) : (
-            <Skeleton rows={4} />
-          )
-        ) : stale && alloc.error ? (
-          <div className="p-4">
-            <ErrorNote message={alloc.error} />
-          </div>
-        ) : (
-          <div className={cx("transition-opacity", stale && "opacity-50")} aria-busy={stale}>
-            {view.value_cents === 0 ? (
-              <Empty icon={<PieChart className="size-6" />} title={t("No positions yet")} />
-            ) : viewCustom && !view.has_targets ? (
-              <Empty icon={<PieChart className="size-6" />} title={t("No custom allocation yet")} />
-            ) : view.classified_cents === 0 && !view.has_targets ? (
-              <Empty
-                icon={<PieChart className="size-6" />}
-                title={t("Nothing classified yet")}
-                text={t("Open a security under Positions and set its risk class, sectors and regions. A Wealthfolio sync brings them along.")}
-              />
-            ) : (
-              <>
-                <ul className="divide-y divide-line">
-                  {view.buckets.map((b) => (
-                    <BucketRow key={b.key} b={b} targets={view.has_targets} />
-                  ))}
-                </ul>
-                {view.unassigned_cents > 0 && (
-                  <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
-                    {viewCustom
-                      ? t("{amount} in other positions, left out", { amount: money(view.unassigned_cents) })
-                      : t("{amount} not classified and left out of the shares", { amount: money(view.unassigned_cents) })}
-                  </p>
+        <div className="border-b border-line px-4 py-3">
+          <Segmented items={TAXONOMIES} value={taxonomy} onChange={setTaxonomy} />
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)]">
+          {TAXONOMIES.map(({ value, label }) => {
+            const { data, error } = all[value];
+            return (
+              <div key={value} role="group" aria-label={label} className="col-start-1 row-start-1" style={{ visibility: value === taxonomy ? "visible" : "hidden" }}>
+                {data ? (
+                  <Shares a={data} />
+                ) : error ? (
+                  <div className="p-4">
+                    <ErrorNote message={error} />
+                  </div>
+                ) : (
+                  <Skeleton rows={4} />
                 )}
-              </>
-            )}
-          </div>
-        )}
+                {value === "custom" && data?.has_targets && (
+                  <section className="border-t border-line">
+                    <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-1">
+                      <h3 className="text-body font-medium">{t("Rebalancing")}</h3>
+                      <Segmented
+                        items={[
+                          { value: "rebalance" as Mode, label: t("Shift") },
+                          { value: "buy" as Mode, label: t("Buy only") },
+                        ]}
+                        value={mode}
+                        onChange={setMode}
+                      />
+                    </div>
+                    {mode === "buy" && (
+                      <div className="px-4 py-3">
+                        <Field label={t("Amount to invest")}>
+                          <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="500,00" />
+                        </Field>
+                      </div>
+                    )}
+                    <div className={cx("transition-opacity", updating && "opacity-50")} aria-busy={updating}>
+                      {error ? (
+                        <div className="px-4 pt-1 pb-4">
+                          <ErrorNote message={error} />
+                        </div>
+                      ) : (
+                        <Suggestion a={data} mode={mode} />
+                      )}
+                    </div>
+                  </section>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </Card>
-      {custom && a?.has_targets && (
-        <Card
-          title={t("Rebalancing")}
-          actions={
-            <Segmented
-              items={[
-                { value: "rebalance" as Mode, label: t("Shift") },
-                { value: "buy" as Mode, label: t("Buy only") },
-              ]}
-              value={mode}
-              onChange={setMode}
-            />
-          }
-        >
-          {mode === "buy" && (
-            <div className="px-4 py-3">
-              <Field label={t("Amount to invest")}>
-                <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="500,00" />
-              </Field>
-            </div>
-          )}
-          <div
-            className={alloc.loading || (mode === "buy" && a.contribution_cents !== Math.max(0, parseMoney(amount) ?? 0)) ? "opacity-50 transition-opacity" : "transition-opacity"}
-            aria-busy={alloc.loading}
-          >
-            <Suggestion a={a} mode={mode} />
-          </div>
-        </Card>
+      {taxonomy === "custom" ? (
+        <PositionSheet open={editing} data={a} onClose={() => setEditing(false)} />
+      ) : (
+        <CategorySheet open={editing} taxonomy={taxonomy} data={a} onClose={() => setEditing(false)} />
       )}
-      {custom ? <PositionSheet open={editing} data={a} onClose={() => setEditing(false)} /> : <CategorySheet open={editing} taxonomy={taxonomy} data={a} onClose={() => setEditing(false)} />}
     </div>
   );
 }
