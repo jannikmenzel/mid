@@ -119,6 +119,7 @@ pub struct TransactionFilter {
     pub to: Option<String>,
     pub kinds: Vec<String>,
     pub uncategorized: bool,
+    pub business: Option<bool>,
     pub contract_id: Option<String>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
@@ -134,6 +135,8 @@ pub struct TransactionPage {
 }
 
 pub const IS_TRANSFER: &str = "(t.transfer_peer_id IS NOT NULL OR EXISTS (SELECT 1 FROM categories tc WHERE tc.id = t.category_id AND tc.kind = 'transfer'))";
+const IS_BUSINESS: &str =
+    "t.id IN (SELECT id FROM business_expenses UNION ALL SELECT id FROM business_income)";
 const IS_LIST_TRANSFER: &str = "(t.transfer_peer_id IS NOT NULL OR EXISTS (SELECT 1 FROM categories tc WHERE tc.id = t.category_id AND tc.kind = 'transfer' AND tc.id <> 'savings'))";
 pub const IS_REFUND: &str = "(t.amount_cents > 0 AND (t.refund_peer_id IS NOT NULL OR coalesce(t.category_id, '') = 'refunds'))";
 
@@ -199,6 +202,10 @@ fn where_clause(f: &TransactionFilter) -> AppResult<(String, Vec<Value>)> {
     }
     if f.uncategorized && f.category_ids.is_empty() {
         parts.push("t.category_id IS NULL".into());
+    }
+    if let Some(business) = f.business {
+        let not = if business { "" } else { "NOT " };
+        parts.push(format!("{not}{IS_BUSINESS}"));
     }
     if let Some(contract) = f.contract_id.as_deref().filter(|s| !s.is_empty()) {
         let p = arg(Value::Text(contract.to_string()), &mut args);
@@ -1615,6 +1622,42 @@ pub mod tests {
         for id in [&private.id, &expense.id, &peer, &pending.id] {
             assert!(!get_transaction(&conn, id.clone()).unwrap().business_income);
         }
+    }
+
+    #[test]
+    fn list_filters_business_bookings() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        account(&conn, "firm");
+        conn.execute("UPDATE accounts SET business = 1 WHERE id = 'firm'", [])
+            .unwrap();
+        let save = |input: TransactionInput| save_transaction(&conn, input).unwrap().id;
+        let marked = save(TransactionInput {
+            business: true,
+            ..input("giro", "2026-03-01", -1440, "Figma")
+        });
+        let private = save(input("giro", "2026-03-02", -900, "Bakery"));
+        let income = save(input("firm", "2026-03-03", 60_000, "Example AG"));
+        let list = |business: Option<bool>, kinds: &[&str]| {
+            let page = list_transactions(
+                &conn,
+                TransactionFilter {
+                    business,
+                    kinds: kinds.iter().map(|k| k.to_string()).collect(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let ids: Vec<String> = page.items.into_iter().map(|t| t.id).collect();
+            (ids, page.income_cents, page.expense_cents)
+        };
+        assert_eq!(
+            list(Some(true), &[]),
+            (vec![income.clone(), marked.clone()], 60_000, 1440)
+        );
+        assert_eq!(list(Some(true), &["out"]), (vec![marked.clone()], 0, 1440));
+        assert_eq!(list(Some(false), &[]), (vec![private.clone()], 0, 900));
+        assert_eq!(list(None, &[]).0, [income, private, marked]);
     }
 
     #[test]

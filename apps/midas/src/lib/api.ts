@@ -136,6 +136,7 @@ export interface TransactionFilter {
   from?: string;
   to?: string;
   uncategorized?: boolean;
+  business?: boolean;
   kinds?: TransactionKind[];
   contract_id?: string;
   limit?: number;

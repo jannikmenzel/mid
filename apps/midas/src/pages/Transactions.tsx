@@ -284,6 +284,7 @@ export default function Transactions() {
   const [kinds, setKinds] = useState<TransactionKind[]>(params.direction === "in" || params.direction === "out" ? [params.direction] : []);
   const [categoryIds, setCategoryIds] = useState<string[]>(params.uncategorized === "1" ? [NONE] : params.category ? [params.category] : []);
   const [accountIds, setAccountIds] = useState<string[]>(params.account ? [params.account] : []);
+  const [business, setBusiness] = useState<string[]>([]);
   const [limit, setLimit] = useState(PAGE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [fresh] = useState(newBookings);
@@ -298,6 +299,7 @@ export default function Transactions() {
     account_ids: accountIds,
     category_ids: categoryIds.filter((c) => c !== NONE),
     uncategorized: categoryIds.includes(NONE),
+    business: business.length === 1 ? business[0] === "business" : undefined,
     from: range?.from,
     to: range?.to,
     kinds: kinds.length ? kinds : ["in", "out"],
@@ -352,7 +354,7 @@ export default function Transactions() {
   const accountList = accounts.data ?? [];
   const categoryList = categories.data ?? [];
   const contractList = contracts.data ?? [];
-  const extra = categoryIds.length + accountIds.length;
+  const extra = categoryIds.length + accountIds.length + business.length;
   const hasAny = accountList.some((a) => a.transaction_count > 0);
   const active = Boolean(debounced || period !== "all" || kinds.length || extra || params.contract);
   const filteredData = useRef(active);
@@ -367,6 +369,7 @@ export default function Transactions() {
     setKinds([]);
     setCategoryIds([]);
     setAccountIds([]);
+    setBusiness([]);
   };
   const d = page.data;
   const hasMore = Boolean(d && d.total_count > items.length && items.length >= d.requested);
@@ -472,7 +475,7 @@ export default function Transactions() {
             )}
           </div>
         )}
-        <Select value={period} onChange={(e) => setPeriod(e.target.value as PeriodKey)} disabled={Boolean(dateQuery)} className="min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label={t("Period")}>
+        <Select value={period} onChange={(e) => setPeriod(e.target.value as PeriodKey)} disabled={Boolean(dateQuery)} className="w-full sm:w-44" aria-label={t("Period")}>
           {custom && <option value="custom">{t("{from} to {to}", { from: date(custom.from), to: date(custom.to) })}</option>}
           {PERIODS.map((p) => (
             <option key={p.key} value={p.key}>
@@ -497,6 +500,16 @@ export default function Transactions() {
           options={[{ value: NONE, label: t("Uncategorized") }, ...categoryOptions(categoryList).map((o) => ({ value: o.value, label: o.label }))]}
           value={categoryIds}
           onChange={setCategoryIds}
+        />
+        <MultiSelect
+          label={t("Business")}
+          icon={<Briefcase className="size-4" />}
+          options={[
+            { value: "business", label: t("Business") },
+            { value: "private", label: t("Not business") },
+          ]}
+          value={business}
+          onChange={setBusiness}
         />
         {accountList.length > 1 && (
           <MultiSelect

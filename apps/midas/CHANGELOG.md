@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Transactions can be filtered by business and not business
+
 ## [1.3.2] - 2026-12-16
 
 ### Changed

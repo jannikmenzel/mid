@@ -268,6 +268,23 @@ test("opens statistics from the overview and averages completed months", async (
   );
 });
 
+test("filters transactions by business", async () => {
+  data.list_accounts = [account];
+  renderApp();
+  const nav = (await screen.findAllByRole("navigation", { name: "Main navigation" }))[0];
+  fireEvent.click(within(nav).getByRole("button", { name: /Transactions/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Business" }));
+  const lastFilter = () => vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "list_transactions").pop()?.[1] as { filter: { business?: boolean } };
+  fireEvent.click(await screen.findByLabelText("Business", { selector: "input" }));
+  await waitFor(() => expect(lastFilter().filter.business).toBe(true));
+  fireEvent.click(screen.getByLabelText("Not business", { selector: "input" }));
+  await waitFor(() => expect(lastFilter().filter.business).toBeUndefined());
+  fireEvent.click(screen.getByLabelText("Business", { selector: "input" }));
+  await waitFor(() => expect(lastFilter().filter.business).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+  await waitFor(() => expect(lastFilter().filter.business).toBeUndefined());
+});
+
 test("updates prices only after the first sync", async () => {
   data.get_settings = { language: "en", quotes_enabled: true, quotes_refreshed_at: null, check_updates: true, onboarded: true };
   data.refresh_quotes = { updated: 0, failed: [] };
