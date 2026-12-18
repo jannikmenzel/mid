@@ -841,7 +841,7 @@ pub fn parse_with(rows: &[Vec<String>], m: &CsvMapping, currency: &str) -> AppRe
             cell(r, m.purpose_col).map(|p| p.split_whitespace().collect::<Vec<_>>().join(" "));
         if purpose
             .as_deref()
-            .is_some_and(|p| words("hold").iter().any(|h| fold(p).contains(h)))
+            .is_some_and(|p| words("hold").iter().any(|h| fold(p).contains(&fold(h))))
         {
             held += amount;
             skip(tr!(

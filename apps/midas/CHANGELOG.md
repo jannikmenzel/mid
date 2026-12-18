@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Fixed
 
 - Bank sync notices no longer cover the update hint in the sidebar
+- Rules and contracts also recognize names that the bank writes without umlauts, such as "PARITATISCHE" instead of "PARITÄTISCHE"
 
 ## [1.4.0] - 2026-12-18
 

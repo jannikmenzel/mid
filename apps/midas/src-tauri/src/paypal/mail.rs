@@ -149,7 +149,7 @@ fn date_in(text: &str) -> Option<NaiveDate> {
     }
     let folded = fold(text);
     let c = WORD_DATE.captures(&folded)?;
-    let month = MONTHS.iter().position(|m| *m == &c[2])? as u32 + 1;
+    let month = MONTHS.iter().position(|m| fold(m) == c[2])? as u32 + 1;
     NaiveDate::from_ymd_opt(c[3].parse().ok()?, month, c[1].parse().ok()?)
 }
 
@@ -492,6 +492,11 @@ pub fn parse(lines: &[String], subject: &str) -> Option<Mail> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates_with_umlauts_in_the_month_parse() {
+        assert_eq!(date_in("3. März 2026"), NaiveDate::from_ymd_opt(2026, 3, 3));
+    }
     use crate::paypal::tests::{eml, PASS};
 
     fn day(s: &str) -> NaiveDate {

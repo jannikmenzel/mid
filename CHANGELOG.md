@@ -2,6 +2,7 @@
 
 ## 2026-12-18
 
+- `mid-core`: `util::fold` treats umlauts and their spellings alike, `ä`, `ae` and `a` all become `a`
 - `@mid/ui`: `SyncStatusDock` shows its notices inside the `AppShell` sidebar above `railFooter` instead of floating over it
 
 ## 2026-12-16

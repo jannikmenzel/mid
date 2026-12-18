@@ -129,10 +129,11 @@ pub fn fold(s: &str) -> String {
     let mut plain = String::new();
     for c in s.to_lowercase().chars() {
         match c {
-            'ä' => plain.push_str("ae"),
-            'ö' => plain.push_str("oe"),
-            'ü' => plain.push_str("ue"),
+            'ä' => plain.push('a'),
+            'ö' => plain.push('o'),
+            'ü' => plain.push('u'),
             'ß' => plain.push_str("ss"),
+            'e' if plain.ends_with(['a', 'o', 'u']) => {}
             c if c.is_alphanumeric() => plain.push(c),
             _ => plain.push(' '),
         }
@@ -284,8 +285,11 @@ mod tests {
     }
 
     #[test]
-    fn fold_lowers_and_spells_out_umlauts() {
-        assert_eq!(fold("Größe, Übung!"), "groesse uebung");
+    fn fold_treats_umlauts_and_their_spellings_alike() {
+        assert_eq!(fold("Größe, Übung!"), "grosse ubung");
+        assert_eq!(fold("PARITÄTISCHE"), fold("PARITATISCHE"));
+        assert_eq!(fold("PARITÄTISCHE"), fold("Paritaetische"));
+        assert_eq!(fold("Straße  Nord"), "strasse nord");
     }
 
     #[test]

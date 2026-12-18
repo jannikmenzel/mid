@@ -54,7 +54,7 @@ mod tests {
     fn purpose_tokens_skip_numbers_short_and_generic_words() {
         assert_eq!(
             purpose_tokens("KFN123 Miete 7/2026 Rechnung Wohnungsmiete Güter"),
-            vec!["miete", "wohnungsmiete", "gueter"]
+            vec!["miete", "wohnungsmiete", "guter"]
         );
         assert_eq!(
             purpose_tokens("D01-0000000 AMZNPrime DE AB12"),

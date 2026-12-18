@@ -11,7 +11,7 @@ use crate::matching::{Booking, Fields, Pattern, Shared, CERTAIN, PLAUSIBLE};
 use crate::schedule::Frequency;
 use crate::util::{clean, fold, new_id, now_ts, parse_date, required};
 
-const PIPELINE_VERSION: u32 = 8;
+const PIPELINE_VERSION: u32 = 9;
 const PIPELINE_KEY: &str = "derived_with";
 
 #[derive(Debug, Serialize)]
@@ -1098,6 +1098,28 @@ mod tests {
             set_name: None,
             set_category_id: Some(category.into()),
         }
+    }
+
+    #[test]
+    fn rules_match_names_written_without_umlauts() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let mut r = rule("GEMEINNÜTZIGE Freiwilligendienste Nord gGmbH", "salary");
+        r.direction = "in".into();
+        r.set_name = Some("Freiwilligendienste Nord".into());
+        save_rule(&conn, r).unwrap();
+        let t = save_transaction(
+            &conn,
+            input(
+                "giro",
+                "2026-12-18",
+                59000,
+                "GEMEINNUTZIGE Freiwilligendienste  Nord gGmbH",
+            ),
+        )
+        .unwrap();
+        assert_eq!(t.category_id.as_deref(), Some("salary"));
+        assert_eq!(t.name.as_deref(), Some("Freiwilligendienste Nord"));
     }
 
     #[test]

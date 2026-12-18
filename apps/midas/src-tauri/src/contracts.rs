@@ -985,6 +985,44 @@ pub mod tests {
     }
 
     #[test]
+    fn a_payer_without_umlauts_on_a_new_account_keeps_its_contract() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        account(&conn, "neu");
+        let mut c = input("Freiwilligendienst Nord", 67500, "quarterly", "2026-10-26");
+        c.account_id = Some("giro".into());
+        c.match_counterparty = Some("Gemeinnützige Freiwilligendienste Nord".into());
+        let id = save_contract(&conn, c).unwrap();
+        for (date, cents, month) in [
+            ("2025-10-24", 67500, "10/2025"),
+            ("2025-12-19", 59000, "12/2025"),
+            ("2026-03-25", 52500, "3/2026"),
+            ("2026-07-27", 59000, "7/2026"),
+            ("2026-10-26", 67500, "10/2026"),
+        ] {
+            let mut t = tx_input(
+                "giro",
+                date,
+                cents,
+                "GEMEINNÜTZIGE Freiwilligendienste Nord gGmbH",
+            );
+            t.purpose = Some(format!("Uebungsl.pauschale {month}"));
+            save_transaction(&conn, t).unwrap();
+        }
+
+        let mut next = tx_input(
+            "neu",
+            "2026-12-18",
+            59000,
+            "GEMEINNUTZIGE Freiwilligendienste  Nord gGmbH",
+        );
+        next.purpose = Some("Uebungsl.pauschale 12/2026\nEREF+69009".into());
+        let next = save_transaction(&conn, next).unwrap();
+
+        assert_eq!(next.contract_id.as_deref(), Some(id.as_str()));
+    }
+
+    #[test]
     fn far_amounts_need_an_exact_recipient_or_a_purpose_match() {
         let conn = open_in_memory();
         account(&conn, "giro");

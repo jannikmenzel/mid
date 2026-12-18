@@ -6,9 +6,9 @@ use crate::util::fold;
 const INTERMEDIARIES: &[&str] = &["paypal", "klarna"];
 const PURCHASE_AT: &[&str] = &["ihr einkauf bei ", "your purchase at "];
 const LEGAL_FORMS: &[&str] = &[
-    "gmbh", "mbh", "ag", "se", "kg", "ohg", "ug", "ev", "e v", "gbr", "kgaa", "co", "aoer", "aor",
-    "sa", "s a", "sarl", "s a r l", "sca", "s c a", "bv", "b v", "nv", "n v", "ltd", "llc", "inc",
-    "plc", "spa", "srl", "ab", "as", "oy",
+    "gmbh", "mbh", "ag", "se", "kg", "ohg", "ug", "ev", "e v", "gbr", "kgaa", "co", "aor", "sa",
+    "s a", "sarl", "s a r l", "sca", "s c a", "bv", "b v", "nv", "n v", "ltd", "llc", "inc", "plc",
+    "spa", "srl", "ab", "as", "oy",
 ];
 
 const LINE: usize = 35;
