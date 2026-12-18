@@ -1,6 +1,7 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
-import { IS_MAC, isDesktop, useCompact } from "../lib/platform";
+import { IS_MAC, useCompact } from "../lib/platform";
 import { cx, NOTICE } from "./ui";
 
 type Entry = { key: string; text: string; title: string };
@@ -28,31 +29,15 @@ function useEntries() {
   return list;
 }
 
-function useNavItemBounds() {
-  const [bounds, setBounds] = useState<{ left: number; width: number } | null>(null);
-  useEffect(() => {
-    const navItem = document.querySelector<HTMLElement>("[data-sync-rail] nav button");
-    if (!navItem) return;
-    const measure = () => {
-      if (!isDesktop()) return setBounds(null);
-      const { left, width } = navItem.getBoundingClientRect();
-      setBounds(width ? { left, width } : null);
-    };
-    measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(navItem);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, []);
-  return bounds;
+function useSlot() {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.querySelector<HTMLElement>("[data-sync-slot]")), []);
+  return slot;
 }
 
 export function SyncStatusDock() {
   const list = useEntries();
-  const bounds = useNavItemBounds();
+  const slot = useSlot();
   const compact = useCompact();
   if (!list.length) return null;
   if (compact)
@@ -68,22 +53,14 @@ export function SyncStatusDock() {
         ))}
       </div>
     );
-  return (
-    <div
-      style={bounds ? ({ "--sync-nav-item-left": `${bounds.left}px`, "--sync-nav-item-width": `${bounds.width}px` } as CSSProperties) : undefined}
-      className={cx(
-        "fixed bottom-16 z-[55] flex flex-col gap-2",
-        bounds ? "left-[var(--sync-nav-item-left)] w-[var(--sync-nav-item-width)]" : "left-2",
-      )}
-    >
-      {list.map((entry) => (
-        <div key={entry.key} role="status" className="floating anim-toast flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs">
-          <Loader2 className="size-3.5 shrink-0 animate-spin text-muted" />
-          <span className="min-w-0 truncate" title={entry.title}>
-            {entry.text}
-          </span>
-        </div>
-      ))}
+  const notices = list.map((entry) => (
+    <div key={entry.key} role="status" className="raised anim-toast flex items-center gap-2 rounded-md border border-line bg-panel px-2.5 py-2 text-xs">
+      <Loader2 className="size-3.5 shrink-0 animate-spin text-muted" />
+      <span className="min-w-0 truncate" title={entry.title}>
+        {entry.text}
+      </span>
     </div>
-  );
+  ));
+  if (slot) return createPortal(notices, slot);
+  return <div className="fixed bottom-16 left-2 z-[55] flex flex-col gap-2">{notices}</div>;
 }

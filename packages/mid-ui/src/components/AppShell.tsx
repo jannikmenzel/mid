@@ -98,12 +98,13 @@ export function AppShell({
         <div className="flex items-center justify-end gap-1 md:pr-2">{actions}</div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside data-sync-rail className="rail mb-2 ml-2 hidden w-[224px] shrink-0 flex-col overflow-hidden rounded-[10px] border md:flex">
+        <aside className="rail mb-2 ml-2 hidden w-[224px] shrink-0 flex-col overflow-hidden rounded-[10px] border md:flex">
           <nav className="flex flex-1 flex-col gap-0.5 px-2 pt-2" aria-label={t("Main navigation")}>
             {rail.map((n) => (
               <NavButton key={n.route} tour={n.route} active={railActive(n.route)} onClick={() => onNavigate(n.route)} icon={<n.icon className="size-4" />} label={n.label} />
             ))}
           </nav>
+          <div data-sync-slot className="flex flex-col gap-2 px-2 pb-2 empty:hidden" />
           {railFooter}
           {settings && (
             <div className="border-t border-line p-2">

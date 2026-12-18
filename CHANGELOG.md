@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18
+
+- `@mid/ui`: `SyncStatusDock` shows its notices inside the `AppShell` sidebar above `railFooter` instead of floating over it
+
 ## 2026-12-16
 
 - `@mid/ui`: `Toggle` takes `disabled`

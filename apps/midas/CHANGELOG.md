@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- Bank sync notices no longer cover the update hint in the sidebar
+
 ## [1.4.0] - 2026-12-18
 
 ### Added
