@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-20
+
 ### Added
 
 - A click on a category in the statistics opens its details: months, biggest payees and latest transactions
