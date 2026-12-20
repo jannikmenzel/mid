@@ -67,12 +67,12 @@ export function SecuritySheet({ target, onClose, onSaved }: { target: SecurityTa
   const existing = target && "id" in target ? target : null;
   const [form, setForm] = useState<SecurityInput>(emptySecurity());
   const [saving, setSaving] = useState(false);
-  const [classes, setClasses] = useState<{ before: ClassDraft; draft: ClassDraft; synced: boolean }>({ before: emptyDraft(), draft: emptyDraft(), synced: false });
+  const [classes, setClasses] = useState<{ before: ClassDraft; draft: ClassDraft }>({ before: emptyDraft(), draft: emptyDraft() });
 
   useEffect(() => {
     if (!target) return;
     setForm(existing ?? emptySecurity());
-    setClasses({ before: emptyDraft(), draft: emptyDraft(), synced: false });
+    setClasses({ before: emptyDraft(), draft: emptyDraft() });
     if (!existing) return;
     let live = true;
     api
@@ -80,7 +80,7 @@ export function SecuritySheet({ target, onClose, onSaved }: { target: SecurityTa
       .then((list) => {
         if (!live) return;
         const draft = draftOf(list);
-        setClasses({ before: draft, draft, synced: list.some((c) => c.source !== "manual") });
+        setClasses({ before: draft, draft });
       })
       .catch((e) => live && toast.error(errorMessage(e)));
     return () => {
@@ -153,7 +153,7 @@ export function SecuritySheet({ target, onClose, onSaved }: { target: SecurityTa
             <Input value={form.symbol ?? ""} onChange={(e) => set("symbol", e.target.value || null)} placeholder="EUNL.DE" />
           </Field>
         </div>
-        <ClassificationFields draft={classes.draft} onChange={(draft) => setClasses((c) => ({ ...c, draft }))} synced={classes.synced} />
+        <ClassificationFields draft={classes.draft} onChange={(draft) => setClasses((c) => ({ ...c, draft }))} />
         {existing && <Prices security={existing} />}
       </div>
     </Sheet>

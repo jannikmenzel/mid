@@ -12,11 +12,11 @@ export function categoryName(c: Pick<Category, "name" | "builtin"> | null | unde
 }
 
 export const ACCOUNT_KINDS: Record<AccountKind, string> = {
-  checking: t("Checking account"),
-  savings: t("Savings account"),
+  checking: t("Checking"),
+  savings: t("Savings"),
   credit_card: t("Credit card"),
   cash: t("Cash"),
-  depot: t("Brokerage account"),
+  depot: t("Depot"),
   crypto: t("Crypto"),
   loan: t("Loan"),
   property: t("Real estate"),

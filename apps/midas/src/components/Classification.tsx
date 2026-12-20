@@ -71,7 +71,7 @@ function Shares({ taxonomy, label, rows, onChange }: { taxonomy: TaxonomyKey; la
   );
 }
 
-export function ClassificationFields({ draft, onChange, synced }: { draft: ClassDraft; onChange: (draft: ClassDraft) => void; synced: boolean }) {
+export function ClassificationFields({ draft, onChange }: { draft: ClassDraft; onChange: (draft: ClassDraft) => void }) {
   const risk = useQuery(queries.taxonomy("risk"));
   const riskOptions = [
     { value: "", label: t("Not set") },
@@ -80,10 +80,7 @@ export function ClassificationFields({ draft, onChange, synced }: { draft: Class
   const set = (taxonomy: TaxonomyKey, rows: ClassRow[]) => onChange({ ...draft, [taxonomy]: rows });
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-body font-medium">{t("Classification")}</span>
-        {synced && <span className="text-xs text-muted">{t("From Wealthfolio until you change it")}</span>}
-      </div>
+      <span className="text-body font-medium">{t("Classification")}</span>
       <Field label={t("Risk class")}>
         <PickSelect value={draft.risk[0]?.category ?? ""} options={riskOptions} onChange={(v) => set("risk", v ? [{ category: v, text: "100" }] : [])} aria-label={t("Risk class")} />
       </Field>

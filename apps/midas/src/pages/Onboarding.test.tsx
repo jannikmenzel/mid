@@ -82,7 +82,7 @@ test("creates the picked accounts and finishes with a summary", async () => {
   renderApp();
   fireEvent.click(await screen.findByRole("button", { name: "Let's go" }));
   expect(await screen.findByRole("heading", { name: "What do you have?" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Checking account" }));
+  fireEvent.click(screen.getByRole("button", { name: "Checking" }));
   fireEvent.click(screen.getByRole("button", { name: "Real estate" }));
   fireEvent.click(footer().getByRole("button", { name: "Continue with 2" }));
 
@@ -91,7 +91,7 @@ test("creates the picked accounts and finishes with a summary", async () => {
   fireEvent.change(screen.getByLabelText("Value"), { target: { value: "250000" } });
   fireEvent.click(footer().getByRole("button", { name: "Create 2 accounts" }));
 
-  expect(await screen.findByRole("heading", { name: "Connect depots and savings" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Connect Wealthfolio" })).toBeTruthy();
   expect(calls("save_account").map((c) => (c.input as { kind: string }).kind)).toEqual(["checking", "property"]);
   expect(calls("save_valuation")[0]).toEqual({ input: expect.objectContaining({ account_id: "acc-2", value_cents: 25000000 }) });
 
@@ -112,10 +112,10 @@ test("going back keeps created accounts instead of adding them again", async () 
   fireEvent.click(await screen.findByRole("button", { name: "Cash" }));
   fireEvent.click(footer().getByRole("button", { name: "Continue with 1" }));
   fireEvent.click(await footer().findByRole("button", { name: "Create 1 account" }));
-  await screen.findByRole("heading", { name: "Connect depots and savings" });
+  await screen.findByRole("heading", { name: "Connect Wealthfolio" });
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
   fireEvent.click(await footer().findByRole("button", { name: "Continue" }));
-  await screen.findByRole("heading", { name: "Connect depots and savings" });
+  await screen.findByRole("heading", { name: "Connect Wealthfolio" });
   expect(calls("save_account").map((c) => (c.input as { id: string | null }).id)).toEqual([null, "acc-1"]);
   expect(data.list_accounts).toHaveLength(1);
 });
@@ -124,7 +124,7 @@ test("a recognised bank fills the provider without dropping what was typed meanw
   data.fints_banks = [{ blz: "37040044", name: "Testbank" }];
   renderApp();
   fireEvent.click(await screen.findByRole("button", { name: "Let's go" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Checking account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Checking" }));
   fireEvent.click(footer().getByRole("button", { name: "Continue with 1" }));
   fireEvent.change(await screen.findByLabelText("IBAN"), { target: { value: "DE89370400440532013000" } });
   fireEvent.change(screen.getByLabelText("Opening balance"), { target: { value: "120" } });
@@ -136,14 +136,14 @@ test("a failed save does not create the accounts that were already stored twice"
   data.fail_kind = "cash";
   renderApp();
   fireEvent.click(await screen.findByRole("button", { name: "Let's go" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Checking account" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Checking" }));
   fireEvent.click(screen.getByRole("button", { name: "Cash" }));
   fireEvent.click(footer().getByRole("button", { name: "Continue with 2" }));
   fireEvent.click(await footer().findByRole("button", { name: "Create 2 accounts" }));
   await screen.findByText("Disk full");
   delete data.fail_kind;
   fireEvent.click(await footer().findByRole("button", { name: "Create 1 account" }));
-  await screen.findByRole("heading", { name: "Connect depots and savings" });
+  await screen.findByRole("heading", { name: "Connect Wealthfolio" });
   expect(data.list_accounts).toHaveLength(2);
 });
 
@@ -158,7 +158,7 @@ test("an account whose value could not be stored is not created again", async ()
   await screen.findByText("Disk full");
   data.fail_valuation = false;
   fireEvent.click(await footer().findByRole("button", { name: "Continue" }));
-  await screen.findByRole("heading", { name: "Connect depots and savings" });
+  await screen.findByRole("heading", { name: "Connect Wealthfolio" });
   expect(data.list_accounts).toHaveLength(1);
   expect(calls("save_valuation").slice(-1)[0]).toEqual({ input: expect.objectContaining({ account_id: "acc-1", value_cents: 25000000 }) });
 });

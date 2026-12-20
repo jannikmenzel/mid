@@ -303,7 +303,7 @@ export default function Onboarding() {
         progress={progress}
         onBack={back}
         title={t("What do you have?")}
-        text={t("Pick everything that applies. You can add the rest later.")}
+        text={t("Pick everything that applies.")}
         aside={tally}
         actions={
           kinds.length ? (
@@ -333,7 +333,7 @@ export default function Onboarding() {
         progress={progress}
         onBack={back}
         title={t("Your accounts")}
-        text={t("Only the name is required. Fill in what you know now.")}
+        text={t("Fill in what you know now.")}
         aside={tally}
         actions={
           <Button variant="primary" className="w-full" loading={busy} onClick={saveDrafts}>
@@ -413,8 +413,8 @@ export default function Onboarding() {
         dir={dir}
         progress={progress}
         onBack={back}
-        title={t("Connect depots and savings")}
-        text={t("If you use Wealthfolio, Midas fetches depots, savings plans and their daily values from there. Otherwise skip this step.")}
+        title={t("Connect Wealthfolio")}
+        text={t("Midas fetches depots and savings plans from Wealthfolio.")}
         aside={tally}
         actions={
           <Button variant={wealthfolio ? "primary" : "secondary"} className="w-full" onClick={forward}>
