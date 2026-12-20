@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { LANGUAGES, lang, t, type Lang } from "../lib/i18n";
+import { IS_MAC } from "../lib/platform";
 import { keepSplashMark } from "../lib/splash";
-import { Button, Segmented, ToolButton } from "./ui";
+import { Button, cx, Segmented, ToolButton } from "./ui";
 
 export function useSteps<S extends string>(first: S) {
   const [step, setStep] = useState<S>(first);
@@ -61,7 +62,7 @@ export function OnboardingWelcome({
   return (
     <div className="relative isolate h-full">
       <Backdrop />
-      <div className="fixed top-3 right-4 z-10 max-md:inset-x-5 max-md:[&_button]:basis-0 touch:top-[calc(var(--safe-top)+12px)]" aria-label={t("Language")} role="group">
+      <div className={cx("fixed top-3 right-4 z-10 max-md:inset-x-5 max-md:[&_button]:basis-0 touch:top-[calc(var(--safe-top)+12px)]", IS_MAC && "max-md:left-24")} aria-label={t("Language")} role="group">
         <Segmented items={LANGUAGES} value={lang()} onChange={onLanguage} />
       </div>
       <div className="pointer-events-none fixed inset-0 flex items-center justify-center">
