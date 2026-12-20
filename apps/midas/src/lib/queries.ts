@@ -29,6 +29,7 @@ export const queries = {
   wealthfolio: () => ({ key: "wealthfolio_info", fn: () => api.wealthfolioInfo() }),
   netWorth: () => ({ key: "net_worth", fn: () => api.netWorth() }),
   reserve: () => ({ key: "emergency_fund", fn: () => api.emergencyFund() }),
+  savingsGoals: () => ({ key: "savings_goals", fn: () => api.savingsGoals() }),
   history: (range: Range) => ({ key: `net_worth_history:${range}`, fn: () => api.netWorthHistory(range) }),
   performance: (range: Range) => ({ key: `brokerage_performance:${range}`, fn: () => api.brokeragePerformance(range) }),
   portfolio: () => ({ key: "portfolio", fn: () => api.portfolio() }),

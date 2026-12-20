@@ -14,6 +14,7 @@ mod detect;
 mod dividends;
 mod export;
 mod fints;
+mod goals;
 mod i18n;
 mod import;
 mod matching;
@@ -63,6 +64,7 @@ pub static CONFIG: Config = Config {
             FullWrite::new("save_security", "input"),
             FullWrite::new("save_trade", "input"),
             FullWrite::new("save_valuation", "input"),
+            FullWrite::new("save_savings_goal", "input"),
         ],
         access_options: &[],
         hooks: McpHooks {

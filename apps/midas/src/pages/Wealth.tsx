@@ -10,6 +10,7 @@ import { NetWorthChart, ReturnChart, type Series } from "../components/NetWorthC
 import { AccountSheet, type AccountTarget } from "../components/AccountSheet";
 import { SecuritySheet, TradeSheet, type SecurityTarget, type TradeTarget } from "../components/DepotSheets";
 import { EmergencyFund } from "../components/EmergencyFund";
+import { SavingsGoals } from "../components/SavingsGoals";
 import { StackBar } from "../components/StackBar";
 import { Allocation } from "../components/Allocation";
 import { Dividends } from "../components/Dividends";
@@ -460,6 +461,7 @@ export default function Wealth() {
       </div>
 
       <EmergencyFund />
+      <SavingsGoals />
 
       <Tabs
         items={[

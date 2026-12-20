@@ -699,6 +699,32 @@ export interface NetWorth {
   accounts: AccountValue[];
 }
 
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  target_cents: number;
+  target_date: string | null;
+  remaining_cents: number;
+  progress: number;
+  reached: boolean;
+  eta: string | null;
+  needed_monthly_cents: number | null;
+  on_track: boolean | null;
+}
+
+export interface SavingsGoals {
+  net_worth_cents: number;
+  monthly_change_cents: number | null;
+  goals: SavingsGoal[];
+}
+
+export interface SavingsGoalInput {
+  id?: string | null;
+  name: string;
+  target_cents: number;
+  target_date: string | null;
+}
+
 export interface Reserve {
   liquid_cents: number;
   accounts: { id: string; name: string; kind: AccountKind; value_cents: number }[];
@@ -937,6 +963,9 @@ export const api = {
 
   netWorth: () => invoke<NetWorth>("net_worth"),
   emergencyFund: () => invoke<Reserve>("emergency_fund"),
+  savingsGoals: () => invoke<SavingsGoals>("savings_goals"),
+  saveSavingsGoal: (input: SavingsGoalInput) => invoke<string>("save_savings_goal", { input }),
+  deleteSavingsGoal: (id: string) => invoke<void>("delete_savings_goal", { id }),
   netWorthHistory: (range: Range) => invoke<Point[]>("net_worth_history", { range }),
   brokeragePerformance: (range: Range) => invoke<Performance>("brokerage_performance", { range }),
   setBenchmark: (key: string | null) => invoke<void>("set_benchmark", { key }),

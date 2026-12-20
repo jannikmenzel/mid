@@ -10,6 +10,7 @@ use crate::depot_import::{TradeDraft, TradeMapping};
 use crate::detect::Suggestion;
 use crate::dividends::DividendCalendar;
 use crate::error::{AppError, AppResult};
+use crate::goals::{SavingsGoalInput, SavingsGoals};
 use crate::import::{CsvMapping, ImportDraft, ImportLogPage, ImportPreview, ImportResult};
 use crate::networth::{NetWorth, Performance, Point};
 use crate::quotes::{QuoteRefresh, Yahoo};
@@ -103,6 +104,9 @@ mid_core::commands! {
     read networth::net_worth_history(range: String) -> Vec<Point>, "Net worth over time. range is 1m, 3m, 6m, ytd, 1y, 5y or max.";
     read networth::brokerage_performance(range: String) -> Performance, "Market return of the depot and crypto accounts with deposits and withdrawals taken out (time-weighted), next to the chosen benchmark. Percent values are plain numbers, 5.2 means 5.2 %. range is 1m, 3m, 6m, ytd, 1y, 5y or max.";
     read reserve::emergency_fund() -> Reserve, "The emergency fund: money on checking, savings and cash accounts (no depot cash) against a target based on the last 12 full months. The target covers 3 months of average expenses plus up to 2 months for swinging income and up to 1 month for the share of fixed costs. Months are plain numbers, 4.5 means four and a half months. target_cents is null with fewer than 3 months of data.";
+    read goals::savings_goals() -> SavingsGoals, "Savings goals measured against the current net worth. monthly_change_cents is the average net worth change per month over the last 12 months, null with less than 3 months of history. Per goal: remaining_cents to the target, progress from 0 to 1, eta as the date it is reached at that pace (null without growth or once reached), needed_monthly_cents to reach target_date in time, and on_track whether the pace is enough for target_date.";
+    write goals::save_savings_goal(input: SavingsGoalInput) -> String, "Creates a savings goal (without id) or updates it (with id) and returns its id. target_cents is the net worth to reach and must be above zero. target_date is optional.";
+    delete goals::delete_savings_goal(id: String) -> (), "Deletes a savings goal.";
     write benchmarks::set_benchmark(key: Option<String>) -> (), "Sets the index the brokerage return is compared with: msci_world, msci_acwi, msci_acwi_imi, sp500 or inflation. null clears it.";
     #[stateless] read allocation::taxonomy(taxonomy: String) -> Vec<AssetCategory>, "Lists the categories of a classification with key, parent and depth. taxonomy is sectors (GICS: sector, industry group, industry, sub-industry), regions (region, subregion, country as country_XX) or risk (groups low, medium and high with risk classes 1 to 7). The keys match Wealthfolio's.";
     read allocation::list_classifications(security_id: Option<String>) -> Vec<Classification>, "Lists how securities are classified by sector, region and risk class, optionally for one security. weight_bp is the share in basis points, 10000 is 100 %. source is manual or wealthfolio.";

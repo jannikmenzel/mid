@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - A click on a category in the statistics opens its details: months, biggest payees and latest transactions
+- Savings goals under the emergency fund: several goals for your net worth, each with progress, expected date and the rate needed for a target date
 
 ### Changed
 
