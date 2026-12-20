@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- A click on a category in the statistics opens its details: months, biggest payees and latest transactions
+
 ### Changed
 
 - The overview shows income and spending of the last 4 weeks instead of the running month

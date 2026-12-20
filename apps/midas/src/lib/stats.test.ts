@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { accountParts, categoryStats, chartStep, groupFlow, lastMonths, monthRange, savingsRate, spread, statsMonths, summarize } from "./stats";
+import { accountParts, categoryMonths, categoryStats, chartStep, groupMonths, liveStat, topCounterparties, withoutRefunds, groupFlow, lastMonths, monthRange, savingsRate, spread, statsMonths, summarize } from "./stats";
 
 describe("monthRange", () => {
   test("lists every month inclusive across years", () => {
@@ -118,6 +118,35 @@ describe("categoryStats", () => {
       ["food", 1000],
     ]);
   });
+
+  test("categoryMonths lists every month of the range for one category, newest first", () => {
+    expect(categoryMonths(flow, months, "food", "expense")).toEqual([
+      { month: "2026-02", cents: 50000 },
+      { month: "2026-01", cents: 30000 },
+    ]);
+    expect(categoryMonths(flow, months, null, "expense")).toEqual([
+      { month: "2026-02", cents: 10000 },
+      { month: "2026-01", cents: 0 },
+    ]);
+    expect(categoryMonths(flow, months, "salary", "income")[1]).toEqual({ month: "2026-01", cents: 250000 });
+  });
+});
+
+describe("topCounterparties", () => {
+  const tx = (name: string | null, counterparty: string | null, amount_cents: number) => ({ name, counterparty, amount_cents });
+
+  test("sums bookings per counterparty and ranks them", () => {
+    const list = [tx(null, "Rewe", -2000), tx("Rewe", "REWE Markt 123", -3000), tx(null, "Lidl", -4000), tx(null, null, -100), tx(null, "Aldi", -500)];
+    expect(topCounterparties(list, 3)).toEqual([
+      { name: "Rewe", cents: 5000, count: 2 },
+      { name: "Lidl", cents: 4000, count: 1 },
+      { name: "Aldi", cents: 500, count: 1 },
+    ]);
+  });
+
+  test("keeps bookings without a name together", () => {
+    expect(topCounterparties([tx(null, null, 700), tx(null, "", 300)], 5)).toEqual([{ name: null, cents: 1000, count: 2 }]);
+  });
 });
 
 describe("accountParts", () => {
@@ -126,5 +155,45 @@ describe("accountParts", () => {
     const parts = accountParts([value("giro", 5000), value("kredit", -900000), value("karte", -1200), value("leer", 0), value("alt", -50)], new Set(["alt"]));
     expect(parts.assets).toEqual([{ key: "giro", label: "giro", value: 5000 }]);
     expect(parts.debts.map((d) => d.key)).toEqual(["kredit", "karte"]);
+  });
+});
+
+describe("category details", () => {
+  const stat = { id: "food", name: "Food", color: null, builtin: true, total: 800, avg: 400, share: 0.5, stdev: 100 };
+
+  test("withoutRefunds drops refunds like the category totals do", () => {
+    const list = [
+      { id: "a", category_id: "salary", refund_peer_id: null },
+      { id: "b", category_id: "food", refund_peer_id: "x" },
+      { id: "c", category_id: "refunds", refund_peer_id: null },
+      { id: "d", category_id: null, refund_peer_id: null },
+    ];
+    expect(withoutRefunds(list).map((t) => t.id)).toEqual(["a", "d"]);
+  });
+
+  test("liveStat follows reloaded numbers and empties a category that is gone", () => {
+    const fresh = { ...stat, total: 900 };
+    expect(liveStat(stat, null)).toBe(stat);
+    expect(liveStat(stat, [fresh])).toBe(fresh);
+    expect(liveStat(stat, [])).toEqual({ ...stat, total: 0, avg: 0, share: 0, stdev: 0 });
+  });
+
+  test("groupMonths sums long ranges per quarter or year, newest first", () => {
+    const values = [
+      { month: "2025-01", cents: 100 },
+      { month: "2024-12", cents: 200 },
+      { month: "2024-11", cents: 300 },
+      { month: "2024-09", cents: 400 },
+    ];
+    expect(groupMonths(values, "month")).toBe(values);
+    expect(groupMonths(values, "quarter")).toEqual([
+      { month: "2025-Q1", cents: 100 },
+      { month: "2024-Q4", cents: 500 },
+      { month: "2024-Q3", cents: 400 },
+    ]);
+    expect(groupMonths(values, "year")).toEqual([
+      { month: "2025", cents: 100 },
+      { month: "2024", cents: 900 },
+    ]);
   });
 });

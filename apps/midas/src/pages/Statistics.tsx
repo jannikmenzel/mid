@@ -6,7 +6,8 @@ import { queries } from "../lib/queries";
 import { translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
 import { StackBar } from "../components/StackBar";
-import { accountParts, categoryStats, chartStep, groupFlow, lastMonths, monthKey, monthRange, statsMonths, summarize, type CategoryStat, type Spread } from "../lib/stats";
+import { CategorySheet, type CategoryTarget } from "../components/CategorySheet";
+import { accountParts, categoryStats, chartStep, groupFlow, lastMonths, liveStat, monthKey, monthRange, statsMonths, summarize, type CategoryStat, type Spread } from "../lib/stats";
 
 type Period = { from: string; to: string };
 type Choice = Period | { months: number } | "all";
@@ -127,8 +128,7 @@ function MonthAmount({ month, value }: { month: string; value: number }) {
   );
 }
 
-function CategoryCard({ title, items, side, period }: { title: string; items: CategoryStat[] | null; side: "income" | "expense"; period: Period }) {
-  const { go } = useApp();
+function CategoryCard({ title, items, side, onOpen }: { title: string; items: CategoryStat[] | null; side: "income" | "expense"; onOpen: (target: CategoryTarget) => void }) {
   const max = Math.max(1, ...(items ?? []).map((i) => i.avg));
   return (
     <Card title={title} meta={<span className="text-xs text-muted">{t("avg. per month")}</span>}>
@@ -142,7 +142,7 @@ function CategoryCard({ title, items, side, period }: { title: string; items: Ca
             <li key={i.id ?? "none"} className="break-inside-avoid">
               <button
                 type="button"
-                onClick={() => go("transactions", { ...(i.id ? { category: i.id } : { uncategorized: "1" }), direction: side === "income" ? "in" : "out", ...period })}
+                onClick={() => onOpen({ stat: i, side })}
                 className="group flex w-full flex-col gap-1.5 px-4 py-2 text-left hover:bg-subtle"
               >
                 <span className="flex items-center gap-2 text-body">
@@ -261,6 +261,9 @@ export default function Statistics() {
   const to = months.length ? lastDay(months[months.length - 1]) : isoDate(now);
   const categories = useQuery(queries.categoryFlow(from, to));
   const counterparties = useQuery(queries.topCounterparties(from, to));
+  const accounts = useQuery(queries.accounts());
+  const categoryList = useQuery(queries.categories());
+  const [detail, setDetail] = useState<CategoryTarget | null>(null);
   useDataChanged(flow.reload);
   useDataChanged(categories.reload);
   useDataChanged(counterparties.reload);
@@ -271,6 +274,7 @@ export default function Statistics() {
   const ready = categories.data && !categories.loading;
   const expenseCats = ready ? categoryStats(categories.data!, months, "expense") : null;
   const incomeCats = ready ? categoryStats(categories.data!, months, "income") : null;
+  const shown = detail && { ...detail, stat: liveStat(detail.stat, detail.side === "income" ? incomeCats : expenseCats) };
   const payees = counterparties.data && !counterparties.loading ? counterparties.data : null;
 
   const picker = (
@@ -371,13 +375,23 @@ export default function Statistics() {
             )}
           </Card>
 
-          <CategoryCard title={t("Spending by category")} items={expenseCats} side="expense" period={period} />
-          <CategoryCard title={t("Income by category")} items={incomeCats} side="income" period={period} />
+          <CategoryCard title={t("Spending by category")} items={expenseCats} side="expense" onOpen={setDetail} />
+          <CategoryCard title={t("Income by category")} items={incomeCats} side="income" onOpen={setDetail} />
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <CounterpartyCard title={t("Biggest payees")} items={payees} side="expense" period={period} />
             <CounterpartyCard title={t("Biggest payers")} items={payees} side="income" period={period} />
           </div>
+
+          <CategorySheet
+            target={shown}
+            months={months}
+            flow={categories.data ?? []}
+            period={period}
+            accounts={accounts.data ?? []}
+            categories={categoryList.data ?? []}
+            onClose={() => setDetail(null)}
+          />
         </>
       )}
     </div>

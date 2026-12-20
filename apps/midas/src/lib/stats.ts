@@ -150,3 +150,48 @@ export function accountParts(accounts: { id: string; name: string; value_cents: 
   const parts = accounts.filter((a) => !archived.has(a.id) && a.value_cents !== 0).map((a) => ({ key: a.id, label: a.name, value: a.value_cents }));
   return { assets: parts.filter((p) => p.value > 0), debts: parts.filter((p) => p.value < 0).sort((a, b) => a.value - b.value) };
 }
+
+export function categoryMonths(flow: CategoryFlow[], months: string[], id: string | null, side: "income" | "expense"): MonthValue[] {
+  const byMonth = new Map<string, number>();
+  for (const f of flow) {
+    if (f.id !== id) continue;
+    byMonth.set(f.month, (byMonth.get(f.month) ?? 0) + (side === "income" ? f.income_cents : f.expense_cents));
+  }
+  return months.map((month) => ({ month, cents: byMonth.get(month) ?? 0 })).reverse();
+}
+
+export interface CounterpartyTotal {
+  name: string | null;
+  cents: number;
+  count: number;
+}
+
+export function topCounterparties(items: { name: string | null; counterparty: string | null; amount_cents: number }[], n: number): CounterpartyTotal[] {
+  const groups = new Map<string, CounterpartyTotal>();
+  for (const tx of items) {
+    const name = tx.name || tx.counterparty || null;
+    const key = name ?? "";
+    const g = groups.get(key) ?? { name, cents: 0, count: 0 };
+    groups.set(key, { name, cents: g.cents + Math.abs(tx.amount_cents), count: g.count + 1 });
+  }
+  return [...groups.values()].sort((a, b) => b.cents - a.cents).slice(0, n);
+}
+
+export function withoutRefunds<T extends { category_id: string | null; refund_peer_id: string | null }>(items: T[]): T[] {
+  return items.filter((tx) => tx.refund_peer_id === null && tx.category_id !== "refunds");
+}
+
+export function liveStat(stat: CategoryStat, list: CategoryStat[] | null): CategoryStat {
+  if (!list) return stat;
+  return list.find((c) => c.id === stat.id) ?? { ...stat, total: 0, avg: 0, share: 0, stdev: 0 };
+}
+
+export function groupMonths(values: MonthValue[], step: ChartStep): MonthValue[] {
+  if (step === "month") return values;
+  const groups = new Map<string, number>();
+  for (const v of values) {
+    const key = bucket(v.month, step);
+    groups.set(key, (groups.get(key) ?? 0) + v.cents);
+  }
+  return [...groups].map(([month, cents]) => ({ month, cents }));
+}

@@ -266,6 +266,11 @@ test("opens statistics from the overview and averages completed months", async (
       expect.objectContaining({ filter: expect.objectContaining({ from: `${month(-2)}-01`, category_ids: ["food"], kinds: ["out"] }) }),
     ),
   );
+  const sheet = await screen.findByRole("dialog");
+  expect(within(sheet).getByText("Per month")).toBeTruthy();
+  expect(within(sheet).getByText("Biggest payees")).toBeTruthy();
+  fireEvent.click(within(sheet).getByRole("button", { name: "All transactions" }));
+  expect(await screen.findByRole("heading", { name: "Transactions" })).toBeTruthy();
 });
 
 test("filters transactions by business", async () => {
