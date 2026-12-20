@@ -33,6 +33,7 @@ const account = {
 };
 
 beforeEach(() => {
+  setReducedMotion(false);
   setMasked(false);
   Object.assign(data, {
     get_settings: { language: "en", quotes_enabled: false, quotes_refreshed_at: null, check_updates: true, onboarded: true },
@@ -288,6 +289,24 @@ test("filters transactions by business", async () => {
   await waitFor(() => expect(lastFilter().filter.business).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
   await waitFor(() => expect(lastFilter().filter.business).toBeUndefined());
+});
+
+test("Enter in the search shows the matching transactions in narrow windows until the filters are reset", async () => {
+  window.matchMedia = ((query: string) => ({ matches: query === "(max-width: 1023.98px)", media: query })) as unknown as typeof window.matchMedia;
+  data.list_accounts = [account];
+  renderApp();
+  const lastSearch = () => (vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "list_transactions").pop()?.[1] as { filter: { search?: string } }).filter.search;
+  fireEvent.click(await screen.findByRole("button", { name: /Search or run an action/ }));
+  const input = within(await screen.findByRole("dialog", { name: "Search" })).getByRole("textbox");
+  fireEvent.change(input, { target: { value: "rewe" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(await screen.findByRole("heading", { name: "Transactions" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "rewe" })).toBeTruthy();
+  expect(screen.queryByPlaceholderText("Search…")).toBeNull();
+  await waitFor(() => expect(lastSearch()).toBe("rewe"));
+  fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+  expect(await screen.findByRole("button", { name: /Search or run an action/ })).toBeTruthy();
+  await waitFor(() => expect(lastSearch()).toBe(""));
 });
 
 test("updates prices only after the first sync", async () => {

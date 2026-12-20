@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { Eye, EyeOff, Search } from "lucide-react";
 import { useDebounced } from "../lib/hooks";
 import { t } from "../lib/i18n";
-import { isTouch, keys } from "../lib/platform";
+import { IS_MAC, isTouch, keys } from "../lib/platform";
 import { usePrivacy } from "../lib/privacy";
 import { useBackClose } from "./overlay";
 import { cx, usePresence } from "./ui";
@@ -23,6 +23,7 @@ export function CommandPalette({
   onClose,
   items: fixed,
   search,
+  onSubmit,
   placeholder = t("Search or run an action…"),
   mask: maskLabels = {},
 }: {
@@ -30,6 +31,7 @@ export function CommandPalette({
   onClose: () => void;
   items: PaletteItem[];
   search?: (query: string) => Promise<PaletteItem[]>;
+  onSubmit?: (query: string) => void;
   placeholder?: string;
   mask?: { hide?: string; show?: string; before?: string };
 }) {
@@ -37,6 +39,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<PaletteItem[]>([]);
   const [active, setActive] = useState(0);
+  const [picked, setPicked] = useState(false);
   const debounced = useDebounced(query, 180);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -45,6 +48,7 @@ export function CommandPalette({
     setQuery("");
     setFound([]);
     setActive(0);
+    setPicked(false);
     setTimeout(() => inputRef.current?.focus(), 0);
   }, [open]);
 
@@ -99,16 +103,25 @@ export function CommandPalette({
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, items.length - 1));
+      setPicked(true);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
+      setPicked(true);
     } else if (e.key === "Enter") {
-      items[active]?.run();
+      if (e.nativeEvent.isComposing) return;
+      const q = query.trim();
+      if (onSubmit && q && !picked) {
+        e.preventDefault();
+        onSubmit(q);
+        onClose();
+      } else items[active]?.run();
     } else if (e.key === "Escape") {
       onClose();
     }
   };
 
+  const highlight = picked || !onSubmit;
   let lastGroup = "";
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh] max-md:p-0" data-state={state}>
@@ -119,13 +132,16 @@ export function CommandPalette({
         aria-label={t("Search")}
         className="floating anim-dialog relative w-full max-w-xl overflow-hidden rounded-xl border border-line bg-panel max-md:flex max-md:h-full max-md:max-w-none max-md:flex-col max-md:rounded-none max-md:border-0 max-md:pt-[var(--safe-top)] max-md:pb-[var(--kb,0px)]"
       >
-        <div className="flex items-center gap-2 border-b border-line px-4 max-md:gap-3 max-md:pr-2">
+        <div className={cx("flex items-center gap-2 border-b border-line px-4 max-md:gap-3 max-md:pr-2", IS_MAC && "max-md:pl-24")}>
           <Search className="size-4 shrink-0 text-muted" />
           <input
             ref={inputRef}
-            enterKeyHint="go"
+            enterKeyHint={onSubmit ? "search" : "go"}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPicked(false);
+            }}
             onKeyDown={onKey}
             placeholder={placeholder}
             className="h-12 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted max-md:h-14 touch:text-base [&::-webkit-search-cancel-button]:hidden"
@@ -145,10 +161,13 @@ export function CommandPalette({
                 <button
                   type="button"
                   role="option"
-                  aria-selected={i === active}
-                  onMouseEnter={() => setActive(i)}
+                  aria-selected={highlight && i === active}
+                  onMouseEnter={() => {
+                    setActive(i);
+                    setPicked(true);
+                  }}
                   onClick={it.run}
-                  className={cx("flex w-full items-center gap-3 px-4 py-2.5 text-left touch:min-h-14 touch:gap-4 touch:active:bg-subtle", i === active && "bg-subtle touch:bg-transparent")}
+                  className={cx("flex w-full items-center gap-3 px-4 py-2.5 text-left touch:min-h-14 touch:gap-4 touch:active:bg-subtle", highlight && i === active && "bg-subtle touch:bg-transparent")}
                 >
                   <span className="text-muted">{it.icon}</span>
                   <span className="min-w-0 flex-1">

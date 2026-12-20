@@ -273,12 +273,11 @@ export function dayGroups(items: Transaction[]) {
 }
 
 export default function Transactions() {
-  const { params } = useApp();
+  const { params, search: shared, setSearch: share } = useApp();
   const toast = useToast();
   const compact = useCompact();
   const more = useRef<HTMLDivElement>(null);
-  const [search, setSearch] = useState(params.search ?? "");
-  const showSearch = !compact || Boolean(search);
+  const [search, setSearch] = useState(shared);
   const custom = params.from && params.to ? { from: params.from, to: params.to } : null;
   const [period, setPeriod] = useState<PeriodKey | "custom">(custom ? "custom" : ((params.period as PeriodKey) ?? "all"));
   const [kinds, setKinds] = useState<TransactionKind[]>(params.direction === "in" || params.direction === "out" ? [params.direction] : []);
@@ -291,6 +290,7 @@ export default function Transactions() {
   useEffect(() => () => clearNewBookings(fresh), [fresh]);
   const [sheet, setSheet] = useState<TransactionTarget>(params.new === "1" ? { new: true } : null);
   const debounced = useDebounced(search);
+  useEffect(() => share(debounced), [debounced, share]);
 
   const dateQuery = useMemo(() => parseDateQuery(debounced), [debounced]);
   const range = dateQuery ?? (period === "custom" ? custom : period === "all" ? null : periodRange(period));
@@ -365,6 +365,7 @@ export default function Transactions() {
   }
   const reset = () => {
     setSearch("");
+    share("");
     setPeriod("all");
     setKinds([]);
     setCategoryIds([]);
@@ -459,7 +460,7 @@ export default function Transactions() {
       />
 
       <div className="flex flex-wrap items-center gap-2 max-md:gap-x-1">
-        {showSearch && (
+        {!compact && (
           <div className="relative w-full sm:w-auto sm:min-w-48 sm:flex-1">
             <Input
               value={search}
@@ -520,15 +521,17 @@ export default function Transactions() {
             onChange={setAccountIds}
           />
         )}
-        <IconButton
-          label={t("Reset filters")}
+        <button
+          type="button"
+          aria-label={t("Reset filters")}
+          title={t("Reset filters")}
           onClick={reset}
           aria-hidden={!active}
           tabIndex={active ? undefined : -1}
-          className={cx("size-8 text-fg/70 hover:bg-hover hover:text-fg touch:size-11", !active && "invisible max-md:hidden")}
+          className={cx("inline-flex size-8 shrink-0 items-center justify-center rounded-md text-fg/70 hover:bg-hover hover:text-fg max-md:ml-auto touch:size-11 touch:rounded-lg", !active && "invisible max-md:hidden")}
         >
           <X className="size-4" />
-        </IconButton>
+        </button>
       </div>
 
       {selected.size > 0 && (

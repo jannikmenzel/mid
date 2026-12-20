@@ -8,6 +8,8 @@ interface AppContextValue {
   route: Route;
   params: RouteParams;
   go: (route: Route, params?: RouteParams) => void;
+  search: string;
+  setSearch: (search: string) => void;
   settings: Settings;
   reloadSettings: () => Promise<void>;
   updateSettings: (patch: Partial<Settings>) => Promise<boolean>;

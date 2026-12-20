@@ -45,6 +45,9 @@ export default function App() {
   const [warm, setWarm] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [typed, setTyped] = useState({ visit: -1, search: "" });
+  const query = typed.visit === visit ? typed.search : (params.search ?? "");
+  const setQuery = useCallback((next: string) => setTyped({ visit, search: next }), [visit]);
   const compact = useCompact();
   const add = (a: (typeof ADD)[number]) => {
     setAdding(false);
@@ -154,7 +157,7 @@ export default function App() {
   if (error) return <LoadError message={error} />;
   if (!settings || !warm || locked === null) return null;
   if (locked) return <LockScreen ready={splashGone} onUnlock={unlock} />;
-  const context = { route, params, go, settings, reloadSettings, updateSettings };
+  const context = { route, params, go, search: query, setSearch: setQuery, settings, reloadSettings, updateSettings };
   if (!settings.onboarded)
     return (
       <AppContext.Provider value={context}>
@@ -189,6 +192,7 @@ export default function App() {
         settings={SETTINGS}
         tabFor={tabFor}
         onSearch={() => setPaletteOpen(true)}
+        searchQuery={compact && route === "transactions" ? query : undefined}
         actions={
           <>
             <ToolButton onClick={() => (compact ? setAdding(true) : openImport())} aria-label={compact ? t("Add") : t("Import")} title={compact ? undefined : t("Import")}>
@@ -203,7 +207,7 @@ export default function App() {
       >
         {page}
       </AppShell>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} search={search} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} search={search} onSubmit={compact ? (q) => go("transactions", { search: q }) : undefined} />
       <SyncConflict onDownloaded={reloadSettings} />
       <BankSyncHost />
       <ImportHost />

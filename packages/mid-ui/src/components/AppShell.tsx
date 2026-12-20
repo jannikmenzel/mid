@@ -38,6 +38,7 @@ export function AppShell({
   tabFor = (r) => r,
   onSearch,
   searchLabel = t("Search or run an action…"),
+  searchQuery,
   actions,
   railFooter,
   dot,
@@ -53,6 +54,7 @@ export function AppShell({
   tabFor?: (route: string) => string;
   onSearch: () => void;
   searchLabel?: string;
+  searchQuery?: string;
   actions?: ReactNode;
   railFooter?: ReactNode;
   dot?: string | null;
@@ -91,9 +93,15 @@ export function AppShell({
           className="glass flex h-8 w-full min-w-0 items-center gap-2 rounded-md border px-2.5 text-body text-fg/70 transition-colors duration-150 hover:text-fg md:col-start-2 touch:h-11 touch:gap-2.5 touch:rounded-lg touch:px-3.5"
         >
           <Search className="size-3.5 shrink-0 touch:size-4" />
-          <span className="truncate max-md:hidden">{searchLabel}</span>
-          <span className="truncate md:hidden">{t("Search")}</span>
-          <kbd className="ml-auto hidden rounded border border-fg/15 px-1 text-2xs md:inline touch:hidden">{keys("⌘K", "Ctrl+K")}</kbd>
+          {searchQuery ? (
+            <span className="truncate text-fg">{searchQuery}</span>
+          ) : (
+            <>
+              <span className="truncate max-md:hidden">{searchLabel}</span>
+              <span className="truncate md:hidden">{t("Search")}</span>
+              <kbd className="ml-auto hidden rounded border border-fg/15 px-1 text-2xs md:inline touch:hidden">{keys("⌘K", "Ctrl+K")}</kbd>
+            </>
+          )}
         </button>
         <div className="flex items-center justify-end gap-1 md:pr-2">{actions}</div>
       </header>

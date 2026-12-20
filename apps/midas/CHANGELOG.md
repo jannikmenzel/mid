@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file. The format is b
 - Accounts in the settings are grouped by type
 - Real estate, vehicles and other assets no longer ask for a bank, and their value can be entered right away. Cash has no IBAN field
 - Amount fields group thousands while you type, such as 100.000
+- On phones and in narrow windows, Enter in the search shows all matching transactions. The search term stays in the search bar until the filters are reset
 
 ### Fixed
 

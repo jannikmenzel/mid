@@ -25,7 +25,7 @@ it("shows the swings and the reason when positions fail to load", async () => {
   const settings = { quotes_enabled: false, quotes_refreshed_at: null } as Settings;
   render(
     <ToastProvider>
-      <AppContext.Provider value={{ route: "wealth", params: {}, go: () => {}, settings, reloadSettings: async () => {}, updateSettings: async () => true }}>
+      <AppContext.Provider value={{ route: "wealth", params: {}, go: () => {}, search: "", setSearch: () => {}, settings, reloadSettings: async () => {}, updateSettings: async () => true }}>
         <Wealth />
       </AppContext.Provider>
     </ToastProvider>,
