@@ -4,6 +4,7 @@
 
 - `@mid/ui`: safe areas go through `--safe-top` and `--safe-bottom`. `trackInsets()` fills them on Android from the `MidAndroid.insets()` bridge, when the WebView reports no insets
 - `@mid/ui`: `DeleteButton` takes `className`
+- `@mid/ui`: bottom sheets on phones end below the search bar, so it stays visible
 
 ## 2026-12-18
 

@@ -188,7 +188,7 @@ export function BottomSheet({
         aria-modal="true"
         tabIndex={-1}
         aria-label={label ?? (typeof content.title === "string" ? content.title : undefined)}
-        className="floating anim-rise relative flex max-h-[calc(100dvh-var(--kb,0px)-var(--safe-top)-1.5rem)] flex-col rounded-t-2xl border-t border-line bg-panel"
+        className="floating anim-rise relative flex max-h-[calc(100dvh-var(--kb,0px)-var(--safe-top)-3rem)] flex-col touch:max-h-[calc(100dvh-var(--kb,0px)-var(--safe-top)-4rem)] rounded-t-2xl border-t border-line bg-panel"
       >
         <header {...handlers} className="shrink-0 cursor-grab touch-none select-none active:cursor-grabbing">
           <span aria-hidden className="mx-auto mt-2 block h-1 w-10 rounded-full bg-fg/15" />
