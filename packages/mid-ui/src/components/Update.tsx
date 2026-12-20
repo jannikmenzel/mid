@@ -165,7 +165,7 @@ function UpdateNotes({ release, className }: { release: Release; className?: str
     <div className={cx("flex flex-col gap-3", className)}>
       {release.notes.map((section, i) => (
         <div key={i} className="update-rise" style={{ "--i": i } as CSSProperties}>
-          <Card title={HEADINGS[section.title] ?? section.title}>
+          <Card glass title={HEADINGS[section.title] ?? section.title}>
             <ul className="flex flex-col gap-2 p-4">
               {section.items.map((item, j) => (
                 <li key={j} className="flex gap-2.5 text-body">

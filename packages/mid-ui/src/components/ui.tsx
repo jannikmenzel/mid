@@ -300,11 +300,11 @@ export function AnimatedMoney({ cents, currency = "EUR", duration = 600, classNa
   );
 }
 
-export function Card({ children, className, title, meta, actions }: { children: ReactNode; className?: string; title?: string; meta?: ReactNode; actions?: ReactNode }) {
+export function Card({ children, className, title, meta, actions, glass = false }: { children: ReactNode; className?: string; title?: string; meta?: ReactNode; actions?: ReactNode; glass?: boolean }) {
   return (
-    <section className={cx("surface rounded-[10px] border border-line bg-panel", className)}>
+    <section className={cx("rounded-[10px] border", glass ? "glass" : "surface border-line bg-panel", className)}>
       {(title || actions) && (
-        <header className="flex h-11 items-center justify-between gap-2 border-b border-line px-4">
+        <header className={cx("flex h-11 items-center justify-between gap-2 border-b px-4", glass ? "border-(--glass-line)" : "border-line")}>
           {title && (
             <div className="flex min-w-0 items-baseline gap-2">
               <h2 className="text-body font-medium">{title}</h2>

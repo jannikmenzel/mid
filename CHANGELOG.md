@@ -6,6 +6,7 @@
 - `@mid/ui`: `DeleteButton` takes `className`
 - `@mid/ui`: bottom sheets on phones end below the search bar, so it stays visible
 - `@mid/ui`: `CommandPalette` takes `onSubmit`, which gets the query on Enter, and `AppShell` shows `searchQuery` in its search bar. On macOS the full-screen search leaves room for the window buttons
+- `@mid/ui`: `Card` takes `glass`. The release notes in the update dialog use it
 
 ## 2026-12-18
 
