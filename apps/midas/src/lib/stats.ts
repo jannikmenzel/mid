@@ -139,3 +139,14 @@ export function categoryStats(flow: CategoryFlow[], months: string[], side: "inc
     })
     .sort((a, b) => b.total - a.total);
 }
+
+export interface AccountPart {
+  key: string;
+  label: string;
+  value: number;
+}
+
+export function accountParts(accounts: { id: string; name: string; value_cents: number }[], archived: Set<string>): { assets: AccountPart[]; debts: AccountPart[] } {
+  const parts = accounts.filter((a) => !archived.has(a.id) && a.value_cents !== 0).map((a) => ({ key: a.id, label: a.name, value: a.value_cents }));
+  return { assets: parts.filter((p) => p.value > 0), debts: parts.filter((p) => p.value < 0).sort((a, b) => a.value - b.value) };
+}

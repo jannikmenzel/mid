@@ -24,6 +24,8 @@ export const ACCOUNT_KINDS: Record<AccountKind, string> = {
   other: t("Other asset"),
 };
 
+export const KIND_ORDER: AccountKind[] = ["checking", "savings", "credit_card", "cash", "depot", "crypto", "property", "vehicle", "other", "loan"];
+
 export const SECURITY_KINDS: Record<SecurityKind, string> = {
   stock: t("Stock"),
   etf: t("ETF"),
@@ -81,4 +83,8 @@ export const DEFAULT_COLOR = "#a3842c";
 
 export function valuedByHand(kind: AccountKind): boolean {
   return kind === "loan" || kind === "property" || kind === "vehicle" || kind === "other";
+}
+
+export function withInstitution(kind: AccountKind): boolean {
+  return kind !== "cash" && kind !== "property" && kind !== "vehicle" && kind !== "other";
 }

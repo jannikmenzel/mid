@@ -45,15 +45,11 @@ function useColumns(count: number, shown: boolean) {
 
 export function StackBar({ parts }: { parts: { key: string; label: string; value: number }[] }) {
   const positive = parts.filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
-  const negative = parts.filter((p) => p.value < 0);
   const total = positive.reduce((s, p) => s + p.value, 0);
-  const { ref, columns } = useColumns(positive.length + negative.length, total > 0);
+  const { ref, columns } = useColumns(positive.length, total > 0);
   if (total <= 0) return null;
   const shares = percentages(positive.map((p) => p.value));
-  const rows = [
-    ...positive.map((p, i) => ({ ...p, color: shade(i), share: shares[i] })),
-    ...negative.map((p) => ({ ...p, color: "var(--neg)", share: null })),
-  ];
+  const rows = positive.map((p, i) => ({ ...p, color: shade(i), share: shares[i] }));
   return (
     <div className="flex flex-col gap-5">
       <div className="flex h-2 gap-[3px]" aria-hidden>
@@ -68,8 +64,8 @@ export function StackBar({ parts }: { parts: { key: string; label: string; value
               <span className="size-2 shrink-0 rounded-[3px]" style={{ background: p.color }} />
               <span className="truncate">{p.label}</span>
             </dt>
-            <dd className={cx(FIGURE, "mt-1")}>{p.share === null ? money(p.value) : `${p.share} %`}</dd>
-            {p.share !== null && <dd className="tabular text-xs text-muted">{money(p.value)}</dd>}
+            <dd className={cx(FIGURE, "mt-1")}>{`${p.share} %`}</dd>
+            <dd className="tabular text-xs text-muted">{money(p.value)}</dd>
           </div>
         ))}
       </dl>

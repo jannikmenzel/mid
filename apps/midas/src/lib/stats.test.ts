@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { categoryStats, chartStep, groupFlow, lastMonths, monthRange, savingsRate, spread, statsMonths, summarize } from "./stats";
+import { accountParts, categoryStats, chartStep, groupFlow, lastMonths, monthRange, savingsRate, spread, statsMonths, summarize } from "./stats";
 
 describe("monthRange", () => {
   test("lists every month inclusive across years", () => {
@@ -117,5 +117,14 @@ describe("categoryStats", () => {
       ["salary", 250000],
       ["food", 1000],
     ]);
+  });
+});
+
+describe("accountParts", () => {
+  const value = (id: string, value_cents: number) => ({ id, name: id, value_cents });
+  test("splits accounts into assets and debts, biggest debt first, without archived or empty ones", () => {
+    const parts = accountParts([value("giro", 5000), value("kredit", -900000), value("karte", -1200), value("leer", 0), value("alt", -50)], new Set(["alt"]));
+    expect(parts.assets).toEqual([{ key: "giro", label: "giro", value: 5000 }]);
+    expect(parts.debts.map((d) => d.key)).toEqual(["kredit", "karte"]);
   });
 });

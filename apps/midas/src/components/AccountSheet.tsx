@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Button, cx, DateInput, Field, Input, PickSelect, Sheet, Toggle, useToast, DeleteButton, DeleteIcon } from "@mid/ui";
 import { IbanInput } from "./IbanInput";
 import { api, type Account, type AccountInput, type AccountKind, type Valuation } from "../lib/api";
-import { ACCOUNT_KINDS, COLORS, DEFAULT_COLOR, valuedByHand } from "../lib/labels";
+import { ACCOUNT_KINDS, COLORS, DEFAULT_COLOR, valuedByHand, withInstitution } from "../lib/labels";
 import { BankLink } from "./BankSync";
 import { WealthfolioSource } from "./Wealthfolio";
 
@@ -84,6 +84,7 @@ export function AccountSheet({ target, onClose, onSaved }: { target: AccountTarg
   const existing = target && "id" in target ? target : null;
   const [form, setForm] = useState<AccountInput>(empty("checking"));
   const [opening, setOpening] = useState("");
+  const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -95,6 +96,7 @@ export function AccountSheet({ target, onClose, onSaved }: { target: AccountTarg
       setForm(empty(target.kind));
       setOpening("");
     }
+    setValue("");
   }, [target]);
 
   const set = <K extends keyof AccountInput>(key: K, value: AccountInput[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -104,8 +106,20 @@ export function AccountSheet({ target, onClose, onSaved }: { target: AccountTarg
     setSaving(true);
     try {
       const businessKind = !handValued && form.kind !== "depot" && form.kind !== "crypto";
-      const id = await api.saveAccount({ ...form, business: businessKind && !!form.business, opening_balance_cents: handValued ? 0 : (parseMoney(opening) ?? 0) });
-      toast.success(existing ? t("Account saved") : t("Account created"));
+      const id = await api.saveAccount({
+        ...form,
+        institution: existing || withInstitution(form.kind) ? form.institution : null,
+        iban: existing || !(handValued || form.kind === "cash") ? form.iban : null,
+        business: businessKind && !!form.business,
+        opening_balance_cents: handValued ? 0 : (parseMoney(opening) ?? 0),
+      });
+      const cents = !existing && handValued ? parseMoney(value) : null;
+      try {
+        if (cents) await api.saveValuation({ account_id: id, date: todayIso(), value_cents: Math.abs(cents), note: null });
+        toast.success(existing ? t("Account saved") : t("Account created"));
+      } catch (e) {
+        toast.error(errorMessage(e));
+      }
       dataChanged();
       onSaved?.(id);
       onClose();
@@ -143,23 +157,32 @@ export function AccountSheet({ target, onClose, onSaved }: { target: AccountTarg
     >
       <div className="flex flex-col gap-4">
         <Field label={t("Name")}>
-          <Input autoFocus value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={t("e.g. Checking account")} />
+          <Input autoFocus value={form.name} onChange={(e) => set("name", e.target.value)} />
         </Field>
         <Field label={t("Type")}>
           <PickSelect value={form.kind} onChange={(v) => set("kind", v as AccountKind)} options={Object.entries(ACCOUNT_KINDS).map(([value, label]) => ({ value, label }))} />
         </Field>
-        <Field label={t("Bank or provider")}>
-          <Input value={form.institution ?? ""} onChange={(e) => set("institution", e.target.value || null)} />
-        </Field>
+        {withInstitution(form.kind) && (
+          <Field label={t("Bank or provider")}>
+            <Input value={form.institution ?? ""} onChange={(e) => set("institution", e.target.value || null)} />
+          </Field>
+        )}
         {!handValued && (
           <>
-            <Field label="IBAN">
-              <IbanInput value={form.iban ?? ""} onChange={(v) => set("iban", v || null)} placeholder="DE00 0000 0000 0000 0000 00" />
-            </Field>
+            {form.kind !== "cash" && (
+              <Field label="IBAN">
+                <IbanInput value={form.iban ?? ""} onChange={(v) => set("iban", v || null)} placeholder="DE00 0000 0000 0000 0000 00" />
+              </Field>
+            )}
             <Field label={t("Opening balance")} hint={t("Balance before the first transaction recorded in Midas.")}>
               <Input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0,00" />
             </Field>
           </>
+        )}
+        {!existing && handValued && (
+          <Field label={form.kind === "loan" ? t("Outstanding debt") : t("Value")}>
+            <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" />
+          </Field>
         )}
         <Field label={t("Color")}>
           <ColorPicker value={form.color} onChange={(c) => set("color", c)} />
@@ -174,13 +197,8 @@ export function AccountSheet({ target, onClose, onSaved }: { target: AccountTarg
             otherwise={existing.kind !== "depot" && existing.kind !== "crypto" && <BankLink accountId={existing.id} iban={existing.iban} />}
           />
         )}
-        {existing && <Toggle checked={form.archived} onChange={(v) => set("archived", v)} label={t("Archived")} hint={t("Hidden from lists, history stays.")} />}
-        {existing && handValued && (
-          <Field label={t("Value over time")}>
-            <Valuations account={existing} />
-          </Field>
-        )}
-        {!existing && handValued && <p className="text-xs text-muted">{t("Save the account first, then record its value.")}</p>}
+        {existing && <Toggle checked={form.archived} onChange={(v) => set("archived", v)} label={t("Archived")} />}
+        {existing && handValued && <Valuations account={existing} />}
       </div>
     </Sheet>
   );

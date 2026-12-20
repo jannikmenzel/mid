@@ -6,7 +6,7 @@ import { queries } from "../lib/queries";
 import { translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
 import { StackBar } from "../components/StackBar";
-import { categoryStats, chartStep, groupFlow, lastMonths, monthKey, monthRange, statsMonths, summarize, type CategoryStat, type Spread } from "../lib/stats";
+import { accountParts, categoryStats, chartStep, groupFlow, lastMonths, monthKey, monthRange, statsMonths, summarize, type CategoryStat, type Spread } from "../lib/stats";
 
 type Period = { from: string; to: string };
 type Choice = Period | { months: number } | "all";
@@ -211,19 +211,34 @@ function AccountsCard() {
   useDataChanged(worth.reload);
   useDataChanged(accounts.reload);
   const archived = new Set(accounts.data?.filter((a) => a.archived).map((a) => a.id));
-  const parts = worth.data && accounts.data ? worth.data.accounts.filter((a) => !archived.has(a.id) && a.value_cents !== 0).map((a) => ({ key: a.id, label: a.name, value: a.value_cents })) : null;
+  const parts = worth.data && accounts.data ? accountParts(worth.data.accounts, archived) : null;
   return (
-    <Card title={t("Accounts")}>
-      {!parts ? (
-        <Skeleton rows={2} />
-      ) : parts.some((p) => p.value > 0) ? (
-        <div className="p-4">
-          <StackBar parts={parts} />
-        </div>
-      ) : (
-        <Empty title={t("No accounts yet")} />
+    <>
+      <Card title={t("Accounts")}>
+        {!parts ? (
+          <Skeleton rows={2} />
+        ) : parts.assets.length ? (
+          <div className="p-4">
+            <StackBar parts={parts.assets} />
+          </div>
+        ) : (
+          <Empty title={t("No accounts yet")} />
+        )}
+      </Card>
+      {parts && parts.debts.length > 0 && (
+        <Card title={t("Liabilities")} actions={<span className="tabular text-xs text-muted">{money(parts.debts.reduce((s, d) => s + d.value, 0))}</span>}>
+          <ul className="divide-y divide-line">
+            {parts.debts.map((d) => (
+              <li key={d.key} className="flex items-center gap-3 px-4 py-2.5 text-body">
+                <span className="size-2 shrink-0 rounded-[3px] bg-neg" />
+                <span className="min-w-0 flex-1 truncate">{d.label}</span>
+                <span className="tabular shrink-0 text-right text-neg">{money(d.value)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
-    </Card>
+    </>
   );
 }
 

@@ -5,9 +5,9 @@ import { errorMessage, centsToInput, isoDate, money, parseMoney, relativeTime, u
 import { allTransactions, saveCsv, transactionsCsv } from "../lib/export";
 import { iban } from "../lib/iban";
 import { IbanInput } from "../components/IbanInput";
-import { api, type Account, type Category, type CategoryInput, type CategoryKind, type ImportLogEntry, type Rule, type RuleInput } from "../lib/api";
+import { api, type Account, type AccountKind, type Category, type CategoryInput, type CategoryKind, type ImportLogEntry, type Rule, type RuleInput } from "../lib/api";
 import { IMPORTS_PAGE_SIZE, queries } from "../lib/queries";
-import { ACCOUNT_KINDS, categoryName, categoryOptions, DEFAULT_COLOR } from "../lib/labels";
+import { ACCOUNT_KINDS, categoryName, categoryOptions, DEFAULT_COLOR, KIND_ORDER } from "../lib/labels";
 import { useApp } from "../lib/nav";
 import { AccountSheet, ColorPicker, type AccountTarget } from "../components/AccountSheet";
 import { BankAutoToggle } from "../components/BankSync";
@@ -83,6 +83,10 @@ function ImportLogRow({ log }: { log: ImportLogEntry }) {
       {log.source !== "wealthfolio" && <DeleteIcon label={t("Undo import")} onConfirm={rollback} />}
     </li>
   );
+}
+
+export function byKind(accounts: Account[]): { kind: AccountKind; accounts: Account[] }[] {
+  return KIND_ORDER.map((kind) => ({ kind, accounts: accounts.filter((a) => a.kind === kind) })).filter((g) => g.accounts.length > 0);
 }
 
 function Accounts() {
@@ -182,29 +186,36 @@ function Accounts() {
         ) : shown.length === 0 ? (
           <Empty title={t("No results")} />
         ) : (
-          <ul className="divide-y divide-line">
-            {shown.map((a: Account) => (
-              <li key={a.id}>
-                <button type="button" onClick={() => setSheet(a)} className="group flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-subtle">
-                  <CategoryDot color={a.color} className="size-2.5" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-body font-medium">
-                      {a.name}
-                      {a.archived && <Badge>{t("Archived")}</Badge>}
-                    </span>
-                    <Meta className="text-xs text-muted" parts={[ACCOUNT_KINDS[a.kind], a.institution]} />
-                  </span>
-                  <Amount cents={a.balance_cents} currency={a.currency} signed={false} className="text-right text-body" />
-                </button>
-              </li>
+          <div className="divide-y divide-line">
+            {byKind(shown).map((g) => (
+              <section key={g.kind} aria-label={ACCOUNT_KINDS[g.kind]}>
+                <h3 className="px-4 pt-3 pb-1 text-xs text-muted">{ACCOUNT_KINDS[g.kind]}</h3>
+                <ul className="divide-y divide-line">
+                  {g.accounts.map((a) => (
+                    <li key={a.id}>
+                      <button type="button" onClick={() => setSheet(a)} className="group flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-subtle">
+                        <CategoryDot color={a.color} className="size-2.5" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2 text-body font-medium">
+                            {a.name}
+                            {a.archived && <Badge>{t("Archived")}</Badge>}
+                          </span>
+                          <Meta className="text-xs text-muted" parts={[a.institution]} />
+                        </span>
+                        <Amount cents={a.balance_cents} currency={a.currency} signed={false} className="text-right text-body" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
       </Card>
       <Card
         title={t("Import log")}
         actions={Boolean(imports.data?.total_count) && (
-          <DeleteButton size="sm" label={t("Clear")} onConfirm={clearImportLog} variant="ghost" icon={null} />
+          <DeleteButton size="sm" label={t("Clear")} onConfirm={clearImportLog} variant="ghost" icon={null} className="touch:h-8! touch:px-3!" />
         )}
       >
         {imports.data === null ? null : importLogs.length ? (

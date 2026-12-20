@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The overview shows income and spending of the last 4 weeks instead of the running month
+- Statistics list accounts in the red in their own card, one per row
+- Accounts in the settings are grouped by type
+- Real estate, vehicles and other assets no longer ask for a bank, and their value can be entered right away. Cash has no IBAN field
+
+### Fixed
+
+- The tab bar on Android is no longer partly covered by the gesture bar
+- The confirm button in the import log is no longer too tall on phones
+
 ## [1.4.1] - 2026-12-18
 
 ### Fixed

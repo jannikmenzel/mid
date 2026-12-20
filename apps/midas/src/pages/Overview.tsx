@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { ArrowRight, Plus, RefreshCw, Wallet } from "lucide-react";
 import { errorMessage, date, money, useQuery, locale, t, useDataChanged, CashflowChart, type MonthRow, Amount, AnimatedMoney, Button, Card, CategoryBadge, CategoryDot, cx, Empty, Kpi, PageHeader, Placeholder, Skeleton, useToast, Trend } from "@mid/ui";
-import { cashflowStart, queries } from "../lib/queries";
+import { cashflowStart, queries, recentRange } from "../lib/queries";
 import { translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
 import { APP_NAME } from "../lib/i18n";
@@ -13,7 +13,7 @@ function monthKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-const lastMonth = (pct: string) => t("{pct} % vs. last month", { pct });
+const before = (pct: string) => t("{pct} % vs. last month", { pct });
 
 function AllButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -31,12 +31,12 @@ function SpendingCard() {
   const total = items.reduce((s, i) => s + i.cents, 0);
   const max = Math.max(1, ...items.map((i) => i.cents));
   return (
-    <Card className="flex flex-col" title={t("Spending this month")} actions={<span className="tabular text-xs text-muted">{money(total)}</span>}>
+    <Card className="flex flex-col" title={t("Spending last 4 weeks")} actions={<span className="tabular text-xs text-muted">{money(total)}</span>}>
       {!spend.data ? (
         <Skeleton rows={5} />
       ) : items.length === 0 ? (
         <div className="flex flex-1 flex-col justify-center">
-          <Empty title={t("No spending yet this month")} />
+          <Empty title={t("No spending in the last 4 weeks")} />
         </div>
       ) : (
         <ul className="py-1">
@@ -44,7 +44,7 @@ function SpendingCard() {
             <li key={i.id ?? "none"}>
               <button
                 type="button"
-                onClick={() => go("transactions", { ...(i.id ? { category: i.id } : { uncategorized: "1" }), period: "this_month" })}
+                onClick={() => go("transactions", { ...(i.id ? { category: i.id } : { uncategorized: "1" }), ...recentRange() })}
                 className="group flex w-full flex-col gap-1.5 px-4 py-2 text-left hover:bg-subtle"
               >
                 <span className="flex items-center gap-2 text-body">
@@ -153,8 +153,8 @@ export default function Overview() {
   const [sheet, setSheet] = useState<AccountTarget>(null);
   const accounts = useQuery(queries.accounts());
   const worth = useQuery(queries.netWorth());
-  const page = useQuery(queries.monthTotals("this_month"));
-  const previous = useQuery(queries.monthTotals("last_month"));
+  const page = useQuery(queries.recentTotals(0));
+  const previous = useQuery(queries.recentTotals(1));
   const banks = useQuery(queries.syncableBanks());
   const wealthfolio = useQuery(queries.wealthfolio());
   useDataChanged(accounts.reload);
@@ -215,16 +215,16 @@ export default function Overview() {
               onClick={() => go("wealth")}
             />
             <Kpi
-              label={t("Income this month")}
+              label={t("Income last 4 weeks")}
               value={p ? <AnimatedMoney cents={p.income_cents} /> : <Placeholder className="w-[9ch]" />}
-              sub={p && prev ? <Trend current={p.income_cents} previous={prev.income_cents} text={lastMonth} /> : <Placeholder className="w-[14ch]" />}
-              onClick={() => go("transactions", { period: "this_month", direction: "in" })}
+              sub={p && prev ? <Trend current={p.income_cents} previous={prev.income_cents} text={before} /> : <Placeholder className="w-[14ch]" />}
+              onClick={() => go("transactions", { ...recentRange(), direction: "in" })}
             />
             <Kpi
-              label={t("Spending this month")}
+              label={t("Spending last 4 weeks")}
               value={p ? <AnimatedMoney cents={p.expense_cents} /> : <Placeholder className="w-[9ch]" />}
-              sub={p && prev ? <Trend current={p.expense_cents} previous={prev.expense_cents} invert text={lastMonth} /> : <Placeholder className="w-[14ch]" />}
-              onClick={() => go("transactions", { period: "this_month", direction: "out" })}
+              sub={p && prev ? <Trend current={p.expense_cents} previous={prev.expense_cents} invert text={before} /> : <Placeholder className="w-[14ch]" />}
+              onClick={() => go("transactions", { ...recentRange(), direction: "out" })}
             />
           </div>
           <CashflowSection />

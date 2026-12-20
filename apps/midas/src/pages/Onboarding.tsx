@@ -4,7 +4,7 @@ import { errorMessage, parseMoney, todayIso, useQuery, t, dataChanged, useDataCh
 import { iban as formatIban } from "../lib/iban";
 import { IbanInput } from "../components/IbanInput";
 import { api, type Account, type AccountKind, type BankHit } from "../lib/api";
-import { ACCOUNT_KINDS, COLORS, valuedByHand } from "../lib/labels";
+import { ACCOUNT_KINDS, COLORS, KIND_ORDER, valuedByHand, withInstitution } from "../lib/labels";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import { BankLink, BankSyncHost, blzOf } from "../components/BankSync";
@@ -27,7 +27,7 @@ const ICONS: Record<AccountKind, LucideIcon> = {
   other: Wallet,
 };
 
-const ORDER: AccountKind[] = ["checking", "savings", "credit_card", "cash", "depot", "crypto", "property", "vehicle", "loan"];
+const ORDER: AccountKind[] = KIND_ORDER.filter((k) => k !== "other");
 
 const withIban = (kind: AccountKind) => kind === "checking" || kind === "savings";
 const withBalance = (kind: AccountKind) => kind === "checking" || kind === "savings" || kind === "credit_card" || kind === "cash";
@@ -151,13 +151,13 @@ function DraftCard({ draft, onChange, onRemove }: { draft: Draft; onChange: (upd
             <IbanInput className={cx(bank && "border-pos!")} value={draft.iban} onChange={(v) => set("iban", v)} placeholder="DE00 0000 0000 0000 0000 00" />
           </Field>
         )}
-        {draft.kind !== "cash" && (
+        {withInstitution(draft.kind) && (
           <Field label={t("Bank or provider")} className={cx(!hasAmount && "sm:col-span-2")}>
             <Input value={draft.institution} onChange={(e) => set("institution", e.target.value)} />
           </Field>
         )}
         {hasAmount && (
-          <Field label={amountLabel} className={cx(draft.kind === "cash" && "sm:col-span-2")}>
+          <Field label={amountLabel} className={cx(!withInstitution(draft.kind) && "sm:col-span-2")}>
             <Input inputMode="decimal" value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0,00" className="tabular" />
           </Field>
         )}

@@ -87,6 +87,7 @@ test("creates the picked accounts and finishes with a summary", async () => {
   fireEvent.click(footer().getByRole("button", { name: "Continue with 2" }));
 
   expect(await screen.findByRole("heading", { name: "Your accounts" })).toBeTruthy();
+  expect(screen.getAllByLabelText("Bank or provider")).toHaveLength(1);
   fireEvent.change(screen.getByLabelText("Value"), { target: { value: "250000" } });
   fireEvent.click(footer().getByRole("button", { name: "Create 2 accounts" }));
 

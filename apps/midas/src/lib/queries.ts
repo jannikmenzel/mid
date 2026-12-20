@@ -1,4 +1,4 @@
-import { periodRange, type Query } from "@mid/ui";
+import { isoDate, periodRange, type Query } from "@mid/ui";
 import { api, type AllocationKey, type Range, type TaxonomyKey } from "./api";
 
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -13,6 +13,11 @@ export async function syncableBanks() {
 export function cashflowStart(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth() - 11, 1);
+}
+
+export function recentRange(back = 0, now = new Date()): { from: string; to: string } {
+  const day = (offset: number) => isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset));
+  return { from: day(27 + back * 28), to: day(back * 28) };
 }
 
 export const queries = {
@@ -36,12 +41,12 @@ export const queries = {
   contracts: () => ({ key: "contracts", fn: () => api.listContracts() }),
   contractOverview: () => ({ key: "contract_overview", fn: () => api.contractOverview() }),
   suggestions: () => ({ key: "contract_suggestions", fn: () => api.contractSuggestions() }),
-  monthTotals: (period: "this_month" | "last_month") => {
-    const { from, to } = periodRange(period);
-    return { key: `month_totals:${from}`, fn: () => api.listTransactions({ from, to, limit: 1 }) };
+  recentTotals: (back: 0 | 1) => {
+    const { from, to } = recentRange(back);
+    return { key: `recent_totals:${from}`, fn: () => api.listTransactions({ from, to, limit: 1 }) };
   },
   spending: () => {
-    const { from, to } = periodRange("this_month");
+    const { from, to } = recentRange();
     return { key: `spending:${from}`, fn: () => api.spendingByCategory(from, to) };
   },
   cashflow: () => {
@@ -56,8 +61,8 @@ export const queries = {
 export const startQueries = () => [
   queries.accounts(),
   queries.netWorth(),
-  queries.monthTotals("this_month"),
-  queries.monthTotals("last_month"),
+  queries.recentTotals(0),
+  queries.recentTotals(1),
   queries.spending(),
   queries.cashflow(),
   queries.contractOverview(),
