@@ -125,7 +125,7 @@
     "notes": {
       "macos": "Die App ist nicht notarisiert. Erlaube sie einmal unter Systemeinstellungen / Datenschutz & Sicherheit / Dennoch öffnen.",
       "windows": "Der Installer ist nicht signiert. Wenn SmartScreen warnt, klick auf Weitere Informationen / Trotzdem ausführen.",
-      "linux": "Mach das AppImage mit chmod +x ausführbar.",
+      "linux": "Mache das AppImage mit chmod +x ausführbar.",
       "deb": "Das .deb ist für Debian und Ubuntu.",
       "rpm": "Das .rpm ist für Fedora und openSUSE.",
       "android": "Erlaube einmal Installationen aus deinem Browser oder Dateimanager."
