@@ -54,9 +54,9 @@ export const queries = {
     const from = `${monthKey(cashflowStart())}-01`;
     return { key: `cashflow:${from}`, fn: () => api.cashflow(from, periodRange("this_month").to) };
   },
-  cashflowAll: () => ({ key: "cashflow_all", fn: () => api.cashflow("2000-01-01", periodRange("this_month").to) }),
-  categoryFlow: (from: string, to: string) => ({ key: `category_flow:${from}:${to}`, fn: () => api.categoryFlow(from, to) }),
-  topCounterparties: (from: string, to: string) => ({ key: `top_counterparties:${from}:${to}`, fn: () => api.topCounterparties(from, to) }),
+  cashflowAll: (withoutFixed = false) => ({ key: withoutFixed ? "cashflow_all:flex" : "cashflow_all", fn: () => api.cashflow("2000-01-01", periodRange("this_month").to, withoutFixed) }),
+  categoryFlow: (from: string, to: string, withoutFixed = false) => ({ key: `category_flow:${from}:${to}:${withoutFixed}`, fn: () => api.categoryFlow(from, to, withoutFixed) }),
+  topCounterparties: (from: string, to: string, withoutFixed = false) => ({ key: `top_counterparties:${from}:${to}:${withoutFixed}`, fn: () => api.topCounterparties(from, to, withoutFixed) }),
 } satisfies Record<string, (...args: never[]) => Query<unknown>>;
 
 export const startQueries = () => [

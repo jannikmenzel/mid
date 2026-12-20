@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Statistics can leave out fixed costs, and the details of a category list its subcategories with their own details
+
+### Changed
+
+- Accounts outside the net worth are no longer linked as transfers, so money sent there counts as spending. Counting an account again links its transfers anew
+- Changing the category of one or several bookings asks whether it is only for them or also for the other bookings of their rule. Those follow the rule then, also ones set by hand to the old category
+- Shorter labels on the overview, in savings goals and for the daily bank fetch. A savings goal that is too slow shows when it will be reached
+
 ## [1.5.0] - 2026-12-20
 
 ### Added

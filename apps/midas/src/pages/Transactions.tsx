@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeftRight, Briefcase, CheckCheck, Clock, Diff, Link2, ListChecks, Plus, RotateCcw, Shapes, Wallet, X } from "lucide-react";
-import { errorMessage, date, money, PERIODS, periodRange, type PeriodKey, useAsync, useDebounced, useQuery, locale, t, dataChanged, useDataChanged, useCompact, useBackClose, useEscape, DeleteButton, Amount, Badge, Button, Card, CategoryBadge, CategoryDot, Checkbox, cx, Empty, ErrorNote, IconButton, Input, MultiSelect, PageHeader, PickSelect, Select, Skeleton, useToast } from "@mid/ui";
+import { errorMessage, date, money, PERIODS, periodRange, type PeriodKey, useAsync, useDebounced, useQuery, locale, t, dataChanged, useDataChanged, useCompact, useBackClose, useEscape, DeleteButton, Amount, Badge, Button, Card, CategoryBadge, CategoryDot, Checkbox, cx, Dialog, Empty, ErrorNote, IconButton, Input, MultiSelect, PageHeader, PickSelect, Select, Skeleton, useToast } from "@mid/ui";
 import { api, canResetTransaction, type Contract, type Transaction, type TransactionFilter, type TransactionKind, type TransactionPage } from "../lib/api";
 import { queries } from "../lib/queries";
 import { categoryOptions, translated } from "../lib/labels";
@@ -175,9 +175,9 @@ function BulkBar({ ids, allIds, categories, contracts, resettableIds, onSelectAl
   const remove = async () => {
     if (await run(api.deleteTransactions(ids).then((d) => d.deleted.length), (n) => (n === 1 ? t("1 transaction deleted") : t("{n} transactions deleted", { n })))) onDone();
   };
-  const setCategory = (v: string) => {
-    const id = v === NONE ? null : v;
-    run(api.bulkEdit({ ids, set_category: true, category_id: id }), (n) =>
+  const [ask, setAsk] = useState<{ category: string; others: number } | null>(null);
+  const applyCategory = (id: string | null, onlyThis = false) =>
+    run(api.bulkEdit({ ids, set_category: true, category_id: id, only_this: onlyThis }), (n) =>
       id
         ? n === 1
           ? t("Category set for 1 transaction")
@@ -186,6 +186,20 @@ function BulkBar({ ids, allIds, categories, contracts, resettableIds, onSelectAl
           ? t("Category removed from 1 transaction")
           : t("Category removed from {n} transactions", { n }),
     );
+  const setCategory = async (v: string) => {
+    const id = v === NONE ? null : v;
+    try {
+      const others = id ? await api.previewBulkEdit({ ids, set_category: true, category_id: id }) : 0;
+      if (others > 0) setAsk({ category: id!, others });
+      else await applyCategory(id);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  const decide = (onlyThis: boolean) => {
+    if (!ask) return;
+    setAsk(null);
+    applyCategory(ask.category, onlyThis);
   };
   const setContract = (v: string) => {
     const id = v === NONE ? null : v;
@@ -255,6 +269,21 @@ function BulkBar({ ids, allIds, categories, contracts, resettableIds, onSelectAl
         </Button>
       )}
       <DeleteButton size="sm" collapse onConfirm={remove} />
+      <Dialog
+        open={ask !== null}
+        onClose={() => setAsk(null)}
+        title={t("Change category")}
+        footer={
+          <>
+            <Button onClick={() => decide(true)}>{t("Only these")}</Button>
+            <Button variant="primary" onClick={() => decide(false)}>
+              {t("Also {n} more", { n: ask?.others ?? 0 })}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body">{t("Also {n} more bookings with the same rule?", { n: ask?.others ?? 0 })}</p>
+      </Dialog>
     </div>
   );
 }

@@ -125,6 +125,7 @@ export interface TransactionInput {
   transfer_account_id: string | null;
   name: string | null;
   business: boolean;
+  only_this?: boolean;
 }
 
 export type TransactionKind = "in" | "out" | "transfer";
@@ -139,6 +140,7 @@ export interface TransactionFilter {
   business?: boolean;
   kinds?: TransactionKind[];
   contract_id?: string;
+  without_fixed_costs?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -159,6 +161,7 @@ export interface BulkEdit {
   contract_id?: string | null;
   set_business?: boolean;
   business?: boolean;
+  only_this?: boolean;
 }
 
 export interface CategorySpend {
@@ -181,6 +184,10 @@ export interface CategoryFlow {
   name: string | null;
   color: string | null;
   builtin: boolean;
+  sub_id: string | null;
+  sub_name: string | null;
+  sub_color: string | null;
+  sub_builtin: boolean;
   income_cents: number;
   expense_cents: number;
 }
@@ -874,14 +881,16 @@ export const api = {
   listTransactions: (filter: TransactionFilter) => invoke<TransactionPage>("list_transactions", { filter }),
   getTransaction: (id: string) => invoke<Transaction>("get_transaction", { id }),
   saveTransaction: (input: TransactionInput) => invoke<Transaction>("save_transaction", { input }),
+  previewTransaction: (input: TransactionInput) => invoke<number>("preview_transaction", { input }),
   resetTransaction: (id: string) => invoke<void>("reset_transaction", { id }),
   resetTransactions: (ids: string[]) => invoke<number>("reset_transactions", { ids }),
   deleteTransactions: (ids: string[]) => invoke<Deleted>("delete_transactions", { ids }),
   bulkEdit: (edit: BulkEdit) => invoke<number>("bulk_edit", { edit }),
+  previewBulkEdit: (edit: BulkEdit) => invoke<number>("preview_bulk_edit", { edit }),
   spendingByCategory: (from: string, to: string) => invoke<CategorySpend[]>("spending_by_category", { from, to }),
-  cashflow: (from: string, to: string) => invoke<MonthFlow[]>("cashflow", { from, to }),
-  categoryFlow: (from: string, to: string) => invoke<CategoryFlow[]>("category_flow", { from, to }),
-  topCounterparties: (from: string, to: string) => invoke<CounterpartyFlow[]>("top_counterparties", { from, to }),
+  cashflow: (from: string, to: string, withoutFixedCosts = false) => invoke<MonthFlow[]>("cashflow", { from, to, withoutFixedCosts }),
+  categoryFlow: (from: string, to: string, withoutFixedCosts = false) => invoke<CategoryFlow[]>("category_flow", { from, to, withoutFixedCosts }),
+  topCounterparties: (from: string, to: string, withoutFixedCosts = false) => invoke<CounterpartyFlow[]>("top_counterparties", { from, to, withoutFixedCosts }),
   counterparties: () => invoke<string[]>("counterparties"),
 
   listRules: () => invoke<Rule[]>("list_rules"),

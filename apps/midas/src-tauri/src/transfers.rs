@@ -35,7 +35,7 @@ fn squash(s: &str) -> String {
 
 fn own_accounts(conn: &Connection) -> AppResult<Vec<Own>> {
     let mut stmt = conn
-        .prepare("SELECT id, name, coalesce(institution, ''), coalesce(iban, '') FROM accounts")?;
+        .prepare("SELECT id, name, coalesce(institution, ''), coalesce(iban, '') FROM accounts WHERE in_net_worth = 1")?;
     let rows = stmt.query_map([], |r| {
         let names = [r.get::<_, String>(1)?, r.get::<_, String>(2)?]
             .iter()
@@ -200,21 +200,21 @@ pub fn transfer_candidates(conn: &Connection, id: String) -> AppResult<Vec<Trans
     if t.transfer_peer_id.is_some() || t.refund_peer_id.is_some() {
         return Ok(Vec::new());
     }
-    let iban = |account: &str| -> AppResult<String> {
-        Ok(squash(&conn.query_row(
-            "SELECT coalesce(iban, '') FROM accounts WHERE id = ?1",
-            params![account],
-            |r| r.get::<_, String>(0),
-        )?))
-    };
-    let home = iban(&t.account_id)?;
+    let (home, counts): (String, bool) = conn.query_row(
+        "SELECT coalesce(iban, ''), in_net_worth FROM accounts WHERE id = ?1",
+        params![t.account_id],
+        |r| Ok((squash(&r.get::<_, String>(0)?), r.get(1)?)),
+    )?;
+    if !counts {
+        return Ok(Vec::new());
+    }
     let paid_to = squash(t.counterparty_iban.as_deref().unwrap_or_default());
     let span = Duration::days(CANDIDATE_DAYS);
     let (low, high) = opposite_range(t.amount_cents);
     let mut stmt = conn.prepare(
         "SELECT c.id, coalesce(a.iban, ''), coalesce(c.counterparty_iban, ''), abs(julianday(c.date) - julianday(?6)), c.amount_cents
          FROM transactions c JOIN accounts a ON a.id = c.account_id
-         WHERE c.account_id <> ?1 AND c.amount_cents BETWEEN ?2 AND ?3 AND c.currency = ?7
+         WHERE c.account_id <> ?1 AND c.amount_cents BETWEEN ?2 AND ?3 AND c.currency = ?7 AND a.in_net_worth = 1
            AND c.transfer_peer_id IS NULL AND c.refund_peer_id IS NULL
            AND c.date BETWEEN ?4 AND ?5",
     )?;
@@ -314,6 +314,34 @@ pub fn link_transfers(conn: &Connection, first: String, second: String) -> AppRe
     }
     tx.commit()?;
     Ok(())
+}
+
+pub fn unlink_account(conn: &Connection, account: &str) -> AppResult<()> {
+    let pairs = conn
+        .prepare(
+            "SELECT t.id, p.id FROM transactions t JOIN transactions p ON p.id = t.transfer_peer_id
+             WHERE t.account_id = ?1 AND t.mirror = 0 AND p.mirror = 0",
+        )?
+        .query_map(params![account], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    for (id, peer) in pairs {
+        release(conn, &id, &peer)?;
+        uncategorize_transfer(conn, &id)?;
+    }
+    Ok(())
+}
+
+pub fn relink_account(conn: &Connection, account: &str) -> AppResult<usize> {
+    let ids = conn
+        .prepare(
+            "SELECT id FROM transactions WHERE account_id = ?1 AND transfer_peer_id IS NULL AND refund_peer_id IS NULL
+             ORDER BY date, id",
+        )?
+        .query_map(params![account], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    link_new(conn, &ids)
 }
 
 pub fn unlink_transfer(conn: &Connection, id: String) -> AppResult<()> {
@@ -744,6 +772,86 @@ mod tests {
             assert_ne!(t.category_id.as_deref(), Some("transfer"));
         }
         assert!(unlink_transfer(&conn, "out".into()).is_err());
+    }
+
+    #[test]
+    fn accounts_outside_net_worth_are_never_linked_as_transfers() {
+        use crate::accounts::{save_account, AccountInput};
+        let conn = setup();
+        let kids_account = |id: Option<String>, in_net_worth: bool| AccountInput {
+            id,
+            name: "Kinderkonto".into(),
+            kind: "savings".into(),
+            institution: None,
+            iban: Some("DE89370400440532013000".into()),
+            currency: None,
+            opening_balance_cents: 0,
+            color: "#111".into(),
+            in_net_worth,
+            archived: false,
+            business: false,
+        };
+        let kids = save_account(&conn, kids_account(None, true)).unwrap();
+        let iban = "DE89370400440532013000";
+        insert(
+            &conn,
+            "g-1",
+            "giro",
+            "2026-03-01",
+            -5000,
+            "Kinderkonto",
+            iban,
+        );
+        insert(
+            &conn,
+            "k-1",
+            &kids,
+            "2026-03-01",
+            5000,
+            "Max Mustermann",
+            "",
+        );
+        assert_eq!(link_new(&conn, &["g-1".into()]).unwrap(), 1);
+
+        save_account(&conn, kids_account(Some(kids.clone()), false)).unwrap();
+        for id in ["g-1", "k-1"] {
+            let t = get_transaction(&conn, id.into()).unwrap();
+            assert_eq!(t.transfer_peer_id, None, "{id} is unlinked");
+            assert_ne!(t.category_id.as_deref(), Some("transfer"));
+        }
+
+        insert(
+            &conn,
+            "g-2",
+            "giro",
+            "2026-04-01",
+            -5000,
+            "Kinderkonto",
+            iban,
+        );
+        insert(
+            &conn,
+            "k-2",
+            &kids,
+            "2026-04-01",
+            5000,
+            "Max Mustermann",
+            "",
+        );
+        assert_eq!(link_new(&conn, &["g-2".into(), "k-2".into()]).unwrap(), 0);
+        assert_eq!(link_fees(&conn).unwrap(), 0);
+        assert!(transfer_candidates(&conn, "g-2".into()).unwrap().is_empty());
+        assert!(transfer_candidates(&conn, "k-2".into()).unwrap().is_empty());
+
+        save_account(&conn, kids_account(Some(kids.clone()), true)).unwrap();
+        for (id, peer) in [("g-1", "k-1"), ("g-2", "k-2")] {
+            let t = get_transaction(&conn, id.into()).unwrap();
+            assert_eq!(
+                t.transfer_peer_id.as_deref(),
+                Some(peer),
+                "{id} is linked again"
+            );
+        }
     }
 
     #[test]

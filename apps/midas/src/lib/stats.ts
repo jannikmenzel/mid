@@ -28,6 +28,9 @@ export interface CategoryStat {
   avg: number;
   share: number;
   stdev: number;
+  subs: CategoryStat[];
+  direct: boolean;
+  parent?: { name: string | null; builtin: boolean };
 }
 
 export const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -119,25 +122,54 @@ export function summarize(flow: MonthFlow[], months: string[]): Summary {
   };
 }
 
+type Group = { id: string | null; name: string | null; color: string | null; builtin: boolean; byMonth: Map<string, number> };
+
+function addTo(groups: Map<string, Group>, key: string, head: Omit<Group, "byMonth">, month: string, cents: number) {
+  const g = groups.get(key) ?? { ...head, byMonth: new Map<string, number>() };
+  g.byMonth.set(month, (g.byMonth.get(month) ?? 0) + cents);
+  groups.set(key, g);
+}
+
+const sum = (g: Group) => [...g.byMonth.values()].reduce((a, b) => a + b, 0);
+
 export function categoryStats(flow: CategoryFlow[], months: string[], side: "income" | "expense"): CategoryStat[] {
   const inRange = new Set(months);
-  const groups = new Map<string, { first: CategoryFlow; byMonth: Map<string, number> }>();
+  const groups = new Map<string, Group>();
+  const subs = new Map<string, Map<string, Group>>();
   for (const f of flow) {
     const cents = side === "income" ? f.income_cents : f.expense_cents;
     if (!inRange.has(f.month) || cents === 0) continue;
     const key = f.id ?? "";
-    const g = groups.get(key) ?? { first: f, byMonth: new Map<string, number>() };
-    g.byMonth.set(f.month, (g.byMonth.get(f.month) ?? 0) + cents);
-    groups.set(key, g);
+    const head = { id: f.id, name: f.name, color: f.color, builtin: f.builtin };
+    addTo(groups, key, head, f.month, cents);
+    const inner = subs.get(key) ?? new Map<string, Group>();
+    if (f.sub_id) addTo(inner, f.sub_id, { id: f.sub_id, name: f.sub_name, color: f.sub_color, builtin: f.sub_builtin }, f.month, cents);
+    else addTo(inner, "", head, f.month, cents);
+    subs.set(key, inner);
   }
-  const all = [...groups.values()].reduce((s, g) => s + [...g.byMonth.values()].reduce((a, b) => a + b, 0), 0);
-  return [...groups.values()]
-    .map(({ first, byMonth }) => {
-      const s = spread(months.map((month) => ({ month, cents: byMonth.get(month) ?? 0 })))!;
-      const total = [...byMonth.values()].reduce((a, b) => a + b, 0);
-      return { id: first.id, name: first.name, color: first.color, builtin: first.builtin, total, avg: s.avg, share: all ? total / all : 0, stdev: s.stdev };
+  const all = [...groups.values()].reduce((s, g) => s + sum(g), 0);
+  const stat = (g: Group, direct: boolean, children: CategoryStat[]): CategoryStat => {
+    const s = spread(months.map((month) => ({ month, cents: g.byMonth.get(month) ?? 0 })))!;
+    const total = sum(g);
+    return { id: g.id, name: g.name, color: g.color, builtin: g.builtin, total, avg: s.avg, share: all ? total / all : 0, stdev: s.stdev, subs: children, direct };
+  };
+  const byTotal = (a: CategoryStat, b: CategoryStat) => b.total - a.total;
+  return [...groups]
+    .map(([key, g]) => {
+      const inner = subs.get(key)!;
+      const nested = [...inner.keys()].some((k) => k !== "");
+      const children = nested
+        ? [
+            ...[...inner]
+              .filter(([k]) => k !== "")
+              .map(([, c]) => ({ ...stat(c, false, []), parent: { name: g.name, builtin: g.builtin } }))
+              .sort(byTotal),
+            ...(inner.has("") ? [stat(inner.get("")!, true, [])] : []),
+          ]
+        : [];
+      return stat(g, false, children);
     })
-    .sort((a, b) => b.total - a.total);
+    .sort(byTotal);
 }
 
 export interface AccountPart {
@@ -154,7 +186,7 @@ export function accountParts(accounts: { id: string; name: string; value_cents: 
 export function categoryMonths(flow: CategoryFlow[], months: string[], id: string | null, side: "income" | "expense"): MonthValue[] {
   const byMonth = new Map<string, number>();
   for (const f of flow) {
-    if (f.id !== id) continue;
+    if (id === null ? f.id !== null : f.id !== id && f.sub_id !== id) continue;
     byMonth.set(f.month, (byMonth.get(f.month) ?? 0) + (side === "income" ? f.income_cents : f.expense_cents));
   }
   return months.map((month) => ({ month, cents: byMonth.get(month) ?? 0 })).reverse();
@@ -183,7 +215,8 @@ export function withoutRefunds<T extends { category_id: string | null; refund_pe
 
 export function liveStat(stat: CategoryStat, list: CategoryStat[] | null): CategoryStat {
   if (!list) return stat;
-  return list.find((c) => c.id === stat.id) ?? { ...stat, total: 0, avg: 0, share: 0, stdev: 0 };
+  const all = list.flatMap((c) => [c, ...c.subs.filter((s) => !s.direct)]);
+  return all.find((c) => c.id === stat.id && !c.direct) ?? { ...stat, total: 0, avg: 0, share: 0, stdev: 0 };
 }
 
 export function groupMonths(values: MonthValue[], step: ChartStep): MonthValue[] {

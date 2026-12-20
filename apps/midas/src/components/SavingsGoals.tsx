@@ -11,8 +11,8 @@ type Tone = "pos" | "warn" | "fg";
 
 export function goalStatus(goal: SavingsGoal): { label: string | null; tone: Tone } {
   if (goal.reached) return { label: t("Reached"), tone: "pos" };
-  if (goal.on_track === false) return { label: t("Too slow for {date}", { date: monthLabel(goal.target_date!.slice(0, 7)) }), tone: "warn" };
-  if (goal.eta) return { label: t("Reached around {date}", { date: monthLabel(goal.eta.slice(0, 7)) }), tone: "fg" };
+  if (goal.on_track === false) return { label: goal.eta ? monthLabel(goal.eta.slice(0, 7)) : t("Not in sight at the current pace"), tone: "warn" };
+  if (goal.eta) return { label: monthLabel(goal.eta.slice(0, 7)), tone: "fg" };
   return { label: null, tone: "fg" };
 }
 
@@ -61,7 +61,7 @@ function Details({ goal, current, pace }: { goal: SavingsGoal; current: number; 
         <Kpi
           label={t("Pace")}
           value={pace === null ? "–" : money(pace, "EUR", { sign: true })}
-          sub={pace === null ? t("From 3 months of history") : t("per month, last 12 months")}
+          sub={pace === null ? t("From 3 months of history") : t("per month")}
           tone={pace !== null && pace < 0 ? "neg" : undefined}
         />
         <Kpi

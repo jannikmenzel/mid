@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Plus, RotateCcw, Unlink } from "lucide-react";
-import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Amount, Button, cx, DateInput, Field, IconButton, Input, PickSelect, Sheet, Textarea, Toggle, useToast, DeleteButton } from "@mid/ui";
-import { api, canResetTransaction, type Account, type Category, type Contract, type Transaction } from "../lib/api";
+import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Amount, Button, cx, DateInput, Dialog, Field, IconButton, Input, PickSelect, Sheet, Textarea, Toggle, useToast, DeleteButton } from "@mid/ui";
+import { api, canResetTransaction, type Account, type Category, type Contract, type Transaction, type TransactionInput } from "../lib/api";
 import { categoryOptions } from "../lib/labels";
 import { useApp } from "../lib/nav";
 import { MoneyInput } from "./MoneyInput";
@@ -152,6 +152,7 @@ export function TransactionSheet({
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [names, setNames] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [ask, setAsk] = useState<{ input: TransactionInput; others: number } | null>(null);
   const open = target !== null;
   const usable = accounts.filter((a) => !a.archived);
   const bank = Boolean(base?.imported);
@@ -228,40 +229,62 @@ export function TransactionSheet({
   const unlinkTransfer = () => base && act(api.unlinkTransfer(base.id), t("Transfer unlinked"));
   const reset = () => base && act(api.resetTransaction(base.id), t("Reset to import state"));
 
+  const commit = async (input: TransactionInput) => {
+    const saved = await api.saveTransaction(input);
+    const label = saved.name ?? saved.counterparty ?? "";
+    if (saved.renamed > 0) toast.success(t("Saved. {n} more renamed to {name}", { n: saved.renamed, name: label }));
+    if (saved.learned > 0) toast.success(t("Saved. {n} more from {name} sorted the same way", { n: saved.learned, name: label }));
+    if (!saved.renamed && !saved.learned) toast.success(saved.remembered ? t("Saved. Future bookings like this one get the same name") : base ? t("Transaction saved") : t("Transaction added"));
+    dataChanged();
+    if (!base && !saved.transfer_peer_id) {
+      setForm((f) => ({ ...blank(f.account_id), date: f.date }));
+      return;
+    }
+    onClose();
+  };
+
   const save = async () => {
     const cents = parseMoney(form.amount);
     if (!cents) return toast.error(t("Enter an amount"));
     if (form.kind === "transfer" && !form.transfer_account_id) return toast.error(t("Choose the target account"));
     const signed = bank && base ? base.amount_cents : form.kind === "income" ? Math.abs(cents) : -Math.abs(cents);
+    const input: TransactionInput = {
+      id: base?.id ?? null,
+      account_id: form.account_id,
+      date: form.date,
+      value_date: form.value_date || null,
+      amount_cents: signed,
+      counterparty: form.counterparty || null,
+      counterparty_iban: form.iban || null,
+      purpose: form.purpose || null,
+      note: form.note || null,
+      category_id: form.category_id || null,
+      contract_id: form.contract_id || null,
+      status: form.pending ? "pending" : "booked",
+      transfer_account_id: form.kind === "transfer" ? form.transfer_account_id : null,
+      name: form.kind === "transfer" ? null : form.name.trim() || null,
+      business: form.kind !== "transfer" && form.business,
+    };
     setSaving(true);
     try {
-      const saved = await api.saveTransaction({
-        id: base?.id ?? null,
-        account_id: form.account_id,
-        date: form.date,
-        value_date: form.value_date || null,
-        amount_cents: signed,
-        counterparty: form.counterparty || null,
-        counterparty_iban: form.iban || null,
-        purpose: form.purpose || null,
-        note: form.note || null,
-        category_id: form.category_id || null,
-        contract_id: form.contract_id || null,
-        status: form.pending ? "pending" : "booked",
-        transfer_account_id: form.kind === "transfer" ? form.transfer_account_id : null,
-        name: form.kind === "transfer" ? null : form.name.trim() || null,
-        business: form.kind !== "transfer" && form.business,
-      });
-      const label = saved.name ?? saved.counterparty ?? "";
-      if (saved.renamed > 0) toast.success(t("Saved. {n} more renamed to {name}", { n: saved.renamed, name: label }));
-      if (saved.learned > 0) toast.success(t("Saved. {n} more from {name} sorted the same way", { n: saved.learned, name: label }));
-      if (!saved.renamed && !saved.learned) toast.success(saved.remembered ? t("Saved. Future bookings like this one get the same name") : base ? t("Transaction saved") : t("Transaction added"));
-      dataChanged();
-      if (!base && !saved.transfer_peer_id) {
-        setForm((f) => ({ ...blank(f.account_id), date: f.date }));
-        return;
-      }
-      onClose();
+      const recategorized = form.kind !== "transfer" && input.category_id !== null && input.category_id !== (base?.category_id ?? null);
+      const others = recategorized ? await api.previewTransaction(input) : 0;
+      if (others > 0) setAsk({ input, others });
+      else await commit(input);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const decide = async (onlyThis: boolean) => {
+    if (!ask) return;
+    const input = { ...ask.input, only_this: onlyThis };
+    setAsk(null);
+    setSaving(true);
+    try {
+      await commit(input);
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -487,6 +510,21 @@ export function TransactionSheet({
           </Button>
         )}
       </div>
+      <Dialog
+        open={ask !== null}
+        onClose={() => setAsk(null)}
+        title={t("Change category")}
+        footer={
+          <>
+            <Button onClick={() => decide(true)}>{t("Only this one")}</Button>
+            <Button variant="primary" onClick={() => decide(false)}>
+              {t("Also {n} more", { n: ask?.others ?? 0 })}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body">{t("Also {n} more from {name}?", { n: ask?.others ?? 0, name: form.name.trim() || base?.counterparty || form.counterparty })}</p>
+      </Dialog>
     </Sheet>
   );
 }

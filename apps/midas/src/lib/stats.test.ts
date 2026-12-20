@@ -90,14 +90,17 @@ describe("summarize", () => {
 });
 
 describe("categoryStats", () => {
+  const top = { sub_id: null, sub_name: null, sub_color: null, sub_builtin: false };
   const flow = [
-    { month: "2026-01", id: "food", name: "Food", color: "#c27c3a", builtin: true, income_cents: 0, expense_cents: 30000 },
-    { month: "2026-02", id: "food", name: "Food", color: "#c27c3a", builtin: true, income_cents: 1000, expense_cents: 50000 },
-    { month: "2026-02", id: "housing", name: "Housing", color: "#555", builtin: true, income_cents: 0, expense_cents: 90000 },
-    { month: "2026-02", id: null, name: null, color: null, builtin: false, income_cents: 0, expense_cents: 10000 },
-    { month: "2026-01", id: "salary", name: "Salary", color: "#2b7c64", builtin: true, income_cents: 250000, expense_cents: 0 },
-    { month: "2025-12", id: "food", name: "Food", color: "#c27c3a", builtin: true, income_cents: 0, expense_cents: 77777 },
+    { month: "2026-01", id: "food", name: "Food", color: "#c27c3a", builtin: true, ...top, income_cents: 0, expense_cents: 30000 },
+    { month: "2026-02", id: "food", name: "Food", color: "#c27c3a", builtin: true, ...top, income_cents: 1000, expense_cents: 50000 },
+    { month: "2026-02", id: "housing", name: "Housing", color: "#555", builtin: true, ...top, income_cents: 0, expense_cents: 90000 },
+    { month: "2026-02", id: null, name: null, color: null, builtin: false, ...top, income_cents: 0, expense_cents: 10000 },
+    { month: "2026-01", id: "salary", name: "Salary", color: "#2b7c64", builtin: true, ...top, income_cents: 250000, expense_cents: 0 },
+    { month: "2025-12", id: "food", name: "Food", color: "#c27c3a", builtin: true, ...top, income_cents: 0, expense_cents: 77777 },
   ];
+  const sub = (month: string, id: string, name: string, cents: number) => ({ month, id: "housing", name: "Housing", color: "#555", builtin: true, sub_id: id, sub_name: name, sub_color: "#777", sub_builtin: true, income_cents: 0, expense_cents: cents });
+  const nested = [...flow, sub("2026-01", "rent", "Rent", 80000), sub("2026-02", "rent", "Rent", 80000), sub("2026-02", "energy", "Energy", 20000)];
   const months = ["2026-01", "2026-02"];
 
   test("ranks expense categories by total within the range", () => {
@@ -117,6 +120,31 @@ describe("categoryStats", () => {
       ["salary", 250000],
       ["food", 1000],
     ]);
+  });
+
+  test("main categories list their subcategories, the rest of the main category last", () => {
+    const housing = categoryStats(nested, months, "expense").find((c) => c.id === "housing")!;
+    expect(housing.total).toBe(270000);
+    expect(housing.subs.map((c) => [c.id, c.name, c.total, c.avg, c.direct])).toEqual([
+      ["rent", "Rent", 160000, 80000, false],
+      ["energy", "Energy", 20000, 10000, false],
+      ["housing", "Housing", 90000, 45000, true],
+    ]);
+    expect(housing.subs[0].share).toBeCloseTo(160000 / 360000);
+    expect(housing.subs[0].parent).toEqual({ name: "Housing", builtin: true });
+    expect(housing.subs[2].parent).toBeUndefined();
+    expect(categoryStats(nested, months, "expense").find((c) => c.id === "food")!.subs).toEqual([]);
+  });
+
+  test("categoryMonths and liveStat find a subcategory", () => {
+    expect(categoryMonths(nested, months, "rent", "expense")).toEqual([
+      { month: "2026-02", cents: 80000 },
+      { month: "2026-01", cents: 80000 },
+    ]);
+    expect(categoryMonths(nested, months, "housing", "expense")[0]).toEqual({ month: "2026-02", cents: 190000 });
+    const list = categoryStats(nested, months, "expense");
+    const energy = list.find((c) => c.id === "housing")!.subs[1];
+    expect(liveStat({ ...energy, total: 1 }, list)).toBe(energy);
   });
 
   test("categoryMonths lists every month of the range for one category, newest first", () => {
@@ -159,7 +187,7 @@ describe("accountParts", () => {
 });
 
 describe("category details", () => {
-  const stat = { id: "food", name: "Food", color: null, builtin: true, total: 800, avg: 400, share: 0.5, stdev: 100 };
+  const stat = { id: "food", name: "Food", color: null, builtin: true, total: 800, avg: 400, share: 0.5, stdev: 100, subs: [], direct: false };
 
   test("withoutRefunds drops refunds like the category totals do", () => {
     const list = [

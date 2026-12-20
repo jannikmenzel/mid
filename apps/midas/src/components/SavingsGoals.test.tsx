@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider } from "@mid/ui";
+import { monthLabel, ToastProvider } from "@mid/ui";
 import { type SavingsGoal, type SavingsGoals as Goals } from "../lib/api";
 import { SavingsGoals, expectedNote, goalStatus } from "./SavingsGoals";
 
@@ -46,7 +46,7 @@ describe("goalStatus", () => {
   it("says whether a goal is reached, too slow or when it arrives", () => {
     expect(goalStatus(goal({ reached: true, remaining_cents: 0 }))).toEqual({ label: "Reached", tone: "pos" });
     expect(goalStatus(goal({ target_date: "2026-04-15", on_track: false })).tone).toBe("warn");
-    expect(goalStatus(goal()).label).toMatch(/^Reached around/);
+    expect(goalStatus(goal()).label).toBe(monthLabel(goal().eta!.slice(0, 7)));
     expect(goalStatus(goal({ eta: null }))).toEqual({ label: null, tone: "fg" });
   });
 });

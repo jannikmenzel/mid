@@ -487,7 +487,7 @@ export function BankAutoToggle() {
           setAutoBankSync(v);
         }}
         label={t("Fetch daily")}
-        hint={t("On this device, for all banks with a remembered PIN.")}
+        hint={t("For banks with a remembered PIN")}
       />
     </Section>
   );

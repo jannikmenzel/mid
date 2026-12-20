@@ -1,4 +1,4 @@
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{msg, AppResult};
@@ -138,12 +138,28 @@ pub fn save_account(conn: &Connection, input: AccountInput) -> AppResult<String>
     let institution = clean(input.institution);
     match input.id {
         Some(id) => {
-            conn.execute(
+            let tx = conn.unchecked_transaction()?;
+            let counted: bool = tx
+                .query_row(
+                    "SELECT in_net_worth FROM accounts WHERE id = ?1",
+                    params![id],
+                    |r| r.get(0),
+                )
+                .optional()?
+                .unwrap_or(false);
+            tx.execute(
                 "UPDATE accounts SET name = ?2, kind = ?3, institution = ?4, iban = ?5, currency = ?6, opening_balance_cents = ?7, color = ?8,
                      in_net_worth = ?9, archived = ?10, business = ?11
                  WHERE id = ?1",
                 params![id, name, input.kind, institution, iban, currency, input.opening_balance_cents, input.color, input.in_net_worth, input.archived, input.business],
             )?;
+            if counted && !input.in_net_worth {
+                crate::transfers::unlink_account(&tx, &id)?;
+            }
+            if !counted && input.in_net_worth {
+                crate::transfers::relink_account(&tx, &id)?;
+            }
+            tx.commit()?;
             Ok(id)
         }
         None => {

@@ -121,6 +121,7 @@ pub struct TransactionFilter {
     pub uncategorized: bool,
     pub business: Option<bool>,
     pub contract_id: Option<String>,
+    pub without_fixed_costs: bool,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
 }
@@ -139,6 +140,16 @@ const IS_BUSINESS: &str =
     "t.id IN (SELECT id FROM business_expenses UNION ALL SELECT id FROM business_income)";
 const IS_LIST_TRANSFER: &str = "(t.transfer_peer_id IS NOT NULL OR EXISTS (SELECT 1 FROM categories tc WHERE tc.id = t.category_id AND tc.kind = 'transfer' AND tc.id <> 'savings'))";
 pub const IS_REFUND: &str = "(t.amount_cents > 0 AND (t.refund_peer_id IS NOT NULL OR coalesce(t.category_id, '') = 'refunds'))";
+const IS_FIXED: &str = "((t.amount_cents < 0 AND t.contract_id IS NOT NULL)
+    OR (t.amount_cents > 0 AND EXISTS (SELECT 1 FROM transactions f WHERE f.id = t.refund_peer_id AND f.amount_cents < 0 AND f.contract_id IS NOT NULL)))";
+
+fn fixed_clause(without: Option<bool>) -> String {
+    if without.unwrap_or(false) {
+        format!(" AND NOT {IS_FIXED}")
+    } else {
+        String::new()
+    }
+}
 
 fn where_clause(f: &TransactionFilter) -> AppResult<(String, Vec<Value>)> {
     let mut parts: Vec<String> = Vec::new();
@@ -211,6 +222,9 @@ fn where_clause(f: &TransactionFilter) -> AppResult<(String, Vec<Value>)> {
         let p = arg(Value::Text(contract.to_string()), &mut args);
         parts.push(format!("t.contract_id = {p}"));
     }
+    if f.without_fixed_costs {
+        parts.push(format!("NOT {IS_FIXED}"));
+    }
     let clause = if parts.is_empty() {
         String::new()
     } else {
@@ -257,7 +271,7 @@ pub fn get_transaction(conn: &Connection, id: String) -> AppResult<Transaction> 
         .ok_or_else(|| msg(tr!("Transaction not found", "Buchung nicht gefunden")))
 }
 
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 pub struct TransactionInput {
     pub id: Option<String>,
     pub account_id: String,
@@ -278,10 +292,16 @@ pub struct TransactionInput {
         description = "Business expense, picked up by Midnight. Only outgoing bookings that are no transfer can be marked."
     )]
     pub business: bool,
+    #[serde(default)]
+    #[schemars(
+        description = "Changes the category of this booking only: its rule and other bookings stay as they are."
+    )]
+    pub only_this: bool,
 }
 
 struct Stored {
     category: Option<String>,
+    rule: Option<String>,
     locked: bool,
     contract: Option<String>,
     name: Option<String>,
@@ -304,12 +324,13 @@ fn stored(conn: &Connection, id: &str) -> AppResult<Option<Stored>> {
     Ok(conn
         .query_row(
             "SELECT t.category_id, t.category_locked, t.contract_id, t.name, t.source <> 'manual',
-                 t.account_id, t.date, t.value_date, t.amount_cents, t.counterparty, t.counterparty_iban, t.purpose
+                 t.account_id, t.date, t.value_date, t.amount_cents, t.counterparty, t.counterparty_iban, t.purpose, t.rule_id
              FROM transactions t WHERE t.id = ?1",
             params![id],
             |r| {
                 Ok(Stored {
                     category: r.get(0)?,
+                    rule: r.get(12)?,
                     locked: r.get(1)?,
                     contract: r.get(2)?,
                     name: r.get(3)?,
@@ -347,7 +368,33 @@ fn currency_of(conn: &Connection, account_id: &str) -> AppResult<String> {
     .ok_or_else(|| msg(tr!("Account not found", "Konto nicht gefunden")))
 }
 
+struct Saved {
+    id: String,
+    learned: usize,
+    renamed: usize,
+    remembered: bool,
+}
+
 pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult<Transaction> {
+    let tx = conn.unchecked_transaction()?;
+    let saved = store(&tx, input)?;
+    tx.commit()?;
+    Ok(Transaction {
+        learned: saved.learned,
+        renamed: saved.renamed,
+        remembered: saved.remembered,
+        ..get_transaction(conn, saved.id)?
+    })
+}
+
+pub fn preview_transaction(conn: &Connection, input: TransactionInput) -> AppResult<usize> {
+    let tx = conn.unchecked_transaction()?;
+    let saved = store(&tx, input)?;
+    tx.rollback()?;
+    Ok(saved.learned)
+}
+
+fn store(conn: &Connection, input: TransactionInput) -> AppResult<Saved> {
     let date = iso(date_arg(&input.date)?);
     let value_date = match clean(input.value_date) {
         Some(v) => Some(iso(date_arg(&v)?)),
@@ -401,6 +448,7 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
         _ => category.is_some(),
     };
     let taught = locked
+        && !input.only_this
         && category.is_some()
         && transfer_account.is_none()
         && stored.as_ref().is_none_or(|s| s.category != category);
@@ -436,10 +484,9 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
     });
     let business = input.business && transfer_account.is_none();
     let now = now_ts();
-    let tx = conn.unchecked_transaction()?;
     let id = match input.id {
         Some(id) => {
-            let changed = tx.execute(
+            let changed = conn.execute(
                 "UPDATE transactions SET account_id = ?2, date = ?3, value_date = ?4, amount_cents = ?5, currency = ?6, counterparty = ?7,
                      counterparty_iban = ?8, purpose = ?9, note = ?10, category_id = ?11, category_locked = ?12, contract_id = ?13,
                      contract_locked = CASE WHEN ?16 THEN 1 ELSE contract_locked END, status = ?14, updated_at = ?15, business = ?17
@@ -453,7 +500,7 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
         }
         None => {
             let id = new_id();
-            tx.execute(
+            conn.execute(
                 "INSERT INTO transactions (id, account_id, date, value_date, amount_cents, currency, counterparty, counterparty_iban, purpose,
                      note, category_id, category_locked, contract_id, contract_locked, status, source, created_at, updated_at, business)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0, ?14, 'manual', ?15, ?15, ?16)",
@@ -462,31 +509,42 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
             id
         }
     };
-    sync_peer(&tx, &id, transfer_account.as_deref())?;
+    sync_peer(conn, &id, transfer_account.as_deref())?;
     if transfer_account.is_none() {
-        crate::rules::apply_to(&tx, std::slice::from_ref(&id))?;
+        crate::rules::apply_to(conn, std::slice::from_ref(&id))?;
     }
-    crate::refunds::link_new(&tx, std::slice::from_ref(&id))?;
+    crate::refunds::link_new(conn, std::slice::from_ref(&id))?;
     let before = match &rename {
-        Some(name) => named(&tx, name, &id)?,
+        Some(name) => named(conn, name, &id)?,
         None => 0,
     };
     let remembered = match &rename {
-        Some(name) => crate::rules::rename(&tx, &id, name)?,
+        Some(name) => crate::rules::rename(conn, &id, name)?,
         None => false,
     };
     if unname {
-        crate::rules::unname(&tx, &id)?;
+        crate::rules::unname(conn, &id)?;
     }
-    let taught = taught && crate::rules::teach(&tx, &id)?;
+    let taught = taught && {
+        let before = stored.as_ref();
+        match crate::rules::teach(conn, &id, before.and_then(|s| s.rule.as_deref()))? {
+            Some(rule) => {
+                if let Some(old) = before.and_then(|s| s.category.clone()) {
+                    crate::rules::follow(conn, &[(rule, old)], std::slice::from_ref(&id))?;
+                }
+                true
+            }
+            None => false,
+        }
+    };
     let changed = if taught || rename.is_some() || unname {
-        crate::rules::reapply(&tx)?
+        crate::rules::reapply(conn)?
     } else {
         0
     };
     let renamed = match &rename {
         Some(name) => {
-            let current: Option<String> = tx.query_row(
+            let current: Option<String> = conn.query_row(
                 "SELECT name FROM transactions WHERE id = ?1",
                 params![id],
                 |r| r.get(0),
@@ -497,16 +555,15 @@ pub fn save_transaction(conn: &Connection, input: TransactionInput) -> AppResult
                     "Der Name ließ sich für diese Buchung nicht übernehmen"
                 )));
             }
-            named(&tx, name, &id)?.saturating_sub(before)
+            named(conn, name, &id)?.saturating_sub(before)
         }
         None => 0,
     };
-    tx.commit()?;
-    Ok(Transaction {
+    Ok(Saved {
+        id,
         learned: if taught { changed } else { 0 },
         renamed,
         remembered,
-        ..get_transaction(conn, id)?
     })
 }
 
@@ -653,32 +710,57 @@ pub struct BulkEdit {
     pub contract_id: Option<String>,
     pub set_business: bool,
     pub business: bool,
+    #[schemars(
+        description = "With set_category: changes only these bookings, their rules and other bookings stay as they are."
+    )]
+    pub only_this: bool,
 }
 
 pub fn bulk_edit(conn: &Connection, edit: BulkEdit) -> AppResult<usize> {
     let tx = conn.unchecked_transaction()?;
+    let count = edit.ids.len();
+    store_bulk(&tx, edit)?;
+    tx.commit()?;
+    Ok(count)
+}
+
+pub fn preview_bulk_edit(conn: &Connection, edit: BulkEdit) -> AppResult<usize> {
+    let tx = conn.unchecked_transaction()?;
+    let learned = store_bulk(&tx, edit)?;
+    tx.rollback()?;
+    Ok(learned)
+}
+
+fn store_bulk(conn: &Connection, edit: BulkEdit) -> AppResult<usize> {
     let category = clean(edit.category_id);
     let contract = clean(edit.contract_id);
     let mut taught = Vec::new();
     for id in &edit.ids {
         if edit.set_category {
-            tx.execute(
+            let before: Option<(Option<String>, Option<String>)> = conn
+                .query_row(
+                    "SELECT category_id, rule_id FROM transactions WHERE id = ?1",
+                    params![id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            conn.execute(
                 "UPDATE transactions SET category_locked = CASE WHEN ?2 IS NOT NULL OR category_id IS NOT NULL THEN 1 ELSE category_locked END,
                      category_id = ?2, updated_at = ?3 WHERE id = ?1",
                 params![id, category, now_ts()],
             )?;
-            if category.is_some() {
-                taught.push(id.clone());
+            if let (Some(_), Some((old, rule)), false) = (&category, before, edit.only_this) {
+                taught.push((id.clone(), old, rule));
             }
         }
         if edit.set_contract {
-            tx.execute(
+            conn.execute(
                 "UPDATE transactions SET contract_id = ?2, contract_locked = 1, updated_at = ?3 WHERE id = ?1",
                 params![id, contract, now_ts()],
             )?;
         }
         if edit.set_business {
-            tx.execute(
+            conn.execute(
                 &format!(
                     "UPDATE transactions AS t SET business = ?2, updated_at = ?3
                      WHERE t.id = ?1 AND NOT {IS_TRANSFER}"
@@ -688,16 +770,25 @@ pub fn bulk_edit(conn: &Connection, edit: BulkEdit) -> AppResult<usize> {
         }
     }
     let mut learned = false;
-    for id in taught {
-        learned |= crate::rules::teach(&tx, &id)?;
+    let mut moved = Vec::new();
+    for (id, old, rule) in taught {
+        if let Some(rule) = crate::rules::teach(conn, &id, rule.as_deref())? {
+            learned = true;
+            if let Some(old) = old.filter(|o| Some(o) != category.as_ref()) {
+                moved.push((rule, old));
+            }
+        }
     }
+    moved.sort();
+    moved.dedup();
+    crate::rules::follow(conn, &moved, &edit.ids)?;
     if learned {
-        crate::rules::reapply(&tx)?;
-    } else if edit.set_category {
-        crate::rules::apply_to(&tx, &edit.ids)?;
+        return crate::rules::reapply(conn);
     }
-    tx.commit()?;
-    Ok(edit.ids.len())
+    if edit.set_category {
+        crate::rules::apply_to(conn, &edit.ids)?;
+    }
+    Ok(0)
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -742,15 +833,21 @@ pub struct MonthFlow {
     pub expense_cents: i64,
 }
 
-pub fn cashflow(conn: &Connection, from: String, to: String) -> AppResult<Vec<MonthFlow>> {
+pub fn cashflow(
+    conn: &Connection,
+    from: String,
+    to: String,
+    without_fixed_costs: Option<bool>,
+) -> AppResult<Vec<MonthFlow>> {
     let (from, to) = (iso(date_arg(&from)?), iso(date_arg(&to)?));
+    let fixed = fixed_clause(without_fixed_costs);
     let mut stmt = conn.prepare(&format!(
         "SELECT substr(t.date, 1, 7),
                 COALESCE(SUM(CASE WHEN t.amount_cents > 0 AND NOT {IS_REFUND} THEN t.amount_cents END), 0),
                 COALESCE(SUM(CASE WHEN t.amount_cents < 0 THEN -t.amount_cents END), 0)
                 - COALESCE(SUM(CASE WHEN {IS_REFUND} THEN t.amount_cents END), 0)
          FROM transactions t
-         WHERE t.date BETWEEN ?1 AND ?2 AND NOT {IS_TRANSFER}
+         WHERE t.date BETWEEN ?1 AND ?2 AND NOT {IS_TRANSFER}{fixed}
          GROUP BY 1 ORDER BY 1"
     ))?;
     let rows = stmt.query_map(params![from, to], |r| {
@@ -770,21 +867,33 @@ pub struct CategoryFlow {
     pub name: Option<String>,
     pub color: Option<String>,
     pub builtin: bool,
+    pub sub_id: Option<String>,
+    pub sub_name: Option<String>,
+    pub sub_color: Option<String>,
+    pub sub_builtin: bool,
     pub income_cents: i64,
     pub expense_cents: i64,
 }
 
-pub fn category_flow(conn: &Connection, from: String, to: String) -> AppResult<Vec<CategoryFlow>> {
+pub fn category_flow(
+    conn: &Connection,
+    from: String,
+    to: String,
+    without_fixed_costs: Option<bool>,
+) -> AppResult<Vec<CategoryFlow>> {
     let (from, to) = (iso(date_arg(&from)?), iso(date_arg(&to)?));
+    let fixed = fixed_clause(without_fixed_costs);
     let mut stmt = conn.prepare(&format!(
         "SELECT substr(t.date, 1, 7), COALESCE(p.id, c.id), COALESCE(p.name, c.name), COALESCE(p.color, c.color), COALESCE(p.builtin, c.builtin, 0),
+                CASE WHEN p.id IS NOT NULL THEN c.id END, CASE WHEN p.id IS NOT NULL THEN c.name END,
+                CASE WHEN p.id IS NOT NULL THEN c.color END, CASE WHEN p.id IS NOT NULL THEN c.builtin ELSE 0 END,
                 COALESCE(SUM(CASE WHEN t.amount_cents > 0 AND NOT {IS_REFUND} THEN t.amount_cents END), 0),
                 COALESCE(SUM(CASE WHEN t.amount_cents < 0 THEN -t.amount_cents END), 0)
          FROM transactions t
          LEFT JOIN categories c ON c.id = t.category_id
          LEFT JOIN categories p ON p.id = c.parent_id
-         WHERE t.date BETWEEN ?1 AND ?2 AND NOT {IS_TRANSFER}
-         GROUP BY 1, 2 ORDER BY 1, 2"
+         WHERE t.date BETWEEN ?1 AND ?2 AND NOT {IS_TRANSFER}{fixed}
+         GROUP BY 1, 2, 6 ORDER BY 1, 2, 6"
     ))?;
     let rows = stmt.query_map(params![from, to], |r| {
         Ok(CategoryFlow {
@@ -793,8 +902,12 @@ pub fn category_flow(conn: &Connection, from: String, to: String) -> AppResult<V
             name: r.get(2)?,
             color: r.get(3)?,
             builtin: r.get(4)?,
-            income_cents: r.get(5)?,
-            expense_cents: r.get(6)?,
+            sub_id: r.get(5)?,
+            sub_name: r.get(6)?,
+            sub_color: r.get(7)?,
+            sub_builtin: r.get(8)?,
+            income_cents: r.get(9)?,
+            expense_cents: r.get(10)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -812,8 +925,10 @@ pub fn top_counterparties(
     conn: &Connection,
     from: String,
     to: String,
+    without_fixed_costs: Option<bool>,
 ) -> AppResult<Vec<CounterpartyFlow>> {
     let (from, to) = (iso(date_arg(&from)?), iso(date_arg(&to)?));
+    let fixed = fixed_clause(without_fixed_costs);
     let mut stmt = conn.prepare(&format!(
         "WITH g AS (
            SELECT MIN(coalesce(t.name, t.counterparty)) AS name,
@@ -821,7 +936,7 @@ pub fn top_counterparties(
                   COALESCE(SUM(CASE WHEN t.amount_cents < 0 THEN -t.amount_cents END), 0) AS expense,
                   COUNT(*) AS n
            FROM transactions t
-           WHERE t.date BETWEEN ?1 AND ?2 AND coalesce(t.name, t.counterparty) IS NOT NULL AND NOT {IS_TRANSFER} AND NOT {IS_REFUND}
+           WHERE t.date BETWEEN ?1 AND ?2 AND coalesce(t.name, t.counterparty) IS NOT NULL AND NOT {IS_TRANSFER} AND NOT {IS_REFUND}{fixed}
            GROUP BY coalesce(t.name, t.counterparty) COLLATE NOCASE
          ), r AS (
            SELECT *, ROW_NUMBER() OVER (ORDER BY income DESC) AS ri, ROW_NUMBER() OVER (ORDER BY expense DESC) AS re FROM g
@@ -879,6 +994,7 @@ pub mod tests {
             transfer_account_id: None,
             name: None,
             business: false,
+            only_this: false,
         }
     }
 
@@ -899,6 +1015,7 @@ pub mod tests {
             transfer_account_id: tx.transfer_account_id.clone(),
             name: tx.name.clone(),
             business: tx.business,
+            only_this: false,
         }
     }
 
@@ -1184,13 +1301,13 @@ pub mod tests {
 
         let from = "2026-01-01".to_string();
         let to = "2026-12-31".to_string();
-        assert!(cashflow(&conn, from.clone(), to.clone())
+        assert!(cashflow(&conn, from.clone(), to.clone(), None)
             .unwrap()
             .is_empty());
         assert!(spending_by_category(&conn, from.clone(), to.clone())
             .unwrap()
             .is_empty());
-        assert!(category_flow(&conn, from, to).unwrap().is_empty());
+        assert!(category_flow(&conn, from, to, None).unwrap().is_empty());
     }
 
     #[test]
@@ -1207,14 +1324,14 @@ pub mod tests {
         assert_eq!((page.income_cents, page.expense_cents), (0, 50));
         let from = "2026-03-01".to_string();
         let to = "2026-03-31".to_string();
-        let cashflow = cashflow(&conn, from.clone(), to.clone()).unwrap();
+        let cashflow = cashflow(&conn, from.clone(), to.clone(), None).unwrap();
         assert_eq!(
             (cashflow[0].income_cents, cashflow[0].expense_cents),
             (0, 50)
         );
-        let categories = category_flow(&conn, from.clone(), to.clone()).unwrap();
+        let categories = category_flow(&conn, from.clone(), to.clone(), None).unwrap();
         assert!(categories.iter().all(|c| c.income_cents == 0));
-        let counterparties = top_counterparties(&conn, from, to).unwrap();
+        let counterparties = top_counterparties(&conn, from, to, None).unwrap();
         assert!(counterparties.iter().all(|c| c.income_cents == 0));
         assert!(counterparties.iter().all(|c| c.name != "Andere Erstattung"));
     }
@@ -1239,7 +1356,7 @@ pub mod tests {
 
         let page = list_transactions(&conn, TransactionFilter::default()).unwrap();
         assert_eq!((page.income_cents, page.expense_cents), (0, 1000));
-        let flow = cashflow(&conn, "2026-03-01".into(), "2026-03-31".into()).unwrap();
+        let flow = cashflow(&conn, "2026-03-01".into(), "2026-03-31".into(), None).unwrap();
         assert_eq!((flow[0].income_cents, flow[0].expense_cents), (0, 1000));
     }
 
@@ -1798,7 +1915,7 @@ pub mod tests {
         assert_eq!(spend[0].id.as_deref(), Some("housing"));
         assert_eq!(spend[1].cents, 5000);
         assert_eq!(spend.last().unwrap().id, None);
-        let flow = cashflow(&conn, "2026-01-01".into(), "2026-12-31".into()).unwrap();
+        let flow = cashflow(&conn, "2026-01-01".into(), "2026-12-31".into(), None).unwrap();
         assert_eq!(
             flow,
             vec![MonthFlow {
@@ -1834,16 +1951,87 @@ pub mod tests {
         transfer.transfer_account_id = Some("tagesgeld".into());
         save_transaction(&conn, transfer).unwrap();
 
-        let flow = category_flow(&conn, "2026-01-01".into(), "2026-12-31".into()).unwrap();
+        let flow = category_flow(&conn, "2026-01-01".into(), "2026-12-31".into(), None).unwrap();
         let pick = |month: &str, id: Option<&str>| {
             flow.iter()
-                .find(|f| f.month == month && f.id.as_deref() == id)
-                .map(|f| (f.income_cents, f.expense_cents))
+                .filter(|f| f.month == month && f.id.as_deref() == id)
+                .fold(None, |sum: Option<(i64, i64)>, f| {
+                    let (i, e) = sum.unwrap_or_default();
+                    Some((i + f.income_cents, e + f.expense_cents))
+                })
         };
         assert_eq!(pick("2026-03", Some("food")), Some((500, 4000)));
         assert_eq!(pick("2026-04", Some("salary")), Some((250000, 0)));
         assert_eq!(pick("2026-04", None), Some((0, 700)));
-        assert_eq!(flow.len(), 3);
+        let sub = |id: &str| {
+            flow.iter()
+                .find(|f| f.sub_id.as_deref() == Some(id))
+                .map(|f| (f.id.as_deref(), f.expense_cents))
+        };
+        assert_eq!(sub("groceries"), Some((Some("food"), 3000)));
+        assert_eq!(sub("dining"), Some((Some("food"), 1000)));
+        assert!(flow
+            .iter()
+            .filter(|f| f.id.as_deref() == Some("salary"))
+            .all(|f| f.sub_id.is_none()));
+    }
+
+    #[test]
+    fn fixed_costs_can_be_left_out_of_the_statistics() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let contract = crate::contracts::save_contract(
+            &conn,
+            crate::contracts::tests::input("Miete", -90000, "monthly", "2026-04-01"),
+        )
+        .unwrap();
+        let rent =
+            save_transaction(&conn, input("giro", "2026-04-01", -90000, "Vermieter")).unwrap();
+        conn.execute(
+            "UPDATE transactions SET contract_id = ?2, contract_locked = 1, category_id = 'rent' WHERE id = ?1",
+            params![rent.id, contract],
+        )
+        .unwrap();
+        let mut shop = input("giro", "2026-04-05", -3000, "Rewe");
+        shop.category_id = Some("groceries".into());
+        save_transaction(&conn, shop).unwrap();
+        let back =
+            save_transaction(&conn, input("giro", "2026-04-20", 10000, "Vermieter")).unwrap();
+        conn.execute(
+            "UPDATE transactions SET refund_peer_id = CASE id WHEN ?1 THEN ?2 ELSE ?1 END WHERE id IN (?1, ?2)",
+            params![rent.id, back.id],
+        )
+        .unwrap();
+        save_transaction(&conn, input("giro", "2026-04-28", 250000, "Arbeitgeber")).unwrap();
+        let (from, to) = ("2026-04-01".to_string(), "2026-04-30".to_string());
+
+        let all = cashflow(&conn, from.clone(), to.clone(), None).unwrap();
+        assert_eq!(all[0].expense_cents, 83000);
+        let flex = cashflow(&conn, from.clone(), to.clone(), Some(true)).unwrap();
+        assert_eq!(
+            (flex[0].income_cents, flex[0].expense_cents),
+            (250000, 3000)
+        );
+
+        let categories = category_flow(&conn, from.clone(), to.clone(), Some(true)).unwrap();
+        assert_eq!(
+            categories.iter().map(|c| c.expense_cents).sum::<i64>(),
+            3000
+        );
+
+        let payees = top_counterparties(&conn, from.clone(), to.clone(), Some(true)).unwrap();
+        assert!(payees.iter().all(|c| c.name != "Vermieter"));
+
+        let listed = list_transactions(
+            &conn,
+            TransactionFilter {
+                kinds: vec!["out".into()],
+                without_fixed_costs: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(listed.total_count, 1);
     }
 
     #[test]
@@ -1863,7 +2051,8 @@ pub mod tests {
         transfer.transfer_account_id = Some("tagesgeld".into());
         save_transaction(&conn, transfer).unwrap();
 
-        let top = top_counterparties(&conn, "2026-04-01".into(), "2026-04-30".into()).unwrap();
+        let top =
+            top_counterparties(&conn, "2026-04-01".into(), "2026-04-30".into(), None).unwrap();
         let names: Vec<_> = top.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, vec!["Arbeitgeber", "Vermieter", "REWE"]);
         assert_eq!(top[2].expense_cents, 5000);

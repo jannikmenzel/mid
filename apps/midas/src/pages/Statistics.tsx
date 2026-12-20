@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Repeat } from "lucide-react";
 import { isoDate, money, monthLabel, useQuery, t, useDataChanged, CashflowChart, type MonthRow, Button, Card, CategoryDot, Dialog, Empty, Field, Kpi, PageHeader, Placeholder, Select, Skeleton } from "@mid/ui";
 import { type CounterpartyFlow } from "../lib/api";
 import { queries } from "../lib/queries";
@@ -13,6 +13,23 @@ type Period = { from: string; to: string };
 type Choice = Period | { months: number } | "all";
 
 const RANGE_KEY = "statistics-range";
+const FIXED_KEY = "statistics-without-fixed";
+
+function readWithoutFixed(): boolean {
+  try {
+    return localStorage.getItem(FIXED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function storeWithoutFixed(value: boolean) {
+  try {
+    if (value) localStorage.setItem(FIXED_KEY, "1");
+    else localStorage.removeItem(FIXED_KEY);
+  } catch {
+  }
+}
 
 function readChoice(): Choice | null {
   try {
@@ -250,8 +267,13 @@ export default function Statistics() {
     setCustomState(next);
   };
   const [choosing, setChoosing] = useState(false);
+  const [withoutFixed, setWithoutFixedState] = useState(readWithoutFixed);
+  const setWithoutFixed = (value: boolean) => {
+    storeWithoutFixed(value);
+    setWithoutFixedState(value);
+  };
   const now = new Date();
-  const flow = useQuery(queries.cashflowAll());
+  const flow = useQuery(queries.cashflowAll(withoutFixed));
   const firstMonth = flow.data?.[0]?.month ?? null;
   const current = monthKey(now);
   const range = custom && custom !== "all" && "from" in custom ? custom : null;
@@ -259,8 +281,8 @@ export default function Statistics() {
   const months = range ? monthRange(range.from, range.to) : custom === "all" ? all : all.slice(-(custom && "months" in custom ? custom.months : 12));
   const from = months.length ? `${months[0]}-01` : isoDate(now);
   const to = months.length ? lastDay(months[months.length - 1]) : isoDate(now);
-  const categories = useQuery(queries.categoryFlow(from, to));
-  const counterparties = useQuery(queries.topCounterparties(from, to));
+  const categories = useQuery(queries.categoryFlow(from, to, withoutFixed));
+  const counterparties = useQuery(queries.topCounterparties(from, to, withoutFixed));
   const accounts = useQuery(queries.accounts());
   const categoryList = useQuery(queries.categories());
   const [detail, setDetail] = useState<CategoryTarget | null>(null);
@@ -274,12 +296,24 @@ export default function Statistics() {
   const ready = categories.data && !categories.loading;
   const expenseCats = ready ? categoryStats(categories.data!, months, "expense") : null;
   const incomeCats = ready ? categoryStats(categories.data!, months, "income") : null;
-  const shown = detail && { ...detail, stat: liveStat(detail.stat, detail.side === "income" ? incomeCats : expenseCats) };
+  const detailList = detail?.side === "income" ? incomeCats : expenseCats;
+  const shown = detail && { ...detail, stat: liveStat(detail.stat, detailList) };
+  const parentStat = detail?.stat.parent ? detailList?.find((c) => c.subs.some((s) => !s.direct && s.id === detail.stat.id)) : undefined;
   const payees = counterparties.data && !counterparties.loading ? counterparties.data : null;
 
   const picker = (
-    <Button className="w-full" icon={<CalendarDays className="size-3.5 touch:size-5" />} onClick={() => setChoosing(true)}>
+    <Button variant="primary" className="max-md:flex-1" icon={<CalendarDays className="size-3.5 touch:size-5" />} onClick={() => setChoosing(true)}>
       {t("Custom range")}
+    </Button>
+  );
+  const fixedToggle = (
+    <Button
+      aria-pressed={withoutFixed}
+      icon={<Repeat className="size-3.5 touch:size-5" />}
+      onClick={() => setWithoutFixed(!withoutFixed)}
+      className="max-md:flex-1"
+    >
+      {withoutFixed ? t("Without fixed costs") : t("With fixed costs")}
     </Button>
   );
   const selectable = monthRange(firstMonth && firstMonth < current ? firstMonth : current, current).reverse();
@@ -302,7 +336,7 @@ export default function Statistics() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t("Statistics")} subtitle={subtitle} actions={<div className="max-md:hidden">{picker}</div>} />
+      <PageHeader title={t("Statistics")} subtitle={subtitle} actions={<div className="flex items-center gap-2 max-md:hidden">{fixedToggle}{picker}</div>} />
       <RangeDialog
         open={choosing}
         initial={range ?? (months.length ? { from: months[0], to: months[months.length - 1] } : yearRange)}
@@ -354,8 +388,9 @@ export default function Statistics() {
             />
           </div>
 
-          <div role="group" aria-label={t("Time range")} className="flex md:hidden">
+          <div role="group" aria-label={t("Time range")} className="flex items-center gap-2 md:hidden">
             {picker}
+            {fixedToggle}
           </div>
 
           <AccountsCard />
@@ -388,8 +423,11 @@ export default function Statistics() {
             months={months}
             flow={categories.data ?? []}
             period={period}
+            withoutFixed={withoutFixed}
             accounts={accounts.data ?? []}
             categories={categoryList.data ?? []}
+            onOpen={setDetail}
+            onBack={parentStat && detail ? () => setDetail({ stat: parentStat, side: detail.side }) : undefined}
             onClose={() => setDetail(null)}
           />
         </>

@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@mid/ui";
-import { type Transaction } from "../lib/api";
+import { type Category, type Transaction } from "../lib/api";
 import { AppContext } from "../lib/nav";
 import { TransactionSheet } from "./TransactionSheet";
 
-const { store, getTransaction, listTransactions, linkRefunds, unlinkRefund, transferCandidates, linkTransfers, unlinkTransfer, resetTransaction, listContracts, counterparties, saveTransaction } = vi.hoisted(() => ({
+const { store, getTransaction, listTransactions, linkRefunds, unlinkRefund, transferCandidates, linkTransfers, unlinkTransfer, resetTransaction, listContracts, counterparties, saveTransaction, previewTransaction } = vi.hoisted(() => ({
   store: new Map<string, Transaction>(),
   getTransaction: vi.fn(),
   listTransactions: vi.fn(),
@@ -18,11 +18,12 @@ const { store, getTransaction, listTransactions, linkRefunds, unlinkRefund, tran
   listContracts: vi.fn(async () => []),
   counterparties: vi.fn(async () => []),
   saveTransaction: vi.fn(),
+  previewTransaction: vi.fn(),
 }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, getTransaction, listTransactions, linkRefunds, unlinkRefund, transferCandidates, linkTransfers, unlinkTransfer, resetTransaction, listContracts, counterparties, saveTransaction } };
+  return { ...mod, api: { ...mod.api, getTransaction, listTransactions, linkRefunds, unlinkRefund, transferCandidates, linkTransfers, unlinkTransfer, resetTransaction, listContracts, counterparties, saveTransaction, previewTransaction } };
 });
 
 const app = {
@@ -34,11 +35,11 @@ const app = {
   updateSettings: async () => true,
 } as never;
 
-function show(target: Transaction) {
+function show(target: Transaction, categories: Category[] = []) {
   render(
     <AppContext.Provider value={app}>
       <ToastProvider>
-        <TransactionSheet target={target} accounts={[]} categories={[]} onClose={() => {}} />
+        <TransactionSheet target={target} accounts={[]} categories={categories} onClose={() => {}} />
       </ToastProvider>
     </AppContext.Provider>,
   );
@@ -182,5 +183,39 @@ describe("imported bookings", () => {
 
     expect(await screen.findByText("Saved. 2 more renamed to Kranich")).toBeTruthy();
     expect(saveTransaction).toHaveBeenCalledWith(expect.objectContaining({ id: "i1", name: "Kranich", amount_cents: -890, counterparty: "CAFE KRANICH 0815" }));
+  });
+});
+
+describe("changing the category", () => {
+  const category = (id: string, name: string): Category => ({ id, parent_id: null, name, kind: "expense", color: "#777", builtin: false, transaction_count: 0 });
+  const categories = [category("groceries", "Groceries"), category("dining", "Dining")];
+
+  async function recategorize(others: number) {
+    const booking = { ...tx("c1", -890, "Café Kranich"), account_id: "giro", category_id: "groceries" };
+    store.set("c1", booking);
+    previewTransaction.mockResolvedValue(others);
+    saveTransaction.mockImplementation(async (input) => ({ ...booking, category_id: input.category_id, renamed: 0, learned: input.only_this ? 0 : others }));
+    show(booking, categories);
+    fireEvent.click((await screen.findByText("Groceries")).closest("button")!);
+    fireEvent.click(await screen.findByText("Dining"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  }
+
+  it("asks whether the other bookings of the rule follow", async () => {
+    await recategorize(3);
+    fireEvent.click(await screen.findByRole("button", { name: "Only this one" }));
+    await waitFor(() => expect(saveTransaction).toHaveBeenCalledWith(expect.objectContaining({ id: "c1", category_id: "dining", only_this: true })));
+  });
+
+  it("changes the others too when asked to", async () => {
+    await recategorize(3);
+    fireEvent.click(await screen.findByRole("button", { name: "Also 3 more" }));
+    await waitFor(() => expect(saveTransaction).toHaveBeenCalledWith(expect.objectContaining({ category_id: "dining", only_this: false })));
+  });
+
+  it("saves without asking when no other booking would follow", async () => {
+    await recategorize(0);
+    await waitFor(() => expect(saveTransaction).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Only this one" })).toBeNull();
   });
 });

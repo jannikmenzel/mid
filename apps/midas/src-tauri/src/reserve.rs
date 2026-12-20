@@ -139,7 +139,7 @@ pub fn reserve_at(conn: &Connection, now: NaiveDate) -> AppResult<Reserve> {
     };
     let months = months_between(start, end);
     reserve.months_of_data = months;
-    let flows = cashflow(conn, iso(start), iso(end))?;
+    let flows = cashflow(conn, iso(start), iso(end), None)?;
     let mut income = vec![0i64; months as usize];
     let mut expense = vec![0i64; months as usize];
     for f in &flows {

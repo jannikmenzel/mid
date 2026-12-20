@@ -1,5 +1,6 @@
+import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { date, money, monthLabel, t, useDataChanged, Amount, Button, CategoryDot, FIGURE_LG, Kpi, Meter, Placeholder, Sheet, Skeleton } from "@mid/ui";
+import { date, money, monthLabel, t, useDataChanged, Amount, Button, CategoryDot, FIGURE_LG, Kpi, Meter, Placeholder, Sheet, Skeleton, useBackClose, useEscape } from "@mid/ui";
 import { api, type Account, type Category, type CategoryFlow, type Transaction, type TransactionFilter } from "../lib/api";
 import { translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
@@ -25,7 +26,7 @@ async function loadAll(filter: TransactionFilter): Promise<Transaction[]> {
   }
 }
 
-function useCategoryTransactions(target: CategoryTarget | null, period: { from: string; to: string }): Transaction[] | null {
+function useCategoryTransactions(target: CategoryTarget | null, period: { from: string; to: string }, withoutFixed: boolean): Transaction[] | null {
   const [items, setItems] = useState<Transaction[] | null>(null);
   const request = useRef(0);
   const id = target?.stat.id ?? null;
@@ -35,10 +36,10 @@ function useCategoryTransactions(target: CategoryTarget | null, period: { from: 
     if (!side) return;
     const current = ++request.current;
     const done = (list: Transaction[]) => current === request.current && setItems(side === "income" ? withoutRefunds(list) : list);
-    loadAll({ ...(id ? { category_ids: [id] } : { uncategorized: true }), kinds: [side === "income" ? "in" : "out"], from: period.from, to: period.to })
+    loadAll({ ...(id ? { category_ids: [id] } : { uncategorized: true }), kinds: [side === "income" ? "in" : "out"], from: period.from, to: period.to, without_fixed_costs: withoutFixed })
       .then(done)
       .catch(() => done([]));
-  }, [id, side, period.from, period.to]);
+  }, [id, side, period.from, period.to, withoutFixed]);
   useEffect(() => {
     setItems(null);
     load();
@@ -115,6 +116,43 @@ function Periods({ values, color }: { values: MonthValue[]; color: string | null
   );
 }
 
+function Subcategories({ stat, side, onOpen }: { stat: CategoryStat; side: Side; onOpen?: (target: CategoryTarget) => void }) {
+  if (!stat.subs.some((s) => !s.direct)) return null;
+  return (
+    <Section title={t("Subcategories")}>
+      <ul className="divide-y divide-line rounded-md border border-line">
+        {stat.subs.map((s) => {
+          const body = (
+            <>
+              <CategoryDot color={s.direct ? null : (s.color ?? stat.color)} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-body">{s.direct ? t("Without subcategory") : s.name ? translated(s.name, s.builtin) : t("Uncategorized")}</span>
+                <span className="text-xs text-muted">{percent(stat.total ? s.total / stat.total : 0)}</span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end">
+                <span className="tabular text-body">{cents(s.avg)}</span>
+                <span className="text-xs text-muted">{t("avg. per month")}</span>
+              </span>
+            </>
+          );
+          const row = "flex w-full items-center gap-3 px-3 py-2 text-left";
+          return (
+            <li key={s.direct ? "" : (s.id ?? "")}>
+              {s.direct || !onOpen ? (
+                <div className={row}>{body}</div>
+              ) : (
+                <button type="button" onClick={() => onOpen({ stat: s, side })} className={`${row} hover:bg-subtle`}>
+                  {body}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}
+
 function TopCounterparties({ side, items }: { side: Side; items: Transaction[] | null }) {
   return (
     <Section title={side === "income" ? t("Biggest payers") : t("Biggest payees")}>
@@ -171,20 +209,29 @@ export function CategorySheet({
   months,
   flow,
   period,
+  withoutFixed = false,
   accounts,
   categories,
+  onOpen,
+  onBack,
   onClose,
 }: {
   target: CategoryTarget | null;
   months: string[];
   flow: CategoryFlow[];
   period: { from: string; to: string };
+  withoutFixed?: boolean;
   accounts: Account[];
   categories: Category[];
+  onOpen?: (target: CategoryTarget) => void;
+  onBack?: () => void;
   onClose: () => void;
 }) {
   const { go } = useApp();
-  const items = useCategoryTransactions(target, period);
+  const items = useCategoryTransactions(target, period, withoutFixed);
+  const back = target !== null && onBack !== undefined;
+  useEscape(back, () => onBack?.());
+  useBackClose(back, () => onBack?.());
   const [open, setOpen] = useState<TransactionTarget>(null);
   const stat = target?.stat;
   const name = stat?.name ? translated(stat.name, stat.builtin) : t("Uncategorized");
@@ -203,6 +250,18 @@ export function CategorySheet({
         title={
           <span className="flex min-w-0 items-center gap-2">
             <CategoryDot color={stat?.color ?? null} />
+            {stat?.parent && (
+              <>
+                {onBack ? (
+                  <button type="button" onClick={onBack} className="shrink-0 text-muted hover:text-fg">
+                    {stat.parent.name ? translated(stat.parent.name, stat.parent.builtin) : t("Uncategorized")}
+                  </button>
+                ) : (
+                  <span className="shrink-0 text-muted">{stat.parent.name ? translated(stat.parent.name, stat.parent.builtin) : t("Uncategorized")}</span>
+                )}
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
+              </>
+            )}
             <span className="truncate">{name}</span>
           </span>
         }
@@ -216,6 +275,7 @@ export function CategorySheet({
           <div className="flex flex-col gap-4">
             <Summary stat={target.stat} side={target.side} items={items} />
             <Periods values={categoryMonths(flow, months, target.stat.id, target.side)} color={target.stat.color} />
+            <Subcategories stat={target.stat} side={target.side} onOpen={onOpen} />
             <TopCounterparties side={target.side} items={items} />
             <Latest items={items} onOpen={setOpen} />
           </div>

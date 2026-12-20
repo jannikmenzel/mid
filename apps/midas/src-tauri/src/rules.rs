@@ -62,6 +62,7 @@ struct Matcher {
     category: Option<String>,
 }
 
+#[derive(Clone)]
 struct Candidate {
     id: String,
     account: String,
@@ -750,39 +751,30 @@ pub fn remember_purpose(
     Ok(id)
 }
 
-pub fn teach(conn: &Connection, id: &str) -> AppResult<bool> {
-    type Row = (String, String, i64, Option<String>, Option<String>);
+pub fn teach(conn: &Connection, id: &str, rule: Option<&str>) -> AppResult<Option<String>> {
+    type Row = (String, String, i64, Option<String>);
     let found: Option<Row> = conn
         .query_row(
-            "SELECT coalesce(counterparty, ''), coalesce(purpose, ''), amount_cents, category_id, rule_id
+            "SELECT coalesce(counterparty, ''), coalesce(purpose, ''), amount_cents, category_id
              FROM transactions WHERE id = ?1 AND transfer_peer_id IS NULL",
             params![id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .optional()?;
-    let Some((counterparty, purpose, amount, Some(category), rule)) = found else {
-        return Ok(false);
+    let Some((counterparty, purpose, amount, Some(category))) = found else {
+        return Ok(None);
     };
-    let plain = |rule: &str| -> AppResult<bool> {
-        Ok(conn
-            .query_row(
-                "SELECT 1 FROM rules WHERE id = ?1 AND match_counterparty IS NOT NULL AND match_purpose IS NULL AND match_iban IS NULL
-                   AND match_account_id IS NULL AND min_cents IS NULL AND max_cents IS NULL",
-                params![rule],
-                |_| Ok(()),
-            )
-            .optional()?
-            .is_some())
-    };
-    if let Some(rule) = rule.filter(|r| plain(r).unwrap_or(false)) {
-        conn.execute(
-            "UPDATE rules SET set_category_id = ?2 WHERE id = ?1",
+    if let Some(rule) = rule {
+        if conn.execute(
+            "UPDATE rules SET set_category_id = ?2 WHERE id = ?1 AND enabled = 1",
             params![rule, category],
-        )?;
-        return Ok(true);
+        )? > 0
+        {
+            return Ok(Some(rule.to_string()));
+        }
     }
     let Some(text) = crate::names::suggest(&counterparty, &purpose) else {
-        return Ok(false);
+        return Ok(None);
     };
     remember(
         conn,
@@ -793,8 +785,48 @@ pub fn teach(conn: &Connection, id: &str) -> AppResult<bool> {
             category: Some(&category),
             origin: "learned",
         },
-    )?;
-    Ok(true)
+    )
+    .map(Some)
+}
+
+pub fn follow(
+    conn: &Connection,
+    moved: &[(String, String)],
+    except: &[String],
+) -> AppResult<usize> {
+    if moved.is_empty() {
+        return Ok(0);
+    }
+    let ctx = Context::load(conn)?;
+    let freed: Vec<&str> = ctx
+        .candidates
+        .iter()
+        .filter(|c| c.locked && !except.contains(&c.id))
+        .filter(|c| {
+            let Some(old) = c.category.as_deref() else {
+                return false;
+            };
+            let d = decide(
+                &ctx,
+                &Candidate {
+                    locked: false,
+                    ..(*c).clone()
+                },
+            );
+            d.source == Some("rule")
+                && moved
+                    .iter()
+                    .any(|(rule, was)| was == old && d.rule.as_deref() == Some(rule.as_str()))
+        })
+        .map(|c| c.id.as_str())
+        .collect();
+    for id in &freed {
+        conn.execute(
+            "UPDATE transactions SET category_locked = 0 WHERE id = ?1",
+            params![id],
+        )?;
+    }
+    Ok(freed.len())
 }
 
 pub fn rename(conn: &Connection, id: &str, name: &str) -> AppResult<bool> {
@@ -1081,7 +1113,10 @@ mod tests {
     use crate::contracts::{save_contract, tests::input as contract_input};
     use crate::db::open_in_memory;
     use crate::transactions::tests::{account, input};
-    use crate::transactions::{get_transaction, save_transaction};
+    use crate::transactions::{
+        bulk_edit, get_transaction, preview_bulk_edit, preview_transaction, save_transaction,
+        BulkEdit,
+    };
 
     fn rule(counterparty: &str, category: &str) -> RuleInput {
         RuleInput {
@@ -1520,6 +1555,209 @@ mod tests {
         let next =
             save_transaction(&conn, input("giro", "2026-03-01", -500, "KIOSK SONNE 13")).unwrap();
         assert_eq!(next.category_id.as_deref(), Some("hobbies"));
+    }
+
+    #[test]
+    fn changing_a_category_moves_bookings_locked_to_the_old_one() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let ids: Vec<String> = ["2026-02-01", "2026-02-08", "2026-02-15"]
+            .iter()
+            .map(|d| {
+                save_transaction(&conn, input("giro", d, -890, "Café Kranich"))
+                    .unwrap()
+                    .id
+            })
+            .collect();
+        bulk_edit(
+            &conn,
+            BulkEdit {
+                ids: ids.clone(),
+                set_category: true,
+                category_id: Some("hobbies".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let exception =
+            save_transaction(&conn, input("giro", "2026-02-20", -1200, "Café Kranich")).unwrap();
+        conn.execute(
+            "UPDATE transactions SET category_id = 'household', category_locked = 1 WHERE id = ?1",
+            params![exception.id],
+        )
+        .unwrap();
+        let category = |id: &str| get_transaction(&conn, id.into()).unwrap().category_id;
+
+        let mut edit = input("giro", "2026-02-01", -890, "Café Kranich");
+        edit.id = Some(ids[0].clone());
+        edit.category_id = Some("groceries".into());
+        save_transaction(&conn, edit).unwrap();
+        for id in &ids {
+            assert_eq!(category(id).as_deref(), Some("groceries"));
+        }
+        assert_eq!(category(&exception.id).as_deref(), Some("household"));
+        assert_eq!(list_rules(&conn).unwrap().len(), 1);
+
+        bulk_edit(
+            &conn,
+            BulkEdit {
+                ids: vec![ids[1].clone()],
+                set_category: true,
+                category_id: Some("dining".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        for id in &ids {
+            assert_eq!(category(id).as_deref(), Some("dining"));
+        }
+        assert_eq!(category(&exception.id).as_deref(), Some("household"));
+    }
+
+    #[test]
+    fn a_change_for_only_this_booking_leaves_the_rule_and_the_others() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let ids: Vec<String> = ["2026-02-01", "2026-02-08", "2026-02-15"]
+            .iter()
+            .map(|d| {
+                save_transaction(&conn, input("giro", d, -890, "Café Kranich"))
+                    .unwrap()
+                    .id
+            })
+            .collect();
+        bulk_edit(
+            &conn,
+            BulkEdit {
+                ids: ids.clone(),
+                set_category: true,
+                category_id: Some("hobbies".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let category = |id: &str| get_transaction(&conn, id.into()).unwrap().category_id;
+        let mut edit = input("giro", "2026-02-01", -890, "Café Kranich");
+        edit.id = Some(ids[0].clone());
+        edit.category_id = Some("groceries".into());
+
+        assert_eq!(preview_transaction(&conn, edit.clone()).unwrap(), 2);
+        for id in &ids {
+            assert_eq!(
+                category(id).as_deref(),
+                Some("hobbies"),
+                "the preview saves nothing"
+            );
+        }
+
+        edit.only_this = true;
+        assert_eq!(preview_transaction(&conn, edit.clone()).unwrap(), 0);
+        let saved = save_transaction(&conn, edit).unwrap();
+        assert_eq!(saved.learned, 0);
+        assert_eq!(category(&ids[0]).as_deref(), Some("groceries"));
+        assert_eq!(category(&ids[1]).as_deref(), Some("hobbies"));
+        assert_eq!(category(&ids[2]).as_deref(), Some("hobbies"));
+        let rules = list_rules(&conn).unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0].set_category_id.as_deref(), Some("hobbies"));
+        let later =
+            save_transaction(&conn, input("giro", "2026-03-01", -700, "Café Kranich")).unwrap();
+        assert_eq!(later.category_id.as_deref(), Some("hobbies"));
+    }
+
+    #[test]
+    fn a_bulk_change_can_be_previewed_and_kept_to_the_chosen_bookings() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let ids: Vec<String> = ["2026-02-01", "2026-02-08", "2026-02-15"]
+            .iter()
+            .map(|d| {
+                save_transaction(&conn, input("giro", d, -890, "Café Kranich"))
+                    .unwrap()
+                    .id
+            })
+            .collect();
+        let all = |category: &str, only_this: bool, ids: Vec<String>| BulkEdit {
+            ids,
+            set_category: true,
+            category_id: Some(category.into()),
+            only_this,
+            ..Default::default()
+        };
+        bulk_edit(&conn, all("hobbies", false, ids.clone())).unwrap();
+        let category = |id: &str| get_transaction(&conn, id.into()).unwrap().category_id;
+        let first = vec![ids[0].clone()];
+
+        assert_eq!(
+            preview_bulk_edit(&conn, all("groceries", false, first.clone())).unwrap(),
+            2
+        );
+        assert_eq!(
+            preview_bulk_edit(&conn, all("groceries", true, first.clone())).unwrap(),
+            0
+        );
+        assert_eq!(
+            category(&ids[1]).as_deref(),
+            Some("hobbies"),
+            "the preview saves nothing"
+        );
+
+        bulk_edit(&conn, all("groceries", true, first.clone())).unwrap();
+        assert_eq!(category(&ids[0]).as_deref(), Some("groceries"));
+        assert_eq!(category(&ids[1]).as_deref(), Some("hobbies"));
+        assert_eq!(
+            list_rules(&conn).unwrap()[0].set_category_id.as_deref(),
+            Some("hobbies")
+        );
+
+        bulk_edit(&conn, all("dining", false, vec![ids[1].clone()])).unwrap();
+        assert_eq!(category(&ids[2]).as_deref(), Some("dining"));
+        assert_eq!(
+            category(&ids[0]).as_deref(),
+            Some("groceries"),
+            "an exception stays"
+        );
+    }
+
+    #[test]
+    fn changing_a_category_updates_the_specific_rule_behind_it() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        save_rule(
+            &conn,
+            RuleInput {
+                name: "Taschengeld".into(),
+                match_counterparty: None,
+                match_purpose: Some("Taschengeld".into()),
+                ..rule("", "hobbies")
+            },
+        )
+        .unwrap();
+        let booking = |date: &str, purpose: &str| {
+            let mut t = input("giro", date, -2000, "Erika Muster");
+            t.purpose = Some(purpose.into());
+            save_transaction(&conn, t).unwrap()
+        };
+        let first = booking("2026-01-03", "Taschengeld Januar");
+        let second = booking("2026-02-03", "Taschengeld Februar");
+        assert_eq!(second.category_id.as_deref(), Some("hobbies"));
+
+        let mut edit = input("giro", "2026-01-03", -2000, "Erika Muster");
+        edit.id = Some(first.id);
+        edit.purpose = Some("Taschengeld Januar".into());
+        edit.category_id = Some("household".into());
+        save_transaction(&conn, edit).unwrap();
+
+        let rules = list_rules(&conn).unwrap();
+        assert_eq!(rules.len(), 1, "the purpose rule changes, no new rule");
+        assert_eq!(rules[0].set_category_id.as_deref(), Some("household"));
+        assert_eq!(
+            get_transaction(&conn, second.id)
+                .unwrap()
+                .category_id
+                .as_deref(),
+            Some("household")
+        );
     }
 
     #[test]
