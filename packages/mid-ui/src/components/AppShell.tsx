@@ -127,7 +127,7 @@ export function AppShell({
       {tabs.length > 0 && (
       <nav
         aria-label={t("Main navigation")}
-        className="tabbar glass fixed inset-x-0 bottom-0 z-30 grid border-t px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="tabbar glass fixed inset-x-0 bottom-0 z-30 grid border-t px-1 pb-[var(--safe-bottom)] md:hidden"
         style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
       >
         {tabs.map((n) => {

@@ -117,7 +117,7 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label={t("Search")}
-        className="floating anim-dialog relative w-full max-w-xl overflow-hidden rounded-xl border border-line bg-panel max-md:flex max-md:h-full max-md:max-w-none max-md:flex-col max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] max-md:pb-[var(--kb,0px)]"
+        className="floating anim-dialog relative w-full max-w-xl overflow-hidden rounded-xl border border-line bg-panel max-md:flex max-md:h-full max-md:max-w-none max-md:flex-col max-md:rounded-none max-md:border-0 max-md:pt-[var(--safe-top)] max-md:pb-[var(--kb,0px)]"
       >
         <div className="flex items-center gap-2 border-b border-line px-4 max-md:gap-3 max-md:pr-2">
           <Search className="size-4 shrink-0 text-muted" />
@@ -134,7 +134,7 @@ export function CommandPalette({
             {t("Cancel")}
           </button>
         </div>
-        <ul className="max-h-[52vh] overflow-y-auto overscroll-contain py-1 max-md:max-h-none max-md:flex-1 max-md:pb-[env(safe-area-inset-bottom)]" role="listbox">
+        <ul className="max-h-[52vh] overflow-y-auto overscroll-contain py-1 max-md:max-h-none max-md:flex-1 max-md:pb-[var(--safe-bottom)]" role="listbox">
           {items.length === 0 && <li className="px-4 py-6 text-center text-body text-muted">{t("No results")}</li>}
           {items.map((it, i) => {
             const header = it.group !== lastGroup ? it.group : null;

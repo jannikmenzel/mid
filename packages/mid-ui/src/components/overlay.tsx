@@ -188,7 +188,7 @@ export function BottomSheet({
         aria-modal="true"
         tabIndex={-1}
         aria-label={label ?? (typeof content.title === "string" ? content.title : undefined)}
-        className="floating anim-rise relative flex max-h-[calc(100dvh-var(--kb,0px)-env(safe-area-inset-top)-1.5rem)] flex-col rounded-t-2xl border-t border-line bg-panel"
+        className="floating anim-rise relative flex max-h-[calc(100dvh-var(--kb,0px)-var(--safe-top)-1.5rem)] flex-col rounded-t-2xl border-t border-line bg-panel"
       >
         <header {...handlers} className="shrink-0 cursor-grab touch-none select-none active:cursor-grabbing">
           <span aria-hidden className="mx-auto mt-2 block h-1 w-10 rounded-full bg-fg/15" />
@@ -205,9 +205,9 @@ export function BottomSheet({
         </header>
         <div className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain", bodyClassName)}>{content.children}</div>
         {content.footer ? (
-          <footer className="flex shrink-0 items-center gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] [&>:last-child]:flex-1">{content.footer}</footer>
+          <footer className="flex shrink-0 items-center gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))] [&>:last-child]:flex-1">{content.footer}</footer>
         ) : (
-          <div aria-hidden className="h-[env(safe-area-inset-bottom)] shrink-0" />
+          <div aria-hidden className="h-[var(--safe-bottom)] shrink-0" />
         )}
       </div>
     </div>,

@@ -212,7 +212,7 @@ function BulkBar({ ids, allIds, categories, contracts, resettableIds, onSelectAl
     );
   };
   return (
-    <div className="floating anim-pop fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-2xl items-center gap-1 rounded-lg md:flex-wrap md:gap-2 border border-line bg-panel px-3 py-2 md:inset-x-4 md:bottom-6 md:left-[248px] touch:rounded-2xl touch:p-3">
+    <div className="floating anim-pop fixed inset-x-3 bottom-[calc(5.25rem+var(--safe-bottom))] z-40 mx-auto flex max-w-2xl items-center gap-1 rounded-lg md:flex-wrap md:gap-2 border border-line bg-panel px-3 py-2 md:inset-x-4 md:bottom-6 md:left-[248px] touch:rounded-2xl touch:p-3">
       <IconButton label={t("Clear selection")} onClick={onDone}>
         <X className="size-4 touch:size-5" />
       </IconButton>
@@ -606,7 +606,7 @@ export default function Transactions() {
         <Button
           variant="primary"
           icon={<ListChecks className="size-3.5 touch:size-5" />}
-          className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 shadow-[var(--raised-shadow)] md:hidden"
+          className="fixed right-4 bottom-[calc(5.25rem+var(--safe-bottom))] z-40 shadow-[var(--raised-shadow)] md:hidden"
           onClick={() => setReviewing(true)}
         >
           {t("To review ({n})", { n: reviewCount })}

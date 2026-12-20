@@ -207,7 +207,7 @@ export function UpdateDialog({ update, open, onClose }: { update: UpdateState; o
   if (compact)
     return (
       <BottomSheet open={open} onClose={onClose} label={label} bodyClassName="" layer="z-50">
-        <div className="relative isolate min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-3.0625rem)] overflow-hidden [--sky-height:100%]">
+        <div className="relative isolate min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-3.0625rem)] overflow-hidden [--sky-height:100%]">
           <div className="sky update-sky" aria-hidden />
           <UpdateHero release={release} action={action} className="pt-9 pb-6" />
           <UpdateNotes release={release} className="px-4 pt-1 pb-5" />

@@ -1,11 +1,12 @@
 import "./lib/i18n";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { ToastProvider, MomentProvider, trackKeyboard } from "@mid/ui";
+import { ToastProvider, MomentProvider, trackInsets, trackKeyboard } from "@mid/ui";
 import App from "./App";
 import "./styles.css";
 
 trackKeyboard();
+trackInsets();
 
 const render = () =>
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

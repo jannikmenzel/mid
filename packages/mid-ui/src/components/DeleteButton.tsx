@@ -37,6 +37,7 @@ export function DeleteButton({
   variant = "danger",
   icon = <Trash2 className="size-3.5" />,
   armedClassName = ARMED,
+  className,
 }: {
   onConfirm: () => void | Promise<void>;
   label?: string;
@@ -45,6 +46,7 @@ export function DeleteButton({
   variant?: "primary" | "secondary" | "ghost" | "danger";
   icon?: ReactNode | null;
   armedClassName?: string;
+  className?: string;
 }) {
   const { armed, busy, press } = useConfirm(onConfirm);
   return (
@@ -55,7 +57,7 @@ export function DeleteButton({
       loading={busy}
       icon={icon}
       title={armed ? again() : undefined}
-      className={cx(armed && armedClassName)}
+      className={cx(className, armed && armedClassName)}
       onClick={press}
     >
       <span className="grid">

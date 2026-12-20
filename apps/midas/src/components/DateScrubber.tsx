@@ -95,7 +95,7 @@ export function DateScrubber({ container, months, onJump }: { container: HTMLEle
       ref={track}
       aria-hidden
       className={cx(
-        "pointer-events-none fixed top-20 right-1 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 w-10 transition-opacity duration-200 md:hidden",
+        "pointer-events-none fixed top-20 right-1 bottom-[calc(6rem+var(--safe-bottom))] z-20 w-10 transition-opacity duration-200 md:hidden",
         shown ? "opacity-100" : "opacity-0",
       )}
     >

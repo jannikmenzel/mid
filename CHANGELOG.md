@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-20
+
+- `@mid/ui`: safe areas go through `--safe-top` and `--safe-bottom`. `trackInsets()` fills them on Android from the `MidAndroid.insets()` bridge, when the WebView reports no insets
+- `@mid/ui`: `DeleteButton` takes `className`
+
 ## 2026-12-18
 
 - `mid-core`: `util::fold` treats umlauts and their spellings alike, `ä`, `ae` and `a` all become `a`

@@ -148,6 +148,8 @@ input[type="number"]::-webkit-inner-spin-button {
 
 :root {
   --ease-draw: cubic-bezier(0.65, 0, 0.35, 1);
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
 }
 
 .anim-page {
@@ -263,7 +265,7 @@ input[type="number"]::-webkit-inner-spin-button {
   animation: fade-in 700ms ease-out 450ms both;
 }
 .onb-dock {
-  padding: 12px 20px calc(env(safe-area-inset-bottom) + 12px);
+  padding: 12px 20px calc(var(--safe-bottom) + 12px);
   border-top: 1px solid var(--glass-line);
   background-color: var(--glass);
   -webkit-backdrop-filter: blur(20px) saturate(1.3);
@@ -280,7 +282,7 @@ input[type="number"]::-webkit-inner-spin-button {
     inset: auto 0 0;
     z-index: 20;
     padding: 12px max(20px, calc(50% - 18rem + 20px))
-      calc(env(safe-area-inset-bottom) + 12px);
+      calc(var(--safe-bottom) + 12px);
     border-top: 1px solid var(--glass-line);
     background-color: var(--glass);
     -webkit-backdrop-filter: blur(20px) saturate(1.3);
@@ -345,5 +347,5 @@ input[type="number"]::-webkit-inner-spin-button {
 
 #root {
   box-sizing: border-box;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--safe-top) env(safe-area-inset-right) var(--safe-bottom) env(safe-area-inset-left);
 }

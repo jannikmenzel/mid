@@ -83,7 +83,7 @@ export * from "./lib/format";
 export { afterBack, closeOverlay, openOverlay, type RouteParams } from "./lib/history";
 export { prefetch, useAsync, useDebounced, useFileDrop, useQuery, useRetained, useTick, type Query } from "./lib/hooks";
 export { isLang, lang, LANGUAGES, locale, registerMessages, setLang, t, type Lang, type Messages } from "./lib/i18n";
-export { trackKeyboard } from "./lib/keyboard";
+export { trackInsets, trackKeyboard } from "./lib/keyboard";
 export * from "./lib/platform";
 export { isMasked, MASK, maskMoney, maskName, maskText, setMasked, setMaskedNames, usePrivacy } from "./lib/privacy";
 export { dismissSplash, isRevealed, whenRevealed } from "./lib/splash";

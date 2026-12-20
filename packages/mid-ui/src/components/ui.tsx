@@ -699,7 +699,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         className={cx(
-          "pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[60] flex flex-col gap-2 md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:w-[340px]",
+          "pointer-events-none fixed inset-x-3 top-[calc(var(--safe-top)+0.5rem)] z-[60] flex flex-col gap-2 md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:w-[340px]",
           IS_MAC && "max-md:left-24",
         )}
         aria-live="polite"

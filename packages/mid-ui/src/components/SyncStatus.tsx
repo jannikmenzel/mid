@@ -42,7 +42,7 @@ export function SyncStatusDock() {
   if (!list.length) return null;
   if (compact)
     return (
-      <div className={cx("fixed inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[55] flex flex-col gap-2", IS_MAC && "left-24")}>
+      <div className={cx("fixed inset-x-3 top-[calc(var(--safe-top)+0.5rem)] z-[55] flex flex-col gap-2", IS_MAC && "left-24")}>
         {list.map((entry) => (
           <div key={entry.key} role="status" className={NOTICE}>
             <Loader2 className="size-4 shrink-0 animate-spin text-muted" />

@@ -20,3 +20,21 @@ export function trackKeyboard() {
   viewport.addEventListener("scroll", update);
   update();
 }
+
+type InsetBridge = { insets?: () => string };
+
+export function trackInsets() {
+  const bridge = (window as { MidAndroid?: InsetBridge }).MidAndroid;
+  if (!bridge?.insets) return;
+  const root = document.documentElement;
+  const update = () => {
+    try {
+      const { top, bottom } = JSON.parse(bridge.insets!()) as { top: number; bottom: number };
+      root.style.setProperty("--safe-top", `max(env(safe-area-inset-top), ${top}px)`);
+      root.style.setProperty("--safe-bottom", `max(env(safe-area-inset-bottom), ${bottom}px)`);
+    } catch {
+    }
+  };
+  window.addEventListener("mid-insets", update);
+  update();
+}

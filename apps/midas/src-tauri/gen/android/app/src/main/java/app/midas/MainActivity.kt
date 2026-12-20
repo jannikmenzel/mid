@@ -8,9 +8,12 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   private var webView: WebView? = null
+  @Volatile private var insets = "{\"top\":0,\"bottom\":0}"
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -21,7 +24,18 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     this.webView = webView
     webView.setBackgroundColor(Color.TRANSPARENT)
-    webView.addJavascriptInterface(Keyboard(webView), "MidAndroid")
+    webView.addJavascriptInterface(Bridge(webView) { insets }, "MidAndroid")
+    ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, raw ->
+      val bars = raw.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      val density = view.resources.displayMetrics.density
+      val next = "{\"top\":${bars.top / density},\"bottom\":${bars.bottom / density}}"
+      if (next != insets) {
+        insets = next
+        webView.evaluateJavascript("dispatchEvent(new Event('mid-insets'))", null)
+      }
+      ViewCompat.onApplyWindowInsets(view, raw)
+    }
+    ViewCompat.requestApplyInsets(window.decorView)
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -29,7 +43,10 @@ class MainActivity : TauriActivity() {
     if (hasFocus) webView?.requestFocus()
   }
 
-  private class Keyboard(private val webView: WebView) {
+  private class Bridge(private val webView: WebView, private val currentInsets: () -> String) {
+    @JavascriptInterface
+    fun insets(): String = currentInsets()
+
     @JavascriptInterface
     fun showKeyboard() {
       webView.postDelayed({
