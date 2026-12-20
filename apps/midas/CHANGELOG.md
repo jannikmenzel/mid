@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file. The format is b
 - Statistics list accounts in the red in their own card, one per row
 - Accounts in the settings are grouped by type
 - Real estate, vehicles and other assets no longer ask for a bank, and their value can be entered right away. Cash has no IBAN field
+- Amount fields group thousands while you type, such as 100.000
 
 ### Fixed
 

@@ -4,6 +4,7 @@ import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataC
 import { api, canResetTransaction, type Account, type Category, type Contract, type Transaction } from "../lib/api";
 import { categoryOptions } from "../lib/labels";
 import { useApp } from "../lib/nav";
+import { MoneyInput } from "./MoneyInput";
 
 type Kind = "expense" | "income" | "transfer";
 
@@ -353,7 +354,7 @@ export function TransactionSheet({
                 {typePicker}
               </Field>
               <Field label={t("Amount")}>
-                <Input autoFocus inputMode="decimal" value={form.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0,00" className="tabular text-right" />
+                <MoneyInput autoFocus value={form.amount} onChange={(v) => set("amount", v)} placeholder="0,00" className="text-right" />
               </Field>
               <Field label={t("Date")}>
                 <DateInput value={form.date} onChange={(v) => set("date", v)} />

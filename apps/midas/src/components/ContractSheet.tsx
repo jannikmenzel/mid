@@ -4,6 +4,7 @@ import { errorMessage, centsToInput, date, parseMoney, todayIso, t, dataChanged,
 import { api, type Account, type Category, type Contract, type ContractInput, type Frequency, type NoticeUnit, type Transaction } from "../lib/api";
 import { categoryOptions } from "../lib/labels";
 import { TransactionSheet, type TransactionTarget } from "./TransactionSheet";
+import { MoneyInput } from "./MoneyInput";
 
 export type ContractDraft = Partial<ContractInput> & { name: string };
 export type ContractTarget = Contract | { draft: ContractDraft } | null;
@@ -243,7 +244,7 @@ export function ContractSheet({
               <Input autoFocus value={form.name} onChange={(e) => set("name", e.target.value)} placeholder={t("e.g. Mobile phone")} />
             </Field>
             <Field label={t("Amount")}>
-              <Input inputMode="decimal" value={form.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0,00" className="tabular text-right" />
+              <MoneyInput value={form.amount} onChange={(v) => set("amount", v)} placeholder="0,00" className="text-right" />
             </Field>
             <Field label={t("Frequency")} className="sm:col-span-2">
               <div className="flex gap-2">

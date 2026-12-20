@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Button, cx, DateInput, Field, Input, PickSelect, Sheet, Toggle, useToast, DeleteButton, DeleteIcon } from "@mid/ui";
 import { IbanInput } from "./IbanInput";
+import { MoneyInput } from "./MoneyInput";
 import { api, type Account, type AccountInput, type AccountKind, type Valuation } from "../lib/api";
 import { ACCOUNT_KINDS, COLORS, DEFAULT_COLOR, valuedByHand, withInstitution } from "../lib/labels";
 import { BankLink } from "./BankSync";
@@ -59,7 +60,7 @@ function Valuations({ account }: { account: Account }) {
           <DateInput value={day} onChange={setDay} />
         </Field>
         <Field label={account.kind === "loan" ? t("Outstanding debt") : t("Value")}>
-          <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" />
+          <MoneyInput value={value} onChange={setValue} placeholder="0,00" />
         </Field>
         <Button icon={<Plus className="size-3.5" />} onClick={add}>
           {t("Add")}
@@ -175,13 +176,13 @@ export function AccountSheet({ target, onClose, onSaved }: { target: AccountTarg
               </Field>
             )}
             <Field label={t("Opening balance")} hint={t("Balance before the first transaction recorded in Midas.")}>
-              <Input inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0,00" />
+              <MoneyInput value={opening} onChange={setOpening} placeholder="0,00" />
             </Field>
           </>
         )}
         {!existing && handValued && (
           <Field label={form.kind === "loan" ? t("Outstanding debt") : t("Value")}>
-            <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" />
+            <MoneyInput value={value} onChange={setValue} placeholder="0,00" />
           </Field>
         )}
         <Field label={t("Color")}>

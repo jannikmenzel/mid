@@ -19,7 +19,6 @@ import {
   ErrorNote,
   Field,
   IconButton,
-  Input,
   Meter,
   PercentInput,
   PickSelect,
@@ -32,6 +31,7 @@ import { api, type Allocation as AllocationData, type AllocationBucket, type All
 import { categoryOptions, evenTargets, FULL, fromBp, toBp } from "../lib/allocation";
 import { queries } from "../lib/queries";
 import { percent } from "../lib/units";
+import { MoneyInput } from "./MoneyInput";
 
 const TAXONOMIES: { value: AllocationKey; label: string }[] = [
   { value: "sectors", label: t("Sectors") },
@@ -373,7 +373,7 @@ export function Allocation() {
                 {mode === "buy" && (
                   <div className="px-4 py-3">
                     <Field label={t("Amount to invest")}>
-                      <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="500,00" />
+                      <MoneyInput value={amount} onChange={setAmount} placeholder="500,00" />
                     </Field>
                   </div>
                 )}

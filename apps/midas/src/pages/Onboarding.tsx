@@ -11,6 +11,7 @@ import { BankLink, BankSyncHost, blzOf } from "../components/BankSync";
 import { WealthfolioCard } from "../components/Wealthfolio";
 import { GeneralCard } from "./Settings";
 import { Mark } from "../components/Mark";
+import { MoneyInput } from "../components/MoneyInput";
 
 type Step = "welcome" | "kinds" | "accounts" | "bank" | "wealthfolio" | "personal" | "done";
 
@@ -158,7 +159,7 @@ function DraftCard({ draft, onChange, onRemove }: { draft: Draft; onChange: (upd
         )}
         {hasAmount && (
           <Field label={amountLabel} className={cx(!withInstitution(draft.kind) && "sm:col-span-2")}>
-            <Input inputMode="decimal" value={draft.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0,00" className="tabular" />
+            <MoneyInput value={draft.amount} onChange={(v) => set("amount", v)} placeholder="0,00" />
           </Field>
         )}
       </div>

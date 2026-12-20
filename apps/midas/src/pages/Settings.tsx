@@ -13,6 +13,7 @@ import { AccountSheet, ColorPicker, type AccountTarget } from "../components/Acc
 import { BankAutoToggle } from "../components/BankSync";
 import { WealthfolioCard } from "../components/Wealthfolio";
 import { PaypalCard } from "../components/PayPal";
+import { MoneyInput } from "../components/MoneyInput";
 
 type Tab = "general" | "accounts" | "categories" | "rules";
 
@@ -534,10 +535,10 @@ function RuleDialog({ target, categories, accounts, onClose }: { target: RuleInp
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label={t("Min. amount")}>
-              <Input inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} />
+              <MoneyInput value={min} onChange={setMin} />
             </Field>
             <Field label={t("Max. amount")}>
-              <Input inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} />
+              <MoneyInput value={max} onChange={setMax} />
             </Field>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataC
 import { api, type Account, type Price, type Security, type SecurityInput, type SecurityKind, type Trade, type TradeKind } from "../lib/api";
 import { SECURITY_KINDS, TRADE_KINDS } from "../lib/labels";
 import { MICROS, parseDecimal, price, QTY, quantity, toInput } from "../lib/units";
+import { MoneyInput, ungroup } from "./MoneyInput";
 import { ClassificationFields, draftOf, emptyDraft, saveDraft, type ClassDraft } from "./Classification";
 
 export type SecurityTarget = Security | { new: true } | null;
@@ -22,7 +23,7 @@ function Prices({ security }: { security: Security }) {
     load();
   }, [security.id]);
   const add = async () => {
-    const micros = parseDecimal(value, 6);
+    const micros = parseDecimal(ungroup(value), 6);
     if (!micros || micros <= 0) return toast.error(t("Enter a price"));
     try {
       await api.savePrice(security.id, day, micros);
@@ -40,7 +41,7 @@ function Prices({ security }: { security: Security }) {
           <DateInput value={day} onChange={setDay} />
         </Field>
         <Field label={t("Price per unit")}>
-          <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" />
+          <MoneyInput value={value} onChange={setValue} decimals={6} placeholder="0,00" />
         </Field>
         <Button icon={<Plus className="size-3.5" />} onClick={add} collapse>
           {t("Add")}
@@ -229,7 +230,7 @@ export function TradeSheet({
   const security = securities.find((s) => s.id === form.security_id);
   const currency = security?.currency ?? "EUR";
   const qty = parseDecimal(form.quantity, 8) ?? 0;
-  const unit = parseDecimal(form.price, 6) ?? 0;
+  const unit = parseDecimal(ungroup(form.price), 6) ?? 0;
   const fees = parseMoney(form.fees) ?? 0;
   const taxes = parseMoney(form.taxes) ?? 0;
   const gross = Math.round((qty * unit) / 1e12);
@@ -316,13 +317,13 @@ export function TradeSheet({
                 <Input inputMode="decimal" value={form.quantity} onChange={(e) => set("quantity", e.target.value)} placeholder="0" className="tabular text-right" />
               </Field>
               <Field label={t("Price per unit")} className="min-w-28 flex-1">
-                <Input inputMode="decimal" value={form.price} onChange={(e) => set("price", e.target.value)} placeholder="0,00" className="tabular text-right" />
+                <MoneyInput value={form.price} onChange={(v) => set("price", v)} decimals={6} placeholder="0,00" className="text-right" />
               </Field>
             </>
           )}
           {form.kind === "dividend" && (
             <Field label={t("Gross amount")} className="min-w-28 flex-1">
-              <Input inputMode="decimal" value={form.amount} onChange={(e) => set("amount", e.target.value)} placeholder="0,00" className="tabular text-right" />
+              <MoneyInput value={form.amount} onChange={(v) => set("amount", v)} placeholder="0,00" className="text-right" />
             </Field>
           )}
           {form.kind === "split" && (
@@ -332,12 +333,12 @@ export function TradeSheet({
           )}
           {form.kind !== "split" && (
             <Field label={t("Fees")} className="min-w-28 flex-1">
-              <Input inputMode="decimal" value={form.fees} onChange={(e) => set("fees", e.target.value)} placeholder="0,00" className="tabular text-right" />
+              <MoneyInput value={form.fees} onChange={(v) => set("fees", v)} placeholder="0,00" className="text-right" />
             </Field>
           )}
           {(form.kind === "sell" || form.kind === "dividend") && (
             <Field label={t("Taxes")} className="min-w-28 flex-1">
-              <Input inputMode="decimal" value={form.taxes} onChange={(e) => set("taxes", e.target.value)} placeholder="0,00" className="tabular text-right" />
+              <MoneyInput value={form.taxes} onChange={(v) => set("taxes", v)} placeholder="0,00" className="text-right" />
             </Field>
           )}
         </div>
