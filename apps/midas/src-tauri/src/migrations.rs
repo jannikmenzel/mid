@@ -255,7 +255,11 @@ mod tests {
     fn contracts_keep_their_links_and_allow_month_end() {
         crate::init();
         let conn = Connection::open_in_memory().unwrap();
-        mid_core::db::migrate(&conn, &ALL[..ALL.len() - 1]).unwrap();
+        let v1_0_0 = ALL
+            .iter()
+            .position(|m| m.sql == include_str!("../migrations/1.0.0.sql"))
+            .unwrap();
+        mid_core::db::migrate(&conn, &ALL[..v1_0_0]).unwrap();
         conn.execute_batch(
             "INSERT INTO accounts (id, name, kind, created_at) VALUES ('giro', 'Giro', 'checking', '');
              INSERT INTO contracts (id, name, account_id, amount_cents, frequency, first_due, created_at, updated_at)
