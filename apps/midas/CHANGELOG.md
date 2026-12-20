@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-20
+
 ### Added
 
 - Statistics can leave out fixed costs, and the details of a category list its subcategories with their own details
