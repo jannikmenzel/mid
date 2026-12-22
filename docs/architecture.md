@@ -76,6 +76,15 @@ Each app is released on its own with a tag `<slug>-v<version>`. The release work
 
 On Android the app downloads the APK named in `latest.json` itself, checks it against the `sha256` next to it and hands it to the system installer. The Kotlin part lives in `crates/mid-core/android` and is linked into every app as the Tauri plugin `mid`. The first time, Android asks to allow installing apps for the app. From Android 12 on, later updates install without asking, older versions show the system dialog. The app closes during the install. Android 17 opens it again afterwards, on older versions it may have to be opened by hand.
 
+## App data
+
+The workflow `data.yml` builds files that apps download on demand, once a month or started by hand. Each file is an entry in its matrix with `app`, `name`, `tag`, `title`, `source` and `notes`. A new one needs an entry and a script, not a new workflow:
+
+- `apps/<app>/scripts/<name>.py <source file> <folder>` writes `<name>-<YYYY-MM-DD>.<ending>` and the manifest `<name>.json` with format, date, file name and SHA-256. It fails when the result looks incomplete, so nothing broken is published.
+- `<name>_test.py` next to it runs in CI.
+
+The files go to the prerelease `tag`, named `<app>-<name>`, the manifest last. A new format gets a new tag, so older app versions keep working. The last two files are kept, so a running download still finds its file. The app reads `https://github.com/jannikmenzel/mid/releases/download/<tag>/<name>.json`, checks the download with `download::copy_checked` and shows the source and license of the data.
+
 ## site
 
 The website at `https://mid.jannikmenzel.me` is an Astro site in `site/`. German pages are at `/`, English pages at `/en/`, the texts are in `site/src/i18n`. It uses `@mid/ui/tokens.css` and the `midUi()` Vite plugin for colors, sky, grain and the theme script. Screenshots, sky images and icons come straight from `apps/*`. Each app's page is described in `site/src/data/apps.ts`. With `released: false` the page shows that the app is in development instead of downloads. Set it to `true` with the first release.

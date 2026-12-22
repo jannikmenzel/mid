@@ -1,0 +1,64 @@
+name: App data
+
+on:
+  schedule:
+    - cron: "17 4 2 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: ${{ matrix.title }}
+    if: github.repository == 'jannikmenzel/mid'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: midori
+            name: products
+            tag: midori-products
+            title: Midori product database
+            source: https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
+            notes: >-
+              Products sold in Germany, for the barcode scan in Midori.
+              Contains data from [Open Food Facts](https://world.openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+              This file is available under the same license. It is built by `apps/midori/scripts/products.py`.
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ matrix.tag }}
+      SCRIPT: apps/${{ matrix.app }}/scripts/${{ matrix.name }}.py
+      NAME: ${{ matrix.name }}
+      TITLE: ${{ matrix.title }}
+      SOURCE: ${{ matrix.source }}
+      NOTES: ${{ matrix.notes }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the file from its source
+        run: |
+          curl -fsSL --retry 3 -A "$TAG/1.0" -o "${SOURCE##*/}" "$SOURCE"
+          python3 "$SCRIPT" "${SOURCE##*/}" out
+
+      - name: Create the release once
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --prerelease --latest=false --title "$TITLE" --notes "$NOTES"
+
+      - name: Upload the file, then the manifest
+        run: |
+          gh release upload "$TAG" "out/$NAME"-* --clobber
+          gh release upload "$TAG" "out/$NAME.json" --clobber
+
+      - name: Keep the last two files
+        run: |
+          gh release view "$TAG" --json assets --jq '.assets[].name | select(startswith(env.NAME + "-"))' | sort -r | tail -n +3 |
+            while read -r file; do gh release delete-asset "$TAG" "$file" --yes; done
