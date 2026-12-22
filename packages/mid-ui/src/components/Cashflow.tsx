@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { money, periodLabel } from "../lib/format";
 import { t } from "../lib/i18n";
 import { TOUCH_QUERY, useCompact, useMedia } from "../lib/platform";
-import { barPath, CHART_TIP, COMPACT_PAD, GrainBar, GrainPattern, niceStep, PAD, Swatch, TipRow, useWidth, YGrid } from "./chart";
+import { barPath, ChartTip, COMPACT_PAD, GrainBar, GrainPattern, niceStep, PAD, Swatch, TipRow, useWidth, YGrid } from "./chart";
 
 export interface MonthRow {
   month: string;
@@ -33,8 +33,6 @@ export function CashflowChart({
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const tip = useRef<HTMLDivElement>(null);
-  const [tipW, setTipW] = useState(176);
   const compact = useCompact();
   const touch = useMedia(TOUCH_QUERY);
   const short = compact || touch;
@@ -57,11 +55,6 @@ export function CashflowChart({
   const zero = y(0);
   const groupX = (i: number) => pad.left + i * groupW;
   const labelEvery = Math.ceil(n / Math.max(1, Math.floor(plotW / 48)));
-  const tipLeft = hover !== null && groupX(hover) + groupW / 2 > width / 2;
-  const tipX = hover === null ? 0 : Math.max(0, Math.min(width - tipW, tipLeft ? groupX(hover) - 6 - tipW : groupX(hover) + groupW + 6));
-  useLayoutEffect(() => {
-    if (tip.current) setTipW(tip.current.offsetWidth);
-  }, [hover]);
   const active = hover !== null ? months[hover] : null;
 
   return (
@@ -139,14 +132,14 @@ export function CashflowChart({
           </svg>
         )}
         {active && hover !== null && (
-          <div className={CHART_TIP} ref={tip} style={{ left: tipX }}>
+          <ChartTip from={groupX(hover)} to={groupX(hover) + groupW} width={width}>
             <div className="mb-1 font-medium">{periodLabel(active.month, true)}</div>
             <TipRow label={t("Income")} value={money(active.revenue_cents, currency)} marker={<Swatch color={INCOME} />} />
             <TipRow label={t("Expenses")} value={money(active.expenses_cents, currency)} marker={<Swatch color={EXPENSES} />} />
             <div className="mt-1 border-t border-line pt-1 font-medium">
               <TipRow label={netLabel} value={money(active.profit_cents, currency)} negative={active.profit_cents < 0} />
             </div>
-          </div>
+          </ChartTip>
         )}
       </div>
     </div>

@@ -106,6 +106,7 @@ export function DateInput({
   disabled,
   autoFocus,
   className,
+  label,
   "aria-label": ariaLabel,
 }: {
   value: string;
@@ -114,6 +115,7 @@ export function DateInput({
   disabled?: boolean;
   autoFocus?: boolean;
   className?: string;
+  label?: string;
   "aria-label"?: string;
 }) {
   const [text, setText] = useState(value ? formatDate(value) : "");
@@ -149,29 +151,45 @@ export function DateInput({
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   return (
-    <div ref={popover.anchor} className={cx("relative", fieldWidth(className), className)}>
-      <input
-        className={cx(FIELD, "h-8 w-full pr-8 touch:h-11 touch:cursor-pointer")}
-        value={text}
-        placeholder={lang() === "de" ? "TT.MM.JJJJ" : "DD/MM/YYYY"}
-        aria-label={ariaLabel}
-        aria-haspopup="dialog"
-        disabled={disabled}
-        autoFocus={autoFocus && !touch}
-        readOnly={touch}
-        inputMode={touch ? "none" : undefined}
-        onChange={(e) => setText(e.target.value)}
-        onFocus={show}
-        onClick={() => !popover.open && show()}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            commit();
-            popover.hide();
-          }
-        }}
-      />
-      <CalendarDays className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted" />
+    <div ref={popover.anchor} className={cx("relative", label === undefined && fieldWidth(className), className)}>
+      {label !== undefined ? (
+        <button
+          type="button"
+          aria-label={ariaLabel && `${ariaLabel}: ${label}`}
+          aria-haspopup="dialog"
+          aria-expanded={popover.open}
+          disabled={disabled}
+          onClick={() => (popover.open ? popover.hide() : show())}
+          className="block max-w-full truncate text-left text-body font-medium"
+        >
+          {label}
+        </button>
+      ) : (
+        <>
+          <input
+            className={cx(FIELD, "h-8 w-full pr-8 touch:h-11 touch:cursor-pointer")}
+            value={text}
+            placeholder={lang() === "de" ? "TT.MM.JJJJ" : "DD/MM/YYYY"}
+            aria-label={ariaLabel}
+            aria-haspopup="dialog"
+            disabled={disabled}
+            autoFocus={autoFocus && !touch}
+            readOnly={touch}
+            inputMode={touch ? "none" : undefined}
+            onChange={(e) => setText(e.target.value)}
+            onFocus={show}
+            onClick={() => !popover.open && show()}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                commit();
+                popover.hide();
+              }
+            }}
+          />
+          <CalendarDays className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted" />
+        </>
+      )}
       {popover.panel(
         <>
             <div className="mb-2 flex items-center justify-between">

@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CashflowChart, type MonthRow } from "./Cashflow";
-import { smoothPath } from "./chart";
+import { ChartTip, smoothPath, YGrid } from "./chart";
 
 const x = (i: number) => i * 10;
 const y = (v: number) => 100 - v;
@@ -20,6 +20,38 @@ describe("smoothPath", () => {
     expect(d.startsWith("M0,99")).toBe(true);
     expect(d.match(/C/g)).toHaveLength(3);
     expect(d.endsWith("30,92")).toBe(true);
+  });
+});
+
+describe("YGrid", () => {
+  const labels = (format?: (v: number) => string) => {
+    const { container } = render(
+      <svg>
+        <YGrid ticks={[0, 250000]} y={y} width={200} currency="EUR" format={format} />
+      </svg>,
+    );
+    return [...container.querySelectorAll("text")].map((node) => node.textContent);
+  };
+
+  it("labels the ticks with money unless a format is given", () => {
+    expect(labels()).toEqual(["€0", "€2,500"]);
+    expect(labels((v) => `${v / 1000} kg`)).toEqual(["0 kg", "250 kg"]);
+  });
+});
+
+describe("ChartTip", () => {
+  const left = (from: number, to: number) => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+    const { container } = render(<ChartTip from={from} to={to} width={400}>x</ChartTip>);
+    return (container.firstChild as HTMLElement).style.left;
+  };
+
+  it("sits next to the hovered bar and stays inside the chart", () => {
+    expect(left(100, 120)).toBe("126px");
+    expect(left(300, 320)).toBe("194px");
+    expect(left(190, 230)).toBe("84px");
+    expect(left(50, 340)).toBe("300px");
+    vi.restoreAllMocks();
   });
 });
 

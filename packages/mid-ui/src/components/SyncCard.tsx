@@ -85,16 +85,15 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
           </Field>
         </div>
         {error && <ErrorNote message={error} />}
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          {dirty && (
-            <Button variant="primary" className="w-full sm:w-auto" loading={saving} onClick={save}>
-              {t("Save")}
-            </Button>
-          )}
-          <Button className="w-full sm:w-auto" loading={running} disabled={!info.configured || dirty} onClick={() => run("auto")}>
+        {dirty ? (
+          <Button variant="primary" className="w-full sm:w-auto sm:self-start" loading={saving} onClick={save}>
+            {t("Save")}
+          </Button>
+        ) : (
+          <Button className="w-full sm:w-auto sm:self-start" loading={running} disabled={!info.configured} onClick={() => run("auto")}>
             {t("Sync now")}
           </Button>
-        </div>
+        )}
       </div>
     </Card>
   );

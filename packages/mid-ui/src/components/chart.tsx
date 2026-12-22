@@ -59,14 +59,14 @@ export function shortAmount(cents: number): string {
   return `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(n)}${unit}`;
 }
 
-export function YGrid({ ticks, y, width, currency, pad = PAD, short = false }: { ticks: number[]; y: (v: number) => number; width: number; currency: string; pad?: typeof PAD; short?: boolean }) {
+export function YGrid({ ticks, y, width, currency, pad = PAD, short = false, format }: { ticks: number[]; y: (v: number) => number; width: number; currency?: string; pad?: typeof PAD; short?: boolean; format?: (v: number) => string }) {
   return (
     <>
       {ticks.map((t) => (
         <g key={t}>
           <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeDasharray={t === 0 ? undefined : "2 3"} />
           <text x={pad.left - 10} y={y(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--muted)" className="tabular">
-            {short ? shortAmount(t) : money(t, currency, { compact: true })}
+            {format ? format(t) : short ? shortAmount(t) : money(t, currency, { compact: true })}
           </text>
         </g>
       ))}
@@ -102,6 +102,20 @@ export function GrainBar({ d, fill }: { d: string; fill: string }) {
 
 export function Swatch({ color }: { color: string }) {
   return <span className="inline-block size-2 shrink-0 rounded-sm" style={{ background: color }} />;
+}
+
+export function ChartTip({ from, to, width, children }: { from: number; to: number; width: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [own, setOwn] = useState(176);
+  useLayoutEffect(() => {
+    if (ref.current) setOwn(ref.current.offsetWidth);
+  }, [children]);
+  const left = (from + to) / 2 > width / 2 ? from - 6 - own : to + 6;
+  return (
+    <div ref={ref} className={CHART_TIP} style={{ left: Math.max(0, Math.min(width - own, left)) }}>
+      {children}
+    </div>
+  );
 }
 
 export const CHART_TIP = "floating pointer-events-none absolute top-1 z-10 min-w-44 rounded-md border border-line bg-panel px-2.5 py-2 text-xs";
