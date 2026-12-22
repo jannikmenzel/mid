@@ -19,6 +19,8 @@ export function amount(value: number, digits = 1): string {
   return value.toLocaleString(locale(), { maximumFractionDigits: digits });
 }
 
+export const short = (v: number) => (v >= 1000 ? `${amount(v / 1000)}k` : amount(v));
+
 export const kcal = (value: number | null) => (value === null ? "-" : `${amount(value, 0)} kcal`);
 
 export function hours(minutes: number): string {

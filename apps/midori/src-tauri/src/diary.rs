@@ -60,6 +60,13 @@ pub struct Day {
     pub totals: Totals,
 }
 
+#[derive(Debug, Serialize)]
+pub struct DayTotals {
+    pub date: String,
+    pub entries: usize,
+    pub totals: Totals,
+}
+
 const MAX_AMOUNT_MG: i64 = 10_000_000;
 const COPY: &str = "copy:";
 const PER_100G_MG: f64 = 100_000.0;
@@ -170,6 +177,44 @@ pub fn get_diary(conn: &Connection, date: String) -> AppResult<Day> {
         entries,
         totals,
     })
+}
+
+pub fn diary_days(conn: &Connection, from: String, to: String) -> AppResult<Vec<DayTotals>> {
+    check_date(&from)?;
+    check_date(&to)?;
+    let columns: Vec<String> = ["energy_kcal", "protein", "carbs", "fat"]
+        .iter()
+        .map(|key| {
+            let value = format!("json_extract(nutrients, '$.{key}')");
+            format!("SUM(amount_mg / {PER_100G_MG:?} * {value}), SUM({value} IS NULL)")
+        })
+        .collect();
+    let mut statement = conn.prepare(&format!(
+        "SELECT date, COUNT(*), {} FROM diary
+         WHERE deleted = 0 AND date BETWEEN ?1 AND ?2 GROUP BY date ORDER BY date",
+        columns.join(", ")
+    ))?;
+    let days = statement
+        .query_map([&from, &to], |r| {
+            let total = |i: usize| -> rusqlite::Result<Total> {
+                Ok(Total {
+                    sum: r.get(i)?,
+                    unknown: r.get::<_, i64>(i + 1)? as usize,
+                })
+            };
+            Ok(DayTotals {
+                date: r.get(0)?,
+                entries: r.get::<_, i64>(1)? as usize,
+                totals: Totals {
+                    kcal: total(2)?,
+                    protein: total(4)?,
+                    carbs: total(6)?,
+                    fat: total(8)?,
+                },
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(days)
 }
 
 fn snapshot(conn: &Connection, food_ref: &str) -> AppResult<(String, String)> {
@@ -335,6 +380,37 @@ mod tests {
             [id, name, nutrients],
         )
         .unwrap();
+    }
+
+    #[test]
+    fn days_have_the_same_totals_as_the_diary() {
+        let conn = conn();
+        own(&conn, "a", "Skyr", r#"{"energy_kcal": 60, "protein": 11}"#);
+        own(&conn, "b", "Tee", r#"{"energy_kcal": 1, "protein": null}"#);
+        for (date, food) in [
+            ("2026-03-01", "own:a"),
+            ("2026-03-01", "own:b"),
+            ("2026-03-03", "own:b"),
+            ("2026-03-09", "own:a"),
+        ] {
+            let entry = EntryInput {
+                date: date.into(),
+                ..input(food, 150_000)
+            };
+            save_entry(&conn, entry).unwrap();
+        }
+        let gone = save_entry(&conn, input("own:a", 100_000)).unwrap();
+        delete_entry(&conn, gone.id).unwrap();
+        let days = diary_days(&conn, "2026-03-01".into(), "2026-03-08".into()).unwrap();
+        let dates: Vec<_> = days.iter().map(|d| (d.date.as_str(), d.entries)).collect();
+        assert_eq!(dates, [("2026-03-01", 2), ("2026-03-03", 1)]);
+        for day in days {
+            let diary = get_diary(&conn, day.date).unwrap().totals;
+            assert_eq!(day.totals.kcal, diary.kcal);
+            assert_eq!(day.totals.protein, diary.protein);
+            assert_eq!(day.totals.fat, diary.fat);
+        }
+        assert!(diary_days(&conn, "x".into(), "2026-03-08".into()).is_err());
     }
 
     fn input(food_ref: &str, amount_mg: i64) -> EntryInput {

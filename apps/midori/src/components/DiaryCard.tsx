@@ -1,0 +1,47 @@
+import { Card, Placeholder, StackBar, Stat, StatRow, cx, t } from "@mid/ui";
+import { type Day, type Macros, type Targets } from "../lib/api";
+import { type Range } from "../lib/bars";
+import { macroEnergy, sums } from "../lib/eaten";
+import { amount, kcal } from "../lib/format";
+import { Compared, avg } from "./Compared";
+import { DaySwitch } from "./DaySwitch";
+import { MACROS, WithoutValue } from "./EatenCard";
+import { REASONS } from "./TargetBreakdown";
+
+const NONE: Macros = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+
+export function DiaryCard({ day, targets, average, range, onOpen }: { day: Day | null; targets: Targets | null; average: Macros | null; range: Range; onOpen?: () => void }) {
+  const eaten = day && (day.entries.length === 0 ? NONE : sums(day.totals));
+  const target = targets?.kcal ?? null;
+  const left = target === null || eaten?.kcal == null ? null : target - eaten.kcal;
+  const kilos = targets?.weight_g ? targets.weight_g / 1000 : null;
+  const perKilo = (protein: number | null | undefined) => (protein == null || kilos === null ? null : `${amount(protein / kilos)} g`);
+  const energy = eaten && macroEnergy(eaten);
+  const usual = average && macroEnergy(average);
+  const figure = (value: string | null) => (eaten ? (value ?? "-") : <Placeholder className="w-[5ch]" />);
+  const usually = (value: string | null) => value !== null && avg(value);
+  const Block = onOpen ? "button" : "div";
+  return (
+    <Card className="overflow-hidden" actions={<DaySwitch />}>
+      <Block {...(onOpen && { type: "button" as const, onClick: onOpen })} className={cx("block w-full text-left", onOpen && "hover:bg-subtle")}>
+        <StatRow>
+          <Stat label={t("Calories")} value={figure(eaten && kcal(eaten.kcal))} sub={usually(average && average.kcal !== null ? kcal(average.kcal) : null)} />
+          <Stat
+            label={left !== null && left < 0 ? t("Over target") : t("Left")}
+            value={figure(left === null ? null : kcal(Math.abs(left)))}
+            sub={target !== null ? t("of {value}", { value: kcal(target) }) : targets?.reason === "no_profile" && REASONS.no_profile}
+          />
+          <Stat label={t("Protein per kg")} value={figure(perKilo(eaten?.protein))} sub={usually(perKilo(average?.protein))} />
+        </StatRow>
+      </Block>
+      {energy && energy.protein + energy.carbs + energy.fat > 0 && (
+        <div role="group" aria-label={t("Energy from")} className="flex flex-col gap-3 border-t border-line p-4">
+          <span className="text-xs text-muted">{t("Energy from")}</span>
+          <StackBar ordered minWidth={90} color="var(--pos)" format={kcal} parts={MACROS.map(({ key, label }) => ({ key, label, value: energy[key], average: usual?.[key] ?? 0 }))} />
+        </div>
+      )}
+      <WithoutValue totals={day && day.totals} />
+      {average && <Compared range={range} />}
+    </Card>
+  );
+}

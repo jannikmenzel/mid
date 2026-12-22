@@ -9,11 +9,9 @@ import { WorkoutSheet, type WorkoutTarget } from "../components/WorkoutSheet";
 import { useApp } from "../lib/app";
 import { EARLIEST, RANGES, rangeBars, type Range } from "../lib/bars";
 import { useChoice } from "../lib/choice";
-import { KINDS, amount, kcal, sourceText } from "../lib/format";
+import { KINDS, amount, kcal, sourceText, short } from "../lib/format";
 import { queries } from "../lib/queries";
 import { useShown } from "../lib/shown";
-
-const short = (v: number) => (v >= 1000 ? `${amount(v / 1000)}k` : amount(v));
 
 export default function Activity() {
   const { day, params } = useApp();

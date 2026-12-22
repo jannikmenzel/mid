@@ -4,7 +4,7 @@
 
 - First version, created from the Mid template
 - Today page as the start: calories, macros, water with quick add and undo, steps and weight of a day
-- Food diary: search the German food database BLS, log what you eat and see calories and macros per day, synced between devices
+- Food diary: search the German food database BLS, log what you eat, see what is left of the day, where the energy comes from and how your calories develop, synced between devices
 - Own foods and recipes, favourites and copying the meals of the day before
 - Fitness: track weight and measurements with a weight trend, log workouts
 - Sleep: duration, times and sleep phases of each night next to your average, from Health Connect or by hand

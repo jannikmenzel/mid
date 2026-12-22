@@ -6,11 +6,11 @@ import { targets } from "../lib/targets.fixture";
 import { AppContext } from "../lib/app";
 import Nutrition from "./Nutrition";
 
-const { getDiary, copyDay, getTargets } = vi.hoisted(() => ({ getDiary: vi.fn(), copyDay: vi.fn(), getTargets: vi.fn() }));
+const { getDiary, copyDay, getTargets, diaryDays } = vi.hoisted(() => ({ diaryDays: vi.fn(), getDiary: vi.fn(), copyDay: vi.fn(), getTargets: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, getDiary, copyDay, getTargets } };
+  return { ...mod, api: { ...mod.api, getDiary, copyDay, getTargets, diaryDays } };
 });
 
 const day = (date: string): Day => ({
@@ -43,6 +43,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   getDiary.mockImplementation(async (date: string) => day(date));
   copyDay.mockResolvedValue(1);
+  diaryDays.mockResolvedValue([]);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 360, left: 0 } as DOMRect);
   getTargets.mockImplementation(async (date: string) => targets({ date, kcal: null, reason: "no_profile" }));
 });
 
@@ -51,30 +53,53 @@ describe("Nutrition", () => {
     show("2026-03-01");
     await screen.findByText("Apfel roh");
     expect(getDiary).toHaveBeenCalledWith("2026-03-01");
-    expect(total("Calories").getByText("1,234")).toBeTruthy();
-    expect(total("Protein").getByText("0.5 g")).toBeTruthy();
-    expect(total("Carbs").getByText("18 g")).toBeTruthy();
+    expect(total("Calories").getByText("1,234 kcal")).toBeTruthy();
+    expect(total("Left").getByText("No profile yet")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Energy from" })).toBeNull();
     expect(screen.getByText("Without value: Carbs (1), Fat (1)")).toBeTruthy();
-    expect(total("Fat").getByText("-")).toBeTruthy();
     expect(screen.getByText("Lunch")).toBeTruthy();
     expect(screen.queryByText("Dinner")).toBeNull();
   });
 
-  it("shows calories and macros against the target and explains it", async () => {
-    getTargets.mockImplementation(async (date: string) => targets({ date, protein_g: 120 }));
+  it("shows what is left, the protein per kilo and explains the target", async () => {
+    getTargets.mockImplementation(async (date: string) => targets({ date }));
     show("2026-03-01");
-    expect(await total("Calories").findByText("of 2,900 kcal")).toBeTruthy();
-    expect(total("Calories").getByRole("progressbar")).toBeTruthy();
-    expect(total("Protein").getByText("of 120 g")).toBeTruthy();
-    expect(total("Carbs").queryByRole("progressbar")).toBeNull();
-    fireEvent.click(total("Calories").getByRole("button"));
+    expect(await screen.findByText("1,666 kcal")).toBeTruthy();
+    expect(total("Left").getByText("of 2,900 kcal")).toBeTruthy();
+    expect(total("Protein per kg").getByText("0 g")).toBeTruthy();
+    fireEvent.click(screen.getByText("1,666 kcal"));
     expect(screen.getByText("Resting energy")).toBeTruthy();
+  });
+
+  it("says when the target is exceeded", async () => {
+    getTargets.mockImplementation(async (date: string) => targets({ date, kcal: 1000 }));
+    show("2026-03-01");
+    await screen.findByText("234 kcal");
+    expect(total("Over target").getByText("of 1,000 kcal")).toBeTruthy();
+  });
+
+  it("compares the day with the average of the chosen range", async () => {
+    const totals = (kcal: number, protein: number, carbs: number, fat: number) => ({ kcal: { sum: kcal, unknown: 0 }, protein: { sum: protein, unknown: 0 }, carbs: { sum: carbs, unknown: 0 }, fat: { sum: fat, unknown: 0 } });
+    getTargets.mockImplementation(async (date: string) => targets({ date }));
+    getDiary.mockImplementation(async (date: string) => ({ ...day(date), totals: totals(2000, 100, 200, 80) }));
+    diaryDays.mockResolvedValue([
+      { date: "2026-02-10", entries: 1, totals: totals(1000, 40, 100, 40) },
+      { date: "2026-03-01", entries: 1, totals: totals(2000, 100, 200, 80) },
+    ]);
+    show("2026-03-01");
+    expect(await screen.findByText("Compared with Avg. 7 days")).toBeTruthy();
+    expect(total("Calories").getByText("Avg. 2,000 kcal")).toBeTruthy();
+    expect(total("Protein per kg").getByText("1.3 g")).toBeTruthy();
+    expect(total("Energy from").getByText("21 %")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "1M" }));
+    expect(total("Calories").getByText("Avg. 1,500 kcal")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Calories" })).toBeTruthy();
   });
 
   it("says that there is no calorie target", async () => {
     getTargets.mockImplementation(async (date: string) => targets({ date, kcal: null, reason: "no_weight" }));
     show("2026-03-01");
-    fireEvent.click(await total("Calories").findByRole("button"));
+    fireEvent.click(await screen.findByText("1,234 kcal", { selector: "button *" }));
     expect(within(screen.getByRole("dialog")).getByText("Add a weight under Fitness")).toBeTruthy();
   });
 
@@ -82,7 +107,7 @@ describe("Nutrition", () => {
     const none = { sum: null, unknown: 0 };
     getDiary.mockResolvedValue({ date: "2026-03-02", entries: [], totals: { kcal: none, protein: none, carbs: none, fat: none } });
     show("2026-03-02");
-    expect(await total("Fat").findByText("0 g")).toBeTruthy();
+    expect(await total("Calories").findByText("0 kcal")).toBeTruthy();
   });
 
   it("copies the day before, whole or one meal", async () => {

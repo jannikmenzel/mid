@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { Copy, Utensils } from "lucide-react";
-import { Button, Card, Empty, ErrorNote, ListGroup, ListRow, Sheet, Skeleton, addDays, dataChanged, errorMessage, t, todayIso, useDataChanged, useToast } from "@mid/ui";
-import { EatenCard } from "../components/EatenCard";
+import { Button, Card, Empty, ErrorNote, ListGroup, ListRow, RangeBar, Sheet, Skeleton, addDays, dataChanged, errorMessage, t, todayIso, useDataChanged, useToast } from "@mid/ui";
+import { DayBars } from "../components/DayBars";
+import { DiaryCard } from "../components/DiaryCard";
 import { EntrySheet, type EntryTarget } from "../components/EntrySheet";
 import { NutritionHeader } from "../components/NutritionHeader";
 import { TargetBreakdown } from "../components/TargetBreakdown";
 import { api, type Entry, type Meal } from "../lib/api";
 import { useApp } from "../lib/app";
-import { MEALS, grams, kcal, macroParts, mealAt } from "../lib/format";
+import { EARLIEST, RANGES, dayBars, rangeStart, type Range } from "../lib/bars";
+import { useChoice } from "../lib/choice";
+import { eatenAverage } from "../lib/eaten";
+import { MEALS, grams, kcal, macroParts, mealAt, short } from "../lib/format";
 import { queries } from "../lib/queries";
 import { useShown } from "../lib/shown";
 
@@ -23,6 +27,13 @@ export default function Nutrition() {
   const goals = targets.data;
   const explainable = goals && goals.reason !== "no_profile";
   const [explain, setExplain] = useState(false);
+  const [range, setRange] = useChoice<Range>("diary-range", RANGES, "week");
+  const history = useShown(queries.diaryDays(EARLIEST, date), (d) => d.to === date);
+  const days = history.data?.days ?? [];
+  const shown = history.data?.to ?? date;
+  const values = days.map((d) => ({ date: d.date, value: d.totals.kcal.sum }));
+  const from = rangeStart(values, range, shown);
+  const bars = dayBars(values, from, shown);
   const previous = addDays(date, -1);
   const before = useShown(queries.diary(previous), (d) => d.date === previous);
   const last = before.data?.entries ?? [];
@@ -35,6 +46,7 @@ export default function Nutrition() {
     void diary.reload();
     void before.reload();
     void targets.reload();
+    void history.reload();
   });
 
   const copy = async (meal: Meal | null) => {
@@ -58,7 +70,7 @@ export default function Nutrition() {
 
       {diary.error && <ErrorNote message={diary.error} />}
 
-      <EatenCard totals={data?.totals ?? null} entries={data?.entries.length ?? 0} targets={goals} onOpen={explainable ? () => setExplain(true) : undefined} />
+      <DiaryCard day={data} targets={goals} average={eatenAverage(days, from, shown, todayIso())} range={range} onOpen={explainable ? () => setExplain(true) : undefined} />
 
       <Card
         className="overflow-hidden"
@@ -86,6 +98,17 @@ export default function Nutrition() {
             </ListGroup>
           ))
         )}
+      </Card>
+
+      <Card className="@container overflow-hidden" title={t("Calories")}>
+        {!history.data ? (
+          history.loading && <Skeleton rows={3} />
+        ) : bars.every((b) => b.value === null) ? (
+          <Empty title={t("Nothing logged in this range")} />
+        ) : (
+          <DayBars bars={bars} label={t("Calories")} format={kcal} axis={short} least={1500} />
+        )}
+        <RangeBar items={RANGES} value={range} onChange={setRange} />
       </Card>
 
       <EntrySheet target={sheet} date={date} onClose={() => setSheet(null)} />

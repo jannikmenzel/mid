@@ -6,7 +6,7 @@ import { OfGoal } from "./OfGoal";
 import { Ring } from "./Ring";
 import { REASONS } from "./TargetBreakdown";
 
-const MACROS = [
+export const MACROS = [
   { key: "protein", target: "protein_g", label: t("Protein") },
   { key: "carbs", target: "carbs_g", label: t("Carbs") },
   { key: "fat", target: "fat_g", label: t("Fat") },
@@ -14,11 +14,15 @@ const MACROS = [
 
 const NAMES = [{ key: "kcal", label: t("Calories") }, ...MACROS] as const;
 
+export function WithoutValue({ totals }: { totals: Record<keyof Macros, Total> | null }) {
+  const unknown = NAMES.filter((n) => totals && totals[n.key].unknown > 0).map((n) => `${n.label} (${totals![n.key].unknown})`);
+  return unknown.length > 0 && <p className="border-t border-line px-4 py-2 text-xs text-muted">{t("Without value: {names}", { names: unknown.join(", ") })}</p>;
+}
+
 export function EatenCard({ totals, entries, targets, onOpen }: { totals: Record<keyof Macros, Total> | null; entries: number; targets: Targets | null; onOpen?: () => void }) {
   const eaten = (key: keyof Macros) => (!totals ? null : entries === 0 ? 0 : totals[key].sum);
   const calories = eaten("kcal");
   const max = targets?.kcal ?? null;
-  const unknown = NAMES.filter((n) => totals && totals[n.key].unknown > 0).map((n) => `${n.label} (${totals![n.key].unknown})`);
   const Block = onOpen ? "button" : "div";
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
@@ -52,7 +56,7 @@ export function EatenCard({ totals, entries, targets, onOpen }: { totals: Record
             );
           })}
         </div>
-        {unknown.length > 0 && <p className="border-t border-line px-4 py-2 text-xs text-muted">{t("Without value: {names}", { names: unknown.join(", ") })}</p>}
+        <WithoutValue totals={totals} />
       </Card>
     </div>
   );

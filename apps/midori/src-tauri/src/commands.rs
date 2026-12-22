@@ -2,7 +2,7 @@ use mid_core::settings::{CoreSettings, McpAccess};
 
 use crate::activity::{Activity, DayInput, WorkoutInput};
 use crate::body::{Measurement, MeasurementInput, TrendPoint};
-use crate::diary::{Day, Entry, EntryInput, Meal};
+use crate::diary::{Day, DayTotals, Entry, EntryInput, Meal};
 use crate::foods::{FoodDetail, FoodInput, FoodSummary, OwnFood};
 use crate::goals::{ProfileInput, Targets};
 use crate::nutrients::NutrientRow;
@@ -27,6 +27,7 @@ mid_core::commands! {
     write recipes::save_recipe(input: RecipeInput) -> String, "Creates a recipe (without id) or replaces one (with id) and returns the id. Its food_ref is recipe:<id>. Each ingredient is a food_ref (bls:, own: or recipe:) and amount_mg. The values of the ingredients are copied on every save, a deleted ingredient keeps its old copy. yield_mg is the weight of the finished dish, null means the sum of the ingredients. One serving is that weight divided by servings. A recipe cannot contain itself. To change a recipe, send all fields.";
     delete recipes::delete_recipe(id: String) -> (), "Deletes a recipe by its id. Diary entries keep their values.";
     read diary::get_diary(date: String) -> Day, "Returns the food diary of one day (YYYY-MM-DD): entries with meal, amount_mg and the kcal, protein, carbs and fat eaten, and day totals. Each total has the sum of the known values and how many entries lack the value. sum is null if no entry has it.";
+    read diary::diary_days(from: String, to: String) -> Vec<DayTotals>, "Returns the diary totals of every day with entries between from and to (YYYY-MM-DD, both included): kcal, protein, carbs and fat as in get_diary and the number of entries. Days without entries are left out.";
     add diary::copy_day(from: String, to: String, meal: Option<Meal>) -> usize, "Copies the diary entries of the day from to the day to (YYYY-MM-DD), only one meal if meal is given, and returns how many were added. Entries keep meal, amount and values. Copying again adds nothing, but brings back a copy that was deleted. from and to must differ.";
     write diary::save_entry(input: EntryInput) -> Entry, "Logs a food or recipe (without id) or changes a diary entry (with id) and returns it. amount_mg is above 0 and at most 10000000 (10 kg). Name and nutrients are copied from the food when logged and stay as they are when amount, meal or date change. A new food_ref copies them anew. To change an entry, send id, date, meal, food_ref and amount_mg.";
     delete diary::delete_entry(id: String) -> (), "Deletes a diary entry.";
@@ -101,6 +102,7 @@ mod tests {
                 "save_recipe",
                 "delete_recipe",
                 "get_diary",
+                "diary_days",
                 "copy_day",
                 "save_entry",
                 "delete_entry",
