@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Star } from "lucide-react";
 import { Button, DateInput, DeleteButton, Field, IconButton, Input, Meta, PickSelect, Sheet, dataChanged, errorMessage, isTouch, showKeyboard, t, useToast } from "@mid/ui";
-import { api, type Entry, type FoodDetail, type FoodSummary, type Macros, type Meal } from "../lib/api";
+import { api, type BarcodeMatch, type Entry, type FoodSummary, type Macros, type Meal } from "../lib/api";
+import { fromDetail, looksLikeBarcode, macrosOf } from "../lib/barcode";
 import { MEALS, grams, kcal, macroParts, scale, toInput, toMg } from "../lib/format";
 import { FoodResults, useFoodSearch } from "./FoodSearch";
 import { FoodSheet, type FoodTarget } from "./FoodSheet";
@@ -17,11 +18,6 @@ interface Picked {
   favourite: boolean | null;
 }
 
-const fromDetail = (f: FoodDetail): FoodSummary => {
-  const value = (key: string) => f.nutrients[key] ?? null;
-  return { ...f, kcal: value("energy_kcal"), protein: value("protein"), carbs: value("carbs"), fat: value("fat") };
-};
-
 export function EntrySheet({ target, date, onClose }: { target: EntryTarget; date: string; onClose: () => void }) {
   const toast = useToast();
   const [food, setFood] = useState<Picked | null>(null);
@@ -36,6 +32,10 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
   const typed = query.trim();
   const searching = target !== null && food === null;
   const results = useFoodSearch(query, searching);
+  const [match, setMatch] = useState<(BarcodeMatch & { typed: string }) | null>(null);
+  const unknownCode = searching && results?.length === 0 && looksLikeBarcode(typed);
+  const known = match?.typed === typed ? match : null;
+  const product = known?.product;
 
   useEffect(() => {
     if (!target) return;
@@ -66,6 +66,25 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
     search.current?.focus({ preventScroll: true });
     showKeyboard();
   }, [target, searching]);
+
+  useEffect(() => {
+    if (!unknownCode) return;
+    let live = true;
+    api
+      .findBarcode(typed)
+      .then((found) => live && setMatch({ ...found, typed }))
+      .catch((e) => live && toast.error(errorMessage(e)));
+    return () => {
+      live = false;
+    };
+  }, [unknownCode, typed]);
+
+  const create = (found: BarcodeMatch | null) => {
+    if (found?.barcode && !found.product) {
+      toast.warn(found.database ? t("Unknown product. Enter the values from the package.") : t("Load the product database in the settings to recognise products."));
+    }
+    setCreating({ new: true, name: found?.barcode ? "" : typed, barcode: found?.barcode, product: found?.product });
+  };
 
   const pick = (f: FoodSummary) => {
     setFood({ food_ref: f.food_ref, name: f.name, per100: f, portion_name: f.portion_name, portion_mg: f.portion_mg, favourite: f.favourite });
@@ -142,12 +161,19 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
           {!food ? (
             <>
               <Field label={t("Food")}>
-                <Input ref={search} autoFocus value={query} placeholder={t("Name or brand")} enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} />
+                <Input ref={search} autoFocus value={query} placeholder={t("Name, brand or barcode")} enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} />
               </Field>
-              {typed && results?.length === 0 && (
+              {product && (
+                <FoodResults
+                  foods={[{ ...product, ...macrosOf(product.nutrients), food_ref: product.barcode, portion_name: null, favourite: false }]}
+                  title={t("per 100 g, from Open Food Facts")}
+                  onPick={() => create(known)}
+                />
+              )}
+              {typed && results?.length === 0 && !product && (!unknownCode || known) && (
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-body text-muted">{t("No foods found")}</p>
-                  <Button size="sm" onClick={() => setCreating({ new: true, name: typed })}>
+                  <Button size="sm" onClick={() => create(known)}>
                     {t("Create food")}
                   </Button>
                 </div>

@@ -42,9 +42,9 @@ const bls = (code) => {
 for (const suffix of ["", "-wal", "-shm"]) if (existsSync(out + suffix)) rmSync(out + suffix);
 mkdirSync(dirname(out), { recursive: true });
 const db = new DatabaseSync(out);
-for (const name of ["0.1.0", "0.1.0-sleep"]) db.exec(readFileSync(join(root, `src-tauri/migrations/${name}.sql`), "utf8"));
+for (const name of ["0.1.0", "0.1.0-sleep", "0.2.0"]) db.exec(readFileSync(join(root, `src-tauri/migrations/${name}.sql`), "utf8"));
 db.exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)");
-db.exec("PRAGMA user_version = 2");
+db.exec("PRAGMA user_version = 3");
 db.exec("BEGIN");
 
 const insert = (table, row) => {
@@ -76,7 +76,7 @@ const granola = {
   name: "Crunchy granola",
   nutrients: { energy_kcal: 452, energy_kj: 452 * 4.184, protein: 11.5, carbs: 58, sugar: 14, fibre: 8.2, fat: 17.8, saturated_fat: 2.4, salt: 0.1 },
 };
-insert("foods", { id: "granola", name: granola.name, brand: "Kornhof", portion_name: "Bowl", portion_mg: 60_000, nutrients: JSON.stringify({ ...granola.nutrients, energy_kj: undefined }), updated_at: stamp(first) });
+insert("foods", { id: "granola", name: granola.name, brand: "Kornhof", barcode: "4006381333931", portion_name: "Bowl", portion_mg: 60_000, nutrients: JSON.stringify({ ...granola.nutrients, energy_kj: undefined }), updated_at: stamp(first) });
 
 const recipe = (id, name, servings, parts) => {
   const ingredients = parts.map(([code, grams]) => ({ ...bls(code), amount_mg: grams * 1000 }));

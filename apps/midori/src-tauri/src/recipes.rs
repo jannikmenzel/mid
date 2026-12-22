@@ -305,6 +305,7 @@ mod tests {
             id: None,
             name: name.into(),
             brand: None,
+            barcode: None,
             portion_name: None,
             portion_mg: None,
             nutrients: nutrients
@@ -451,6 +452,7 @@ mod tests {
             id: Some(a[4..].to_string()),
             name: "A2".into(),
             brand: None,
+            barcode: None,
             portion_name: None,
             portion_mg: None,
             nutrients: [("energy_kcal".to_string(), Some(200.0))].into(),

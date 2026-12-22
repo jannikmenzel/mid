@@ -20,7 +20,23 @@ Paths below are relative to `apps/midori`.
 - Midori syncs row by row (`SyncKind::Records`). The rules for new tables and columns are in [docs/architecture.md](../../docs/architecture.md#sync-kinds).
 - Foods, nutrients and search words are CSV files in `src-tauri/data/`, see its [README](src-tauri/data/README.md). `cargo test` checks them.
 - Diary entries and recipes keep a copy of the nutrients, so later changes to a food do not alter past days.
+- Products are looked up by barcode in `src-tauri/src/products.rs`.
 - Health Connect is read in `src-tauri/gen/android/app/src/main/java/app/midori/` and stored by `src-tauri/src/health.rs`.
+
+## Product database
+
+`scripts/products.py` turns the CSV export of Open Food Facts into `products-<date>.db.gz` and `products.json`. It keeps products sold in Germany that have a name, calories and macros, and drops impossible values. The workflow `products.yml` runs it once a month and uploads both to the release `midori-products`. The first run has to be started by hand.
+
+A change to the tables needs a higher `FORMAT` in the script and in `products.rs`, and another release tag, so older versions keep working.
+
+```bash
+python3 apps/midori/scripts/products_test.py
+python3 apps/midori/scripts/products.py <export>.csv.gz <folder>
+python3 -m http.server 8000 --bind 127.0.0.1 -d <folder>
+MIDORI_PRODUCTS_URL=http://127.0.0.1:8000 npm run midori
+```
+
+`MIDORI_PRODUCTS_URL` only works in development builds.
 
 ## Demo data
 

@@ -4,6 +4,7 @@ import { Button, Card, Empty, ErrorNote, ListGroup, ListRow, Skeleton, t, useDat
 import { FoodSheet, type FoodTarget } from "../components/FoodSheet";
 import { NutritionHeader } from "../components/NutritionHeader";
 import { RecipeSheet, type RecipeTarget } from "../components/RecipeSheet";
+import { macrosOf } from "../lib/barcode";
 import { kcal, macroParts } from "../lib/format";
 import { queries } from "../lib/queries";
 
@@ -65,8 +66,7 @@ export default function Foods() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <OwnCard title={t("Foods")} empty={t("No own foods yet")} create={t("New food")} onCreate={newFood} count={foods.data?.length} loading={foods.loading}>
           {foods.data?.map((f) => {
-            const value = (key: string) => f.nutrients[key] ?? null;
-            const macros = { kcal: value("energy_kcal"), protein: value("protein"), carbs: value("carbs"), fat: value("fat") };
+            const macros = macrosOf(f.nutrients);
             return <ListRow key={f.id} title={f.name} meta={[f.brand, ...macroParts(macros)]} value={kcal(macros.kcal)} onClick={() => setFood(f)} />;
           })}
         </OwnCard>

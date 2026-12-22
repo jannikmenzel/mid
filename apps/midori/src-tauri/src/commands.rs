@@ -6,6 +6,7 @@ use crate::diary::{Day, DayTotals, Entry, EntryInput, Meal};
 use crate::foods::{FoodDetail, FoodInput, FoodSummary, OwnFood};
 use crate::goals::{ProfileInput, Targets};
 use crate::nutrients::NutrientRow;
+use crate::products::{BarcodeMatch, ProductDatabase};
 use crate::recipes::{Recipe, RecipeInput};
 use crate::sleep::{Sleep, SleepInput};
 use crate::today::Today;
@@ -20,7 +21,8 @@ mid_core::commands! {
     read foods::search_foods(query: String, limit: Option<usize>) -> Vec<FoodSummary>, "Searches foods of the BLS database, own foods and own recipes by German or English name or brand, favourites and then best matches first. An empty query returns the favourites only. kcal, protein, carbs and fat are per 100 g (for a recipe: of the finished dish), null means unknown. food_ref is what save_entry takes. limit defaults to 20, at most 100.";
     read foods::get_food(food_ref: String) -> FoodDetail, "Returns one food (bls:, own: or recipe: reference) with all known nutrients per 100 g, keyed by nutrient such as energy_kcal, protein, carbs, fat or iron. Energy is kcal or kJ, protein, carbs, fat and fibre are grams, vitamins and minerals mg or µg as is usual for EU labels. A missing key means unknown, not zero. portion_mg is one portion, for a recipe one serving.";
     read foods::list_foods() -> Vec<OwnFood>, "Lists the own foods with their known nutrients per 100 g. A missing key means unknown.";
-    write foods::save_food(input: FoodInput) -> String, "Creates an own food (without id) or replaces one (with id) and returns the id. Its food_ref is own:<id>. nutrients are per 100 g, keyed like in get_food: leave out or send null for unknown, never 0. energy_kj is calculated from energy_kcal and ignored. portion_name and portion_mg are optional, a name needs a weight. To change a food, send all fields. Logged diary entries keep their values.";
+    write foods::save_food(input: FoodInput) -> String, "Creates an own food (without id) or replaces one (with id) and returns the id. Its food_ref is own:<id>. nutrients are per 100 g, keyed like in get_food: leave out or send null for unknown, never 0. energy_kj is calculated from energy_kcal and ignored. portion_name and portion_mg are optional, a name needs a weight. barcode is an optional EAN or UPC number. To change a food, send all fields. Logged diary entries keep their values.";
+    #[state] read products::find_barcode(barcode: String) -> BarcodeMatch, "Looks up an EAN or UPC barcode, first in the own foods, then in the product database if it was downloaded in the app. barcode is null if the number is not valid. food is an own food and can be logged. product comes from Open Food Facts, entered by volunteers: save it with save_food, barcode included, to log it. database says whether the product database is on this device.";
     delete foods::delete_food(id: String) -> (), "Deletes an own food by its id. Diary entries and recipes keep their copied values.";
     write foods::set_favourite(food_ref: String, on: bool) -> (), "Marks a food or recipe as favourite (on true) or removes the mark (on false).";
     read recipes::list_recipes() -> Vec<Recipe>, "Lists the own recipes with servings, finished weight, serving_mg and ingredients. kcal, protein, carbs and fat are per 100 g of the finished dish for the recipe, per 100 g of the food for an ingredient. A recipe value is null as soon as one ingredient lacks it.";
@@ -50,6 +52,10 @@ mid_core::commands! {
     write sleep::save_sleep(input: SleepInput) -> String, "Creates a sleep (without id) or replaces one (with id) and returns the id. date is the day of waking up (YYYY-MM-DD), start_time is when the user fell asleep and end_time when they woke up (HH:MM). A start_time later than end_time means the evening before. Sleep that overlaps with other sleep is rejected. New times remove the sleep phases. An edited imported sleep keeps its id and later imports leave it alone.";
     delete sleep::delete_sleep(id: String) -> (), "Deletes a sleep by its id. A deleted imported sleep is not imported again.";
     read today::get_today(date: String) -> Today, "Returns the overview of one day (YYYY-MM-DD). eaten has kcal, protein, carbs and fat of the diary as in get_diary, entries is the number of diary entries. targets is the same as get_targets, its weight_g and weight_date are the latest weight up to the date. water_ml is the water drunk in millilitres, 0 without entries, the water target is targets.water_ml. steps and active_kcal are the values that count with their source, as in list_activity. workouts are the workouts of the day. weight_trend_g is the 7 day average weight in grams or null without a weight in the last 7 days. Otherwise null means unknown or not set.";
+
+    #[state] app products::product_database() -> Option<ProductDatabase>, "Returns date and size of the downloaded product database.";
+    #[state] app products::load_products() -> ProductDatabase, "Downloads the product database or a newer version of it.";
+    #[state] app products::delete_products() -> (), "Deletes the downloaded product database.";
 
     @extra {
         crate::health::health_status,
@@ -96,6 +102,7 @@ mod tests {
                 "get_food",
                 "list_foods",
                 "save_food",
+                "find_barcode",
                 "delete_food",
                 "set_favourite",
                 "list_recipes",

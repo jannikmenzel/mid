@@ -27,6 +27,7 @@ export interface OwnFood {
   id: string;
   name: string;
   brand: string | null;
+  barcode: string | null;
   portion_name: string | null;
   portion_mg: number | null;
   nutrients: Record<string, number>;
@@ -34,6 +35,27 @@ export interface OwnFood {
 
 export interface FoodInput extends Omit<OwnFood, "id"> {
   id: string | null;
+}
+
+export interface Product {
+  barcode: string;
+  name: string;
+  brand: string | null;
+  portion_mg: number | null;
+  nutrients: Record<string, number>;
+}
+
+export interface BarcodeMatch {
+  barcode: string | null;
+  food: FoodDetail | null;
+  product: Product | null;
+  database: boolean;
+}
+
+export interface ProductDatabase {
+  date: string;
+  products: number;
+  bytes: number;
 }
 
 export interface Ingredient extends Macros {
@@ -297,6 +319,10 @@ export const api = {
   saveFood: (input: FoodInput) => invoke<string>("save_food", { input }),
   deleteFood: (id: string) => invoke<void>("delete_food", { id }),
   setFavourite: (foodRef: string, on: boolean) => invoke<void>("set_favourite", { foodRef, on }),
+  findBarcode: (barcode: string) => invoke<BarcodeMatch>("find_barcode", { barcode }),
+  productDatabase: () => invoke<ProductDatabase | null>("product_database"),
+  loadProducts: () => invoke<ProductDatabase>("load_products"),
+  deleteProducts: () => invoke<void>("delete_products"),
   listRecipes: () => invoke<Recipe[]>("list_recipes"),
   saveRecipe: (input: RecipeInput) => invoke<string>("save_recipe", { input }),
   deleteRecipe: (id: string) => invoke<void>("delete_recipe", { id }),

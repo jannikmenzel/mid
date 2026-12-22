@@ -2732,16 +2732,19 @@ dependencies = [
 name = "midori"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "mid-core",
  "rusqlite",
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "tauri-plugin-biometric",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
+ "ureq",
 ]
 
 [[package]]

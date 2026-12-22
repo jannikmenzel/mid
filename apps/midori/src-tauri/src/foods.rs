@@ -8,6 +8,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::barcode;
 use crate::catalog::{self, Query, Rank};
 use crate::recipes;
 
@@ -49,6 +50,7 @@ pub struct OwnFood {
     pub id: String,
     pub name: String,
     pub brand: Option<String>,
+    pub barcode: Option<String>,
     pub portion_name: Option<String>,
     pub portion_mg: Option<i64>,
     pub nutrients: Nutrients,
@@ -59,6 +61,7 @@ pub struct FoodInput {
     pub id: Option<String>,
     pub name: String,
     pub brand: Option<String>,
+    pub barcode: Option<String>,
     pub portion_name: Option<String>,
     pub portion_mg: Option<i64>,
     pub nutrients: BTreeMap<String, Option<f64>>,
@@ -139,7 +142,7 @@ fn with_kj(mut nutrients: Nutrients) -> Nutrients {
 
 fn stored_foods(conn: &Connection, id: Option<&str>) -> AppResult<Vec<OwnFood>> {
     let mut statement = conn.prepare(
-        "SELECT id, name, brand, portion_name, portion_mg, nutrients FROM foods
+        "SELECT id, name, brand, portion_name, portion_mg, nutrients, barcode FROM foods
          WHERE deleted = 0 AND (?1 IS NULL OR id = ?1) ORDER BY name COLLATE NOCASE, id",
     )?;
     let foods = statement
@@ -151,6 +154,7 @@ fn stored_foods(conn: &Connection, id: Option<&str>) -> AppResult<Vec<OwnFood>> 
                 portion_name: r.get(3)?,
                 portion_mg: r.get(4)?,
                 nutrients: parse_nutrients(&r.get::<_, String>(5)?),
+                barcode: r.get(6)?,
             })
         })?
         .collect::<Result<_, _>>()?;
@@ -170,6 +174,31 @@ fn own_foods(conn: &Connection, id: Option<&str>) -> AppResult<Vec<FoodDetail>> 
             nutrients: with_kj(food.nutrients),
         })
         .collect())
+}
+
+pub fn food_with_barcode(conn: &Connection, barcode: &str) -> AppResult<Option<FoodDetail>> {
+    let id: Option<String> = conn
+        .query_row(
+            "SELECT id FROM foods WHERE deleted = 0 AND barcode = ?1
+             ORDER BY updated_at DESC, id LIMIT 1",
+            [barcode],
+            |r| r.get(0),
+        )
+        .optional()?;
+    id.map(|id| get_food(conn, format!("{OWN}{id}")))
+        .transpose()
+}
+
+fn check_barcode(text: Option<String>) -> AppResult<Option<String>> {
+    let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
+        return Ok(None);
+    };
+    barcode::normalize(&text).map(Some).ok_or_else(|| {
+        msg(tr!(
+            "This barcode is not valid, check the digits",
+            "Dieser Barcode ist ungültig, prüf die Ziffern"
+        ))
+    })
 }
 
 pub fn list_foods(conn: &Connection) -> AppResult<Vec<OwnFood>> {
@@ -242,6 +271,7 @@ fn check_nutrients(input: BTreeMap<String, Option<f64>>) -> AppResult<Nutrients>
 pub fn save_food(conn: &Connection, input: FoodInput) -> AppResult<String> {
     let name = check_name(&input.name)?;
     let brand = optional_text(input.brand, MAX_BRAND)?;
+    let barcode = check_barcode(input.barcode)?;
     let portion_name = optional_text(input.portion_name, MAX_PORTION_NAME)?;
     if let Some(mg) = input.portion_mg {
         crate::diary::check_amount(mg)?;
@@ -268,10 +298,10 @@ pub fn save_food(conn: &Connection, input: FoodInput) -> AppResult<String> {
         None => (new_id(), records::stamp(None)),
     };
     conn.execute(
-        "INSERT INTO foods (id, name, brand, portion_name, portion_mg, nutrients, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+        "INSERT INTO foods (id, name, brand, portion_name, portion_mg, nutrients, updated_at, barcode)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
          ON CONFLICT (id) DO UPDATE SET name = ?2, brand = ?3, portion_name = ?4, portion_mg = ?5,
-         nutrients = ?6, updated_at = ?7",
+         nutrients = ?6, updated_at = ?7, barcode = ?8",
         params![
             id,
             name,
@@ -279,7 +309,8 @@ pub fn save_food(conn: &Connection, input: FoodInput) -> AppResult<String> {
             portion_name,
             input.portion_mg,
             nutrients,
-            stamp
+            stamp,
+            barcode
         ],
     )?;
     Ok(id)
@@ -351,13 +382,21 @@ pub fn search_foods(
     limit: Option<usize>,
 ) -> AppResult<Vec<FoodSummary>> {
     let limit = limit.unwrap_or(DEFAULT_LIMIT).min(MAX_LIMIT);
-    let Some(query) = Query::new(&query) else {
-        return if query.trim().is_empty() {
+    let text = query.as_str();
+    let Some(query) = Query::new(text) else {
+        return if text.trim().is_empty() {
             favourite_foods(conn, limit)
         } else {
             Ok(Vec::new())
         };
     };
+    if let Some(food) = barcode::normalize(text)
+        .map(|code| food_with_barcode(conn, &code))
+        .transpose()?
+        .flatten()
+    {
+        return Ok(vec![food.into()].into_iter().take(limit).collect());
+    }
     let favourites = favourite_refs(conn)?;
     let mut own = own_foods(conn, None)?;
     own.extend(recipes::foods(conn)?);
@@ -510,10 +549,52 @@ mod tests {
             id: None,
             name: name.into(),
             brand: None,
+            barcode: None,
             portion_name: None,
             portion_mg: None,
             nutrients: nutrients.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
         }
+    }
+
+    #[test]
+    fn an_own_food_is_found_by_its_barcode() {
+        let conn = conn();
+        let with_code = |code: &str| FoodInput {
+            barcode: Some(code.into()),
+            ..input("Riegel", &[])
+        };
+        let id = save_food(&conn, with_code(" 4006381 333931 ")).unwrap();
+        assert_eq!(
+            list_foods(&conn).unwrap()[0].barcode.as_deref(),
+            Some("4006381333931")
+        );
+        assert_eq!(refs(&conn, "4006381333931"), [format!("own:{id}")]);
+        assert_eq!(refs(&conn, "04006381333931"), [format!("own:{id}")]);
+        assert!(refs(&conn, "96385074").is_empty());
+        assert!(save_food(&conn, with_code("4006381333930")).is_err());
+
+        let cleared = FoodInput {
+            id: Some(id.clone()),
+            ..with_code(" ")
+        };
+        save_food(&conn, cleared).unwrap();
+        assert!(refs(&conn, "4006381333931").is_empty());
+    }
+
+    #[test]
+    fn a_deleted_food_loses_its_barcode() {
+        let conn = conn();
+        let food = FoodInput {
+            barcode: Some("4006381333931".into()),
+            ..input("Riegel", &[])
+        };
+        let id = save_food(&conn, food).unwrap();
+        delete_food(&conn, id).unwrap();
+        assert!(food_with_barcode(&conn, "4006381333931").unwrap().is_none());
+        let left: Option<String> = conn
+            .query_row("SELECT barcode FROM foods", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, None);
     }
 
     #[test]

@@ -4,7 +4,8 @@ import { ToastProvider } from "@mid/ui";
 import { type Entry } from "../lib/api";
 import { EntrySheet, type EntryTarget } from "./EntrySheet";
 
-const { searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood } = vi.hoisted(() => ({
+const { searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode } = vi.hoisted(() => ({
+  findBarcode: vi.fn(),
   getFood: vi.fn(),
   setFavourite: vi.fn(),
   saveFood: vi.fn(),
@@ -15,8 +16,12 @@ const { searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood } =
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood } };
+  return { ...mod, api: { ...mod.api, searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode } };
 });
+
+const CODE = "4006381333931";
+const product = { barcode: CODE, name: "Riegel", brand: "Kornhof", portion_mg: 40000, nutrients: { energy_kcal: 400, fat: 10, carbs: 60, protein: 12 } };
+const bar = { food_ref: "own:f9", name: "Riegel", brand: "Kornhof", portion_name: null, portion_mg: 40000, favourite: false, nutrients: product.nutrients };
 
 const apple = { food_ref: "bls:F110100", name: "Apfel roh", brand: null, portion_name: null, portion_mg: null, favourite: false, kcal: 60, protein: 0.3, carbs: 12, fat: null };
 
@@ -109,6 +114,19 @@ describe("EntrySheet", () => {
     expect(saveFood).toHaveBeenCalledWith(expect.objectContaining({ id: null, name: "Kimchi", nutrients: {} }));
     expect(getFood).toHaveBeenCalledWith("own:f9");
     await screen.findByRole("textbox", { name: /Amount/ });
+  });
+
+  it("finds a product by its typed barcode and logs it once saved", async () => {
+    searchFoods.mockResolvedValue([]);
+    findBarcode.mockResolvedValue({ barcode: CODE, food: null, product, database: true });
+    getFood.mockResolvedValue(bar);
+    show({ new: true, meal: "breakfast" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Food" }), { target: { value: CODE } });
+    fireEvent.click(await screen.findByRole("button", { name: "Riegel" }));
+    expect(screen.queryByText("No foods found")).toBeNull();
+    await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]));
+    expect(saveFood).toHaveBeenCalledWith(expect.objectContaining({ name: "Riegel", barcode: CODE, nutrients: product.nutrients }));
+    await waitFor(() => expect(amount().value).toBe("40"));
   });
 
   it("focuses the food field on a touch screen", async () => {
