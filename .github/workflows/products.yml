@@ -1,0 +1,47 @@
+name: Midori products
+
+on:
+  schedule:
+    - cron: "17 4 2 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: midori-products
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the product database
+    if: github.repository == 'jannikmenzel/mid'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: midori-products
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the file from the Open Food Facts export
+        run: |
+          curl -fsSL --retry 3 -A "midori-products/1.0" -o export.csv.gz https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz
+          python3 apps/midori/scripts/products.py export.csv.gz products
+
+      - name: Create the release once
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --prerelease --latest=false \
+            --title "Midori product database" \
+            --notes "Products sold in Germany, for the barcode scan in Midori. Contains data from [Open Food Facts](https://world.openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). This file is available under the same license. It is built by \`apps/midori/scripts/products.py\`."
+
+      - name: Upload the file, then the manifest
+        run: |
+          gh release upload "$TAG" products/products-*.db.gz --clobber
+          gh release upload "$TAG" products/products.json --clobber
+
+      - name: Keep the last two files
+        run: |
+          gh release view "$TAG" --json assets --jq '.assets[].name | select(startswith("products-"))' | sort -r | tail -n +3 |
+            while read -r file; do gh release delete-asset "$TAG" "$file" --yes; done
