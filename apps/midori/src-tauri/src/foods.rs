@@ -803,6 +803,7 @@ mod tests {
         set_favourite(&second.conn().unwrap(), "bls:B101000".into(), true).unwrap();
         sync(&second, &first);
         assert_eq!(favourites(&first), ["bls:B101000", "bls:F110100"]);
+        drop((first, second));
         std::fs::remove_dir_all(root).unwrap();
     }
 }

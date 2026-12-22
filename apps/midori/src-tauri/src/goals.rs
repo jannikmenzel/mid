@@ -616,6 +616,7 @@ mod tests {
             assert_eq!(count, 1);
             assert_eq!(get_profile(&conn).unwrap(), Some(newer.clone()));
         }
+        drop((first, second));
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -698,6 +699,7 @@ mod tests {
             .merge(&local(&first).export().unwrap())
             .unwrap();
         assert_eq!(get_profile(&second.conn().unwrap()).unwrap(), Some(kept));
+        drop((first, second));
         std::fs::remove_dir_all(root).unwrap();
     }
 

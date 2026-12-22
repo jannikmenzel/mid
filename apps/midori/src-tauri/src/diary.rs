@@ -597,6 +597,7 @@ mod tests {
         let back = local(&second).export().unwrap();
         assert!(local(&first).merge(&back).unwrap());
         assert!(day(&first.conn().unwrap()).entries.is_empty());
+        drop((first, second));
         std::fs::remove_dir_all(root).unwrap();
     }
 

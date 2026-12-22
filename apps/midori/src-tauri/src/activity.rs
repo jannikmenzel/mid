@@ -798,6 +798,7 @@ mod tests {
         let workouts = list(&phone.conn().unwrap()).workouts;
         assert_eq!(workouts.len(), 1);
         assert_eq!(workouts[0].minutes, Some(30));
+        drop((phone, desk));
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -959,6 +960,7 @@ mod tests {
             assert_eq!(workouts[0].id, "hc:a1");
             assert_eq!(workouts[0].minutes, Some(30));
         }
+        drop((phone, desk, fresh));
         std::fs::remove_dir_all(root).unwrap();
     }
 

@@ -165,6 +165,7 @@ mod tests {
         let snapshot = local(&first).export().unwrap();
         local(&second).merge(&snapshot).unwrap();
         assert_eq!(amounts(&second.conn().unwrap()), [200]);
+        drop((first, second));
         std::fs::remove_dir_all(root).unwrap();
     }
 }
