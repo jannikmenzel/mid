@@ -33,7 +33,7 @@ describe("ProductsCard", () => {
   it("downloads only when asked and deletes after a second click", async () => {
     await show();
     expect(loadProducts).not.toHaveBeenCalled();
-    expect(screen.getByText(/openfoodfacts.org/)).toBeTruthy();
+    expect(screen.getByText("Open Food Facts, ODbL")).toBeTruthy();
     await press(/Download/);
     expect(screen.getByText("As of 01/03/2026")).toBeTruthy();
     expect(screen.getByText(/21 MB/)).toBeTruthy();

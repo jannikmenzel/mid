@@ -53,9 +53,9 @@ export function ProductsCard() {
           <span className="text-body">
             {database
               ? t("{n} products from Germany, {size} MB", { n: amount(database.products, 0), size: amount(database.bytes / 1_000_000, 0) })
-              : t("Recognises products from Germany by their barcode. The download is about 10 MB.")}
+              : t("For scanning barcodes, about 10 MB")}
           </span>
-          <span className="text-xs text-muted">{t("Contains data from Open Food Facts (openfoodfacts.org), available under the Open Database License (ODbL).")}</span>
+          <span className="text-xs text-muted">{"Open Food Facts, ODbL"}</span>
         </div>
         {error && <ErrorNote message={error} />}
         <div className="flex gap-2 max-sm:[&>button]:flex-1">
