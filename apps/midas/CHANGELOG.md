@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- On the phone the note above the statistics chart is on one line with income and expenses
+
 ## [1.5.1] - 2026-12-20
 
 ### Added

@@ -59,8 +59,8 @@ export function CashflowChart({
 
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 pr-2 text-xs text-muted">
-        {note && <span className="mr-auto max-sm:basis-full">{note}</span>}
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-xs text-muted sm:gap-x-4 sm:pr-2">
+        {note && <span className="mr-auto">{note}</span>}
         <span className="inline-flex items-center gap-1.5">
           <Swatch color={INCOME} />
           {t("Income")}
@@ -69,7 +69,7 @@ export function CashflowChart({
           <Swatch color={EXPENSES} />
           {t("Expenses")}
         </span>
-        {action && <div className="-my-1 -mr-2 ml-auto">{action}</div>}
+        {action && <div className="-my-1 ml-auto sm:-mr-2">{action}</div>}
       </div>
       <div ref={ref} className="relative" style={{ height }}>
         {width > 0 && (

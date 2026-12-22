@@ -395,7 +395,7 @@ export default function Statistics() {
           <AccountsCard />
 
           <section className="surface overflow-hidden rounded-[10px] border border-line bg-panel" aria-label={t("Income and spending")}>
-            <div className="px-4 pt-5 pb-3">{flow.data ? <CashflowChart months={groupFlow(chart, step)} highlight={() => true} currency="EUR" note={step === "quarter" ? t("Monthly average per quarter") : step === "year" ? t("Monthly average per year") : undefined} /> : <Skeleton height={264} />}</div>
+            <div className="px-4 pt-5 pb-3">{flow.data ? <CashflowChart months={groupFlow(chart, step)} highlight={() => true} currency="EUR" note={step === "quarter" ? t("Avg./month per quarter") : step === "year" ? t("Avg./month per year") : undefined} /> : <Skeleton height={264} />}</div>
           </section>
 
           <Card title={t("Month to month")}>
