@@ -1,0 +1,65 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@mid/ui";
+import { type OwnFood } from "../lib/api";
+import { FoodSheet, type FoodTarget } from "./FoodSheet";
+
+const { saveFood, deleteFood } = vi.hoisted(() => ({ saveFood: vi.fn(), deleteFood: vi.fn() }));
+
+vi.mock("../lib/api", async (original) => {
+  const mod = await original<typeof import("../lib/api")>();
+  return { ...mod, api: { ...mod.api, saveFood, deleteFood } };
+});
+
+const skyr: OwnFood = { id: "f1", name: "Skyr", brand: "Hofgut", portion_name: "Becher", portion_mg: 150000, nutrients: { energy_kcal: 60, protein: 10.5, iron: 0.1 } };
+
+function show(target: FoodTarget, onSaved = vi.fn(), onClose = vi.fn()) {
+  render(
+    <ToastProvider>
+      <FoodSheet target={target} onClose={onClose} onSaved={onSaved} />
+    </ToastProvider>,
+  );
+  return { onSaved, onClose };
+}
+
+const field = (name: RegExp) => screen.getByRole("textbox", { name }) as HTMLInputElement;
+const type = (name: RegExp, value: string) => fireEvent.change(field(name), { target: { value } });
+const save = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  saveFood.mockResolvedValue("f9");
+  deleteFood.mockResolvedValue(undefined);
+});
+
+describe("FoodSheet", () => {
+  it("leaves empty fields unknown and keeps a typed zero", async () => {
+    const { onSaved, onClose } = show({ new: true, name: "Skyr" });
+    expect(field(/^Name$/).value).toBe("Skyr");
+    type(/Calories/, "60");
+    type(/^Protein/, "10,5");
+    type(/^Fat/, "0");
+    type(/Salt/, "0.005");
+    await save();
+    expect(saveFood).toHaveBeenCalledWith({ id: null, name: "Skyr", brand: null, portion_name: null, portion_mg: null, nutrients: { energy_kcal: 60, protein: 10.5, fat: 0, salt: 0.005 } });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onSaved).toHaveBeenCalledWith("f9");
+  });
+
+  it("keeps nutrients without a field and forgets a cleared one", async () => {
+    show(skyr);
+    expect(field(/^Protein/).value).toBe("10.5");
+    type(/^Protein/, "");
+    await save();
+    expect(saveFood).toHaveBeenCalledWith({ id: "f1", name: "Skyr", brand: "Hofgut", portion_name: "Becher", portion_mg: 150000, nutrients: { energy_kcal: 60, iron: 0.1 } });
+  });
+
+  it("does not save a value that is no number", async () => {
+    show({ new: true, name: "A" });
+    for (const value of ["abc", "-1", "1,2,3"]) {
+      type(/Calories/, value);
+      await save();
+    }
+    expect(saveFood).not.toHaveBeenCalled();
+  });
+});

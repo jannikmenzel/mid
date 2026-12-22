@@ -1,0 +1,131 @@
+import { useEffect, useState } from "react";
+import { Button, DeleteButton, Field, Input, Sheet, dataChanged, errorMessage, t, useToast } from "@mid/ui";
+import { api, type OwnFood } from "../lib/api";
+import { numberText, parseValue, toInput, toMg } from "../lib/format";
+
+export type FoodTarget = OwnFood | { new: true; name: string } | null;
+
+const FIELDS: { key: string; label: string }[] = [
+  { key: "energy_kcal", label: t("Calories (kcal)") },
+  { key: "fat", label: t("Fat (g)") },
+  { key: "saturated_fat", label: t("Saturated fat (g)") },
+  { key: "carbs", label: t("Carbs (g)") },
+  { key: "sugar", label: t("Sugars (g)") },
+  { key: "fibre", label: t("Fibre (g)") },
+  { key: "protein", label: t("Protein (g)") },
+  { key: "salt", label: t("Salt (g)") },
+];
+
+const EMPTY = { name: "", brand: "", portionName: "", portion: "", values: {} as Record<string, string> };
+
+function toForm(target: Exclude<FoodTarget, null>): typeof EMPTY {
+  if ("new" in target) return { ...EMPTY, name: target.name };
+  return {
+    name: target.name,
+    brand: target.brand ?? "",
+    portionName: target.portion_name ?? "",
+    portion: target.portion_mg ? toInput(target.portion_mg) : "",
+    values: Object.fromEntries(FIELDS.filter((f) => f.key in target.nutrients).map((f) => [f.key, numberText(target.nutrients[f.key])])),
+  };
+}
+
+export function FoodSheet({ target, onClose, onSaved }: { target: FoodTarget; onClose: () => void; onSaved?: (id: string) => void }) {
+  const toast = useToast();
+  const [form, setForm] = useState(EMPTY);
+  const [saving, setSaving] = useState(false);
+  const existing = target && !("new" in target) ? target : null;
+
+  useEffect(() => {
+    if (target) setForm(toForm(target));
+  }, [target]);
+
+  const set = (patch: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...patch }));
+
+  const save = async () => {
+    if (!form.name.trim()) return toast.error(t("Enter a name"));
+    const nutrients = { ...existing?.nutrients };
+    for (const { key } of FIELDS) {
+      const value = parseValue(form.values[key] ?? "");
+      if (value === undefined) return toast.error(t("Enter a valid number"));
+      if (value === null) delete nutrients[key];
+      else nutrients[key] = value;
+    }
+    delete nutrients.energy_kj;
+    const portion_mg = toMg(form.portion);
+    if (form.portion.trim() && !portion_mg) return toast.error(t("Enter a valid number"));
+    setSaving(true);
+    try {
+      const id = await api.saveFood({
+        id: existing?.id ?? null,
+        name: form.name.trim(),
+        brand: form.brand.trim() || null,
+        portion_name: form.portionName.trim() || null,
+        portion_mg,
+        nutrients,
+      });
+      dataChanged();
+      toast.success(t("Saved"));
+      onSaved?.(id);
+      onClose();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!existing) return;
+    try {
+      await api.deleteFood(existing.id);
+      dataChanged();
+      onClose();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
+  return (
+    <Sheet
+      open={target !== null}
+      onClose={onClose}
+      title={existing ? t("Edit food") : t("New food")}
+      footer={
+        <>
+          {existing && <DeleteButton className="mr-auto" onConfirm={remove} />}
+          <Button className="max-md:hidden" onClick={onClose}>
+            {t("Cancel")}
+          </Button>
+          <Button variant="primary" loading={saving} onClick={save}>
+            {t("Save")}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label={t("Name")}>
+          <Input autoFocus value={form.name} onChange={(e) => set({ name: e.target.value })} />
+        </Field>
+        <Field label={t("Brand")}>
+          <Input value={form.brand} onChange={(e) => set({ brand: e.target.value })} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t("Portion name")}>
+            <Input value={form.portionName} onChange={(e) => set({ portionName: e.target.value })} />
+          </Field>
+          <Field label={t("Portion in g")}>
+            <Input inputMode="decimal" className="tabular text-right" value={form.portion} onChange={(e) => set({ portion: e.target.value })} />
+          </Field>
+        </div>
+        <span className="text-xs text-muted">{t("per 100 g")}</span>
+        <div className="grid grid-cols-2 items-end gap-3">
+          {FIELDS.map((f) => (
+            <Field key={f.key} label={f.label}>
+              <Input inputMode="decimal" className="tabular text-right" value={form.values[f.key] ?? ""} onChange={(e) => set({ values: { ...form.values, [f.key]: e.target.value } })} />
+            </Field>
+          ))}
+        </div>
+      </div>
+    </Sheet>
+  );
+}

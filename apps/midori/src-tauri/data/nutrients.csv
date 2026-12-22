@@ -1,0 +1,43 @@
+key;group;code;unit;factor;reference;name_en;name_de
+energy_kcal;energy;ENERCC;kcal;1;2000;Energy;Energie
+energy_kj;energy;ENERCJ;kJ;1;8400;Energy (kJ);Energie (kJ)
+protein;macro;PROT625;g;1;50;Protein;Eiweiß
+carbs;macro;CHO;g;1;260;Carbohydrates;Kohlenhydrate
+sugar;macro;SUGAR;g;1;90;Sugars;Zucker
+fibre;macro;FIBT;g;1;25;Fibre;Ballaststoffe
+fat;fat;FAT;g;1;70;Fat;Fett
+saturated_fat;fat;FASAT;g;1;20;Saturated fat;Gesättigte Fettsäuren
+monounsaturated_fat;fat;FAMS;g;1;34;Monounsaturated fat;Einfach ungesättigte Fettsäuren
+polyunsaturated_fat;fat;FAPU;g;1;16;Polyunsaturated fat;Mehrfach ungesättigte Fettsäuren
+omega_3;fat;FAPUN3;g;1;2.25;Omega-3;Omega-3
+omega_6;fat;FAPUN6;g;1;10;Omega-6;Omega-6
+cholesterol;fat;CHORL;mg;1;300;Cholesterol;Cholesterin
+salt;other;NACL;g;1;6;Salt;Salz
+alcohol;other;ALC;g;1;3.9;Alcohol;Alkohol
+water;other;WATER;g;1;875;Water in food;Wasser im Essen
+vitamin_a;vitamin;VITA;µg;1;800;Vitamin A;Vitamin A
+vitamin_d;vitamin;VITD;µg;1;5;Vitamin D;Vitamin D
+vitamin_e;vitamin;VITE;mg;1;12;Vitamin E;Vitamin E
+vitamin_k;vitamin;VITK;µg;1;75;Vitamin K;Vitamin K
+vitamin_c;vitamin;VITC;mg;1;80;Vitamin C;Vitamin C
+vitamin_b1;vitamin;THIA;mg;1;1.1;Thiamin (B1);Thiamin (B1)
+vitamin_b2;vitamin;RIBF;mg;1;1.4;Riboflavin (B2);Riboflavin (B2)
+niacin;vitamin;NIAEQ;mg;1;16;Niacin;Niacin
+pantothenic_acid;vitamin;PANTAC;mg;1;6;Pantothenic acid;Pantothensäure
+vitamin_b6;vitamin;VITB6;mg;0.001;1.4;Vitamin B6;Vitamin B6
+biotin;vitamin;BIOT;µg;1;50;Biotin;Biotin
+folate;vitamin;FOL;µg;1;200;Folate;Folat
+vitamin_b12;vitamin;VITB12;µg;1;2.5;Vitamin B12;Vitamin B12
+potassium;mineral;K;mg;1;2000;Potassium;Kalium
+chloride;mineral;CLD;mg;1;800;Chloride;Chlorid
+calcium;mineral;CA;mg;1;800;Calcium;Calcium
+phosphorus;mineral;P;mg;1;700;Phosphorus;Phosphor
+magnesium;mineral;MG;mg;1;375;Magnesium;Magnesium
+iron;mineral;FE;mg;1;14;Iron;Eisen
+zinc;mineral;ZN;mg;1;10;Zinc;Zink
+copper;mineral;CU;mg;0.001;1;Copper;Kupfer
+manganese;mineral;MN;mg;0.001;2;Manganese;Mangan
+fluoride;mineral;FD;mg;0.001;3.5;Fluoride;Fluorid
+chromium;mineral;CR;µg;1;40;Chromium;Chrom
+molybdenum;mineral;MO;µg;1;50;Molybdenum;Molybdän
+iodine;mineral;ID;µg;1;150;Iodine;Jod
