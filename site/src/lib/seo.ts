@@ -31,7 +31,7 @@ const SUMMARY =
   "Three local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany, Midori is a diary for nutrition, fitness and sleep.";
 
 const PRIVACY =
-  "None of the apps has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose bank sync and prices in Midas and the product database in Midori. All are licensed under AGPL-3.0.";
+  "None of the apps has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose, bank sync and prices in Midas and the product database in Midori. All are licensed under AGPL-3.0.";
 
 function url(site: URL, lang: Lang, path: string): string {
   return new URL(getLocalizedPath(lang, path), site).href;
