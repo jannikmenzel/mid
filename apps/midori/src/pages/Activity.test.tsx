@@ -66,6 +66,19 @@ describe("Activity", () => {
     show();
     expect(await screen.findByText("of 8,000")).toBeTruthy();
     expect(getTargets).toHaveBeenCalledWith("2026-03-05");
+    expect(card("Steps").getByText("of 8,000")).toBeTruthy();
+  });
+
+  it("measures active calories against the everyday activity of the profile", async () => {
+    show();
+    expect(await card("Active calories").findByText("of 700")).toBeTruthy();
+    expect(card("Steps").queryByText(/^of /)).toBeNull();
+  });
+
+  it("shows no goal for active calories without a profile", async () => {
+    getTargets.mockImplementation(async (date: string) => targets({ date, kcal: null, reason: "no_profile", resting_kcal: null, everyday_kcal: null }));
+    show();
+    expect(await screen.findByText("5,000")).toBeTruthy();
     expect(card("Active calories").queryByText(/^of /)).toBeNull();
   });
 

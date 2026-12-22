@@ -21,6 +21,9 @@ export default function Activity() {
   const shown = data?.to ?? date;
   const targets = useShown(queries.targets(date), (d) => d.date === date);
   const target = targets.data?.steps ?? null;
+  const resting = targets.data?.resting_kcal ?? null;
+  const everyday = targets.data?.everyday_kcal ?? null;
+  const activeTarget = resting === null || everyday === null ? null : everyday - resting;
   const current = data?.days.find((d) => d.date === shown);
   const workouts = data?.workouts.filter((w) => w.date === shown) ?? [];
   const [range, setRange] = useChoice<Range>("steps-range", RANGES, "week");
@@ -52,7 +55,15 @@ export default function Activity() {
               </>
             }
           />
-          <Stat label={t("Active calories")} value={figure(current?.active_kcal)} />
+          <Stat
+            label={t("Active calories")}
+            value={
+              <>
+                {figure(current?.active_kcal)}
+                <OfGoal value={activeTarget === null ? null : amount(activeTarget, 0)} />
+              </>
+            }
+          />
         </StatRow>
       </Card>
 
