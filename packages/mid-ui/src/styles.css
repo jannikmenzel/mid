@@ -148,8 +148,6 @@ input[type="number"]::-webkit-inner-spin-button {
 
 :root {
   --ease-draw: cubic-bezier(0.65, 0, 0.35, 1);
-  --safe-top: env(safe-area-inset-top);
-  --safe-bottom: env(safe-area-inset-bottom);
 }
 
 .anim-page {

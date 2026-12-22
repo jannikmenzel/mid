@@ -9,6 +9,7 @@
 - `@mid/ui`: `Stat`, `StatRow`, `RangeBar` and `StackBar` moved here from Midas. `StackBar` takes `minWidth` for the columns and `average` per part to show the usual share next to it
 - `@mid/ui`: `DateInput` takes `label` and then shows as plain text that opens the calendar. `SyncCard` shows one button, Save after a change and otherwise Sync now
 - `@mid/ui`: `ChartTip` places a chart tooltip next to the hovered value, taken from `CashflowChart`
+- `@mid/ui`: `--safe-top` and `--safe-bottom` moved to `tokens.css`, so the sky shows on the website again
 
 ## 2026-12-20
 

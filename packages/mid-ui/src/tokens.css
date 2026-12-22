@@ -54,6 +54,8 @@
   --thumb-off: #ffffff;
   --sky: url("/sky-light.webp");
   --sky-height: min(62vh, 560px);
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
   --grain-opacity: 0.11;
   color-scheme: light;
 }
