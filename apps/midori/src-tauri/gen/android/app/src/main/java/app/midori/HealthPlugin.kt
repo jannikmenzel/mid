@@ -7,9 +7,11 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -23,10 +25,12 @@ import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +50,8 @@ class HealthPlugin(private val activity: Activity) : Plugin(activity) {
   private val calories = HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
   private val exercise = HealthPermission.getReadPermission(ExerciseSessionRecord::class)
   private val sleep = HealthPermission.getReadPermission(SleepSessionRecord::class)
+  private val weight = HealthPermission.getReadPermission(WeightRecord::class)
+  private val bodyFat = HealthPermission.getReadPermission(BodyFatRecord::class)
   private val client by lazy { HealthConnectClient.getOrCreate(activity.applicationContext) }
 
   @Command
@@ -59,7 +65,7 @@ class HealthPlugin(private val activity: Activity) : Plugin(activity) {
     }
     try {
       val intent = PermissionController.createRequestPermissionResultContract()
-        .createIntent(activity, setOf(steps, calories, exercise, sleep))
+        .createIntent(activity, setOf(steps, calories, exercise, sleep, weight, bodyFat))
       activity.runOnUiThread { startActivityForResult(invoke, intent, "permissionResult") }
     } catch (e: Exception) {
       invoke.reject(e.message ?: e.toString())
@@ -90,6 +96,7 @@ class HealthPlugin(private val activity: Activity) : Plugin(activity) {
         put("days", readDays(days, granted))
         put("workouts", readWorkouts(days, granted))
         put("sleep", readSleep(days, granted))
+        put("body", readBody(days, granted))
       }
     }
   }
@@ -125,6 +132,8 @@ class HealthPlugin(private val activity: Activity) : Plugin(activity) {
       put("active_calories", calories in granted)
       put("exercise", exercise in granted)
       put("sleep", sleep in granted)
+      put("weight", weight in granted)
+      put("body_fat", bodyFat in granted)
     }
   }
 
@@ -216,6 +225,44 @@ class HealthPlugin(private val activity: Activity) : Plugin(activity) {
       page = response.pageToken
     } while (!page.isNullOrEmpty())
     return result
+  }
+
+  private suspend fun readBody(days: Int, granted: Set<String>): JSArray {
+    val result = JSArray()
+    val range = TimeRangeFilter.between(
+      LocalDate.now().minusDays(days - 1L).atStartOfDay(),
+      LocalDateTime.now(),
+    )
+    if (weight in granted) {
+      var page: String? = null
+      do {
+        val response = client.readRecords(ReadRecordsRequest(WeightRecord::class, range, pageToken = page))
+        for (record in response.records) {
+          result.put(measured(record.time, record.zoneOffset).apply { put("weight_kg", record.weight.inKilograms) })
+        }
+        page = response.pageToken
+      } while (!page.isNullOrEmpty())
+    }
+    if (bodyFat in granted) {
+      var page: String? = null
+      do {
+        val response = client.readRecords(ReadRecordsRequest(BodyFatRecord::class, range, pageToken = page))
+        for (record in response.records) {
+          result.put(measured(record.time, record.zoneOffset).apply { put("body_fat_percent", record.percentage.value) })
+        }
+        page = response.pageToken
+      } while (!page.isNullOrEmpty())
+    }
+    return result
+  }
+
+  private fun measured(instant: Instant, offset: ZoneOffset?): JSObject {
+    val local = instant.atZone(offset ?: ZoneId.systemDefault())
+    return JSObject().apply {
+      put("minute", Math.floorDiv(instant.epochSecond, 60L))
+      put("date", local.toLocalDate().toString())
+      put("time", local.format(DateTimeFormatter.ofPattern("HH:mm")))
+    }
   }
 
   private fun JSObject.putPhases(stages: List<SleepSessionRecord.Stage>) {

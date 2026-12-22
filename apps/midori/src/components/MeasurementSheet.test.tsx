@@ -51,7 +51,7 @@ describe("MeasurementSheet", () => {
   });
 
   it("keeps all values of an edited measurement", async () => {
-    show({ id: "m1", date: "2026-03-01", time: "07:30", weight_g: 82450, body_fat_permille: null, waist_mm: 850, ...empty });
+    show({ id: "m1", date: "2026-03-01", time: "07:30", weight_g: 82450, body_fat_permille: null, waist_mm: 850, ...empty, source: "manual", imported: false });
     expect(field("Gewicht in kg").value).toBe("82,45");
     expect(field("Taille in cm").value).toBe("85");
     await save();

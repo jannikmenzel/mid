@@ -19,9 +19,9 @@ vi.mock("./api", async (original) => {
   return { ...mod, api: { ...mod.api, healthImport, healthStatus, healthConnect } };
 });
 
-const status = { availability: "available" as const, steps: true, active_calories: true, exercise: true, sleep: true };
-const none = { ...status, steps: false, active_calories: false, exercise: false, sleep: false };
-const result = { status, found: true, days: 0, workouts: 0, sleep: 0 };
+const status = { availability: "available" as const, steps: true, active_calories: true, exercise: true, sleep: true, weight: true, body_fat: true };
+const none = { ...status, steps: false, active_calories: false, exercise: false, sleep: false, weight: false, body_fat: false };
+const result = { status, found: true, days: 0, workouts: 0, sleep: 0, body: 0 };
 
 let health: typeof import("./health");
 let visibility = "visible";

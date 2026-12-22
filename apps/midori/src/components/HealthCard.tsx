@@ -24,7 +24,7 @@ export function HealthCard() {
   if (!status && !error) return null;
   const available = status?.availability === "available";
   const reading = connected(status);
-  const data = status ? [status.steps && t("Steps"), status.active_calories && t("Active calories"), status.exercise && t("Workouts"), status.sleep && t("Sleep")].filter(Boolean) : [];
+  const data = status ? [status.steps && t("Steps"), status.active_calories && t("Active calories"), status.exercise && t("Workouts"), status.sleep && t("Sleep"), status.weight && t("Weight"), status.body_fat && t("Body fat")].filter(Boolean) : [];
   const all = complete(status);
 
   return (
@@ -35,7 +35,7 @@ export function HealthCard() {
         {available && (
           <>
             <div className="flex flex-col gap-1">
-              <span className="text-body">{reading ? t("Reads {data}", { data: data.join(", ") }) : t("Reads steps, active calories, workouts and sleep.")}</span>
+              <span className="text-body">{reading ? t("Reads {data}", { data: data.join(", ") }) : t("Reads steps, active calories, workouts, sleep, weight and body fat.")}</span>
               {reading && last && (
                 <span className="text-xs text-muted">
                   {t("Last read {time}", { time: relativeTime(last.at) })}

@@ -12,9 +12,9 @@ export interface HealthState {
 
 const AUTO_EVERY = 60_000;
 
-export const connected = (s: HealthStatus | null) => s?.availability === "available" && (s.steps || s.active_calories || s.exercise || s.sleep);
+export const connected = (s: HealthStatus | null) => s?.availability === "available" && (s.steps || s.active_calories || s.exercise || s.sleep || s.weight || s.body_fat);
 
-export const complete = (s: HealthStatus | null) => s?.availability === "available" && s.steps && s.active_calories && s.exercise && s.sleep;
+export const complete = (s: HealthStatus | null) => s?.availability === "available" && s.steps && s.active_calories && s.exercise && s.sleep && s.weight && s.body_fat;
 
 let state: HealthState = { status: null, last: null, running: false, refused: false, error: null };
 const listeners = new Set<() => void>();
@@ -42,7 +42,7 @@ async function run() {
     const reading = connected(status);
     if (!reading) readAt = -Infinity;
     set({ status, last: reading ? { ...result, at: new Date().toISOString() } : null, error: null });
-    if (result.days + result.workouts + result.sleep > 0) dataChanged();
+    if (result.days + result.workouts + result.sleep + result.body > 0) dataChanged();
   } catch (e) {
     set({ error: errorMessage(e) });
   } finally {
@@ -91,7 +91,7 @@ export async function syncAll(): Promise<SyncOutcome> {
   if (!connected(state.status)) return outcome;
   await importHealth();
   if (state.error) throw new Error(state.error);
-  if (!state.last || state.last.days + state.last.workouts + state.last.sleep === 0) return outcome;
+  if (!state.last || state.last.days + state.last.workouts + state.last.sleep + state.last.body === 0) return outcome;
   const uploaded = await syncFolder();
   return uploaded === "up_to_date" ? outcome : uploaded;
 }

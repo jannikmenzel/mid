@@ -25,7 +25,7 @@ Midori is in development. There is no release yet.
 | Own foods | Foods with your own values, recipes with servings, favourites |
 | Barcodes | Scanning packages on Android or typing the number, offline with about 240,000 products from Germany |
 | Nutrients | Vitamins, minerals and more for a day or as an average over up to a year, against the EU reference intakes |
-| Fitness | Steps and active calories from Health Connect, workouts from Health Connect or by hand, weight with trend, body fat, muscle mass and measurements |
+| Fitness | Steps and active calories from Health Connect, workouts from Health Connect or by hand, weight with trend and body fat from Health Connect or by hand, muscle mass and measurements |
 | Sleep | Nights and naps with sleep phases from Health Connect or by hand |
 | Targets | Calories from your profile, own targets for macros, water and steps |
 | Other | App lock, sync over WebDAV, MCP server, search, hidden values, light and dark theme, English and German, Android |
@@ -56,7 +56,7 @@ The data comes from Open Food Facts and is entered by volunteers. Midori shows t
 
 ## Health Connect
 
-On Android, Midori reads steps, active calories, workouts and sleep of the last 30 days once you allow it under **Settings**. It never writes to Health Connect. Apps like Samsung Health or Gadgetbridge have to share their data with Health Connect first. The same workout or night from two apps counts once. A night belongs to the day you wake up.
+On Android, Midori reads steps, active calories, workouts, sleep, weight and body fat of the last 30 days once you allow it under **Settings**. It never writes to Health Connect. Apps like Samsung Health or Gadgetbridge have to share their data with Health Connect first. The same workout or night from two apps counts once. A night belongs to the day you wake up.
 
 ## Privacy and data
 

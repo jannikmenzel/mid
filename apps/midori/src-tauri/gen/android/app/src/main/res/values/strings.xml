@@ -3,5 +3,5 @@
     <string name="main_activity_title">"Midori"</string>
     <string name="scan_hint">Hold the barcode in front of the camera</string>
     <string name="scan_close">Close</string>
-    <string name="health_privacy">Midori reads steps, active calories, workouts and sleep from Health Connect to show them in the app. The data is stored on this device. It leaves the device if you set up sync, to the WebDAV server you enter and not encrypted by the app, or if you connect an AI assistant to the desktop app through MCP.</string>
+    <string name="health_privacy">Midori reads steps, active calories, workouts, sleep, weight and body fat from Health Connect to show them in the app. The data is stored on this device. It leaves the device if you set up sync, to the WebDAV server you enter and not encrypted by the app, or if you connect an AI assistant to the desktop app through MCP.</string>
 </resources>

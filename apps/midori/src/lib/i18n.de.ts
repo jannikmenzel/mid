@@ -192,7 +192,7 @@ export const de: Record<string, string> = {
   "Health Connect is not available on this device.": "Health Connect gibt es auf diesem Gerät nicht.",
   "Update Health Connect, then come back.": "Aktualisiere Health Connect und komm dann wieder.",
   "Reads {data}": "Liest {data}",
-  "Reads steps, active calories, workouts and sleep.": "Liest Schritte, aktive Kalorien, Trainings und Schlaf.",
+  "Reads steps, active calories, workouts, sleep, weight and body fat.": "Liest Schritte, aktive Kalorien, Trainings, Schlaf, Gewicht und Körperfett.",
   "Nothing found. Another app has to share its data with Health Connect first.": "Nichts gefunden. Erst muss eine andere App ihre Daten mit Health Connect teilen.",
   "Android only asks twice. Allow access in the Health Connect settings.": "Android fragt nur zweimal. Erlaube den Zugriff in den Health-Connect-Einstellungen.",
   "Read now": "Jetzt lesen",

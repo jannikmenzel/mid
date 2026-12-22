@@ -64,7 +64,7 @@ npm run tauri -w apps/midori -- android build --apk --target aarch64
 
 The APK lands in `src-tauri/gen/android/app/build/outputs/apk/universal/release/`. Without a key it is unsigned and Android refuses it. Signing works as described for [Midas](../midas/CONTRIBUTING.md#releases).
 
-The app needs the internet permission, the camera for the barcode scanner and, once the user allows it, read access to steps, active calories, workouts and sleep in Health Connect. Android's cloud backup and the direct transfer to a new phone both skip Midori data, use the sync instead.
+The app needs the internet permission, the camera for the barcode scanner and, once the user allows it, read access to steps, active calories, workouts, sleep, weight and body fat in Health Connect. Android's cloud backup and the direct transfer to a new phone both skip Midori data, use the sync instead.
 
 ## License
 

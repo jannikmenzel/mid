@@ -25,6 +25,8 @@ const row = (id: string, ago: number, weight_g: number): Measurement => ({
   chest_mm: null,
   arm_mm: null,
   thigh_mm: null,
+  source: "manual",
+  imported: false,
 });
 
 function show() {
@@ -68,5 +70,12 @@ describe("Body", () => {
     show();
     fireEvent.click((await screen.findAllByRole("button", { name: /^\d\d\/\d\d\/\d{4}$/ }))[0]);
     expect((screen.getByRole("textbox", { name: "Weight in kg" }) as HTMLInputElement).value).toBe("82.4");
+  });
+
+  it("names Health Connect as the source", async () => {
+    listMeasurements.mockResolvedValue([row("a", 1, 84000), { ...row("hc:1", 0, 82400), source: "health_connect", imported: true }]);
+    show();
+    expect(await screen.findAllByText("Health Connect")).toHaveLength(1);
+    expect(screen.queryByText("Manual")).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use tauri::Manager;
 
 use crate::activity::{import_day, import_workout, kcal, set_imported_kcal, HEALTH_ID};
+use crate::body::import_body;
 use crate::diary::{check_date, is_time};
 use crate::sleep::import_sleep;
 
@@ -27,6 +28,8 @@ pub struct HealthStatus {
     pub active_calories: bool,
     pub exercise: bool,
     pub sleep: bool,
+    pub weight: bool,
+    pub body_fat: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -61,6 +64,15 @@ pub struct HealthSleep {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HealthBody {
+    pub minute: i64,
+    pub date: String,
+    pub time: String,
+    pub weight_kg: Option<f64>,
+    pub body_fat_percent: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HealthData {
     #[serde(deserialize_with = "readable")]
     pub days: Vec<HealthDay>,
@@ -68,6 +80,8 @@ pub struct HealthData {
     pub workouts: Vec<HealthWorkout>,
     #[serde(deserialize_with = "readable")]
     pub sleep: Vec<HealthSleep>,
+    #[serde(deserialize_with = "readable")]
+    pub body: Vec<HealthBody>,
 }
 
 fn readable<'de, D: Deserializer<'de>, T: DeserializeOwned>(source: D) -> Result<Vec<T>, D::Error> {
@@ -82,6 +96,7 @@ pub struct Changes {
     pub days: usize,
     pub workouts: usize,
     pub sleep: usize,
+    pub body: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -91,6 +106,7 @@ pub struct HealthImport {
     pub days: usize,
     pub workouts: usize,
     pub sleep: usize,
+    pub body: usize,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -299,6 +315,7 @@ pub fn apply(conn: &Connection, data: &HealthData) -> AppResult<Changes> {
     }
     changes.workouts = apply_workouts(&tx, &data.workouts)?;
     changes.sleep = import_sleep(&tx, &data.sleep)?;
+    changes.body = import_body(&tx, &data.body)?;
     tx.commit()?;
     Ok(changes)
 }
@@ -377,6 +394,8 @@ pub async fn health_status(app: tauri::AppHandle) -> AppResult<HealthStatus> {
             active_calories: false,
             exercise: false,
             sleep: false,
+            weight: false,
+            body_fat: false,
         })
     }
 }
@@ -408,6 +427,7 @@ async fn read(app: &tauri::AppHandle) -> AppResult<HealthData> {
             days: Vec::new(),
             workouts: Vec::new(),
             sleep: Vec::new(),
+            body: Vec::new(),
         })
     }
 }
@@ -415,7 +435,12 @@ async fn read(app: &tauri::AppHandle) -> AppResult<HealthData> {
 #[tauri::command]
 pub async fn health_import(app: tauri::AppHandle) -> AppResult<HealthImport> {
     let status = health_status(app.clone()).await?;
-    let granted = status.steps || status.active_calories || status.exercise || status.sleep;
+    let granted = status.steps
+        || status.active_calories
+        || status.exercise
+        || status.sleep
+        || status.weight
+        || status.body_fat;
     if status.availability != Availability::Available || !granted {
         return Ok(HealthImport {
             status,
@@ -423,16 +448,21 @@ pub async fn health_import(app: tauri::AppHandle) -> AppResult<HealthImport> {
             days: 0,
             workouts: 0,
             sleep: 0,
+            body: 0,
         });
     }
     let data = read(&app).await?;
     let changes = apply(&*app.state::<AppState>().conn()?, &data)?;
     Ok(HealthImport {
         status,
-        found: !data.days.is_empty() || !data.workouts.is_empty() || !data.sleep.is_empty(),
+        found: !data.days.is_empty()
+            || !data.workouts.is_empty()
+            || !data.sleep.is_empty()
+            || !data.body.is_empty(),
         days: changes.days,
         workouts: changes.workouts,
         sleep: changes.sleep,
+        body: changes.body,
     })
 }
 
@@ -479,6 +509,7 @@ mod tests {
             days,
             workouts,
             sleep: Vec::new(),
+            body: Vec::new(),
         }
     }
 
@@ -519,6 +550,7 @@ mod tests {
             days,
             workouts,
             sleep: 0,
+            body: 0,
         }
     }
 
@@ -812,13 +844,15 @@ mod tests {
             r#"{
                 "days": [{ "date": 3 }, { "date": "2026-03-01", "steps": 5 }],
                 "workouts": [{ "id": "a" }, null],
-                "sleep": [{ "id": "a", "minutes": "long" }]
+                "sleep": [{ "id": "a", "minutes": "long" }],
+                "body": [{ "minute": 1, "weight_kg": "heavy" }]
             }"#,
         )
         .unwrap();
         assert_eq!(data.days.len(), 1);
         assert!(data.workouts.is_empty());
         assert!(data.sleep.is_empty());
+        assert!(data.body.is_empty());
     }
 
     #[test]
@@ -875,6 +909,10 @@ mod tests {
                 ],
                 "sleep": [
                     { "id": "s1", "date": "2026-12-22", "start_time": "23:10", "end_time": "06:40", "minutes": 450, "awake_minutes": 12 }
+                ],
+                "body": [
+                    { "minute": 29867000, "date": "2026-12-22", "time": "07:20", "weight_kg": 82.4 },
+                    { "minute": 29867000, "date": "2026-12-22", "time": "07:20", "body_fat_percent": 18.5 }
                 ]
             }"#,
         )
@@ -887,18 +925,20 @@ mod tests {
         assert_eq!(data.sleep[0].deep_minutes, None);
 
         let conn = conn();
-        assert_eq!(apply(&conn, &data).unwrap().sleep, 1);
+        let first = apply(&conn, &data).unwrap();
+        assert_eq!((first.sleep, first.body), (1, 1));
         assert_eq!(apply(&conn, &data).unwrap(), changes(0, 0));
     }
 
     #[test]
     fn parses_the_status() {
         let status: HealthStatus = serde_json::from_str(
-            r#"{ "availability": "update_required", "steps": true, "active_calories": false, "exercise": false, "sleep": true }"#,
+            r#"{ "availability": "update_required", "steps": true, "active_calories": false, "exercise": false, "sleep": true, "weight": true, "body_fat": false }"#,
         )
         .unwrap();
         assert_eq!(status.availability, Availability::UpdateRequired);
         assert!(status.steps);
         assert!(status.sleep);
+        assert!(status.weight);
     }
 }

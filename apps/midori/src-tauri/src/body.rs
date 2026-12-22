@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use mid_core::error::{msg, AppError, AppResult};
 use mid_core::util::{iso, new_id, parse_date};
@@ -7,7 +7,9 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::diary::{check_date, check_time};
+use crate::activity::{imported_stamp, Source, HEALTH_ID};
+use crate::diary::{check_date, check_time, is_time};
+use crate::health::HealthBody;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct MeasurementInput {
@@ -24,7 +26,7 @@ pub struct MeasurementInput {
     pub thigh_mm: Option<i64>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Measurement {
     pub id: String,
     pub date: String,
@@ -37,6 +39,8 @@ pub struct Measurement {
     pub chest_mm: Option<i64>,
     pub arm_mm: Option<i64>,
     pub thigh_mm: Option<i64>,
+    pub source: Source,
+    pub imported: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -56,7 +60,7 @@ const LIMITS: [(i64, i64); 8] = [
     (100, 3_000),
 ];
 const WINDOW_DAYS: usize = 7;
-const COLUMNS: &str = "date, time, weight_g, body_fat_permille, muscle_g, waist_mm, hip_mm, chest_mm, arm_mm, thigh_mm";
+const COLUMNS: &str = "date, time, weight_g, body_fat_permille, muscle_g, waist_mm, hip_mm, chest_mm, arm_mm, thigh_mm, source";
 
 impl MeasurementInput {
     fn values(&self) -> [Option<i64>; 8] {
@@ -103,8 +107,10 @@ fn not_found() -> AppError {
 }
 
 fn read(r: &Row) -> rusqlite::Result<Measurement> {
+    let id: String = r.get(0)?;
     Ok(Measurement {
-        id: r.get(0)?,
+        imported: id.starts_with(HEALTH_ID),
+        id,
         date: r.get(1)?,
         time: r.get(2)?,
         weight_g: r.get(3)?,
@@ -115,6 +121,7 @@ fn read(r: &Row) -> rusqlite::Result<Measurement> {
         chest_mm: r.get(8)?,
         arm_mm: r.get(9)?,
         thigh_mm: r.get(10)?,
+        source: Source::of(r.get::<_, Option<String>>(11)?.as_deref()),
     })
 }
 
@@ -144,7 +151,7 @@ pub fn save_measurement(conn: &Connection, input: MeasurementInput) -> AppResult
                     "SELECT id, {COLUMNS}, updated_at FROM measurements WHERE id = ?1 AND deleted = 0"
                 ),
                 [id],
-                |r| Ok((read(r)?, r.get::<_, String>(11)?)),
+                |r| Ok((read(r)?, r.get::<_, String>(12)?)),
             )
             .optional()?
             .ok_or_else(not_found)?,
@@ -172,27 +179,130 @@ pub fn save_measurement(conn: &Connection, input: MeasurementInput) -> AppResult
         }
         None => (new_id(), records::stamp(None)),
     };
+    let measurement = Measurement {
+        imported: id.starts_with(HEALTH_ID),
+        id,
+        date: input.date,
+        time: input.time,
+        weight_g: input.weight_g,
+        body_fat_permille: input.body_fat_permille,
+        muscle_g: input.muscle_g,
+        waist_mm: input.waist_mm,
+        hip_mm: input.hip_mm,
+        chest_mm: input.chest_mm,
+        arm_mm: input.arm_mm,
+        thigh_mm: input.thigh_mm,
+        source: Source::Manual,
+    };
+    write(conn, &measurement, &stamp)?;
+    Ok(measurement.id)
+}
+
+fn write(conn: &Connection, m: &Measurement, stamp: &str) -> AppResult<()> {
     conn.execute(
         &format!(
             "INSERT OR REPLACE INTO measurements (id, {COLUMNS}, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"
         ),
         params![
-            id,
-            input.date,
-            input.time,
-            input.weight_g,
-            input.body_fat_permille,
-            input.muscle_g,
-            input.waist_mm,
-            input.hip_mm,
-            input.chest_mm,
-            input.arm_mm,
-            input.thigh_mm,
+            m.id,
+            m.date,
+            m.time,
+            m.weight_g,
+            m.body_fat_permille,
+            m.muscle_g,
+            m.waist_mm,
+            m.hip_mm,
+            m.chest_mm,
+            m.arm_mm,
+            m.thigh_mm,
+            m.source.key(),
             stamp
         ],
     )?;
-    Ok(id)
+    Ok(())
+}
+
+fn scaled(value: Option<f64>, factor: f64, (min, max): (i64, i64)) -> Option<i64> {
+    value
+        .map(|v| (v * factor).round() as i64)
+        .filter(|v| (min..=max).contains(v))
+}
+
+fn readings(body: &[HealthBody]) -> Vec<Measurement> {
+    let mut found: BTreeMap<i64, Measurement> = BTreeMap::new();
+    for read in body {
+        let weight_g = scaled(read.weight_kg, 1000.0, LIMITS[0]);
+        let body_fat_permille = scaled(read.body_fat_percent, 10.0, LIMITS[1]);
+        let usable = check_date(&read.date).is_ok()
+            && is_time(&read.time)
+            && (weight_g.is_some() || body_fat_permille.is_some());
+        if !usable {
+            continue;
+        }
+        let row = found.entry(read.minute).or_insert_with(|| Measurement {
+            id: format!("{HEALTH_ID}{}", read.minute),
+            date: read.date.clone(),
+            time: Some(read.time.clone()),
+            weight_g: None,
+            body_fat_permille: None,
+            muscle_g: None,
+            waist_mm: None,
+            hip_mm: None,
+            chest_mm: None,
+            arm_mm: None,
+            thigh_mm: None,
+            source: Source::HealthConnect,
+            imported: true,
+        });
+        row.weight_g = row.weight_g.max(weight_g);
+        row.body_fat_permille = row.body_fat_permille.max(body_fat_permille);
+    }
+    found.into_values().collect()
+}
+
+fn entered_by_hand(conn: &Connection, new: &Measurement) -> AppResult<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM measurements
+         WHERE deleted = 0 AND date = ?1 AND instr(id, ?2) <> 1
+         AND (?3 IS NULL OR weight_g = ?3) AND (?4 IS NULL OR body_fat_permille = ?4))",
+        params![new.date, HEALTH_ID, new.weight_g, new.body_fat_permille],
+        |r| r.get(0),
+    )?)
+}
+
+pub fn import_body(conn: &Connection, body: &[HealthBody]) -> AppResult<usize> {
+    let stored: HashMap<String, (Measurement, bool, String)> = conn
+        .prepare(&format!(
+            "SELECT id, {COLUMNS}, deleted, updated_at FROM measurements WHERE instr(id, ?1) = 1"
+        ))?
+        .query_map([HEALTH_ID], |r| {
+            let row = read(r)?;
+            Ok((row.id.clone(), (row, r.get(12)?, r.get(13)?)))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut changed = 0;
+    for new in readings(body) {
+        let (new, previous) = match stored.get(&new.id) {
+            Some((old, deleted, _)) if *deleted || old.source != Source::HealthConnect => continue,
+            Some((old, _, previous)) => {
+                let merged = Measurement {
+                    weight_g: new.weight_g.or(old.weight_g),
+                    body_fat_permille: new.body_fat_permille.or(old.body_fat_permille),
+                    ..old.clone()
+                };
+                if merged == *old {
+                    continue;
+                }
+                (merged, Some(previous.as_str()))
+            }
+            None if entered_by_hand(conn, &new)? => continue,
+            None => (new, None),
+        };
+        write(conn, &new, &imported_stamp(conn, &new.date, previous)?)?;
+        changed += 1;
+    }
+    Ok(changed)
 }
 
 pub fn delete_measurement(conn: &Connection, id: String) -> AppResult<()> {
@@ -394,6 +504,100 @@ mod tests {
         assert_eq!(all(&conn).len(), 2);
         assert!(delete_measurement(&conn, late_id).is_err());
         assert!(save_measurement(&conn, same).is_err());
+    }
+
+    fn reading(minute: i64, weight_kg: Option<f64>, body_fat_percent: Option<f64>) -> HealthBody {
+        HealthBody {
+            minute,
+            date: "2026-03-01".into(),
+            time: "07:30".into(),
+            weight_kg,
+            body_fat_percent,
+        }
+    }
+
+    #[test]
+    fn weight_and_body_fat_of_one_minute_become_one_measurement() {
+        let conn = conn();
+        let weight = reading(1, Some(82.400001), None);
+        let fat = reading(1, None, Some(18.46));
+        assert_eq!(
+            import_body(&conn, std::slice::from_ref(&weight)).unwrap(),
+            1
+        );
+        assert_eq!(
+            import_body(&conn, &[fat.clone(), weight.clone()]).unwrap(),
+            1
+        );
+        assert_eq!(import_body(&conn, &[weight, fat.clone()]).unwrap(), 0);
+        assert_eq!(import_body(&conn, &[fat]).unwrap(), 0);
+        let rows = all(&conn);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].weight_g, Some(82_400));
+        assert_eq!(rows[0].body_fat_permille, Some(185));
+        assert_eq!(rows[0].time.as_deref(), Some("07:30"));
+        assert_eq!(rows[0].source, Source::HealthConnect);
+        assert!(rows[0].imported);
+    }
+
+    #[test]
+    fn edited_and_deleted_imports_are_left_alone() {
+        let conn = conn();
+        let read = [reading(1, Some(82.4), None), reading(2, Some(83.0), None)];
+        assert_eq!(import_body(&conn, &read).unwrap(), 2);
+        let edited = MeasurementInput {
+            id: Some("hc:1".into()),
+            date: "2026-03-01".into(),
+            weight_g: Some(82_000),
+            muscle_g: Some(38_000),
+            ..Default::default()
+        };
+        save_measurement(&conn, edited).unwrap();
+        delete_measurement(&conn, "hc:2".into()).unwrap();
+        assert_eq!(import_body(&conn, &read).unwrap(), 0);
+        let rows = all(&conn);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].weight_g, Some(82_000));
+        assert_eq!(rows[0].source, Source::Manual);
+        assert!(rows[0].imported);
+    }
+
+    #[test]
+    fn values_already_entered_by_hand_are_not_added_again() {
+        let conn = conn();
+        weigh(&conn, "2026-03-01", 82_400);
+        assert_eq!(
+            import_body(&conn, &[reading(1, Some(82.4), None)]).unwrap(),
+            0
+        );
+        assert_eq!(
+            import_body(&conn, &[reading(2, Some(82.9), None)]).unwrap(),
+            1
+        );
+        assert_eq!(
+            import_body(&conn, &[reading(3, Some(82.4), Some(18.5))]).unwrap(),
+            1
+        );
+    }
+
+    #[test]
+    fn unusable_readings_are_skipped() {
+        let conn = conn();
+        let bad = [
+            reading(1, Some(0.0), None),
+            reading(2, None, Some(90.0)),
+            reading(3, None, None),
+            HealthBody {
+                date: "2026-02-30".into(),
+                ..reading(4, Some(80.0), None)
+            },
+            HealthBody {
+                time: "7:30".into(),
+                ..reading(5, Some(80.0), None)
+            },
+        ];
+        assert_eq!(import_body(&conn, &bad).unwrap(), 0);
+        assert!(all(&conn).is_empty());
     }
 
     #[test]

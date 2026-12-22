@@ -7,7 +7,7 @@ import { WeightChart } from "../components/WeightChart";
 import { type Measurement } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useChoice } from "../lib/choice";
-import { MEASURES, amount, change, latest, measureText, shortDate, type Measure } from "../lib/format";
+import { MEASURES, amount, change, latest, measureText, shortDate, sourceText, type Measure } from "../lib/format";
 import { queries } from "../lib/queries";
 
 type Range = "30" | "90" | "365" | "all";
@@ -119,7 +119,7 @@ export default function Body() {
                 <ListRow
                   key={row.id}
                   title={[date(row.date), row.time].filter(Boolean).join(" ")}
-                  meta={details(row)}
+                  meta={[...details(row), row.imported ? sourceText(row.source, true) : null]}
                   value={row.weight_g === null ? undefined : measureText(row.weight_g, MEASURES[0])}
                   onClick={() => setSheet(row)}
                 />

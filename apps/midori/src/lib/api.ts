@@ -144,9 +144,11 @@ export interface Measurement extends MeasurementValues {
   id: string;
   date: string;
   time: string | null;
+  source: Source;
+  imported: boolean;
 }
 
-export interface MeasurementInput extends Omit<Measurement, "id"> {
+export interface MeasurementInput extends Omit<Measurement, "id" | "source" | "imported"> {
   id: string | null;
 }
 
@@ -310,6 +312,8 @@ export interface HealthStatus {
   active_calories: boolean;
   exercise: boolean;
   sleep: boolean;
+  weight: boolean;
+  body_fat: boolean;
 }
 
 export interface HealthImport {
@@ -318,6 +322,7 @@ export interface HealthImport {
   days: number;
   workouts: number;
   sleep: number;
+  body: number;
 }
 
 export const api = {
