@@ -70,7 +70,7 @@ LaTeX setup, the data folder and sync are described in the [Midnight README](app
 
 **Nutrition, fitness and sleep in one local app for phone and desktop.** In development, there is no release yet.
 
-Food diary with the German food database BLS, own foods and recipes, vitamins and minerals, weight and measurements, steps, workouts and sleep from Health Connect on Android. More in the [Midori README](apps/midori/README.md).
+Food diary with the German food database BLS, own foods and recipes, vitamins and minerals, weight and body fat, steps, workouts and sleep from Health Connect on Android. More in the [Midori README](apps/midori/README.md).
 
 ## In all apps
 
