@@ -78,7 +78,7 @@ On Android the app downloads the APK named in `latest.json` itself, checks it ag
 
 ## site
 
-The website at `https://mid.jannikmenzel.me` is an Astro site in `site/`. German pages are at `/`, English pages at `/en/`, the texts are in `site/src/i18n`. It uses `@mid/ui/tokens.css` and the `midUi()` Vite plugin for colors, sky, grain and the theme script. Screenshots, sky images and icons come straight from `apps/*`. Each app's page is described in `site/src/data/apps.ts`.
+The website at `https://mid.jannikmenzel.me` is an Astro site in `site/`. German pages are at `/`, English pages at `/en/`, the texts are in `site/src/i18n`. It uses `@mid/ui/tokens.css` and the `midUi()` Vite plugin for colors, sky, grain and the theme script. Screenshots, sky images and icons come straight from `apps/*`. Each app's page is described in `site/src/data/apps.ts`. With `released: false` the page shows that the app is in development instead of downloads. Set it to `true` with the first release.
 
 Download buttons first link to the app's releases. A small script then reads `/<slug>/latest.json` and puts in the version and direct links. A release needs no new build of the site.
 

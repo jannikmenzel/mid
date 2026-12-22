@@ -30,25 +30,28 @@ const structuredData = homeData(lang, Astro.site ?? SITE, slugs.map((slug) => ap
     <Hero title={t(lang, "home.title")} lead={t(lang, "home.lead")}>
       <a href="#apps" class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
         <ArrowDown class="size-4" aria-hidden="true" />
-        {t(lang, "nav.download")}
+        {t(lang, "home.apps")}
       </a>
       <a href={REPO} class="raised inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-panel px-5 hover:bg-subtle hover:bg-none">
         <GitHubIcon class="size-4" />
         {t(lang, "nav.source")}
       </a>
     </Hero>
-    <div class="reveal relative mx-auto max-w-6xl px-4 pt-16 pb-8 sm:px-6 md:pt-20 md:pb-32" style="animation-delay: 120ms">
-      <div class="md:w-[78%]">
-        <Screenshot image={apps.midas.overview} alt={t(lang, "home.heroAlt")} eager sizes="(min-width: 72rem) 860px, 100vw" />
+    <div class="reveal relative mx-auto max-w-6xl px-4 pt-16 pb-8 sm:px-6 md:pt-20 md:pb-12" style="animation-delay: 120ms">
+      <div class="md:w-[62%]">
+        <Screenshot image={apps.midas.overview} alt={t(lang, "home.heroAlt")} eager sizes="(min-width: 72rem) 685px, 100vw" />
       </div>
-      <div class="relative -mt-[30%] md:absolute md:right-6 md:bottom-12 md:mt-0 md:w-[64%]">
-        <Screenshot image={apps.midnight.overview} alt="" eager sizes="(min-width: 72rem) 710px, 100vw" />
+      <div class="relative -mt-[34%] md:-mt-[27%] md:ml-[19%] md:w-[62%]">
+        <Screenshot image={apps.midnight.overview} alt="" eager sizes="(min-width: 72rem) 685px, 100vw" />
+      </div>
+      <div class="relative -mt-[34%] md:-mt-[27%] md:ml-[38%] md:w-[62%]">
+        <Screenshot image={apps.midori.overview} alt="" eager sizes="(min-width: 72rem) 685px, 100vw" />
       </div>
     </div>
   </section>
 
   <section id="apps" class="mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 md:pt-10 md:pb-28">
-    <div class="grid gap-5 md:grid-cols-2">
+    <div class="grid gap-5 md:grid-cols-3">
       {slugs.map((slug) => <AppCard app={apps[slug]} lang={lang} />)}
     </div>
   </section>
@@ -78,7 +81,7 @@ const structuredData = homeData(lang, Astro.site ?? SITE, slugs.map((slug) => ap
       </h2>
       <p class="mt-4 text-muted">{t(lang, "home.privacyLead")}</p>
       <ul class="mt-5 flex flex-wrap gap-2" aria-label={t(lang, "home.onlineLabel")}>
-        {(["updates", "sync", "bank"] as const).map((key) => (
+        {(["updates", "sync", "bank", "products"] as const).map((key) => (
           <li class="rounded-full border border-line px-3 py-1 text-sm text-fg/80">{t(lang, `home.onlineFor.${key}`)}</li>
         ))}
       </ul>

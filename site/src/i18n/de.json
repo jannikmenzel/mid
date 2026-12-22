@@ -1,7 +1,8 @@
 {
   "meta": {
-    "title": "Midas und Midnight: Finanzen und Buchhaltung, lokal und Open Source",
-    "description": "Private Finanzen und Buchhaltung für Selbstständige. Lokal auf deinen eigenen Geräten, Open Source unter der AGPL."
+    "title": "Midas, Midnight und Midori: Finanzen, Buchhaltung und Gesundheit, lokal und Open Source",
+    "description": "Private Finanzen, Buchhaltung für Selbstständige und ein Tagebuch für Ernährung, Fitness und Schlaf. Lokal auf deinen eigenen Geräten, Open Source unter der AGPL.",
+    "imageAlt": "Midas und Midnight nebeneinander: die Übersicht von Midas mit Vermögen und Cashflow, die Übersicht von Midnight mit Einnahmen, Ausgaben und Steuerprognose"
   },
   "nav": {
     "download": "Download",
@@ -11,15 +12,16 @@
     "skip": "Zum Inhalt springen"
   },
   "home": {
-    "title": "Dein Geld, auf deinen Geräten.",
-    "lead": "Private Finanzen und Buchhaltung für Selbstständige. Ohne Cloud-Konto.",
-    "heroAlt": "Midas und Midnight nebeneinander: die Übersicht von Midas mit Vermögen und Cashflow, die Übersicht von Midnight mit Einnahmen, Ausgaben und Steuerprognose",
+    "title": "Geld und Gesundheit, auf deinen Geräten.",
+    "lead": "Private Finanzen, Buchhaltung für Selbstständige und ein Tagebuch für Ernährung, Fitness und Schlaf. Ohne Cloud-Konto.",
+    "heroAlt": "Drei Fenster übereinander: Midas mit Vermögen und Cashflow, Midnight mit Einnahmen und Ausgaben, Midori mit Kalorien, Makros und Gesundheitsverlauf",
     "more": "Mehr erfahren",
-    "sharedTitle": "In beiden Apps",
+    "apps": "Zu den Apps",
+    "sharedTitle": "In allen Apps",
     "privacyTitle": "Deine Daten gehören dir",
     "privacyLead": "Kein Konto, kein Server, kein Tracking.",
     "onlineLabel": "Online nur für",
-    "onlineFor": { "updates": "Updates", "sync": "Sync über WebDAV", "bank": "Bank und Kurse in Midas" },
+    "onlineFor": { "updates": "Updates", "sync": "Sync über WebDAV", "bank": "Bank und Kurse in Midas", "products": "Produktdatenbank in Midori" },
     "openTitle": "Open Source",
     "openLead": "Der Code liegt auf GitHub unter der AGPL-3.0.",
     "openCta": "Zum Repository",
@@ -91,6 +93,35 @@
         "smallBusiness": { "q": "Eignet sich Midnight für Kleinunternehmer?", "a": "Ja. Midnight schreibt Rechnungen ohne Umsatzsteuer nach § 19 UStG. Fällt die Regelung weg, weist es die Umsatzsteuer aus." },
         "tax": { "q": "Ersetzt Midnight die Steuererklärung?", "a": "Nein. Midnight schätzt deine Einkommensteuer fürs Jahr und exportiert EÜR, Listen, Rechnungen und Belege als ZIP für deine Steuerberatung." }
       }
+    },
+    "midori": {
+      "tagline": "Ernährung, Fitness und Schlaf, lokal auf Handy und Desktop.",
+      "title": "Midori: Ernährung, Fitness und Schlaf, lokal und Open Source",
+      "description": "Midori führt dein Ernährungstagebuch und zeigt es neben Gewicht, Schritten, Trainings und Schlaf. Ohne Cloud-Konto, für macOS, Windows, Linux und Android.",
+      "highlights": {
+        "diary": { "title": "Tagebuch für dein Essen", "text": "Kalorien, Makros und was vom Tag noch übrig ist. Die Mahlzeiten von gestern übernimmst du mit einem Klick." },
+        "nutrients": { "title": "Mehr als Kalorien", "text": "Vitamine und Mineralstoffe für einen Tag oder im Schnitt über bis zu ein Jahr, neben den Referenzwerten der EU." },
+        "fitness": { "title": "Schritte und Trainings", "text": "Auf Android kommen sie aus Health Connect. Trainings kannst du auch selbst eintragen, ihre Kalorien zählen zu deinem Tagesziel." },
+        "sleep": { "title": "Jede Nacht im Vergleich", "text": "Dauer, Zeiten und Schlafphasen neben deinem Schnitt der letzten sieben Tage." }
+      },
+      "areas": {
+        "today": { "title": "Heute", "text": "Kalorien, Makros, Wasser, Schritte und Gewicht eines Tages." },
+        "diary": { "title": "Tagebuch", "text": "7140 Lebensmittel aus der deutschen Datenbank BLS." },
+        "foods": { "title": "Eigene Lebensmittel", "text": "Mit eigenen Werten, dazu Rezepte mit Portionen und Favoriten." },
+        "barcodes": { "title": "Barcodes", "text": "Packungen auf Android scannen, offline mit rund 240.000 Produkten." },
+        "nutrients": { "title": "Nährstoffe", "text": "Fehlt ein Wert, gilt er als unbekannt und nicht als null." },
+        "fitness": { "title": "Fitness", "text": "Schritte, aktive Kalorien und Trainings." },
+        "body": { "title": "Körper", "text": "Gewicht mit Trend und Körperfett." },
+        "sleep": { "title": "Schlaf", "text": "Nächte und Nickerchen mit Schlafphasen." }
+      },
+      "platforms": "macOS, Windows, Linux und Android",
+      "faq": {
+        "free": { "q": "Was kostet Midori?", "a": "Nichts. Midori ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
+        "data": { "q": "Wo liegen meine Gesundheitsdaten?", "a": "In einer Datenbank auf deinem Gerät. Es gibt keinen Server und kein Tracking. Zwischen deinen Geräten synchronisiert Midori nur über einen WebDAV-Ordner, den du selbst wählst." },
+        "foods": { "q": "Woher kommen die Nährwerte?", "a": "Aus dem Bundeslebensmittelschlüssel (BLS) des Max Rubner-Instituts. Produkte mit Barcode stammen von Open Food Facts, die Datenbank dafür lädst du einmal herunter. Suche und Scan laufen danach auf deinem Gerät." },
+        "watch": { "q": "Kann Midori Daten von meiner Uhr übernehmen?", "a": "Ja, auf Android über Health Connect, wenn die App deiner Uhr ihre Daten dort freigibt. Midori liest Schritte, aktive Kalorien, Trainings, Schlaf, Gewicht und Körperfett und schreibt nichts zurück." },
+        "medical": { "q": "Ersetzt Midori ärztlichen Rat?", "a": "Nein. Midori ist ein Tagebuch und kein Medizinprodukt." }
+      }
     }
   },
   "product": {
@@ -100,6 +131,11 @@
     "mcpText": "Claude und andere Assistenten nutzen die App über ihren MCP-Server, auch wenn sie geschlossen ist. Den Zugriff kannst du aufs Lesen beschränken.",
     "readme": "Details in der README",
     "faqTitle": "Häufige Fragen"
+  },
+  "development": {
+    "badge": "In Entwicklung",
+    "title": "Noch in Entwicklung",
+    "text": "Einen Download gibt es noch nicht. Den Code findest du auf GitHub."
   },
   "download": {
     "title": "Download",

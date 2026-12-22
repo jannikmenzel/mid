@@ -1,0 +1,20 @@
+---
+import { REPO, type App } from "../data/apps";
+import { type Lang, t } from "../i18n/ui";
+import GitHubIcon from "./GitHubIcon.astro";
+import SectionTitle from "./SectionTitle.astro";
+
+type Props = { app: App; lang: Lang };
+const { app, lang } = Astro.props;
+---
+
+<section class="border-t border-line" aria-labelledby="development">
+  <div class="mx-auto max-w-6xl px-4 py-20 text-center sm:px-6 md:py-28">
+    <SectionTitle id="development" title={t(lang, "development.title")} />
+    <p class="mt-4 text-muted">{t(lang, "development.text")}</p>
+    <a href={`${REPO}/tree/main/apps/${app.slug}`} class="primary mt-8 inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
+      <GitHubIcon class="size-4" />
+      {t(lang, "nav.source")}
+    </a>
+  </div>
+</section>

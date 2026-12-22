@@ -6,6 +6,7 @@ const midas: AppSeo = {
   slug: "midas",
   name: "Midas",
   category: "FinanceApplication",
+  released: true,
   areas: [{ id: "overview" }, { id: "sync" }],
   faq: ["free", "banks"],
 };
@@ -13,8 +14,17 @@ const midnight: AppSeo = {
   slug: "midnight",
   name: "Midnight",
   category: "BusinessApplication",
+  released: true,
   areas: [{ id: "invoices" }],
   faq: ["einvoice"],
+};
+const midori: AppSeo = {
+  slug: "midori",
+  name: "Midori",
+  category: "HealthApplication",
+  released: false,
+  areas: [{ id: "diary" }],
+  faq: ["medical"],
 };
 
 type Node = Record<string, unknown>;
@@ -75,6 +85,13 @@ describe("app structured data", () => {
     expect(en.description).toBe(t("en", "apps.midas.description"));
   });
 
+  it("offers no download before the first release", () => {
+    expect(app.offers).toBeDefined();
+    const unreleased = node(appData(midori, "de", SITE, "x"), "SoftwareApplication");
+    expect(unreleased).not.toHaveProperty("offers");
+    expect(unreleased).not.toHaveProperty("downloadUrl");
+  });
+
   it("has a breadcrumb from the start page", () => {
     const items = node(data, "BreadcrumbList").itemListElement as Node[];
     expect(items.map((i) => [i.position, i.item])).toEqual([
@@ -95,7 +112,7 @@ describe("app structured data", () => {
 });
 
 describe("home structured data", () => {
-  const data = homeData("en", SITE, [midas, midnight]);
+  const data = homeData("en", SITE, [midas, midnight, midori]);
 
   it("describes the site", () => {
     const site = node(data, "WebSite");
@@ -104,18 +121,18 @@ describe("home structured data", () => {
     expect(site.description).toBe(t("en", "meta.description"));
   });
 
-  it("lists both apps", () => {
+  it("lists every app", () => {
     const items = node(data, "ItemList").itemListElement as Node[];
-    expect(items.map((i) => i.url)).toEqual(["https://mid.jannikmenzel.me/en/midas/", "https://mid.jannikmenzel.me/en/midnight/"]);
-    expect(items.map((i) => i.position)).toEqual([1, 2]);
+    expect(items.map((i) => i.url)).toEqual(["https://mid.jannikmenzel.me/en/midas/", "https://mid.jannikmenzel.me/en/midnight/", "https://mid.jannikmenzel.me/en/midori/"]);
+    expect(items.map((i) => i.position)).toEqual([1, 2, 3]);
   });
 });
 
 describe("llms.txt", () => {
-  const text = llmsTxt(SITE, [midas, midnight]);
+  const text = llmsTxt(SITE, [midas, midnight, midori]);
 
   it("starts with a title and a summary", () => {
-    expect(text.startsWith("# Midas and Midnight\n\n> ")).toBe(true);
+    expect(text.startsWith("# Midas, Midnight and Midori\n\n> ")).toBe(true);
   });
 
   it("has a section per app with its pages and source", () => {
@@ -124,6 +141,12 @@ describe("llms.txt", () => {
     expect(text).toContain("(https://mid.jannikmenzel.me/en/midas/)");
     expect(text).toContain("(https://mid.jannikmenzel.me/midas/)");
     expect(text).toContain("(https://github.com/jannikmenzel/mid/tree/main/apps/midnight)");
+  });
+
+  it("links no releases for an app in development", () => {
+    const section = text.slice(text.indexOf("## Midori"));
+    expect(section).toContain("in development");
+    expect(section).not.toContain("[Releases]");
   });
 
   it("includes features and answers in English", () => {

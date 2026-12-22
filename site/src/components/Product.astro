@@ -6,6 +6,7 @@ import { REPO, type App, skyStyle } from "../data/apps";
 import { type Lang, t } from "../i18n/ui";
 import { SITE, appData } from "../lib/seo";
 import Areas from "./Areas.astro";
+import Development from "./Development.astro";
 import Download from "./Download.astro";
 import Faq from "./Faq.astro";
 import Features from "./Features.astro";
@@ -34,14 +35,19 @@ const structuredData = appData(app, lang, site, new URL(screenshot.src, site).hr
       <Fragment slot="icon">
         <Image src={app.icon} alt="" width={88} height={88} loading="eager" class="mx-auto mb-6 size-[88px] drop-shadow-xl" />
       </Fragment>
-      <a href="#download" class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
-        <DownloadIcon class="size-4" aria-hidden="true" />
-        {t(lang, "nav.download")}
-      </a>
+      {app.released && (
+        <a href="#download" class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
+          <DownloadIcon class="size-4" aria-hidden="true" />
+          {t(lang, "nav.download")}
+        </a>
+      )}
       <a href={`${REPO}/tree/main/apps/${app.slug}`} class="raised inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-panel px-5 hover:bg-subtle hover:bg-none">
         <GitHubIcon class="size-4" />
         {t(lang, "nav.source")}
       </a>
+      {!app.released && (
+        <span class="inline-flex h-11 items-center px-3 text-muted">{t(lang, "development.badge")}</span>
+      )}
     </Hero>
     <div class="reveal mx-auto max-w-6xl px-4 pt-16 pb-6 sm:px-6 md:pt-20" style="animation-delay: 120ms">
       <Screenshot image={app.overview} alt={`${app.name}: ${tagline}`} eager />
@@ -51,5 +57,5 @@ const structuredData = appData(app, lang, site, new URL(screenshot.src, site).hr
   <Areas app={app} lang={lang} />
   <Mcp app={app} lang={lang} />
   <Faq app={app} lang={lang} />
-  <Download app={app} lang={lang} />
+  {app.released ? <Download app={app} lang={lang} /> : <Development app={app} lang={lang} />}
 </Layout>

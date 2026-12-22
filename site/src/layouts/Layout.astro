@@ -30,7 +30,7 @@ const pageTitle = title ?? t(lang, "meta.title");
 const pageDescription = description ?? t(lang, "meta.description");
 const social = await getImage({ src: hero, width: 1600, format: "jpeg" });
 const socialUrl = new URL(social.src, site).href;
-const socialAlt = t(lang, "home.heroAlt");
+const socialAlt = t(lang, "meta.imageAlt");
 const touchIcon = await getImage({ src: appIcon, width: 180, height: 180, format: "png" });
 const csp = [
   "default-src 'self'",

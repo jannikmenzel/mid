@@ -3,12 +3,13 @@ import { REPO, releasesUrl } from "./downloads";
 
 export const SITE = new URL("https://mid.jannikmenzel.me");
 
-export const SITE_NAME = "Midas | Midnight";
+export const SITE_NAME = "Midas | Midnight | Midori";
 
 export type AppSeo = {
-  slug: "midas" | "midnight";
+  slug: "midas" | "midnight" | "midori";
   name: string;
   category: string;
+  released: boolean;
   areas: { id: string }[];
   faq: string[];
 };
@@ -27,10 +28,10 @@ const AUTHOR = {
 };
 
 const SUMMARY =
-  "Two local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany.";
+  "Three local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany, Midori is a diary for nutrition, fitness and sleep.";
 
 const PRIVACY =
-  "Neither app has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose and, in Midas, bank sync and prices. Both are licensed under AGPL-3.0.";
+  "None of the apps has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose bank sync and prices in Midas and the product database in Midori. All are licensed under AGPL-3.0.";
 
 function url(site: URL, lang: Lang, path: string): string {
   return new URL(getLocalizedPath(lang, path), site).href;
@@ -74,9 +75,11 @@ export function appData(app: AppSeo, lang: Lang, site: URL, screenshot: string):
         inLanguage: langs,
         isAccessibleForFree: true,
         license: "https://www.gnu.org/licenses/agpl-3.0.html",
-        offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
         screenshot,
-        downloadUrl: releasesUrl(app.slug),
+        ...(app.released && {
+          offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+          downloadUrl: releasesUrl(app.slug),
+        }),
         featureList: app.areas.map(({ id }) => key(`areas.${id}.title`)),
         author: AUTHOR,
       },
@@ -131,15 +134,16 @@ export function llmsTxt(site: URL, apps: AppSeo[]): string {
       `## ${app.name}`,
       key("description"),
       `Platforms: ${key("platforms")}`,
+      ...(app.released ? [] : ["Status: in development, there is no download yet."]),
       [
-        `- [${app.name}](${url(site, "en", `/${app.slug}/`)}): features and download`,
+        `- [${app.name}](${url(site, "en", `/${app.slug}/`)}): ${app.released ? "features and download" : "features"}`,
         `- [${app.name} auf Deutsch](${url(site, "de", `/${app.slug}/`)})`,
         `- [Source code and README](${REPO}/tree/main/apps/${app.slug})`,
-        `- [Releases](${releasesUrl(app.slug)})`,
+        ...(app.released ? [`- [Releases](${releasesUrl(app.slug)})`] : []),
       ].join("\n"),
       app.areas.map(({ id }) => `- ${key(`areas.${id}.title`)}: ${key(`areas.${id}.text`)}`).join("\n"),
       ...app.faq.map((id) => `### ${key(`faq.${id}.q`)}\n\n${key(`faq.${id}.a`)}`),
     ].join("\n\n");
   });
-  return ["# Midas and Midnight", `> ${SUMMARY}`, PRIVACY, ...sections, ""].join("\n\n");
+  return ["# Midas, Midnight and Midori", `> ${SUMMARY}`, PRIVACY, ...sections, ""].join("\n\n");
 }

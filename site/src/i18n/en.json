@@ -1,7 +1,8 @@
 {
   "meta": {
-    "title": "Midas and Midnight: Finance and bookkeeping, local and open source",
-    "description": "Personal finance and freelance bookkeeping. Local on your own devices, open source under the AGPL."
+    "title": "Midas, Midnight and Midori: Finance, bookkeeping and health, local and open source",
+    "description": "Personal finance, freelance bookkeeping and a diary for nutrition, fitness and sleep. Local on your own devices, open source under the AGPL.",
+    "imageAlt": "Midas and Midnight side by side: the Midas overview with net worth and cash flow, the Midnight overview with income, expenses and tax forecast"
   },
   "nav": {
     "download": "Download",
@@ -11,15 +12,16 @@
     "skip": "Skip to content"
   },
   "home": {
-    "title": "Your money, on your devices.",
-    "lead": "Personal finance and freelance bookkeeping. No cloud account.",
-    "heroAlt": "Midas and Midnight side by side: the Midas overview with net worth and cash flow, the Midnight overview with income, expenses and tax forecast",
+    "title": "Money and health, on your devices.",
+    "lead": "Personal finance, freelance bookkeeping and a diary for nutrition, fitness and sleep. No cloud account.",
+    "heroAlt": "Three windows on top of each other: Midas with net worth and cash flow, Midnight with income and expenses, Midori with calories, macros and health over time",
     "more": "Learn more",
-    "sharedTitle": "In both apps",
+    "apps": "See the apps",
+    "sharedTitle": "In all apps",
     "privacyTitle": "Your data stays yours",
     "privacyLead": "No account, no server, no tracking.",
     "onlineLabel": "Online only for",
-    "onlineFor": { "updates": "Updates", "sync": "Sync over WebDAV", "bank": "Bank and prices in Midas" },
+    "onlineFor": { "updates": "Updates", "sync": "Sync over WebDAV", "bank": "Bank and prices in Midas", "products": "Product database in Midori" },
     "openTitle": "Open source",
     "openLead": "The code is on GitHub under the AGPL-3.0.",
     "openCta": "To the repository",
@@ -91,6 +93,35 @@
         "smallBusiness": { "q": "Does Midnight support the small business scheme?", "a": "Yes. Midnight writes invoices without VAT under § 19 UStG. Once the scheme no longer applies, it adds VAT." },
         "tax": { "q": "Does Midnight file my tax return?", "a": "No. Midnight estimates your income tax for the year and exports the profit statement (EÜR), lists, invoices and receipts as a ZIP for your tax advisor." }
       }
+    },
+    "midori": {
+      "tagline": "Nutrition, fitness and sleep, local on phone and desktop.",
+      "title": "Midori: Nutrition, fitness and sleep, local and open source",
+      "description": "Midori keeps your food diary and shows it next to weight, steps, workouts and sleep. No cloud account, for macOS, Windows, Linux and Android.",
+      "highlights": {
+        "diary": { "title": "A diary for your food", "text": "Calories, macros and what is left of the day. Copy yesterday's meals with one click." },
+        "nutrients": { "title": "More than calories", "text": "Vitamins and minerals for a day or as an average over up to a year, next to the EU reference intakes." },
+        "fitness": { "title": "Steps and workouts", "text": "On Android they come from Health Connect. You can also add workouts yourself, and their calories count towards your daily target." },
+        "sleep": { "title": "Every night compared", "text": "Duration, times and sleep phases next to your average of the last seven days." }
+      },
+      "areas": {
+        "today": { "title": "Today", "text": "Calories, macros, water, steps and weight of a day." },
+        "diary": { "title": "Diary", "text": "7,140 foods from the German food database BLS." },
+        "foods": { "title": "Own foods", "text": "With your own values, plus recipes with servings and favourites." },
+        "barcodes": { "title": "Barcodes", "text": "Scan packages on Android, offline with about 240,000 products from Germany." },
+        "nutrients": { "title": "Nutrients", "text": "A missing value counts as unknown, not as zero." },
+        "fitness": { "title": "Fitness", "text": "Steps, active calories and workouts." },
+        "body": { "title": "Body", "text": "Weight with trend and body fat." },
+        "sleep": { "title": "Sleep", "text": "Nights and naps with sleep phases." }
+      },
+      "platforms": "macOS, Windows, Linux and Android",
+      "faq": {
+        "free": { "q": "What does Midori cost?", "a": "Nothing. Midori is open source under the AGPL-3.0. You don't need an account, and there are no subscriptions or ads." },
+        "data": { "q": "Where is my health data stored?", "a": "In a database on your device. There is no server and no tracking. Midori syncs between your devices only through a WebDAV folder you choose." },
+        "foods": { "q": "Where do the nutrition facts come from?", "a": "From the German food database BLS by the Max Rubner-Institut. Products with a barcode come from Open Food Facts, and you download that database once. After that, search and scan run on your device." },
+        "watch": { "q": "Can Midori use data from my watch?", "a": "Yes, on Android through Health Connect, if your watch's app shares its data there. Midori reads steps, active calories, workouts, sleep, weight and body fat and writes nothing back." },
+        "medical": { "q": "Does Midori replace medical advice?", "a": "No. Midori is a diary, not a medical device." }
+      }
     }
   },
   "product": {
@@ -100,6 +131,11 @@
     "mcpText": "Claude and other assistants use the app through its MCP server, even while it is closed. You can limit access to reading.",
     "readme": "Details in the README",
     "faqTitle": "Questions and answers"
+  },
+  "development": {
+    "badge": "In development",
+    "title": "Still in development",
+    "text": "There is no download yet. You can find the code on GitHub."
   },
   "download": {
     "title": "Download",

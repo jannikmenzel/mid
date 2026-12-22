@@ -1,18 +1,26 @@
 import type { ImageMetadata } from "astro";
 import {
   ArrowLeftRight,
+  BookOpen,
   Calculator,
   ChartColumn,
+  Dumbbell,
   FileText,
   FileUp,
   FolderLock,
   Landmark,
   LayoutDashboard,
+  ListChecks,
+  Moon,
   Repeat,
+  Scale,
+  ScanBarcode,
+  Sun,
   Tags,
   Timer,
   TrendingUp,
   Users,
+  Utensils,
 } from "@lucide/astro";
 import type { Os, Variant } from "../lib/downloads";
 export { REPO } from "../lib/downloads";
@@ -22,8 +30,11 @@ import midasSkyLight from "../../../apps/midas/public/sky-light.webp";
 import midnightIcon from "../../../apps/midnight/src-tauri/icons/128x128@2x.png";
 import midnightSkyDark from "../../../apps/midnight/public/sky-dark.webp";
 import midnightSkyLight from "../../../apps/midnight/public/sky-light.webp";
+import midoriIcon from "../../../apps/midori/src-tauri/icons/128x128@2x.png";
+import midoriSkyDark from "../../../apps/midori/public/sky-dark.webp";
+import midoriSkyLight from "../../../apps/midori/public/sky-light.webp";
 
-export type Slug = "midas" | "midnight";
+export type Slug = "midas" | "midnight" | "midori";
 
 type Icon = typeof LayoutDashboard;
 
@@ -33,6 +44,7 @@ export type App = {
   slug: Slug;
   name: string;
   category: string;
+  released: boolean;
   icon: ImageMetadata;
   sky: { light: ImageMetadata; dark: ImageMetadata };
   overview: Shot;
@@ -63,6 +75,7 @@ export const apps: Record<Slug, App> = {
     slug: "midas",
     name: "Midas",
     category: "FinanceApplication",
+    released: true,
     icon: midasIcon,
     sky: { light: midasSkyLight, dark: midasSkyDark },
     overview: screenshot("midas", "overview"),
@@ -89,6 +102,7 @@ export const apps: Record<Slug, App> = {
     slug: "midnight",
     name: "Midnight",
     category: "BusinessApplication",
+    released: true,
     icon: midnightIcon,
     sky: { light: midnightSkyLight, dark: midnightSkyDark },
     overview: screenshot("midnight", "overview"),
@@ -108,6 +122,33 @@ export const apps: Record<Slug, App> = {
       ["macos", ["apple", "intel"]],
       ["windows", ["setup"]],
       ["linux", ["appimage", "deb"]],
+    ],
+  },
+  midori: {
+    slug: "midori",
+    name: "Midori",
+    category: "HealthApplication",
+    released: false,
+    icon: midoriIcon,
+    sky: { light: midoriSkyLight, dark: midoriSkyDark },
+    overview: screenshot("midori", "overview"),
+    highlights: highlights("midori", ["diary", "nutrients", "fitness", "sleep"]),
+    areas: [
+      { id: "today", icon: Sun },
+      { id: "diary", icon: Utensils },
+      { id: "foods", icon: BookOpen },
+      { id: "barcodes", icon: ScanBarcode },
+      { id: "nutrients", icon: ListChecks },
+      { id: "fitness", icon: Dumbbell },
+      { id: "body", icon: Scale },
+      { id: "sleep", icon: Moon },
+    ],
+    faq: ["free", "data", "foods", "watch", "medical"],
+    downloads: [
+      ["macos", ["apple", "intel"]],
+      ["windows", ["setup", "msi"]],
+      ["linux", ["appimage", "deb", "rpm"]],
+      ["android", ["apk"]],
     ],
   },
 };

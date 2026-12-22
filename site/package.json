@@ -2,7 +2,7 @@
   "name": "@mid/site",
   "private": true,
   "version": "0.1.0",
-  "description": "Website for Midas and Midnight at mid.jannikmenzel.me",
+  "description": "Website for Midas, Midnight and Midori at mid.jannikmenzel.me",
   "type": "module",
   "license": "AGPL-3.0-only",
   "scripts": {
