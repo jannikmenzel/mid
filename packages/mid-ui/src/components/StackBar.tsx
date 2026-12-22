@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { cx, money, FIGURE } from "@mid/ui";
+import { money } from "../lib/format";
+import { cx, FIGURE } from "./ui-base";
 
 const SHADES = [100, 52, 27, 14, 8];
 
-function shade(i: number): string {
-  return `color-mix(in srgb, var(--fg) ${SHADES[Math.min(i, SHADES.length - 1)]}%, transparent)`;
+function shade(i: number, color: string): string {
+  return `color-mix(in srgb, ${color} ${SHADES[Math.min(i, SHADES.length - 1)]}%, transparent)`;
 }
 
 export function percentages(values: number[]): number[] {
@@ -23,7 +24,7 @@ export function balancedColumns(count: number, fit: number): number {
   return Math.ceil(count / rows);
 }
 
-function useColumns(count: number, shown: boolean) {
+function useColumns(count: number, shown: boolean, width?: number) {
   const ref = useRef<HTMLDListElement>(null);
   const [columns, setColumns] = useState(count);
   useLayoutEffect(() => {
@@ -31,7 +32,7 @@ function useColumns(count: number, shown: boolean) {
     if (!el) return;
     const measure = () => {
       const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
-      const min = matchMedia("(min-width: 40rem)").matches ? 144 : 80;
+      const min = width ?? (matchMedia("(min-width: 40rem)").matches ? 144 : 80);
       setColumns(balancedColumns(count, Math.floor((el.clientWidth + gap) / (min + gap))));
     };
     measure();
@@ -39,22 +40,35 @@ function useColumns(count: number, shown: boolean) {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [count, shown]);
+  }, [count, shown, width]);
   return { ref, columns };
 }
 
-export function StackBar({ parts }: { parts: { key: string; label: string; value: number }[] }) {
-  const positive = parts.filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
+export function StackBar({
+  parts,
+  color = "var(--fg)",
+  format = (value) => money(value),
+  ordered = false,
+  minWidth,
+}: {
+  parts: { key: string; label: string; value: number }[];
+  color?: string;
+  format?: (value: number) => string;
+  ordered?: boolean;
+  minWidth?: number;
+}) {
+  const positive = parts.filter((p) => p.value > 0);
+  if (!ordered) positive.sort((a, b) => b.value - a.value);
   const total = positive.reduce((s, p) => s + p.value, 0);
-  const { ref, columns } = useColumns(positive.length, total > 0);
+  const { ref, columns } = useColumns(positive.length, total > 0, minWidth);
   if (total <= 0) return null;
   const shares = percentages(positive.map((p) => p.value));
-  const rows = positive.map((p, i) => ({ ...p, color: shade(i), share: shares[i] }));
+  const rows = positive.map((p, i) => ({ ...p, color: shade(i, color), share: shares[i] }));
   return (
     <div className="flex flex-col gap-5">
       <div className="flex h-2 gap-[3px]" aria-hidden>
         {positive.map((p, i) => (
-          <span key={p.key} className="min-w-1 rounded-full" style={{ flexGrow: p.value, flexBasis: 0, background: shade(i) }} />
+          <span key={p.key} className="min-w-1 rounded-full" style={{ flexGrow: p.value, flexBasis: 0, background: shade(i, color) }} />
         ))}
       </div>
       <dl ref={ref} className="flex flex-wrap gap-x-(--gap) gap-y-4 [--gap:1rem] sm:[--gap:1.5rem]">
@@ -65,7 +79,7 @@ export function StackBar({ parts }: { parts: { key: string; label: string; value
               <span className="truncate">{p.label}</span>
             </dt>
             <dd className={cx(FIGURE, "mt-1")}>{`${p.share} %`}</dd>
-            <dd className="tabular text-xs text-muted">{money(p.value)}</dd>
+            <dd className="tabular text-xs text-muted">{format(p.value)}</dd>
           </div>
         ))}
       </dl>

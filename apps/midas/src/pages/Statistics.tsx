@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { CalendarDays, Repeat } from "lucide-react";
-import { isoDate, money, monthLabel, useQuery, t, useDataChanged, CashflowChart, type MonthRow, Button, Card, CategoryDot, Dialog, Empty, Field, Kpi, PageHeader, Placeholder, Select, Skeleton } from "@mid/ui";
+import { isoDate, money, monthLabel, useQuery, t, useDataChanged, CashflowChart, type MonthRow, Button, Card, CategoryDot, Dialog, Empty, Field, Kpi, PageHeader, Placeholder, Select, Skeleton, StackBar } from "@mid/ui";
 import { type CounterpartyFlow } from "../lib/api";
 import { queries } from "../lib/queries";
 import { translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
-import { StackBar } from "../components/StackBar";
 import { CategorySheet, type CategoryTarget } from "../components/CategorySheet";
 import { accountParts, categoryStats, chartStep, groupFlow, lastMonths, liveStat, monthKey, monthRange, statsMonths, summarize, type CategoryStat, type Spread } from "../lib/stats";
 

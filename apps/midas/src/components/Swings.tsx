@@ -1,8 +1,7 @@
-import { t, useDataChanged, useQuery, Card, ErrorNote } from "@mid/ui";
+import { t, useDataChanged, useQuery, Card, ErrorNote, Stat, StatRow } from "@mid/ui";
 import type { Range } from "../lib/api";
 import { queries } from "../lib/queries";
 import { percent } from "../lib/units";
-import { Stat, StatRow } from "./Stats";
 
 export function Swings({ range }: { range: Range }) {
   const risk = useQuery(queries.risk(range));

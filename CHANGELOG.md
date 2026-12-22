@@ -3,6 +3,7 @@
 ## 2026-12-22
 
 - `mid-core`: new sync kind `SyncKind::Records` merges listed tables record by record after checking them, with `records::stamp`, `records::tombstone` and one backup a day. All sync kinds reject invalid file names in `manifest.json`. `@mid/ui` also reloads the data after a failed sync and exports `afterRunningSync`
+- `@mid/ui`: `Stat`, `StatRow`, `RangeBar` and `StackBar` moved here from Midas. `StackBar` takes `minWidth` for the columns
 
 ## 2026-12-20
 

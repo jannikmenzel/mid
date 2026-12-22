@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, LineChart, Plus, RefreshCw } from "lucide-react";
-import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, ErrorNote, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG, Meta, TABLE_HEAD } from "@mid/ui";
+import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, ErrorNote, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG, Meta, TABLE_HEAD, RangeBar, StackBar } from "@mid/ui";
 import { api, type Holding, type Point, type Range, type Security, type Trade } from "../lib/api";
 import { queries } from "../lib/queries";
 import { SECURITY_KINDS, TRADE_KINDS } from "../lib/labels";
@@ -11,7 +11,6 @@ import { AccountSheet, type AccountTarget } from "../components/AccountSheet";
 import { SecuritySheet, TradeSheet, type SecurityTarget, type TradeTarget } from "../components/DepotSheets";
 import { EmergencyFund } from "../components/EmergencyFund";
 import { SavingsGoals } from "../components/SavingsGoals";
-import { StackBar } from "../components/StackBar";
 import { Allocation } from "../components/Allocation";
 import { Dividends } from "../components/Dividends";
 import { Swings } from "../components/Swings";
@@ -211,26 +210,6 @@ function Positions({ range, onSecurity, onTrade }: { range: Range; onSecurity: (
   );
 }
 
-function RangeBar({ range, onRange, extra }: { range: Range; onRange: (r: Range) => void; extra?: ReactNode }) {
-  return (
-    <div className="flex items-center justify-center gap-3 overflow-x-auto border-t border-line px-2 py-2 @min-[40rem]:justify-between @min-[40rem]:px-3">
-      <div className="flex gap-1">
-        {RANGES.map((r) => (
-          <button
-            key={r.value}
-            type="button"
-            onClick={() => onRange(r.value)}
-            className={cx("rounded-md px-2.5 py-1 text-xs touch:px-3 touch:py-2", range === r.value ? "raised bg-panel font-medium text-fg" : "text-muted hover:text-fg")}
-          >
-            {r.label}
-          </button>
-        ))}
-      </div>
-      {extra && <div className="hidden shrink-0 @min-[40rem]:block">{extra}</div>}
-    </div>
-  );
-}
-
 function Brokerage({ range, onRange, switcher }: { range: Range; onRange: (r: Range) => void; switcher: ReactNode }) {
   const toast = useToast();
   const perf = useQuery(queries.performance(range));
@@ -309,8 +288,9 @@ function Brokerage({ range, onRange, switcher }: { range: Range; onRange: (r: Ra
           )}
         </div>
         <RangeBar
-          range={range}
-          onRange={onRange}
+          items={RANGES}
+          value={range}
+          onChange={onRange}
           extra={
             <span className="flex items-center gap-2 text-xs text-muted">
               {t("Compare with")}
@@ -455,7 +435,7 @@ export default function Wealth() {
             </div>
             <div className="mt-1.5 flex h-6 items-center px-4 text-body">{points.length > 1 && <Change cents={delta} pct={pct} />}</div>
             <div className="px-2 pt-4">{history.loading && !history.data ? <Skeleton height={220} /> : <NetWorthChart points={points} series={series} />}</div>
-            <RangeBar range={range} onRange={setRange} />
+            <RangeBar items={RANGES} value={range} onChange={setRange} />
           </Card>
         )}
       </div>

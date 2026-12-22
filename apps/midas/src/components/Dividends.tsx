@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { CalendarClock, ChevronDown } from "lucide-react";
-import { date, money, periodLabel, todayIso, t, locale, useDataChanged, useQuery, Amount, Card, CHART_TIP, cx, Empty, ErrorNote, Skeleton, Swatch, TipRow } from "@mid/ui";
+import { date, money, periodLabel, todayIso, t, locale, useDataChanged, useQuery, Amount, Card, CHART_TIP, cx, Empty, ErrorNote, Skeleton, Swatch, TipRow, Stat, StatRow } from "@mid/ui";
 import type { DividendItem, DividendMonth, DividendStatus } from "../lib/api";
 import { queries } from "../lib/queries";
 import { percent, price, quantity } from "../lib/units";
-import { Stat, StatRow } from "./Stats";
 
 const STATUS: Record<DividendStatus, { label: string; color: string }> = {
   received: { label: t("Received"), color: "var(--pos)" },
