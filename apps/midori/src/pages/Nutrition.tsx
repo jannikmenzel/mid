@@ -40,7 +40,7 @@ export default function Nutrition() {
   const settled = diary.settled && before.settled;
   const today = date === todayIso();
   const fresh = () => ({ new: true as const, meal: mealAt(new Date().getHours()) });
-  const [sheet, setSheet] = useState<EntryTarget>(() => (params.new === "1" ? fresh() : null));
+  const [sheet, setSheet] = useState<EntryTarget>(() => (params.new === "1" ? { ...fresh(), scan: params.scan === "1" } : null));
 
   useDataChanged(() => {
     void diary.reload();

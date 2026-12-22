@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider, addDays, setMasked, todayIso } from "@mid/ui";
+import { ToastProvider, addDays, todayIso } from "@mid/ui";
 import { type Measurement } from "../lib/api";
 import { AppContext } from "../lib/app";
 import Body from "./Body";
@@ -62,21 +62,6 @@ describe("Body", () => {
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect((await screen.findByRole("img", { name: "Weight" })).querySelectorAll("circle")).toHaveLength(3);
     expect(weightTrend).toHaveBeenLastCalledWith(addDays(today, -200), today);
-  });
-
-  it("hides weights, the change and the chart axis when values are hidden", async () => {
-    setMasked(true);
-    show();
-    const weight = within(await screen.findByRole("group", { name: "Weight" }));
-    expect(weight.getByText("•••• kg")).toBeTruthy();
-    expect(weight.getByText(/^•••• kg since /)).toBeTruthy();
-    const chart = await screen.findByRole("img", { name: "Weight" });
-    const axis = [...chart.querySelectorAll("g text")].map((node) => node.textContent);
-    expect(axis.length).toBeGreaterThan(0);
-    expect(axis.every((text) => text === "••••")).toBe(true);
-    fireEvent.pointerMove(chart, { clientX: 360 });
-    expect(document.body.textContent).not.toMatch(/8[24]\.4/);
-    setMasked(false);
   });
 
   it("opens an entry from the list", async () => {

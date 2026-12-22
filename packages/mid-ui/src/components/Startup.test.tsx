@@ -65,6 +65,13 @@ describe("useAppShortcuts", () => {
     expect(palette).toHaveBeenCalledTimes(1);
     setMasked(false);
   });
+
+  it("leaves amounts alone in an app without hiding", () => {
+    renderHook(() => useAppShortcuts(() => {}, { mask: false }));
+    setMasked(false);
+    fireEvent.keyDown(window, { key: "H", ctrlKey: true, shiftKey: true });
+    expect(isMasked()).toBe(false);
+  });
 });
 
 describe("useRoutes", () => {

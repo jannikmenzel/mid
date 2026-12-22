@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { BookOpen, Dumbbell, ListChecks, Moon, Plus, Scale, Settings as SettingsIcon, Sun, Utensils } from "lucide-react";
+import { BookOpen, Dumbbell, ListChecks, Moon, Plus, Scale, ScanBarcode, Settings as SettingsIcon, Sun, Utensils } from "lucide-react";
 import {
   AppShell,
   CommandPalette,
   dataChanged,
+  IS_ANDROID,
   LoadError,
   LockScreen,
-  PrivacyToggle,
   SyncConflict,
   SyncStatusDock,
   t,
@@ -19,7 +19,6 @@ import {
   useCompact,
   useDarkMode,
   useInstalledNotice,
-  usePrivacy,
   useRoutes,
   useSplash,
   useUpdate,
@@ -40,7 +39,7 @@ import SettingsPage from "./pages/Settings";
 import Onboarding from "./pages/Onboarding";
 
 const HOME: Route = "today";
-const ONE_SHOT = ["new"];
+const ONE_SHOT = ["new", "scan"];
 
 const PAGES: NavItem[] = [
   { route: "today", label: t("Today"), icon: Sun },
@@ -80,8 +79,7 @@ export default function App() {
   const update = useUpdate();
   useInstalledNotice(update.current, splashGone && locked === false);
   useDarkMode();
-  usePrivacy();
-  useAppShortcuts(() => setPaletteOpen((o) => !o));
+  useAppShortcuts(() => setPaletteOpen((o) => !o), { mask: false });
 
   useAutoSync(() => {
     dataChanged();
@@ -124,7 +122,11 @@ export default function App() {
                 <Plus className="size-4 touch:size-5" />
               </ToolButton>
             )}
-            <PrivacyToggle />
+            {IS_ANDROID && (
+              <ToolButton onClick={() => go("nutrition", { new: "1", scan: "1" })} aria-label={t("Scan barcode")}>
+                <ScanBarcode className="size-4 touch:size-5" />
+              </ToolButton>
+            )}
           </>
         }
         railFooter={<UpdateHint update={update} onOpen={() => go("settings")} className="mx-2 mb-2" />}
@@ -140,7 +142,7 @@ export default function App() {
         {route === "sleep" && <SleepPage />}
         {route === "settings" && <SettingsPage />}
       </AppShell>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} mask={false} />
       <SyncConflict onDownloaded={dataChanged} />
       <SyncStatusDock />
     </AppContext.Provider>

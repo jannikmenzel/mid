@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { COMPACT_PAD, ChartTip, MASK, Swatch, TipRow, YGrid, date, isMasked, niceStep, smoothPath, t, useWidth } from "@mid/ui";
+import { COMPACT_PAD, ChartTip, Swatch, TipRow, YGrid, date, niceStep, smoothPath, t, useWidth } from "@mid/ui";
 import { type Measurement, type TrendPoint } from "../lib/api";
 import { MEASURES, amount, measureText } from "../lib/format";
 
@@ -71,7 +71,7 @@ export function WeightChart({ values, trend, from, to }: { values: Measurement[]
               </linearGradient>
             </defs>
             {trend.length > 1 && <path d={`${line} L${x(trend[trend.length - 1].date)},${floor} L${x(trend[0].date)},${floor} Z`} fill={`url(#${gradient})`} />}
-            <YGrid ticks={ticks} y={y} width={width} pad={PAD} format={(v) => (isMasked() ? MASK : amount(v / weight.factor))} />
+            <YGrid ticks={ticks} y={y} width={width} pad={PAD} format={(v) => amount(v / weight.factor)} />
             {hover && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="var(--line)" />}
             {weights.map((w, i) => (
               <circle key={i} cx={x(w.date)} cy={y(w.weight)} r={2.5} fill={VALUE} />

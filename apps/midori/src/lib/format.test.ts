@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { setMasked } from "@mid/ui";
 import "./i18n";
 import { MEASURES, change, fromUnit, hours, latest, measureText, parseCount, parseDay, parseSigned, sourceText, toUnit, typeDay } from "./format";
 
@@ -24,14 +23,6 @@ describe("units", () => {
     expect(toUnit(null, measure("hip_mm"))).toBe("");
     expect(measureText(82450, measure("weight_g"))).toBe("82,5 kg");
     expect(measureText(185, measure("body_fat_permille"))).toBe("18,5 %");
-  });
-
-  it("hides body values with the privacy toggle", () => {
-    setMasked(true);
-    expect(measureText(82450, measure("weight_g"))).toBe("•••• kg");
-    expect(measureText(850, measure("waist_mm"))).toBe("•••• cm");
-    setMasked(false);
-    expect(measureText(850, measure("waist_mm"))).toBe("85 cm");
   });
 
   it("reads thousands separators of the language", () => {

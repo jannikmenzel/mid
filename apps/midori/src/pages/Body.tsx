@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Scale } from "lucide-react";
-import { Card, Empty, ErrorNote, FIGURE_LG, Kpi, ListGroup, ListRow, MASK, RangeBar, Skeleton, addDays, cx, date, isMasked, t, todayIso, useDataChanged, useQuery } from "@mid/ui";
+import { Card, Empty, ErrorNote, FIGURE_LG, Kpi, ListGroup, ListRow, RangeBar, Skeleton, addDays, cx, date, t, todayIso, useDataChanged, useQuery } from "@mid/ui";
 import { FitnessHeader } from "../components/FitnessHeader";
 import { MeasurementSheet, type MeasurementTarget } from "../components/MeasurementSheet";
 import { WeightChart } from "../components/WeightChart";
@@ -21,7 +21,7 @@ const RANGES: { value: Range; label: string }[] = [
 
 function since(diff: number, from: string, { factor, unit }: Measure) {
   const rounded = Math.round((diff / factor) * 10) / 10 || 0;
-  const change = isMasked() ? `${MASK} ${unit}` : `${rounded > 0 ? "+" : ""}${amount(rounded)} ${unit}`;
+  const change = `${rounded > 0 ? "+" : ""}${amount(rounded)} ${unit}`;
   return t("{change} since {date}", { change, date: shortDate(from) });
 }
 

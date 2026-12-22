@@ -57,6 +57,12 @@ describe("CommandPalette", () => {
     expect(titles()[2]).toContain("Hide amounts");
   });
 
+  it("has no hide action when the app turns it off", () => {
+    render(<CommandPalette open onClose={() => {}} items={items} mask={false} />);
+    expect(titles()).toHaveLength(items.length);
+    expect(screen.queryByText("Hide amounts")).toBeNull();
+  });
+
   it("takes the app's own label and position for the hide action", () => {
     render(<CommandPalette open onClose={() => {}} items={items} mask={{ hide: "Hide amounts and names", show: "Show amounts and names", before: "a-tour" }} />);
     const list = titles();

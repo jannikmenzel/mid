@@ -1,4 +1,4 @@
-import { MASK, addDays, isMasked, lang, locale, parseMoney, t } from "@mid/ui";
+import { addDays, lang, locale, parseMoney, t } from "@mid/ui";
 import { type Macros, type Meal, type MeasurementValues, type Source, type WorkoutKind } from "./api";
 
 export const MEALS: { key: Meal; label: string }[] = [
@@ -82,7 +82,7 @@ export function fromUnit(text: string, { factor }: Measure): number | null | und
 
 export const toUnit = (value: number | null, { factor }: Measure) => (value === null ? "" : numberText(value / factor));
 
-export const measureText = (value: number, { factor, unit }: Measure) => `${isMasked() ? MASK : amount(value / factor)} ${unit}`;
+export const measureText = (value: number, { factor, unit }: Measure) => `${amount(value / factor)} ${unit}`;
 
 export function parseCount(text: string): number | null | undefined {
   const plain = text.trim();

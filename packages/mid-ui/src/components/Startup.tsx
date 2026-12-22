@@ -84,7 +84,7 @@ export function useAppLock() {
   return { locked, unlock };
 }
 
-export function useAppShortcuts(togglePalette: () => void) {
+export function useAppShortcuts(togglePalette: () => void, { mask = true }: { mask?: boolean } = {}) {
   const toggle = useRef(togglePalette);
   toggle.current = togglePalette;
 
@@ -95,14 +95,14 @@ export function useAppShortcuts(togglePalette: () => void) {
       if (key === "k" && !e.shiftKey) {
         e.preventDefault();
         toggle.current();
-      } else if (key === "h" && e.shiftKey) {
+      } else if (key === "h" && e.shiftKey && mask) {
         e.preventDefault();
         setMasked(!isMasked());
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [mask]);
 }
 
 export function useRoutes<R extends string>(home: R, oneShot: readonly string[] = []) {

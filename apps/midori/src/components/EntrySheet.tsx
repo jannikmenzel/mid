@@ -7,7 +7,7 @@ import { MEALS, grams, kcal, macroParts, scale, toInput, toMg } from "../lib/for
 import { FoodResults, useFoodSearch } from "./FoodSearch";
 import { FoodSheet, type FoodTarget } from "./FoodSheet";
 
-export type EntryTarget = Entry | { new: true; meal: Meal } | null;
+export type EntryTarget = Entry | { new: true; meal: Meal; scan?: boolean } | null;
 
 interface Picked {
   food_ref: string;
@@ -34,6 +34,7 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
   const results = useFoodSearch(query, searching);
   const [match, setMatch] = useState<(BarcodeMatch & { typed: string }) | null>(null);
   const [scanning, setScanning] = useState(false);
+  const scanned = useRef<EntryTarget>(null);
   const unknownCode = searching && results?.length === 0 && looksLikeBarcode(typed);
   const known = match?.typed === typed ? match : null;
   const product = known?.product;
@@ -63,7 +64,7 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
   }, [target]);
 
   useEffect(() => {
-    if (!searching || !isTouch()) return;
+    if (!searching || !isTouch() || (target && "scan" in target && target.scan)) return;
     search.current?.focus({ preventScroll: true });
     showKeyboard();
   }, [target, searching]);
@@ -101,6 +102,12 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
       setScanning(false);
     }
   };
+
+  useEffect(() => {
+    if (!target || !("new" in target) || !target.scan || scanned.current === target) return;
+    scanned.current = target;
+    void scan();
+  }, [target]);
 
   const pick = (f: FoodSummary) => {
     setFood({ food_ref: f.food_ref, name: f.name, per100: f, portion_name: f.portion_name, portion_mg: f.portion_mg, favourite: f.favourite });

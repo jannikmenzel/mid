@@ -149,6 +149,14 @@ describe("EntrySheet", () => {
     expect(screen.getByText(/Unknown product/)).toBeTruthy();
   });
 
+  it("opens the scanner at once when asked to", async () => {
+    scanBarcode.mockResolvedValue(CODE);
+    findBarcode.mockResolvedValue({ barcode: CODE, food: bar, product: null, database: false });
+    show({ new: true, meal: "breakfast", scan: true });
+    await waitFor(() => expect(amount().value).toBe("40"));
+    expect(scanBarcode).toHaveBeenCalledTimes(1);
+  });
+
   it("stays in the search when the scanner is closed", async () => {
     scanBarcode.mockResolvedValue(null);
     show({ new: true, meal: "breakfast" });

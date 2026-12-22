@@ -25,7 +25,7 @@ export function CommandPalette({
   search,
   onSubmit,
   placeholder = t("Search or run an action…"),
-  mask: maskLabels = {},
+  mask: maskOption = {},
 }: {
   open: boolean;
   onClose: () => void;
@@ -33,8 +33,10 @@ export function CommandPalette({
   search?: (query: string) => Promise<PaletteItem[]>;
   onSubmit?: (query: string) => void;
   placeholder?: string;
-  mask?: { hide?: string; show?: string; before?: string };
+  mask?: { hide?: string; show?: string; before?: string } | false;
 }) {
+  const maskable = maskOption !== false;
+  const maskLabels = maskOption || {};
   const [masked, setMasked] = usePrivacy();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<PaletteItem[]>([]);
@@ -81,7 +83,7 @@ export function CommandPalette({
     };
     const before = fixed.findIndex((it) => it.id === maskLabels.before);
     const cut = before >= 0 ? before : fixed.reduce((at, it, i) => (it.group === mask.group ? i + 1 : at), 0);
-    const own = [...fixed.slice(0, cut), mask, ...fixed.slice(cut)].map((it) => ({
+    const own = [...fixed.slice(0, cut), ...(maskable ? [mask] : []), ...fixed.slice(cut)].map((it) => ({
       ...it,
       run: () => {
         it.run();
@@ -91,7 +93,7 @@ export function CommandPalette({
     const keep = (list: PaletteItem[]) => (q ? list.filter((i) => i.title.toLowerCase().includes(q)) : list);
     const hits = q.length < 2 ? [] : found.map((it) => ({ ...it, run: () => (it.run(), onClose()) }));
     return [...hits, ...keep(own)];
-  }, [fixed, found, query, masked, onClose, setMasked, maskLabels.hide, maskLabels.show, maskLabels.before]);
+  }, [fixed, found, query, masked, onClose, setMasked, maskable, maskLabels.hide, maskLabels.show, maskLabels.before]);
 
   useEffect(() => setActive(0), [items.length]);
 

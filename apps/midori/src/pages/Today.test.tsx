@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider, addDays, setMasked, setSyncInfo, todayIso } from "@mid/ui";
+import { ToastProvider, addDays, setSyncInfo, todayIso } from "@mid/ui";
 import { type Today as Data } from "../lib/api";
 import { AppContext } from "../lib/app";
 import { targets } from "../lib/targets.fixture";
@@ -184,15 +184,5 @@ describe("Today", () => {
     await press("Sync now");
     expect(await screen.findByText("No connection")).toBeTruthy();
     act(() => setSyncInfo({ configured: false } as never));
-  });
-
-  it("hides the weight and its trend when values are hidden", async () => {
-    setMasked(true);
-    show(full);
-    const weight = await block("Weight");
-    expect(weight.getByText("•••• kg")).toBeTruthy();
-    expect(weight.getByText("Trend •••• kg")).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/80(\.5)? kg/);
-    setMasked(false);
   });
 });
