@@ -12,6 +12,7 @@ mod nutrients;
 mod products;
 mod recipes;
 mod scan;
+mod score;
 mod sleep;
 mod today;
 mod water;

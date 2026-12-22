@@ -3,7 +3,7 @@
 ## Unreleased
 
 - First version, created from the Mid template
-- Today page as the start: calories, macros, water with quick add and undo, steps and weight of a day
+- Today page as the start: calories, macros, water with quick add and undo, steps and weight of a day, and how your health develops from steps, sleep, calories and water
 - Food diary: search the German food database BLS, log what you eat, see what is left of the day, where the energy comes from and how your calories develop, synced between devices
 - Own foods and recipes, favourites and copying the meals of the day before
 - Barcodes: scan a package on Android or type its number, check the values and log it. Works offline with a product database of Open Food Facts that you download in the settings

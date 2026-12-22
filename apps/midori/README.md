@@ -20,7 +20,7 @@ Midori is in development. There is no release yet.
 
 | Area | What it covers |
 | --- | --- |
-| Today | Calories and macros against your targets, water, steps and weight of a day |
+| Today | Calories and macros against your targets, water, steps and weight of a day, health over time |
 | Diary | 7140 foods from the German food database BLS, search in German and English, copying the meals of the day before |
 | Own foods | Foods with your own values, recipes with servings, favourites |
 | Barcodes | Scanning packages on Android or typing the number, offline with about 240,000 products from Germany |
@@ -35,6 +35,16 @@ Midori is in development. There is no release yet.
 Resting energy by the Mifflin-St Jeor formula, times your everyday activity, plus the calories of the day's workouts, plus your own adjustment. Steps and daily active calories are not added, so nothing counts twice. There is no target below 18, because the formula is for adults.
 
 A food without a value for a nutrient counts as unknown, not as zero. Midori shows how many entries lack a value.
+
+## Health over time
+
+The chart on the Today page rates each finished day from 0 to 100 %. It is the average of what was recorded:
+
+- **Steps and water:** the share of your target.
+- **Sleep:** 100 % for 7 to 9 hours, less for shorter or longer sleep.
+- **Calories:** 100 % within 10 % of the target of the day, 0 % from 60 % off.
+
+A day needs at least two of these values, missing ones do not count. Past days are rated by your current targets.
 
 Midori is a diary, not a medical device, and gives no medical advice.
 

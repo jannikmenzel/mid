@@ -3,6 +3,7 @@ import { RefreshCw, Undo2 } from "lucide-react";
 import { Button, Card, ErrorNote, FIGURE_LG, IconButton, Meter, PageHeader, Skeleton, dataChanged, doneMessage, errorMessage, t, todayIso, useDataChanged, useSyncStatus, useToast } from "@mid/ui";
 import { DaySwitch } from "../components/DaySwitch";
 import { EatenCard } from "../components/EatenCard";
+import { HealthTrend } from "../components/HealthTrend";
 import { OfGoal } from "../components/OfGoal";
 import { WeightLine } from "../components/WeightLine";
 import { api } from "../lib/api";
@@ -93,6 +94,8 @@ export default function Today() {
       ) : (
         <>
           <EatenCard totals={data.eaten} entries={data.entries} targets={targets} onOpen={() => go("nutrition")} />
+
+          <HealthTrend date={date} />
 
           <div className="grid grid-cols-1 gap-4">
             <Card className="overflow-hidden">

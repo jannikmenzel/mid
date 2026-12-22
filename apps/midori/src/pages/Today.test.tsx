@@ -1,16 +1,17 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider, setMasked, setSyncInfo } from "@mid/ui";
+import { ToastProvider, addDays, setMasked, setSyncInfo, todayIso } from "@mid/ui";
 import { type Today as Data } from "../lib/api";
 import { AppContext } from "../lib/app";
 import { targets } from "../lib/targets.fixture";
+import { HealthTrend } from "../components/HealthTrend";
 import Today from "./Today";
 
-const { syncAll, weightTrend, getToday, addWater, deleteWater } = vi.hoisted(() => ({ syncAll: vi.fn(), weightTrend: vi.fn(), getToday: vi.fn(), addWater: vi.fn(), deleteWater: vi.fn() }));
+const { healthScore, syncAll, weightTrend, getToday, addWater, deleteWater } = vi.hoisted(() => ({ healthScore: vi.fn(), syncAll: vi.fn(), weightTrend: vi.fn(), getToday: vi.fn(), addWater: vi.fn(), deleteWater: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, weightTrend, getToday, addWater, deleteWater } };
+  return { ...mod, api: { ...mod.api, healthScore, weightTrend, getToday, addWater, deleteWater } };
 });
 
 vi.mock("../lib/health", async (original) => ({ ...(await original<typeof import("../lib/health")>()), syncAll }));
@@ -70,12 +71,46 @@ const press = async (name: string) => act(async () => fireEvent.click(screen.get
 beforeEach(() => {
   vi.clearAllMocks();
   weightTrend.mockResolvedValue([]);
+  healthScore.mockResolvedValue([]);
   syncAll.mockResolvedValue("downloaded");
   addWater.mockResolvedValue("w3");
   deleteWater.mockResolvedValue(undefined);
 });
 
 describe("Today", () => {
+  it("shows the health over time with its parts", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 360, left: 0 } as DOMRect);
+    healthScore.mockImplementation(async (_: string, to: string) => [
+      { date: addDays(to, -200), score: 10, steps: 10, sleep: 10, calories: null, water: null },
+      { date: addDays(to, -2), score: 60, steps: 20, sleep: 100, calories: null, water: null },
+      { date: to, score: 75, steps: 50, sleep: 100, calories: null, water: null },
+    ]);
+    show(full);
+    const health = await block("Health");
+    expect(health.getByText("75 %")).toBeTruthy();
+    expect(health.getByText("+15 points")).toBeTruthy();
+    fireEvent.pointerMove(screen.getByRole("img", { name: "Health" }), { clientX: 5 });
+    const tip = within(screen.getByRole("img", { name: "Health" }).nextElementSibling as HTMLElement);
+    expect(health.getByText("60 %")).toBeTruthy();
+    expect(health.getByText("0 points")).toBeTruthy();
+    expect(tip.queryByText("60 %")).toBeNull();
+    expect(tip.getByText("20 %")).toBeTruthy();
+    expect(tip.getByText("Water").textContent).toBe("Water-");
+    fireEvent.pointerLeave(screen.getByRole("img", { name: "Health" }));
+    expect(health.getByText("75 %")).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
+  it("leaves the running day out of the health chart", async () => {
+    render(
+      <ToastProvider>
+        <HealthTrend date={todayIso()} />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText("Not enough data in this range")).toBeTruthy();
+    expect(healthScore).toHaveBeenCalledWith("2000-01-01", addDays(todayIso(), -1));
+  });
+
   it("adds water with one tap and reloads the day", async () => {
     const day = show(full);
     expect((await block("Water")).getByText("700")).toBeTruthy();

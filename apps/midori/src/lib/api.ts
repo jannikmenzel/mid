@@ -110,6 +110,15 @@ export interface Day {
   totals: Record<keyof Macros, Total>;
 }
 
+export interface HealthScore {
+  date: string;
+  score: number;
+  steps: number | null;
+  sleep: number | null;
+  calories: number | null;
+  water: number | null;
+}
+
 export interface DayTotals {
   date: string;
   entries: number;
@@ -329,6 +338,7 @@ export const api = {
   deleteRecipe: (id: string) => invoke<void>("delete_recipe", { id }),
   copyDay: (from: string, to: string, meal: Meal | null) => invoke<number>("copy_day", { from, to, meal }),
   getDiary: (date: string) => invoke<Day>("get_diary", { date }),
+  healthScore: (from: string, to: string) => invoke<HealthScore[]>("health_score", { from, to }),
   diaryDays: (from: string, to: string) => invoke<DayTotals[]>("diary_days", { from, to }),
   saveEntry: (input: EntryInput) => invoke<Entry>("save_entry", { input }),
   deleteEntry: (id: string) => invoke<void>("delete_entry", { id }),

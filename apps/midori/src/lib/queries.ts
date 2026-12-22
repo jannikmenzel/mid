@@ -7,6 +7,7 @@ export const queries = {
   recipes: () => ({ key: "recipes", fn: () => api.listRecipes() }),
   diary: (date: string) => ({ key: `diary:${date}`, fn: () => api.getDiary(date) }),
   diaryDays: (from: string, to: string) => ({ key: `diaryDays:${from}:${to}`, fn: async () => ({ from, to, days: await api.diaryDays(from, to) }) }),
+  healthScore: (from: string, to: string) => ({ key: `healthScore:${from}:${to}`, fn: async () => ({ from, to, days: await api.healthScore(from, to) }) }),
   measurements: () => ({ key: "measurements", fn: () => api.listMeasurements("1900-01-01", "9999-12-31") }),
   trend: (from: string, to: string) => ({ key: `trend:${from}:${to}`, fn: () => api.weightTrend(from, to) }),
   weightLine: (date: string) => ({ key: `weightLine:${date}`, fn: async () => ({ date, points: await api.weightTrend(addDays(date, -89), date) }) }),

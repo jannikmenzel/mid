@@ -8,6 +8,7 @@ use crate::goals::{ProfileInput, Targets};
 use crate::nutrients::NutrientRow;
 use crate::products::{BarcodeMatch, ProductDatabase};
 use crate::recipes::{Recipe, RecipeInput};
+use crate::score::HealthScore;
 use crate::sleep::{Sleep, SleepInput};
 use crate::today::Today;
 use crate::water::Water;
@@ -51,6 +52,7 @@ mid_core::commands! {
     read sleep::list_sleep(from: String, to: String) -> Sleep, "Returns the sleep between from and to (YYYY-MM-DD, both included). date is always the day of waking up. sessions has every sleep with start_time and end_time (HH:MM), minutes from start to end, asleep_minutes without the time awake, and deep, light, rem and awake minutes, null where unknown. source is manual or health_connect, imported is true for sleep from Health Connect, its source turns to manual once it was edited. days adds up the sessions of a day, naps included. Days without sleep are left out.";
     write sleep::save_sleep(input: SleepInput) -> String, "Creates a sleep (without id) or replaces one (with id) and returns the id. date is the day of waking up (YYYY-MM-DD), start_time is when the user fell asleep and end_time when they woke up (HH:MM). A start_time later than end_time means the evening before. Sleep that overlaps with other sleep is rejected. New times remove the sleep phases. An edited imported sleep keeps its id and later imports leave it alone.";
     delete sleep::delete_sleep(id: String) -> (), "Deletes a sleep by its id. A deleted imported sleep is not imported again.";
+    read score::health_score(from: String, to: String) -> Vec<HealthScore>, "Returns a daily overall value from 0 to 100 between from and to (YYYY-MM-DD, both included). It is the mean of the parts known for the day: steps and water as the share of their target, sleep with 100 for 7 to 9 hours, calories with 100 within 10 % of the target of the day and 0 from 60 % off. A part is null without a record or a target, calories also if an entry lacks them. Days with fewer than two parts are left out. The current day is still incomplete. This is a rating of habits, not a medical value.";
     read today::get_today(date: String) -> Today, "Returns the overview of one day (YYYY-MM-DD). eaten has kcal, protein, carbs and fat of the diary as in get_diary, entries is the number of diary entries. targets is the same as get_targets, its weight_g and weight_date are the latest weight up to the date. water_ml is the water drunk in millilitres, 0 without entries, the water target is targets.water_ml. steps and active_kcal are the values that count with their source, as in list_activity. workouts are the workouts of the day. weight_trend_g is the 7 day average weight in grams or null without a weight in the last 7 days. Otherwise null means unknown or not set.";
 
     #[state] app products::product_database() -> Option<ProductDatabase>, "Returns date and size of the downloaded product database.";
@@ -132,6 +134,7 @@ mod tests {
                 "list_sleep",
                 "save_sleep",
                 "delete_sleep",
+                "health_score",
                 "get_today"
             ]
         );
