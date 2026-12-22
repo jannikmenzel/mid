@@ -19,6 +19,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
 
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let dir = app.path().app_data_dir()?;
+    crate::sync::remove_leftovers(&dir, &crate::config::config().sync);
     let state = AppState::open(&dir)?;
     i18n::set_language(&settings::language(&*state.conn()?)?);
     app.manage(state);

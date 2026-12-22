@@ -56,9 +56,15 @@ export async function loadSyncInfo(): Promise<SyncInfo | null> {
   }
 }
 
+let settled = Promise.resolve();
+
+export const afterRunningSync = () => settled;
+
 export async function syncNow(mode: SyncMode = "auto", onDownloaded?: () => void): Promise<SyncOutcome | null> {
   if (status.running) return null;
   set({ running: true, error: null });
+  let settle = () => {};
+  settled = new Promise((resolve) => (settle = resolve));
   try {
     const report = await api.syncNow(mode);
     set({ info: report.info, conflict: report.outcome === "conflict" });
@@ -69,9 +75,11 @@ export async function syncNow(mode: SyncMode = "auto", onDownloaded?: () => void
     return report.outcome;
   } catch (e) {
     set({ error: errorMessage(e) });
+    dataChanged();
     return null;
   } finally {
     set({ running: false });
+    settle();
   }
 }
 

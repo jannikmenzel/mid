@@ -17,6 +17,11 @@ pub const MIGRATIONS: &[Migration] = &[
         "ALTER TABLE items ADD COLUMN tag TEXT NOT NULL DEFAULT 'none'; CREATE TABLE seeded (note TEXT NOT NULL);",
         seed,
     ),
+    Migration::sql(
+        "CREATE TABLE notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);
+         CREATE TABLE marks (id TEXT PRIMARY KEY, note_id TEXT NOT NULL REFERENCES notes(id), updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0);",
+    ),
+    Migration::sql("ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;"),
 ];
 
 pub mod items {

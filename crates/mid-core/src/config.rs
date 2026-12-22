@@ -24,6 +24,7 @@ pub struct Config {
 pub enum SyncKind {
     Database,
     Archive { skip: &'static [&'static str] },
+    Records { tables: &'static [&'static str] },
 }
 
 pub struct McpConfig {

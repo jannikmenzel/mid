@@ -124,16 +124,43 @@ pub fn reset(conn: &Connection) -> AppResult<()> {
     prepare(conn)
 }
 
-pub fn backup(conn: &Connection, reason: &str, keep: usize) -> AppResult<()> {
-    let Some(path) = conn.path().filter(|p| !p.is_empty()) else {
-        return Ok(());
-    };
+fn backup_place(conn: &Connection, reason: &str) -> Option<(PathBuf, String)> {
+    let path = conn.path().filter(|p| !p.is_empty())?;
     let dir = Path::new(path)
         .parent()
         .unwrap_or_else(|| Path::new("."))
         .join("backups");
+    Some((dir, format!("{}-before-{reason}-", config().slug)))
+}
+
+fn backup_files(dir: &Path, prefix: &str) -> AppResult<Vec<PathBuf>> {
+    Ok(std::fs::read_dir(dir)?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with(prefix) && n.ends_with(".db"))
+        })
+        .collect())
+}
+
+pub fn backup_daily(conn: &Connection, reason: &str, keep: usize) -> AppResult<()> {
+    let Some((dir, prefix)) = backup_place(conn, reason) else {
+        return Ok(());
+    };
+    let today = format!("{prefix}{}-", chrono::Utc::now().format("%Y%m%d"));
+    if dir.exists() && !backup_files(&dir, &today)?.is_empty() {
+        return Ok(());
+    }
+    backup(conn, reason, keep)
+}
+
+pub fn backup(conn: &Connection, reason: &str, keep: usize) -> AppResult<()> {
+    let Some((dir, prefix)) = backup_place(conn, reason) else {
+        return Ok(());
+    };
     std::fs::create_dir_all(&dir)?;
-    let prefix = format!("{}-before-{reason}-", config().slug);
     let mut now = chrono::Utc::now();
     let mut file = dir.join(format!("{prefix}{}.db", now.format("%Y%m%d-%H%M%S%3f")));
     while file.exists() {
@@ -141,15 +168,7 @@ pub fn backup(conn: &Connection, reason: &str, keep: usize) -> AppResult<()> {
         file = dir.join(format!("{prefix}{}.db", now.format("%Y%m%d-%H%M%S%3f")));
     }
     conn.execute("VACUUM INTO ?1", [file.to_string_lossy()])?;
-    let mut old: Vec<_> = std::fs::read_dir(&dir)?
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| {
-            p.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".db"))
-        })
-        .collect();
+    let mut old = backup_files(&dir, &prefix)?;
     old.sort();
     let surplus = old.len().saturating_sub(keep);
     for p in old.into_iter().take(surplus) {

@@ -14,18 +14,29 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::config::{config, SyncKind};
 use crate::db::AppState;
 use crate::error::{msg, AppError, AppResult};
+use crate::records;
 use crate::tr;
 use crate::util::now_ts;
 
 const MANIFEST: &str = "manifest.json";
 const CONFIG_FILE: &str = "sync.json";
 const MAX_DOWNLOAD: u64 = 1 << 30;
+const MERGE_ATTEMPTS: usize = 3;
 
 pub trait Local {
     fn snapshot_name(&self, version: u64, id: &str) -> String;
     fn fingerprint(&self) -> AppResult<String>;
     fn export(&self) -> AppResult<Vec<u8>>;
+    fn snapshot(&self, fingerprint: String) -> AppResult<(Vec<u8>, String)> {
+        Ok((self.export()?, fingerprint))
+    }
     fn import(&self, bytes: &[u8]) -> AppResult<()>;
+    fn merges(&self) -> bool {
+        false
+    }
+    fn merge(&self, _bytes: &[u8]) -> AppResult<bool> {
+        Ok(false)
+    }
 }
 
 pub trait Remote {
@@ -100,16 +111,33 @@ fn adopt(state: &mut State, version: u64, fingerprint: String) {
     state.synced_at = Some(now_ts());
 }
 
+fn check_names(manifest: &Manifest) -> AppResult<()> {
+    let mut names = std::iter::once(&manifest.file).chain(&manifest.previous);
+    let odd = |name: &String| {
+        ["/", "\\", "..", "%", "?", "#"]
+            .iter()
+            .any(|part| name.contains(part))
+    };
+    if names.any(odd) {
+        return Err(msg(tr!(
+            "manifest.json in the sync folder contains an invalid file name",
+            "Die manifest.json im Sync-Ordner enthält einen ungültigen Dateinamen"
+        )));
+    }
+    Ok(())
+}
+
 fn read_manifest(remote: &dyn Remote) -> AppResult<(Option<Manifest>, Option<String>)> {
     match remote.get(MANIFEST)? {
         None => Ok((None, None)),
         Some(f) => {
-            let manifest = serde_json::from_slice(&f.body).map_err(|_| {
+            let manifest: Manifest = serde_json::from_slice(&f.body).map_err(|_| {
                 msg(tr!(
                     "The sync folder contains an unreadable manifest.json",
                     "Der Sync-Ordner enthält eine unlesbare manifest.json"
                 ))
             })?;
+            check_names(&manifest)?;
             Ok((Some(manifest), f.etag))
         }
     }
@@ -121,6 +149,9 @@ pub fn sync(
     state: &mut State,
     mode: Mode,
 ) -> AppResult<Outcome> {
+    if local.merges() {
+        return sync_records(local, remote, state);
+    }
     let (manifest, etag) = read_manifest(remote)?;
     let fingerprint = local.fingerprint()?;
     let remote_version = manifest.as_ref().map_or(0, |m| m.version);
@@ -157,6 +188,44 @@ pub fn sync(
     }
 }
 
+fn sync_records(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> AppResult<Outcome> {
+    let mut merged = false;
+    let done = |merged, otherwise| {
+        Ok(if merged {
+            Outcome::Downloaded
+        } else {
+            otherwise
+        })
+    };
+    for _ in 0..MERGE_ATTEMPTS {
+        let (manifest, etag) = read_manifest(remote)?;
+        if let Some(m) = &manifest {
+            if local.fingerprint()? != m.fingerprint {
+                merged |= local.merge(&fetch(local, remote, m)?)?;
+                state.version = m.version;
+                state.fingerprint = Some(m.fingerprint.clone());
+            }
+        }
+        let fingerprint = local.fingerprint()?;
+        if let Some(m) = manifest.as_ref().filter(|m| m.fingerprint == fingerprint) {
+            adopt(state, m.version, fingerprint);
+            return done(merged, Outcome::UpToDate);
+        }
+        let outcome = upload(local, remote, state, fingerprint, manifest.as_ref(), etag)?;
+        if outcome == Outcome::Uploaded {
+            return done(merged, outcome);
+        }
+    }
+    if merged {
+        state.synced_at = Some(now_ts());
+        return Ok(Outcome::Downloaded);
+    }
+    Err(msg(tr!(
+        "The sync folder keeps changing. Please try again.",
+        "Der Sync-Ordner ändert sich laufend. Bitte erneut versuchen."
+    )))
+}
+
 fn upload(
     local: &dyn Local,
     remote: &dyn Remote,
@@ -167,7 +236,7 @@ fn upload(
 ) -> AppResult<Outcome> {
     let remote_version = current.map_or(0, |m| m.version);
     let version = remote_version + 1;
-    let body = local.export()?;
+    let (body, fingerprint) = local.snapshot(fingerprint)?;
     remote.prepare();
     let id = uuid::Uuid::new_v4().simple().to_string();
     let name = local.snapshot_name(version, &id[..12]);
@@ -196,6 +265,22 @@ fn upload(
     Ok(Outcome::Uploaded)
 }
 
+fn fetch(local: &dyn Local, remote: &dyn Remote, manifest: &Manifest) -> AppResult<Vec<u8>> {
+    let incomplete = || {
+        msg(tr!(
+            "The data in the sync folder is incomplete. Please try again.",
+            "Die Daten im Sync-Ordner sind unvollständig. Bitte erneut versuchen."
+        ))
+    };
+    let file = remote
+        .get(&snapshot_of(local, manifest))?
+        .ok_or_else(incomplete)?;
+    if sha256_hex(&file.body) != manifest.sha256 {
+        return Err(incomplete());
+    }
+    Ok(file.body)
+}
+
 fn download(
     local: &dyn Local,
     remote: &dyn Remote,
@@ -204,42 +289,34 @@ fn download(
     fingerprint: String,
     manifest: Manifest,
 ) -> AppResult<Outcome> {
-    let incomplete = || {
-        msg(tr!(
-            "The data in the sync folder is incomplete. Please try again.",
-            "Die Daten im Sync-Ordner sind unvollständig. Bitte erneut versuchen."
-        ))
-    };
-    let file = remote
-        .get(&snapshot_of(local, &manifest))?
-        .ok_or_else(incomplete)?;
-    if sha256_hex(&file.body) != manifest.sha256 {
-        return Err(incomplete());
-    }
+    let body = fetch(local, remote, &manifest)?;
     if mode == Mode::Auto && local.fingerprint()? != fingerprint {
         return Ok(Outcome::Conflict);
     }
-    local.import(&file.body)?;
+    local.import(&body)?;
     adopt(state, manifest.version, local.fingerprint()?);
     Ok(Outcome::Downloaded)
 }
 
 pub fn fingerprint(conn: &Connection) -> AppResult<String> {
-    let mut hash = Sha256::new();
-    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    hash.update(version.to_le_bytes());
     let tables: Vec<String> = conn
         .prepare(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
         )?
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
+    hash_tables(conn, &tables)
+}
+
+fn hash_tables(conn: &Connection, tables: &[String]) -> AppResult<String> {
+    let mut hash = Sha256::new();
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    hash.update(version.to_le_bytes());
     for table in tables {
-        let columns: usize = conn.query_row(
-            "SELECT COUNT(*) FROM pragma_table_info(?1)",
-            [&table],
-            |r| r.get::<_, i64>(0).map(|n| n as usize),
-        )?;
+        let columns: usize =
+            conn.query_row("SELECT COUNT(*) FROM pragma_table_info(?1)", [table], |r| {
+                r.get::<_, i64>(0).map(|n| n as usize)
+            })?;
         let order = (1..=columns)
             .map(|i| i.to_string())
             .collect::<Vec<_>>()
@@ -775,10 +852,75 @@ impl Local for Archive<'_> {
     }
 }
 
+pub struct Records<'a> {
+    pub state: &'a AppState,
+    pub tables: &'a [&'a str],
+}
+
+impl Records<'_> {
+    fn hash(&self, conn: &Connection) -> AppResult<String> {
+        let mut tables: Vec<String> = self.tables.iter().map(|t| t.to_string()).collect();
+        tables.sort();
+        hash_tables(conn, &tables)
+    }
+}
+
+impl Local for Records<'_> {
+    fn snapshot_name(&self, version: u64, id: &str) -> String {
+        Database { state: self.state }.snapshot_name(version, id)
+    }
+
+    fn fingerprint(&self) -> AppResult<String> {
+        self.hash(&*self.state.conn()?)
+    }
+
+    fn export(&self) -> AppResult<Vec<u8>> {
+        Ok(self.snapshot(String::new())?.0)
+    }
+
+    fn snapshot(&self, _fingerprint: String) -> AppResult<(Vec<u8>, String)> {
+        let database = vacuum(self.state)?;
+        let path = self.state.dir.join("sync-export.db");
+        let result = (|| {
+            std::fs::write(&path, database)?;
+            records::strip(&path, self.tables)?;
+            let fingerprint = self.hash(&Connection::open(&path)?)?;
+            Ok((std::fs::read(&path)?, fingerprint))
+        })();
+        let _ = std::fs::remove_file(&path);
+        result
+    }
+
+    fn import(&self, bytes: &[u8]) -> AppResult<()> {
+        self.merge(bytes).map(drop)
+    }
+
+    fn merges(&self) -> bool {
+        true
+    }
+
+    fn merge(&self, bytes: &[u8]) -> AppResult<bool> {
+        let staging = self.state.dir.join("sync-merge");
+        let _ = std::fs::remove_dir_all(&staging);
+        let result = (|| {
+            std::fs::create_dir_all(&staging)?;
+            let path = staging.join(config().db_file());
+            std::fs::write(&path, bytes)?;
+            let snapshot = Connection::open(&path)?;
+            crate::db::check_restorable(&snapshot)?;
+            crate::db::migrate(&snapshot, config().migrations)?;
+            records::merge(&*self.state.conn()?, &snapshot, self.tables)
+        })();
+        let _ = std::fs::remove_dir_all(&staging);
+        result
+    }
+}
+
 pub fn local(state: &AppState) -> Box<dyn Local + '_> {
     match config().sync {
         SyncKind::Database => Box::new(Database { state }),
         SyncKind::Archive { skip } => Box::new(Archive { state, skip }),
+        SyncKind::Records { tables } => Box::new(Records { state, tables }),
     }
 }
 
@@ -789,6 +931,16 @@ fn first_sync_done() {
     let (done, signal) = &FIRST_SYNC;
     *done.lock().unwrap_or_else(|e| e.into_inner()) = true;
     signal.notify_all();
+}
+
+pub(crate) fn remove_leftovers(dir: &Path, sync: &SyncKind) {
+    if !matches!(sync, SyncKind::Records { .. }) {
+        return;
+    }
+    for suffix in ["", "-journal", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(dir.join(format!("sync-export.db{suffix}")));
+    }
+    let _ = std::fs::remove_dir_all(dir.join("sync-merge"));
 }
 
 pub fn forget_state(dir: &Path) -> AppResult<()> {
@@ -1333,5 +1485,782 @@ mod tests {
         assert_eq!(load(&dir).unwrap().config.password, "secret");
         let file = std::fs::read_to_string(dir.join(CONFIG_FILE)).unwrap();
         assert!(!file.contains("secret") && !file.contains("\"user\""));
+    }
+
+    const TABLES: &[&str] = &["notes", "marks"];
+
+    fn records_sync(app: &AppState, remote: &dyn Remote, state: &mut State) -> AppResult<Outcome> {
+        let local = Records {
+            state: app,
+            tables: TABLES,
+        };
+        sync(&local, remote, state, Mode::Auto)
+    }
+
+    impl Device {
+        fn on_disk(name: &str) -> Self {
+            testing::init();
+            let dir = TempDir::new(&format!("sync-{name}"));
+            Self {
+                app: AppState::open(dir.path()).unwrap(),
+                state: State::default(),
+                _dir: dir,
+            }
+        }
+
+        fn merge(&mut self, nas: &dyn Remote) -> Outcome {
+            let app = self.app.clone();
+            records_sync(&app, nas, &mut self.state).unwrap()
+        }
+
+        fn write(&self, id: &str, title: &str, updated_at: &str) {
+            self.app
+                .conn()
+                .unwrap()
+                .execute(
+                    "INSERT INTO notes (id, title, updated_at) VALUES (?1, ?2, ?3)
+                     ON CONFLICT(id) DO UPDATE SET title = ?2, updated_at = ?3, deleted = 0",
+                    [id, title, updated_at],
+                )
+                .unwrap();
+        }
+
+        fn remove(&self, id: &str) {
+            assert!(records::tombstone(&self.app.conn().unwrap(), "notes", id, &[]).unwrap());
+        }
+
+        fn notes(&self) -> Vec<String> {
+            self.app
+                .conn()
+                .unwrap()
+                .prepare("SELECT title FROM notes WHERE deleted = 0 ORDER BY title")
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        }
+
+        fn stamp_of(&self, id: &str) -> String {
+            self.app
+                .conn()
+                .unwrap()
+                .query_row("SELECT updated_at FROM notes WHERE id = ?1", [id], |r| {
+                    r.get(0)
+                })
+                .unwrap()
+        }
+
+        fn records_fingerprint(&self) -> String {
+            Records {
+                state: &self.app,
+                tables: TABLES,
+            }
+            .fingerprint()
+            .unwrap()
+        }
+    }
+
+    const T1: &str = "2026-01-01T10:00:00.000Z";
+    const T2: &str = "2026-01-02T10:00:00.000Z";
+
+    type Hook<'a> = RefCell<Option<Box<dyn FnOnce() + 'a>>>;
+
+    struct Meddling<'a> {
+        nas: &'a Nas,
+        during_download: Hook<'a>,
+        during_upload: Hook<'a>,
+        losing: std::cell::Cell<u32>,
+        broken_upload: bool,
+    }
+
+    impl<'a> Meddling<'a> {
+        fn new(nas: &'a Nas) -> Self {
+            Self {
+                nas,
+                during_download: RefCell::default(),
+                during_upload: RefCell::default(),
+                losing: Default::default(),
+                broken_upload: false,
+            }
+        }
+    }
+
+    impl Remote for Meddling<'_> {
+        fn get(&self, name: &str) -> AppResult<Option<Fetched>> {
+            let found = self.nas.get(name)?;
+            if name != MANIFEST {
+                if let Some(hook) = self.during_download.borrow_mut().take() {
+                    hook();
+                }
+            }
+            Ok(found)
+        }
+
+        fn put(&self, name: &str, body: &[u8], if_match: Option<&str>) -> AppResult<bool> {
+            if self.broken_upload {
+                return Err(msg("upload failed"));
+            }
+            if name == MANIFEST && self.losing.get() > 0 {
+                self.losing.set(self.losing.get() - 1);
+                return Ok(false);
+            }
+            if name != MANIFEST {
+                if let Some(hook) = self.during_upload.borrow_mut().take() {
+                    hook();
+                }
+            }
+            self.nas.put(name, body, if_match)
+        }
+
+        fn delete(&self, name: &str) -> AppResult<()> {
+            self.nas.delete(name)
+        }
+    }
+
+    fn publish(nas: &Nas, body: &[u8]) {
+        let manifest = Manifest {
+            version: 1,
+            file: "snapshot.db".into(),
+            previous: None,
+            sha256: sha256_hex(body),
+            fingerprint: "other".into(),
+            updated_at: now_ts(),
+        };
+        nas.put("snapshot.db", body, None).unwrap();
+        nas.put(MANIFEST, &serde_json::to_vec(&manifest).unwrap(), None)
+            .unwrap();
+    }
+
+    fn snapshot_at(version: usize, sql: &str) -> Vec<u8> {
+        testing::init();
+        let dir = TempDir::new("sync-old");
+        let path = dir.path().join("old.db");
+        let conn = Connection::open(&path).unwrap();
+        crate::db::migrate(&conn, &testing::MIGRATIONS[..version]).unwrap();
+        conn.execute_batch(sql).unwrap();
+        drop(conn);
+        std::fs::read(path).unwrap()
+    }
+
+    fn uploaded(nas: &Nas) -> (TempDir, Connection) {
+        let (manifest, _) = read_manifest(nas).unwrap();
+        let dir = TempDir::new("sync-uploaded");
+        let path = dir.path().join("snapshot.db");
+        std::fs::write(&path, &nas.files.borrow()[&manifest.unwrap().file].0).unwrap();
+        let conn = Connection::open(&path).unwrap();
+        (dir, conn)
+    }
+
+    fn backups(device: &Device, prefix: &str) -> usize {
+        std::fs::read_dir(device.app.dir.join("backups")).map_or(0, |entries| {
+            entries
+                .filter(|e| {
+                    let name = e.as_ref().unwrap().file_name();
+                    name.to_string_lossy().starts_with(prefix)
+                })
+                .count()
+        })
+    }
+
+    #[test]
+    fn edits_on_both_devices_are_merged() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "Mac", T1);
+        assert_eq!(mac.merge(&nas), Outcome::Uploaded);
+        phone.write("b", "Phone", T1);
+        assert_eq!(phone.merge(&nas), Outcome::Downloaded);
+        assert_eq!(mac.merge(&nas), Outcome::Downloaded);
+        assert_eq!(mac.notes(), vec!["Mac", "Phone"]);
+        assert_eq!(phone.notes(), vec!["Mac", "Phone"]);
+        assert_eq!(mac.merge(&nas), Outcome::UpToDate);
+        assert_eq!(phone.merge(&nas), Outcome::UpToDate);
+    }
+
+    #[test]
+    fn choosing_a_side_merges_like_auto() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "Mac", T1);
+        mac.merge(&nas);
+        phone.write("b", "Phone", T1);
+        for mode in [Mode::KeepLocal, Mode::KeepRemote] {
+            let app = phone.app.clone();
+            let local = Records {
+                state: &app,
+                tables: TABLES,
+            };
+            let outcome = sync(&local, &nas, &mut phone.state, mode).unwrap();
+            assert_ne!(outcome, Outcome::Conflict);
+            assert_eq!(phone.notes(), vec!["Mac", "Phone"]);
+        }
+    }
+
+    #[test]
+    fn a_deleted_record_stays_deleted() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "Gone", T1);
+        mac.merge(&nas);
+        phone.merge(&nas);
+        mac.remove("a");
+        mac.merge(&nas);
+        phone.write("b", "Other", T2);
+        phone.merge(&nas);
+        mac.merge(&nas);
+        assert_eq!(mac.notes(), vec!["Other"]);
+        assert_eq!(phone.notes(), vec!["Other"]);
+    }
+
+    #[test]
+    fn a_newer_edit_beats_an_older_delete() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "First", T1);
+        mac.merge(&nas);
+        phone.merge(&nas);
+        mac.remove("a");
+        let later = records::stamp(Some(&mac.stamp_of("a")));
+        phone.write("a", "Revived", &later);
+        mac.merge(&nas);
+        phone.merge(&nas);
+        mac.merge(&nas);
+        assert_eq!(mac.notes(), vec!["Revived"]);
+        assert_eq!(phone.notes(), vec!["Revived"]);
+    }
+
+    #[test]
+    fn a_tie_gives_the_same_result_on_both_sides() {
+        for (first, second) in [("Apple", "Banana"), ("Banana", "Apple")] {
+            let nas = Nas::default();
+            let mut mac = Device::new("mac");
+            let mut phone = Device::new("phone");
+            mac.write("a", first, T1);
+            phone.write("a", second, T1);
+            mac.merge(&nas);
+            phone.merge(&nas);
+            mac.merge(&nas);
+            assert_eq!(mac.notes(), vec!["Banana"]);
+            assert_eq!(phone.notes(), vec!["Banana"]);
+            assert_eq!(mac.records_fingerprint(), phone.records_fingerprint());
+        }
+    }
+
+    #[test]
+    fn a_tombstone_wins_a_tie() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "Zulu", T1);
+        phone.write("a", "Alpha", T1);
+        phone
+            .app
+            .conn()
+            .unwrap()
+            .execute("UPDATE notes SET deleted = 1", [])
+            .unwrap();
+        mac.merge(&nas);
+        phone.merge(&nas);
+        mac.merge(&nas);
+        assert!(mac.notes().is_empty() && phone.notes().is_empty());
+        assert_eq!(mac.records_fingerprint(), phone.records_fingerprint());
+    }
+
+    #[test]
+    fn linked_records_arrive_together() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "Parent", T1);
+        mac.app
+            .conn()
+            .unwrap()
+            .execute(
+                "INSERT INTO marks (id, note_id, updated_at) VALUES ('m', 'a', ?1)",
+                [T1],
+            )
+            .unwrap();
+        mac.merge(&nas);
+        let app = phone.app.clone();
+        let local = Records {
+            state: &app,
+            tables: &["marks", "notes"],
+        };
+        assert_eq!(
+            sync(&local, &nas, &mut phone.state, Mode::Auto).unwrap(),
+            Outcome::Downloaded
+        );
+        assert_eq!(phone.notes(), vec!["Parent"]);
+    }
+
+    #[test]
+    fn a_lost_race_is_retried() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.merge(&nas);
+        phone.merge(&nas);
+        mac.write("a", "Mac", T1);
+        phone.write("b", "Phone", T1);
+        let remote = Meddling::new(&nas);
+        *remote.during_upload.borrow_mut() = Some(Box::new(|| {
+            phone.merge(&nas);
+        }));
+        assert_eq!(mac.merge(&remote), Outcome::Downloaded);
+        drop(remote);
+        assert_eq!(mac.notes(), vec!["Mac", "Phone"]);
+        phone.merge(&nas);
+        assert_eq!(phone.notes(), vec!["Mac", "Phone"]);
+    }
+
+    #[test]
+    fn races_lost_after_a_merge_are_finished_later() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "Mac", T1);
+        mac.merge(&nas);
+        phone.write("b", "Phone", T1);
+        let remote = Meddling::new(&nas);
+        remote.losing.set(3);
+        assert_eq!(phone.merge(&remote), Outcome::Downloaded);
+        assert_eq!(phone.notes(), vec!["Mac", "Phone"]);
+        assert_ne!(phone.state.fingerprint, Some(phone.records_fingerprint()));
+        assert_eq!(phone.merge(&nas), Outcome::Uploaded);
+        mac.merge(&nas);
+        assert_eq!(mac.notes(), vec!["Mac", "Phone"]);
+    }
+
+    #[test]
+    fn races_lost_without_a_merge_are_an_error() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        mac.write("a", "Mac", T1);
+        let remote = Meddling::new(&nas);
+        remote.losing.set(3);
+        let app = mac.app.clone();
+        assert!(records_sync(&app, &remote, &mut mac.state).is_err());
+        assert_eq!(mac.state.fingerprint, None);
+    }
+
+    #[test]
+    fn a_failed_upload_keeps_the_merged_records() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "Mac", T1);
+        mac.merge(&nas);
+        phone.write("b", "Phone", T1);
+        let remote = Meddling {
+            broken_upload: true,
+            ..Meddling::new(&nas)
+        };
+        let app = phone.app.clone();
+        assert!(records_sync(&app, &remote, &mut phone.state).is_err());
+        assert_eq!(phone.notes(), vec!["Mac", "Phone"]);
+        assert_eq!(phone.merge(&nas), Outcome::Uploaded);
+    }
+
+    #[test]
+    fn an_edit_during_the_download_is_not_lost() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "Mac", T1);
+        mac.merge(&nas);
+        let app = phone.app.clone();
+        let remote = Meddling::new(&nas);
+        *remote.during_download.borrow_mut() = Some(Box::new(|| {
+            app.conn()
+                .unwrap()
+                .execute(
+                    "INSERT INTO notes (id, title, updated_at) VALUES ('b', 'Late', ?1)",
+                    [T2],
+                )
+                .unwrap();
+        }));
+        phone.merge(&remote);
+        assert_eq!(phone.notes(), vec!["Late", "Mac"]);
+        mac.merge(&nas);
+        assert_eq!(mac.notes(), vec!["Late", "Mac"]);
+    }
+
+    #[test]
+    fn the_same_version_with_other_data_is_merged() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.merge(&nas);
+        phone.merge(&nas);
+        let before = nas.files.borrow().clone();
+        mac.write("a", "Mac", T1);
+        mac.merge(&nas);
+        *nas.files.borrow_mut() = before;
+        phone.write("b", "Phone", T1);
+        phone.merge(&nas);
+        assert_eq!(
+            read_manifest(&nas).unwrap().0.unwrap().version,
+            mac.state.version
+        );
+        assert_eq!(mac.merge(&nas), Outcome::Downloaded);
+        assert_eq!(mac.notes(), vec!["Mac", "Phone"]);
+        phone.merge(&nas);
+        assert_eq!(phone.notes(), vec!["Mac", "Phone"]);
+    }
+
+    #[test]
+    fn settings_stay_on_the_device() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        let set = |device: &Device, key: &str, value: &str| {
+            crate::settings::set(&device.app.conn().unwrap(), key, value).unwrap();
+        };
+        let get = |device: &Device, key: &str| {
+            crate::settings::get(&device.app.conn().unwrap(), key).unwrap()
+        };
+        set(&mac, "api_token", "only-on-the-mac");
+        mac.add("Unlisted");
+        set(&phone, "language", "de");
+        mac.write("a", "Mac", T1);
+        mac.merge(&nas);
+        phone.merge(&nas);
+        assert_eq!(get(&phone, "api_token"), None);
+        assert_eq!(get(&phone, "language"), Some("de".into()));
+        assert!(phone.accounts().is_empty());
+        assert_eq!(get(&mac, "api_token"), Some("only-on-the-mac".into()));
+
+        for (_, (body, _)) in nas.files.borrow().iter() {
+            let found = |needle: &[u8]| body.windows(needle.len()).any(|w| w == needle);
+            assert!(!found(b"only-on-the-mac"));
+            assert!(!found(b"Unlisted"));
+        }
+        let (_dir, snapshot) = uploaded(&nas);
+        for table in ["settings", "items", "seeded"] {
+            let rows: i64 = snapshot
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(rows, 0, "{table}");
+        }
+
+        set(&mac, "theme", "dark");
+        assert_eq!(mac.merge(&nas), Outcome::UpToDate);
+    }
+
+    #[test]
+    fn a_merge_leaves_a_backup() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::on_disk("phone");
+        crate::settings::set(&phone.app.conn().unwrap(), "language", "de").unwrap();
+        mac.write("a", "Mac", T1);
+        mac.merge(&nas);
+        phone.write("b", "Phone", T1);
+        phone.merge(&nas);
+        assert_eq!(backups(&phone, "test-app-before-merge-"), 1);
+        let file = std::fs::read_dir(phone.app.dir.join("backups"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let backup = Connection::open(file).unwrap();
+        let notes: i64 = backup
+            .query_row("SELECT COUNT(*) FROM notes", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(notes, 1, "taken before the merge");
+        assert_eq!(
+            crate::settings::get(&backup, "language").unwrap(),
+            Some("de".into())
+        );
+
+        mac.merge(&nas);
+        phone.state = State::default();
+        phone.merge(&nas);
+        assert_eq!(
+            backups(&phone, "test-app-before-merge-"),
+            1,
+            "nothing changed"
+        );
+    }
+
+    #[test]
+    fn an_older_snapshot_is_migrated_before_merging() {
+        let nas = Nas::default();
+        publish(
+            &nas,
+            &snapshot_at(
+                3,
+                "INSERT INTO notes (id, title, updated_at) VALUES ('a', 'Old', '2026-01-01T10:00:00.000Z')",
+            ),
+        );
+        let mut phone = Device::on_disk("phone");
+        assert_eq!(phone.merge(&nas), Outcome::Downloaded);
+        assert_eq!(phone.notes(), vec!["Old"]);
+        assert!(!phone.app.dir.join("sync-merge").exists());
+        assert_eq!(backups(&phone, "test-app-before-migration-"), 0);
+    }
+
+    #[test]
+    fn a_bad_snapshot_changes_nothing() {
+        let newer = snapshot_at(4, "PRAGMA user_version = 999");
+        let garbage = b"not a database".to_vec();
+        let missing_column = snapshot_at(4, "ALTER TABLE notes DROP COLUMN title");
+        let view = snapshot_at(
+            4,
+            "DROP TABLE marks; CREATE VIEW marks AS SELECT id, id AS note_id, updated_at, deleted FROM notes",
+        );
+        let failing_migration = snapshot_at(3, "ALTER TABLE notes ADD COLUMN pinned INTEGER");
+        for body in [newer, garbage, missing_column, view, failing_migration] {
+            let nas = Nas::default();
+            publish(&nas, &body);
+            let mut phone = Device::on_disk("phone");
+            phone.write("b", "Phone", T1);
+            let app = phone.app.clone();
+            assert!(records_sync(&app, &nas, &mut phone.state).is_err());
+            assert_eq!(phone.notes(), vec!["Phone"]);
+            assert_eq!(phone.state, State::default());
+            assert!(!phone.app.dir.join("sync-merge").exists());
+            assert_eq!(backups(&phone, "test-app-before-"), 0);
+        }
+    }
+
+    #[test]
+    fn a_damaged_download_is_refused() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        mac.write("a", "Mac", T1);
+        mac.merge(&nas);
+        let file = read_manifest(&nas).unwrap().0.unwrap().file;
+        nas.files.borrow_mut().get_mut(&file).unwrap().0.push(0);
+        let mut phone = Device::new("phone");
+        let app = phone.app.clone();
+        assert!(records_sync(&app, &nas, &mut phone.state).is_err());
+        assert!(phone.notes().is_empty());
+    }
+
+    #[test]
+    fn three_devices_converge() {
+        let nas = Nas::default();
+        let mut devices = [
+            Device::new("mac"),
+            Device::new("phone"),
+            Device::new("tablet"),
+        ];
+        for (i, device) in devices.iter_mut().enumerate() {
+            device.write(&format!("own-{i}"), &format!("Own {i}"), T1);
+            device.write(
+                "shared",
+                &format!("Shared {i}"),
+                &format!("2026-01-0{}T10:00:00.000Z", 3 - i),
+            );
+        }
+        for i in [2, 0, 1] {
+            devices[i].merge(&nas);
+        }
+        devices[1].remove("own-0");
+        devices[2].write("own-2", "Edited", T2);
+        for _ in 0..2 {
+            for device in devices.iter_mut() {
+                device.merge(&nas);
+            }
+        }
+        let fingerprint = devices[0].records_fingerprint();
+        for device in devices.iter_mut() {
+            assert_eq!(device.notes(), vec!["Edited", "Own 1", "Shared 0"]);
+            assert_eq!(device.records_fingerprint(), fingerprint);
+            assert_eq!(device.merge(&nas), Outcome::UpToDate);
+        }
+    }
+
+    #[test]
+    fn many_records_are_merged() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.app
+            .conn()
+            .unwrap()
+            .execute(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10000)
+                 INSERT INTO notes (id, title, updated_at) SELECT 'n' || i, 'Ünï 🌙 \"; --' || i, ?1 FROM n",
+                [T1],
+            )
+            .unwrap();
+        mac.merge(&nas);
+        phone.merge(&nas);
+        assert_eq!(phone.notes(), mac.notes());
+        assert_eq!(phone.records_fingerprint(), mac.records_fingerprint());
+    }
+
+    #[test]
+    fn a_restored_older_database_does_not_overwrite_the_server() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        mac.write("a", "Mac", T1);
+        mac.merge(&nas);
+        mac.app
+            .conn()
+            .unwrap()
+            .execute("DELETE FROM notes", [])
+            .unwrap();
+        assert_eq!(mac.merge(&nas), Outcome::Downloaded);
+        assert_eq!(mac.notes(), vec!["Mac"]);
+        let (_dir, snapshot) = uploaded(&nas);
+        let rows: i64 = snapshot
+            .query_row("SELECT COUNT(*) FROM notes", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 1);
+    }
+
+    struct WritesAfterTheFingerprint<'a> {
+        inner: Records<'a>,
+        pending: std::cell::Cell<bool>,
+    }
+
+    impl Local for WritesAfterTheFingerprint<'_> {
+        fn snapshot_name(&self, version: u64, id: &str) -> String {
+            self.inner.snapshot_name(version, id)
+        }
+
+        fn fingerprint(&self) -> AppResult<String> {
+            let fingerprint = self.inner.fingerprint()?;
+            if self.pending.take() {
+                self.inner.state.conn()?.execute(
+                    "INSERT INTO notes (id, title, updated_at) VALUES ('b', 'Late', ?1)",
+                    [T2],
+                )?;
+            }
+            Ok(fingerprint)
+        }
+
+        fn export(&self) -> AppResult<Vec<u8>> {
+            self.inner.export()
+        }
+
+        fn snapshot(&self, fingerprint: String) -> AppResult<(Vec<u8>, String)> {
+            self.inner.snapshot(fingerprint)
+        }
+
+        fn import(&self, bytes: &[u8]) -> AppResult<()> {
+            self.inner.import(bytes)
+        }
+
+        fn merges(&self) -> bool {
+            true
+        }
+
+        fn merge(&self, bytes: &[u8]) -> AppResult<bool> {
+            self.inner.merge(bytes)
+        }
+    }
+
+    #[test]
+    fn the_manifest_describes_the_uploaded_bytes() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        mac.write("a", "Mac", T1);
+        let app = mac.app.clone();
+        let local = WritesAfterTheFingerprint {
+            inner: Records {
+                state: &app,
+                tables: TABLES,
+            },
+            pending: std::cell::Cell::new(true),
+        };
+        sync(&local, &nas, &mut mac.state, Mode::Auto).unwrap();
+        let (_dir, snapshot) = uploaded(&nas);
+        let manifest = read_manifest(&nas).unwrap().0.unwrap();
+        let mut tables: Vec<String> = TABLES.iter().map(|t| t.to_string()).collect();
+        tables.sort();
+        assert_eq!(
+            manifest.fingerprint,
+            hash_tables(&snapshot, &tables).unwrap()
+        );
+        assert_eq!(mac.state.fingerprint, Some(manifest.fingerprint));
+    }
+
+    #[test]
+    fn snapshot_names_from_the_manifest_are_checked() {
+        for name in [
+            "a/b.db",
+            "a\\b.db",
+            "..",
+            "x..db",
+            "%2e%2e.db",
+            "a?b.db",
+            "a#b.db",
+        ] {
+            for (file, previous) in [(name, None), ("ok.db", Some(name))] {
+                let nas = Nas::default();
+                let manifest = Manifest {
+                    version: 1,
+                    file: file.into(),
+                    previous: previous.map(String::from),
+                    sha256: String::new(),
+                    fingerprint: "other".into(),
+                    updated_at: now_ts(),
+                };
+                nas.put(MANIFEST, &serde_json::to_vec(&manifest).unwrap(), None)
+                    .unwrap();
+                let error = read_manifest(&nas).unwrap_err().to_string();
+                assert!(error.contains("file name"), "{name}: {error}");
+                let mut mac = Device::new("mac");
+                let app = mac.app.clone();
+                assert!(sync(&Database { state: &app }, &nas, &mut mac.state, Mode::Auto).is_err());
+                assert_eq!(nas.files.borrow().len(), 1);
+            }
+        }
+    }
+
+    #[test]
+    fn merge_backups_are_made_once_a_day_and_seven_are_kept() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::on_disk("phone");
+        let dir = phone.app.dir.join("backups");
+        std::fs::create_dir_all(&dir).unwrap();
+        for day in 1..=8 {
+            let old = format!("test-app-before-merge-2020010{day}-120000000.db");
+            std::fs::write(dir.join(old), "").unwrap();
+        }
+        for (i, title) in ["One", "Two", "Three"].iter().enumerate() {
+            mac.write(&format!("n{i}"), title, T1);
+            mac.merge(&nas);
+            assert_eq!(phone.merge(&nas), Outcome::Downloaded);
+        }
+        assert_eq!(backups(&phone, "test-app-before-merge-"), 7);
+        assert_eq!(backups(&phone, "test-app-before-merge-2020"), 6);
+    }
+
+    #[test]
+    fn leftovers_of_a_sync_are_removed_for_records_only() {
+        testing::init();
+        let dir = TempDir::new("sync-leftovers");
+        let names = [
+            "sync-export.db",
+            "sync-export.db-journal",
+            "sync-export.db-wal",
+            "sync-export.db-shm",
+            "sync-merge/test-app.db",
+        ];
+        std::fs::create_dir_all(dir.path().join("sync-merge")).unwrap();
+        for name in names {
+            std::fs::write(dir.path().join(name), "private").unwrap();
+        }
+        let left = || names.iter().filter(|n| dir.path().join(n).exists()).count();
+        drop(AppState::open(dir.path()).unwrap());
+        remove_leftovers(dir.path(), &SyncKind::Database);
+        remove_leftovers(dir.path(), &SyncKind::Archive { skip: &[] });
+        assert_eq!(left(), names.len());
+        remove_leftovers(dir.path(), &SyncKind::Records { tables: TABLES });
+        assert_eq!(left(), 0);
+        assert!(!dir.path().join("sync-merge").exists());
+        assert!(dir.path().join("test-app.db").exists());
     }
 }

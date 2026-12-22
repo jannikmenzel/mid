@@ -17,7 +17,7 @@ The Rust crate holds everything the apps build the same way:
 - Tauri setup: plugins, window reveal after load, macOS app menu, sync before quitting
 - Shared domain helpers: recurring schedules in `schedule`, date and number parsers in `util`
 
-Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database` or `Archive` with skipped folders), MCP instructions, tools and hooks, updater URLs and hooks after open and restore. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.
+Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database`, `Archive` with skipped folders or `Records` with a list of tables), MCP instructions, tools and hooks, updater URLs and hooks after open and restore. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.
 
 `commands!` takes one line per command with an access level (`read`, `add`, `write`, `delete`, `app`). Without a flag the function gets `&Connection`, `#[state]` passes `&AppState` to an async function and `#[stateless]` passes nothing. The macro writes the Tauri commands, `TOOLS` for MCP, `dispatch` and `handler()`, which also registers the kit's own commands.
 
@@ -26,6 +26,33 @@ Tools that read-only access or the app's `hidden` hook block do not show up in t
 `full_writes` lists the MCP updates that must send the whole record. `FullWrite::new(tool, arg)` checks updates with an `id`, `.key(...)` names another key, `.always()` checks every call and `.optional(...)` lists fields that may be left out. `access_options` adds switches of the app's own to the MCP access, for example `private` in Midnight. The app reads them with `mid_core::mcp::access(state).is("private")`.
 
 `Hooks.quit` is for apps that keep running in the background. The kit then offers "Quit" and "Quit Completely" in the app menu and calls the hook when the main window closes.
+
+### Sync kinds
+
+`Database` sends the whole database. `Archive` sends the database and the files folder. In both, a change on both sides is a conflict and the user picks one.
+
+`Records` merges row by row and never reports a conflict. It is made for apps used on several devices at once. Only the listed tables are synced. Other tables, settings included, stay on the device and are emptied in the upload. Files are not synced and `after_restore` does not run. Whenever the data differs from the server, the server snapshot is merged before uploading.
+
+Every listed table needs these columns:
+
+```sql
+id TEXT PRIMARY KEY NOT NULL,
+updated_at TEXT NOT NULL,
+deleted INTEGER NOT NULL DEFAULT 0
+```
+
+The app follows these rules:
+
+- Set `updated_at` with `records::stamp(previous)` on every change. Other formats do not sort correctly
+- Delete with `records::tombstone`, never with `DELETE`. It blanks every column that is not listed to be kept
+- Use random ids, `util::new_id`. Rows seeded by a migration need fixed ids and a fixed `updated_at`
+- No unique constraints besides `id`, and no triggers that change synced rows
+- Migrations must not depend on rows in tables that are not synced
+- Rows that must lose against any edit, like imported data or defaults, start with a fixed early `updated_at`
+
+The newer `updated_at` wins. On a tie the deletion wins. Before a merge changes anything a backup `before-merge` is written, at most one per day (UTC), and the last 7 are kept.
+
+A snapshot is rejected as a whole if a value does not fit the column type or `NOT NULL` of the local table, if `updated_at` has another format or lies more than a day in the future, or if `deleted` is not 0 or 1. A damaged snapshot on the server blocks the sync. Removing `manifest.json` there fixes it, the next sync uploads again.
 
 ## mid-ui
 

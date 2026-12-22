@@ -12,6 +12,7 @@ pub mod i18n;
 pub mod lock;
 pub mod mcp;
 pub mod mcp_setup;
+pub mod records;
 pub mod runtime;
 pub mod schedule;
 pub mod secrets;

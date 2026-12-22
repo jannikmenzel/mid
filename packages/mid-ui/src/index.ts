@@ -88,5 +88,5 @@ export * from "./lib/platform";
 export { isMasked, MASK, maskMoney, maskName, maskText, setMasked, setMaskedNames, usePrivacy } from "./lib/privacy";
 export { dismissSplash, isRevealed, whenRevealed } from "./lib/splash";
 export { FREQUENCIES, frequencyLabel, nextDue, type Frequency } from "./lib/schedule";
-export { afterFirstSync, doneMessage, loadSyncInfo, setSyncInfo, syncError, syncNow, useAutoSync, useSyncStatus, type SyncStatus } from "./lib/sync";
+export { afterFirstSync, afterRunningSync, doneMessage, loadSyncInfo, setSyncInfo, syncError, syncNow, useAutoSync, useSyncStatus, type SyncStatus } from "./lib/sync";
 export { setTheme, useDarkMode, useTheme, type Theme } from "./lib/theme";

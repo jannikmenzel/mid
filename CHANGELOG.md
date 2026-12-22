@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-22
+
+- `mid-core`: new sync kind `SyncKind::Records` merges listed tables record by record after checking them, with `records::stamp`, `records::tombstone` and one backup a day. All sync kinds reject invalid file names in `manifest.json`. `@mid/ui` also reloads the data after a failed sync and exports `afterRunningSync`
+
 ## 2026-12-20
 
 - `@mid/ui`: safe areas go through `--safe-top` and `--safe-bottom`. `trackInsets()` fills them on Android from the `MidAndroid.insets()` bridge, when the WebView reports no insets
