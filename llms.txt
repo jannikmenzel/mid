@@ -1,8 +1,8 @@
-# Midas and Midnight
+# Midas, Midnight and Midori
 
-> Two local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany.
+> Three local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany, Midori is a diary for nutrition, fitness and sleep.
 
-Neither app has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose and, in Midas, bank sync and prices. Both are licensed under AGPL-3.0.
+None of the apps has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose, bank sync and prices in Midas and the product database in Midori. All are licensed under AGPL-3.0.
 
 ## Midas
 
@@ -83,4 +83,45 @@ Yes. Midnight writes invoices without VAT under § 19 UStG. Once the scheme no l
 ### Does Midnight file my tax return?
 
 No. Midnight estimates your income tax for the year and exports the profit statement (EÜR), lists, invoices and receipts as a ZIP for your tax advisor.
+
+## Midori
+
+Midori keeps your food diary and shows it next to weight, steps, workouts and sleep. No cloud account, for macOS, Windows, Linux and Android.
+
+Platforms: macOS, Windows, Linux and Android
+
+Status: in development, there is no download yet.
+
+- [Midori](https://mid.jannikmenzel.me/en/midori/): features
+- [Midori auf Deutsch](https://mid.jannikmenzel.me/midori/)
+- [Source code and README](https://github.com/jannikmenzel/mid/tree/main/apps/midori)
+
+- Today: Calories, macros, water, steps and weight of a day.
+- Diary: 7,140 foods from the German food database BLS.
+- Own foods: With your own values, plus recipes with servings and favourites.
+- Barcodes: Scan packages on Android, offline with about 240,000 products from Germany.
+- Nutrients: A missing value counts as unknown, not as zero.
+- Fitness: Steps, active calories and workouts.
+- Body: Weight with trend and body fat.
+- Sleep: Nights and naps with sleep phases.
+
+### What does Midori cost?
+
+Nothing. Midori is open source under the AGPL-3.0. You don't need an account, and there are no subscriptions or ads.
+
+### Where is my health data stored?
+
+In a database on your device. There is no server and no tracking. Midori syncs between your devices only through a WebDAV folder you choose.
+
+### Where do the nutrition facts come from?
+
+From the German food database BLS by the Max Rubner-Institut. Products with a barcode come from Open Food Facts, and you download that database once. After that, search and scan run on your device.
+
+### Can Midori use data from my watch?
+
+Yes, on Android through Health Connect, if your watch's app shares its data there. Midori reads steps, active calories, workouts, sleep, weight and body fat and writes nothing back.
+
+### Does Midori replace medical advice?
+
+No. Midori is a diary, not a medical device.
 

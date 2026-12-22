@@ -36,4 +36,16 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midnight/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midnight/"/>
   </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/midori/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midori/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midori/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midori/"/>
+  </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/en/midori/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midori/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midori/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midori/"/>
+  </url>
 </urlset>
