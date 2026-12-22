@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState } from "react";
+import { Field, Input, PickSelect, date, lang, t, useDataChanged, useQuery } from "@mid/ui";
+import { type Profile, type Sex } from "../lib/api";
+import { amount, numberText, parseCount, parseDay, parseSigned, parseValue, typeDay } from "../lib/format";
+import { queries } from "../lib/queries";
+
+const FACTORS = [
+  { value: "140", label: t("Only sitting"), description: t("Desk, few errands") },
+  { value: "160", label: t("Some movement"), description: t("Sitting, walking, standing") },
+  { value: "180", label: t("Much on your feet"), description: t("Retail, service, care") },
+  { value: "200", label: t("Physical work"), description: t("Building, farming") },
+];
+
+const COUNTS = [
+  { key: "protein_g", label: t("Protein (g)") },
+  { key: "carbs_g", label: t("Carbs (g)") },
+  { key: "fat_g", label: t("Fat (g)") },
+  { key: "water_ml", label: t("Water (ml)") },
+  { key: "steps", label: t("Steps") },
+] as const;
+
+type Key = "sex" | "birth_date" | "height_mm" | "activity_factor_percent" | "adjust_kcal" | (typeof COUNTS)[number]["key"];
+
+type Form = Record<Key, string>;
+
+const EMPTY: Form = { sex: "", birth_date: "", height_mm: "", activity_factor_percent: "", adjust_kcal: "", protein_g: "", carbs_g: "", fat_g: "", water_ml: "", steps: "" };
+
+const text = (value: number | null) => (value === null ? "" : String(value));
+
+function toForm(profile: Profile | null): Form {
+  if (!profile) return EMPTY;
+  return {
+    sex: profile.sex ?? "",
+    birth_date: profile.birth_date ? date(profile.birth_date) : "",
+    height_mm: profile.height_mm === null ? "" : numberText(profile.height_mm / 10),
+    activity_factor_percent: text(profile.activity_factor_percent),
+    adjust_kcal: text(profile.adjust_kcal),
+    protein_g: text(profile.protein_g),
+    carbs_g: text(profile.carbs_g),
+    fat_g: text(profile.fat_g),
+    water_ml: text(profile.water_ml),
+    steps: text(profile.steps),
+  };
+}
+
+function fromForm(form: Form): Profile | undefined {
+  const height = parseValue(form.height_mm);
+  const adjust_kcal = parseSigned(form.adjust_kcal);
+  const birth_date = parseDay(form.birth_date);
+  const counts = {} as Record<(typeof COUNTS)[number]["key"], number | null>;
+  for (const { key } of COUNTS) {
+    const value = parseCount(form[key]);
+    if (value === undefined) return undefined;
+    counts[key] = value;
+  }
+  if (birth_date === undefined || height === undefined || adjust_kcal === undefined) return undefined;
+  return {
+    sex: (form.sex || null) as Sex | null,
+    birth_date,
+    height_mm: height === null ? null : Math.round(height * 10),
+    activity_factor_percent: form.activity_factor_percent ? Number(form.activity_factor_percent) : null,
+    adjust_kcal,
+    ...counts,
+  };
+}
+
+function keepEdits(form: Form, before: Form, stored: Form): Form {
+  const keys = Object.keys(stored) as Key[];
+  return Object.fromEntries(keys.map((key) => [key, form[key] === before[key] ? stored[key] : form[key]])) as Form;
+}
+
+export function useProfileForm() {
+  const stored = useQuery(queries.profile());
+  const [form, setForm] = useState(EMPTY);
+  const loadedForm = useRef(EMPTY);
+  const content = stored.data && JSON.stringify(stored.data.profile);
+
+  useEffect(() => {
+    if (!stored.data) return;
+    const before = loadedForm.current;
+    const next = toForm(stored.data.profile);
+    loadedForm.current = next;
+    setForm((current) => keepEdits(current, before, next));
+  }, [content]);
+
+  useDataChanged(stored.reload);
+
+  return {
+    form,
+    set: (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch })),
+    loaded: stored.data !== null,
+    error: stored.error,
+    empty: Object.values(form).every((value) => !value.trim()),
+    read: () => fromForm(form),
+    saved: () => {
+      loadedForm.current = form;
+    },
+  };
+}
+
+type FieldsProps = Pick<ReturnType<typeof useProfileForm>, "form" | "set">;
+
+export function BasicFields({ form, set }: FieldsProps) {
+  const factor = form.activity_factor_percent;
+  const own = factor && !FACTORS.some((f) => f.value === factor);
+  return (
+    <>
+      <Field label={t("Calculation basis")}>
+        <PickSelect
+          value={form.sex}
+          onChange={(sex) => set({ sex })}
+          options={[
+            { value: "", label: t("Not set") },
+            { value: "female", label: t("Female") },
+            { value: "male", label: t("Male") },
+          ]}
+        />
+      </Field>
+      <div className="grid grid-cols-2 items-end gap-3">
+        <Field label={t("Birth date")}>
+          <Input inputMode="numeric" className="tabular" placeholder={lang() === "de" ? "TT.MM.JJJJ" : "DD/MM/YYYY"} value={form.birth_date} onChange={(e) => set({ birth_date: typeDay(e.target.value, form.birth_date) })} />
+        </Field>
+        <Field label={t("Height in cm")}>
+          <Input inputMode="decimal" className="tabular text-right" value={form.height_mm} onChange={(e) => set({ height_mm: e.target.value })} />
+        </Field>
+      </div>
+      <Field label={t("Everyday activity without sport")}>
+        <PickSelect
+          value={factor}
+          onChange={(activity_factor_percent) => set({ activity_factor_percent })}
+          options={[{ value: "", label: t("Not set") }, ...FACTORS, ...(own ? [{ value: factor, label: `× ${amount(Number(factor) / 100, 2)}` }] : [])]}
+        />
+      </Field>
+    </>
+  );
+}
+
+export function GoalFields({ form, set }: FieldsProps) {
+  return (
+    <div className="grid grid-cols-2 items-end gap-3 md:grid-cols-3">
+      <Field label={t("Adjustment (kcal)")}>
+        <Input className="tabular text-right" value={form.adjust_kcal} onChange={(e) => set({ adjust_kcal: e.target.value })} />
+      </Field>
+      {COUNTS.map(({ key, label }) => (
+        <Field key={key} label={label}>
+          <Input inputMode="numeric" className="tabular text-right" value={form[key]} onChange={(e) => set({ [key]: e.target.value })} />
+        </Field>
+      ))}
+    </div>
+  );
+}
