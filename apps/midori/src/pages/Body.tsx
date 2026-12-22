@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Scale } from "lucide-react";
-import { Card, Empty, ErrorNote, FIGURE_LG, Kpi, ListGroup, ListRow, RangeBar, Skeleton, addDays, cx, date, t, todayIso, useDataChanged, useQuery } from "@mid/ui";
+import { Card, Empty, ErrorNote, Kpi, ListGroup, ListRow, RangeBar, Skeleton, addDays, date, t, todayIso, useDataChanged, useQuery } from "@mid/ui";
 import { FitnessHeader } from "../components/FitnessHeader";
 import { MeasurementSheet, type MeasurementTarget } from "../components/MeasurementSheet";
 import { WeightChart } from "../components/WeightChart";
@@ -45,8 +45,10 @@ export default function Body() {
     void trend.reload();
   });
 
-  const newestWeight = latest(rows, "weight_g");
-  const newestFat = latest(rows, "body_fat_permille");
+  const current = MEASURES.flatMap((measure) => {
+    const last = latest(rows, measure.key);
+    return last ? [{ measure, last }] : [];
+  });
   const subline = (measure: Measure, last: string) => {
     const delta = change(rows, measure.key);
     return delta ? since(delta.diff, delta.date, measure) : date(last);
@@ -73,30 +75,23 @@ export default function Body() {
         </Card>
       ) : (
         <>
-          {newestWeight && (
-            <Card className="@container overflow-hidden">
-              <div role="group" aria-label={WEIGHT.label} className="px-4 pt-4 pb-3">
-                <span className="text-xs text-muted">{WEIGHT.label}</span>
-                <div className={cx(FIGURE_LG, "mt-0.5")}>{measureText(newestWeight.value, WEIGHT)}</div>
-                <div className="mt-1 text-xs text-muted">{subline(WEIGHT, newestWeight.date)}</div>
+          <div className="grid auto-cols-fr grid-flow-col gap-3 md:gap-4">
+            {current.map(({ measure, last }) => (
+              <div key={measure.key} role="group" aria-label={measure.label} className="grid min-w-0">
+                <Kpi label={measure.label} value={measureText(last.value, measure)} sub={subline(measure, last.date)} />
               </div>
-              {weighed.length > 1 && (
-                <>
-                  {shown.length === 0 ? (
-                    <Empty title={t("No weight in this range")} />
-                  ) : (
-                    <WeightChart values={shown} trend={(trend.data ?? []).filter((p) => p.date >= from && p.date <= to)} from={from} to={to} />
-                  )}
-                  <RangeBar items={RANGES} value={range} onChange={setRange} />
-                </>
-              )}
-            </Card>
-          )}
+            ))}
+          </div>
 
-          {newestFat && (
-            <div role="group" aria-label={BODY_FAT.label} className="grid min-w-0">
-              <Kpi label={BODY_FAT.label} value={measureText(newestFat.value, BODY_FAT)} sub={subline(BODY_FAT, newestFat.date)} />
-            </div>
+          {weighed.length > 1 && (
+            <Card className="@container overflow-hidden">
+              {shown.length === 0 ? (
+                <Empty title={t("No weight in this range")} />
+              ) : (
+                <WeightChart values={shown} trend={(trend.data ?? []).filter((p) => p.date >= from && p.date <= to)} from={from} to={to} />
+              )}
+              <RangeBar items={RANGES} value={range} onChange={setRange} />
+            </Card>
           )}
 
           <Card className="overflow-hidden" title={t("Measurements")}>
