@@ -7,6 +7,7 @@ pub mod config;
 pub mod db;
 #[cfg(desktop)]
 pub mod desktop;
+pub mod download;
 pub mod error;
 pub mod i18n;
 pub mod lock;
