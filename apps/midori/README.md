@@ -1,0 +1,84 @@
+<div align="center">
+
+<img src="src-tauri/icons/icon.png" alt="Midori" width="112" />
+
+# Midori
+
+**Nutrition, fitness and sleep in one local app for phone and desktop.**
+
+[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midori-v*)](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../../LICENSE) [![Platform: macOS, Windows, Linux, Android](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-lightgrey.svg)](#installation) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jannikmenzel)
+<br />
+[![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg?logo=tauri&logoColor=white)](https://tauri.app) [![Rust](https://img.shields.io/badge/Rust-1.95-000000.svg?logo=rust)](https://www.rust-lang.org) [![React 18](https://img.shields.io/badge/React-18-61DAFB.svg?logo=react&logoColor=black)](https://react.dev) [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4.svg?logo=tailwindcss&logoColor=white)](https://tailwindcss.com) [![SQLite](https://img.shields.io/badge/SQLite-local-003B57.svg?logo=sqlite&logoColor=white)](https://www.sqlite.org)
+
+</div>
+
+Midori keeps a food diary and shows it next to your weight, steps, workouts and sleep, without a cloud account. It is the health sibling of [Midas](../midas) and [Midnight](../midnight).
+
+Midori is in development. There is no release yet.
+
+## Features
+
+| Area | What it covers |
+| --- | --- |
+| Today | Calories and macros against your targets, water, steps and weight of a day |
+| Diary | 7140 foods from the German food database BLS, search in German and English, copying the meals of the day before |
+| Own foods | Foods with your own values, recipes with servings, favourites |
+| Nutrients | Vitamins, minerals and more for a day or as an average over up to a year, against the EU reference intakes |
+| Fitness | Steps and active calories from Health Connect, workouts from Health Connect or by hand, weight with trend, body fat, muscle mass and measurements |
+| Sleep | Nights and naps with sleep phases from Health Connect or by hand |
+| Targets | Calories from your profile, own targets for macros, water and steps |
+| Other | App lock, sync over WebDAV, MCP server, search, hidden values, light and dark theme, English and German, Android |
+
+## Calorie target
+
+Resting energy by the Mifflin-St Jeor formula, times your everyday activity, plus the calories of the day's workouts, plus your own adjustment. Steps and daily active calories are not added, so nothing counts twice. There is no target below 18, because the formula is for adults.
+
+A food without a value for a nutrient counts as unknown, not as zero. Midori shows how many entries lack a value.
+
+Midori is a diary, not a medical device, and gives no medical advice.
+
+## Health Connect
+
+On Android, Midori reads steps, active calories, workouts and sleep of the last 30 days once you allow it under **Settings**. It never writes to Health Connect. Apps like Samsung Health or Gadgetbridge have to share their data with Health Connect first. The same workout or night from two apps counts once. A night belongs to the day you wake up.
+
+## Privacy and data
+
+Midori has no account, no server and no tracking. All data is in `midori.db` in the data folder: `~/Library/Application Support/app.midori/` on macOS, `%APPDATA%\app.midori\` on Windows, `~/.local/share/app.midori/` on Linux. Back up this folder.
+
+Midori only goes online for:
+
+- **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
+- **Sync:** a WebDAV folder you choose, off by default.
+
+The food database is part of the app, searches stay on the device. Passwords and keys are kept in the secure storage of the system. A forgotten app lock PIN cannot be reset.
+
+## Sync
+
+Phone and desktop can both be used between two syncs. Midori merges entry by entry and the newer change wins. The data on the WebDAV server is not encrypted, so use a server you trust and an `https` address outside your own network.
+
+## MCP server
+
+`midori-mcp` offers the app's features as MCP tools for Claude and other AI assistants. It reads and writes the same database, also while the app is closed, and exists on desktop only. Settings can only be changed inside the app. **Settings / General / MCP server** shows the path of the server and can limit access to reading. On macOS:
+
+```bash
+claude mcp add midori -- /Applications/Midori.app/Contents/MacOS/midori-mcp
+```
+
+## Sponsor
+
+Midori is free and open source. If it helps you, a coffee helps keep it going.
+
+<p><a href="https://buymeacoffee.com/jannikmenzel"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="48" /></a></p>
+
+## Contributing
+
+Contributions are welcome. Setup, checks and the Android build are described in [CONTRIBUTING.md](CONTRIBUTING.md), notable changes in [CHANGELOG.md](CHANGELOG.md). Please never attach real health data to issues.
+
+## License
+
+Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
+
+- **Food data:** Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0. Karlsruhe. [DOI 10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed for Midori, see [`src-tauri/data/`](src-tauri/data/README.md).
+- **Reference intakes:** Regulation (EU) No 1169/2011, Annex XIII. Others from EFSA, DGE and own calculation, see [`src-tauri/data/`](src-tauri/data/README.md).
+- **Interface fonts:** Hedvig Letters Serif and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
+- **Libraries:** all Rust crates and npm packages shipped with the app are listed with their licenses in `THIRD_PARTY_NOTICES.txt`, which is bundled with the app.

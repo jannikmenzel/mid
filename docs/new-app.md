@@ -1,6 +1,6 @@
 # New app
 
-A new app lives in this repository under `apps/<slug>`, next to Midas and Midnight. It is a copy of `app/` and joins the Cargo and npm workspaces, so it builds against the kit in the same checkout.
+A new app lives in this repository under `apps/<slug>`, next to Midas, Midnight and Midori. It is a copy of `app/` and joins the Cargo and npm workspaces, so it builds against the kit in the same checkout.
 
 ```
 mid/
@@ -31,7 +31,7 @@ Paths below are relative to `apps/<slug>`.
 
 ## 2. Look and feel
 
-- App icon: replace `src-tauri/app-icon.svg`, then run `npx tauri icon src-tauri/app-icon.svg`. This writes the desktop icons and the Android launcher icons. Delete `src-tauri/icons/ios` unless you ship for iOS.
+- App icon: replace `src-tauri/app-icon.svg`, then run `npx tauri icon src-tauri/app-icon.svg`. This writes the desktop icons and the Android launcher icons. Delete `src-tauri/icons/ios` unless you ship for iOS. The command also replaces `mipmap-anydpi-v26/ic_launcher.xml`: take it back from `app/` and draw the mark in `drawable-v24/ic_launcher_foreground.xml` and `drawable/ic_launcher_monochrome.xml`.
 - Mark: the splash in `index.html` and `src/components/Mark.tsx` draw the same mark. Change both.
 - Sky: set the palette and the sun in `sky.json`, then run `npm run sky:render`. It needs `cwebp` (`brew install webp`).
 - Android: the splash background colors are in `src-tauri/gen/android/app/src/main/res/values*/colors.xml`.
@@ -56,6 +56,8 @@ storeFile=/path/to/release.jks
 keyAlias=release
 password=your-keystore-password
 ```
+
+All apps share one Cargo cache. If the first Android build of a new app fails with `Unresolved reference 'TauriActivity'`, run `cargo clean -p tauri --target aarch64-linux-android` and build again.
 
 ## 5. MCP
 

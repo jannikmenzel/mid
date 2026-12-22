@@ -9,6 +9,7 @@ body:
       options:
         - Midas
         - Midnight
+        - Midori
         - Template or kit
     validations:
       required: true

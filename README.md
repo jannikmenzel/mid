@@ -66,7 +66,13 @@ Importing, bank sync and the data folder are described in the [Midas README](app
 
 LaTeX setup, the data folder and sync are described in the [Midnight README](apps/midnight/README.md).
 
-## In both apps
+## <img src="apps/midori/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midori
+
+**Nutrition, fitness and sleep in one local app for phone and desktop.** In development, there is no release yet.
+
+Food diary with the German food database BLS, own foods and recipes, vitamins and minerals, weight and measurements, steps, workouts and sleep from Health Connect on Android. More in the [Midori README](apps/midori/README.md).
+
+## In all apps
 
 - **App lock** with a PIN, plus Touch ID or the fingerprint on the phone
 - **Sync** between devices through a WebDAV folder you choose, for example on your NAS
@@ -99,27 +105,29 @@ What each app stores and where is listed in its README.
 
 ## MCP servers
 
-`midas-mcp` and `midnight-mcp` offer the apps' features as MCP tools for Claude and other AI assistants. They read and write the same database, also while the app is closed. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
+`midas-mcp`, `midnight-mcp` and `midori-mcp` offer the apps' features as MCP tools for Claude and other AI assistants. They read and write the same database, also while the app is closed. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
 
 ```bash
 claude mcp add midas -- /Applications/Midas.app/Contents/MacOS/midas-mcp
 claude mcp add midnight -- /Applications/Midnight.app/Contents/MacOS/midnight-mcp
+claude mcp add midori -- /Applications/Midori.app/Contents/MacOS/midori-mcp
 ```
 
 ## Development
 
-Both apps are built on Mid, a shared Rust core and React kit in the same repository. A fix in the kit reaches both apps with their next build.
+All apps are built on Mid, a shared Rust core and React kit in the same repository. A fix in the kit reaches every app with their next build.
 
 ```sh
 npm install
 npm run midas
 npm run midnight
+npm run midori
 npm run site
 ```
 
 | Folder | What it holds |
 | --- | --- |
-| `apps/midas`, `apps/midnight` | The apps with their own changelog, migrations and pages |
+| `apps/midas`, `apps/midnight`, `apps/midori` | The apps with their own changelog, migrations and pages |
 | `crates/mid-core` | Rust core: SQLite with migrations and backups, Tauri commands and MCP tools from one list, secrets, app lock, WebDAV sync, updater, i18n |
 | `packages/mid-ui` | React kit: design tokens, light and dark theme, app shell, fields, dialogs, charts, command palette, lock screen, onboarding |
 | `app` | Template for a new app |
@@ -136,7 +144,7 @@ Midas and Midnight are free and open source. If they save you time or money, a c
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Branches, commit messages, checks and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md). Please never attach real bank statements, invoices or tax data to issues.
+Bug reports, ideas and pull requests are welcome. Branches, commit messages, checks and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md). Please never attach real bank statements, invoices, tax or health data to issues.
 
 ## License
 
@@ -145,6 +153,7 @@ Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
 - **Interface fonts:** Hedvig Letters Serif and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 - **Midnight's invoice fonts:** Inter, Poppins and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 - **Postal codes:** Midnight's offline suggestions use data from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Food data:** Midori uses the [Bundeslebensmittelschlüssel 4.0](https://doi.org/10.25826/Data20251217-134202-0) of the Max Rubner-Institut, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with changes.
 - **Prices:** Midas' optional price update uses public Yahoo Finance endpoints. Midas is not affiliated with Yahoo.
 - **Libraries:** the Rust crates and npm packages each app ships are listed with their licenses in `THIRD_PARTY_NOTICES.txt`, bundled with the app.
 
