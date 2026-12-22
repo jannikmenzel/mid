@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Card, DeleteButton, ErrorNote, date, errorMessage, t, useToast } from "@mid/ui";
+import { Button, Card, DeleteButton, ErrorNote, errorMessage, t, useToast } from "@mid/ui";
 import { api, type ProductDatabase } from "../lib/api";
-import { amount } from "../lib/format";
 
 export function ProductsCard() {
   const toast = useToast();
@@ -47,24 +46,23 @@ export function ProductsCard() {
   if (database === undefined && !error) return null;
 
   return (
-    <Card title={t("Product database")} actions={database && <Badge>{t("As of {date}", { date: date(database.date) })}</Badge>}>
-      <div className="flex flex-col gap-4 p-4">
-        <div className="flex flex-col gap-1">
-          <span className="text-body">
-            {database
-              ? t("{n} products from Germany, {size} MB", { n: amount(database.products, 0), size: amount(database.bytes / 1_000_000, 0) })
-              : t("For scanning barcodes, about 10 MB")}
-          </span>
-          <span className="text-xs text-muted">{"Open Food Facts, ODbL"}</span>
-        </div>
-        {error && <ErrorNote message={error} />}
-        <div className="flex gap-2 max-sm:[&>button]:flex-1">
-          <Button variant={database ? undefined : "primary"} loading={loading} onClick={() => void load()}>
+    <Card
+      className={error ? undefined : "[&>header]:border-b-0"}
+      title={t("Product database")}
+      actions={
+        <div className="flex shrink-0 gap-2">
+          {(database || error) && !loading && <DeleteButton size="sm" collapse onConfirm={remove} />}
+          <Button size="sm" variant={database ? undefined : "primary"} loading={loading} onClick={() => void load()}>
             {database ? t("Update") : t("Download")}
           </Button>
-          {(database || error) && !loading && <DeleteButton onConfirm={remove} />}
         </div>
-      </div>
+      }
+    >
+      {error && (
+        <div className="p-4">
+          <ErrorNote message={error} />
+        </div>
+      )}
     </Card>
   );
 }
