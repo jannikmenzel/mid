@@ -14,6 +14,17 @@ describe("days over time", () => {
     expect(barStep("2018-12-01", "2026-12-22")).toBe("year");
   });
 
+  it("groups earlier on a phone", () => {
+    expect(barStep("2026-12-16", "2026-12-22", true)).toBe("day");
+    expect(barStep("2026-09-23", "2026-12-22", true)).toBe("week");
+    expect(barStep("2026-01-01", "2026-12-22", true)).toBe("month");
+    expect(barStep("2025-12-01", "2026-12-22", true)).toBe("quarter");
+    expect(barStep("2023-12-01", "2026-12-22", true)).toBe("year");
+    const bars = rangeBars([day("2026-11-23", 1000), day("2026-12-22", 3000)], "month", "2026-12-22", true);
+    expect(bars.map((b) => b.value)).toEqual([1000, null, null, null, 3000]);
+    expect(bars[0].title).toBe("23/11/2026 - 24/11/2026");
+  });
+
   it("finds the start of an earlier month across years", () => {
     expect(monthStart("2026-12-22", 5)).toBe("2026-07-01");
     expect(monthStart("2026-03-31", 11)).toBe("2025-04-01");

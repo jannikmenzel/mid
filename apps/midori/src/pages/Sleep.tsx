@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { Card, Empty, ErrorNote, PageHeader, Placeholder, RangeBar, Skeleton, StackBar, Stat, StatRow, t, todayIso, useDataChanged } from "@mid/ui";
+import { Card, Empty, ErrorNote, PageHeader, Placeholder, RangeBar, Skeleton, StackBar, Stat, StatRow, t, todayIso, useDataChanged, useDesktop } from "@mid/ui";
 import { Compared, avg } from "../components/Compared";
 import { DayBars } from "../components/DayBars";
 import { DaySwitch } from "../components/DaySwitch";
@@ -39,6 +39,7 @@ export default function Sleep() {
   const current = data?.days.find((d) => d.date === shown);
   const night = nightOf(data?.sessions ?? [], shown);
   const [range, setRange] = useChoice<Range>("sleep-range", RANGES, "week");
+  const phone = !useDesktop();
   const [sheet, setSheet] = useState<SleepTarget>(() => (params.new === "1" ? { new: true } : null));
 
   useDataChanged(() => void sleep.reload());
@@ -46,7 +47,7 @@ export default function Sleep() {
   const create = () => setSheet({ new: true });
   const values = (data?.days ?? []).map((d) => ({ date: d.date, value: d.asleep_minutes / 60 }));
   const from = rangeStart(values, range, shown);
-  const bars = dayBars(values, from, shown);
+  const bars = dayBars(values, from, shown, phone);
   const average = data && sleepAverage(data.days, data.sessions, from, shown);
   const figure = (value: string | undefined) => (data ? (value ?? "-") : <Placeholder className="w-[5ch]" />);
 

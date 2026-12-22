@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Footprints, Plus } from "lucide-react";
-import { Button, Card, Empty, ErrorNote, ListGroup, ListRow, Placeholder, RangeBar, Skeleton, Stat, StatRow, t, todayIso, useDataChanged } from "@mid/ui";
+import { Button, Card, Empty, ErrorNote, ListGroup, ListRow, Placeholder, RangeBar, Skeleton, Stat, StatRow, t, todayIso, useDataChanged, useDesktop } from "@mid/ui";
 import { DayBars } from "../components/DayBars";
 import { DaySwitch } from "../components/DaySwitch";
 import { FitnessHeader } from "../components/FitnessHeader";
@@ -27,6 +27,7 @@ export default function Activity() {
   const current = data?.days.find((d) => d.date === shown);
   const workouts = data?.workouts.filter((w) => w.date === shown) ?? [];
   const [range, setRange] = useChoice<Range>("steps-range", RANGES, "week");
+  const phone = !useDesktop();
   const [workout, setWorkout] = useState<WorkoutTarget>(() => (params.new === "1" ? { new: true } : null));
 
   useDataChanged(() => {
@@ -35,7 +36,7 @@ export default function Activity() {
   });
 
   const create = () => setWorkout({ new: true });
-  const bars = rangeBars((data?.days ?? []).map((d) => ({ date: d.date, value: d.steps })), range, shown);
+  const bars = rangeBars((data?.days ?? []).map((d) => ({ date: d.date, value: d.steps })), range, shown, phone);
   const figure = (value: number | null | undefined) => (!data ? <Placeholder className="w-[5ch]" /> : (value ?? null) === null ? "-" : amount(value as number, 0));
 
   return (

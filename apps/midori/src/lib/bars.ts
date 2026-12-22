@@ -23,12 +23,13 @@ export function monthStart(day: string, back: number): string {
   return `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, "0")}-01`;
 }
 
-export function barStep(from: string, to: string): Step {
+export function barStep(from: string, to: string, phone = false): Step {
   const days = daysBetween(from, to) + 1;
-  if (days <= 31) return "day";
+  if (days <= (phone ? 14 : 31)) return "day";
   if (days <= 92) return "week";
   const months = monthNumber(to) - monthNumber(from) + 1;
-  return months > 96 ? "year" : months > 36 ? "quarter" : "month";
+  const [monthly, quarterly] = phone ? [12, 36] : [36, 96];
+  return months > quarterly ? "year" : months > monthly ? "quarter" : "month";
 }
 
 function keyOf(day: string, to: string, step: Step): string {
@@ -38,20 +39,23 @@ function keyOf(day: string, to: string, step: Step): string {
   return step === "year" ? day.slice(0, 4) : `${day.slice(0, 4)}-Q${Math.ceil(Number(day.slice(5, 7)) / 3)}`;
 }
 
-function names(key: string, step: Step) {
+function names(key: string, step: Step, from: string) {
   if (step === "day") return { label: date(key).slice(0, 5), title: date(key) };
-  if (step === "week") return { label: date(key).slice(0, 5), title: `${date(addDays(key, -6))} - ${date(key)}` };
+  if (step === "week") {
+    const start = addDays(key, -6);
+    return { label: date(key).slice(0, 5), title: `${date(start < from ? from : start)} - ${date(key)}` };
+  }
   return { label: periodLabel(key), title: periodLabel(key, true) };
 }
 
-export function dayBars(days: Day[], from: string, to: string): DayBar[] {
-  const step = barStep(from, to);
+export function dayBars(days: Day[], from: string, to: string, phone = false): DayBar[] {
+  const step = barStep(from, to, phone);
   const groups = new Map<string, number[]>();
   for (let day = from; day <= to; day = addDays(day, 1)) groups.set(keyOf(day, to, step), []);
   for (const d of days) if (d.value !== null && d.date >= from && d.date <= to) groups.get(keyOf(d.date, to, step))?.push(d.value);
   return [...groups].map(([key, values]) => ({
     key,
-    ...names(key, step),
+    ...names(key, step, from),
     average: step !== "day",
     value: values.length ? values.reduce((sum, n) => sum + n, 0) / values.length : null,
   }));
@@ -86,4 +90,4 @@ export function rangeStart(days: Day[], range: Range, to: string): string {
   return addDays(to, { week: -6, month: -29, "3m": -90 }[range]);
 }
 
-export const rangeBars = (days: Day[], range: Range, to: string) => dayBars(days, rangeStart(days, range, to), to);
+export const rangeBars = (days: Day[], range: Range, to: string, phone = false) => dayBars(days, rangeStart(days, range, to), to, phone);

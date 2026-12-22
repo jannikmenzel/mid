@@ -90,7 +90,11 @@ describe("Activity", () => {
     expect(chart.querySelectorAll('path[fill="var(--pos)"]')).toHaveLength(1);
   });
 
-  it("groups long ranges and shows averages", async () => {
+  it.each([
+    { screenName: "phone", desktop: false, all: 2 },
+    { screenName: "desktop", desktop: true, all: 3 },
+  ])("groups long ranges and shows averages on a $screenName", async ({ desktop, all }) => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: desktop && query.includes("min-width"), media: query }) as MediaQueryList);
     listActivity.mockImplementation(async (from: string, to: string) => ({
       ...data(from, to),
       days: ["2025-03-07", "2026-02-26", "2026-02-27", "2026-03-05"].map((date, i) => ({ ...data(from, to).days[0], date, steps: (i + 1) * 1000 })),
@@ -108,7 +112,7 @@ describe("Activity", () => {
     fireEvent.click(screen.getByRole("button", { name: "1Y" }));
     expect(count()).toBe(2);
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    expect(count()).toBe(3);
+    expect(count()).toBe(all);
   });
 
   it("keeps the old day on screen until the new one is there", async () => {

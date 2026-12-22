@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Copy, Utensils } from "lucide-react";
-import { Button, Card, Empty, ErrorNote, ListGroup, ListRow, RangeBar, Sheet, Skeleton, addDays, dataChanged, errorMessage, t, todayIso, useDataChanged, useToast } from "@mid/ui";
+import { Button, Card, Empty, ErrorNote, ListGroup, ListRow, RangeBar, Sheet, Skeleton, addDays, dataChanged, errorMessage, t, todayIso, useDataChanged, useDesktop, useToast } from "@mid/ui";
 import { DayBars } from "../components/DayBars";
 import { DiaryCard } from "../components/DiaryCard";
 import { EntrySheet, type EntryTarget } from "../components/EntrySheet";
@@ -28,12 +28,13 @@ export default function Nutrition() {
   const explainable = goals && goals.reason !== "no_profile";
   const [explain, setExplain] = useState(false);
   const [range, setRange] = useChoice<Range>("diary-range", RANGES, "week");
+  const phone = !useDesktop();
   const history = useShown(queries.diaryDays(EARLIEST, date), (d) => d.to === date);
   const days = history.data?.days ?? [];
   const shown = history.data?.to ?? date;
   const values = days.map((d) => ({ date: d.date, value: d.totals.kcal.sum }));
   const from = rangeStart(values, range, shown);
-  const bars = dayBars(values, from, shown);
+  const bars = dayBars(values, from, shown, phone);
   const previous = addDays(date, -1);
   const before = useShown(queries.diary(previous), (d) => d.date === previous);
   const last = before.data?.entries ?? [];
