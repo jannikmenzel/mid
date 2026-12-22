@@ -111,6 +111,7 @@ jobs:
         include:
           - { name: Template, dir: app }
           - { name: Midas, dir: apps/midas }
+          - { name: Midori, dir: apps/midori }
     steps:
       - uses: actions/checkout@v5
 

@@ -1,0 +1,17 @@
+import { type Query, addDays } from "@mid/ui";
+import { api } from "./api";
+
+export const queries = {
+  today: (date: string) => ({ key: `today:${date}`, fn: () => api.getToday(date) }),
+  foods: () => ({ key: "foods", fn: () => api.listFoods() }),
+  recipes: () => ({ key: "recipes", fn: () => api.listRecipes() }),
+  diary: (date: string) => ({ key: `diary:${date}`, fn: () => api.getDiary(date) }),
+  measurements: () => ({ key: "measurements", fn: () => api.listMeasurements("1900-01-01", "9999-12-31") }),
+  trend: (from: string, to: string) => ({ key: `trend:${from}:${to}`, fn: () => api.weightTrend(from, to) }),
+  weightLine: (date: string) => ({ key: `weightLine:${date}`, fn: async () => ({ date, points: await api.weightTrend(addDays(date, -89), date) }) }),
+  activity: (from: string, to: string) => ({ key: `activity:${from}:${to}`, fn: () => api.listActivity(from, to) }),
+  sleep: (from: string, to: string) => ({ key: `sleep:${from}:${to}`, fn: () => api.listSleep(from, to) }),
+  profile: () => ({ key: "profile", fn: async () => ({ profile: await api.getProfile() }) }),
+  targets: (date: string) => ({ key: `targets:${date}`, fn: () => api.getTargets(date) }),
+  nutrients: (from: string, to: string) => ({ key: `nutrients:${from}:${to}`, fn: async () => ({ from, to, rows: await api.nutrientReport(from, to) }) }),
+} satisfies Record<string, (...args: never[]) => Query<unknown>>;

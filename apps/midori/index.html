@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Midori</title>
+  </head>
+  <body>
+    <div id="splash" data-tauri-drag-region aria-hidden="true">
+      <svg class="mark" viewBox="0 0 24 24">
+        <path d="M4.6 19.4C3 10.4 9.2 4.4 20 4c-.4 10.8-6.4 17-15.4 15.4z" fill="currentColor" />
+        <path d="M7.4 16.6 14.6 9.4" fill="none" stroke="var(--splash-bg)" stroke-opacity="0.35" stroke-width="0.8" stroke-linecap="round" />
+      </svg>
+      <h1 class="wordmark">Midori</h1>
+      <div class="loader"></div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

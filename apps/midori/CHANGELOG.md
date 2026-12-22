@@ -1,0 +1,13 @@
+# Changelog
+
+## Unreleased
+
+- First version, created from the Mid template
+- Today page as the start: calories, macros, water with quick add and undo, steps and weight of a day
+- Food diary: search the German food database BLS, log what you eat and see calories and macros per day, synced between devices
+- Own foods and recipes, favourites and copying the meals of the day before
+- Fitness: track weight and measurements with a weight trend, log workouts
+- Sleep: duration, times and sleep phases of each night, from Health Connect or by hand
+- Daily targets for calories, macros, water and steps from your profile, with the calories of your workouts added
+- Health Connect on Android: steps, active calories, workouts and sleep of the last 30 days come in on their own, the same workout or night from two apps counts once
+- Nutrients: vitamins, minerals and more for a day or as an average over up to a year, against reference values

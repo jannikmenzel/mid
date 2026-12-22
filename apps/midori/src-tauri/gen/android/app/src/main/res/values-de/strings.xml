@@ -1,0 +1,3 @@
+<resources>
+    <string name="health_privacy">Midori liest Schritte, Aktivitätskalorien, Trainings und Schlaf aus Health Connect, um sie in der App zu zeigen. Die Daten liegen auf diesem Gerät. Sie verlassen es, wenn du den Sync einrichtest, und gehen dann an den WebDAV-Server, den du einträgst, von der App nicht verschlüsselt. Ebenso, wenn du einen KI-Assistenten über MCP mit der Desktop-App verbindest.</string>
+</resources>

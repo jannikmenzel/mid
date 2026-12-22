@@ -2729,6 +2729,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "midori"
+version = "0.1.0"
+dependencies = [
+ "mid-core",
+ "rusqlite",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-biometric",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+]
+
+[[package]]
 name = "mime"
 version = "0.3.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"

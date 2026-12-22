@@ -1,0 +1,323 @@
+import { invoke } from "@tauri-apps/api/core";
+import { api as core } from "@mid/ui";
+
+export type Meal = "breakfast" | "lunch" | "dinner" | "snack";
+
+export interface Macros {
+  kcal: number | null;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
+}
+
+export interface FoodSummary extends Macros {
+  food_ref: string;
+  name: string;
+  brand: string | null;
+  portion_name: string | null;
+  portion_mg: number | null;
+  favourite: boolean;
+}
+
+export interface FoodDetail extends Omit<FoodSummary, keyof Macros> {
+  nutrients: Record<string, number>;
+}
+
+export interface OwnFood {
+  id: string;
+  name: string;
+  brand: string | null;
+  portion_name: string | null;
+  portion_mg: number | null;
+  nutrients: Record<string, number>;
+}
+
+export interface FoodInput extends Omit<OwnFood, "id"> {
+  id: string | null;
+}
+
+export interface Ingredient extends Macros {
+  food_ref: string;
+  name: string;
+  amount_mg: number;
+}
+
+export interface Recipe extends Macros {
+  id: string;
+  name: string;
+  servings: number;
+  yield_mg: number | null;
+  weight_mg: number;
+  serving_mg: number;
+  ingredients: Ingredient[];
+}
+
+export interface RecipeInput {
+  id: string | null;
+  name: string;
+  servings: number;
+  yield_mg: number | null;
+  ingredients: { food_ref: string; amount_mg: number }[];
+}
+
+export interface EntryInput {
+  id: string | null;
+  date: string;
+  meal: Meal;
+  food_ref: string;
+  amount_mg: number;
+}
+
+export interface Entry extends Macros {
+  id: string;
+  date: string;
+  meal: Meal;
+  food_ref: string;
+  name: string;
+  amount_mg: number;
+}
+
+export interface Total {
+  sum: number | null;
+  unknown: number;
+}
+
+export interface Day {
+  date: string;
+  entries: Entry[];
+  totals: Record<keyof Macros, Total>;
+}
+
+export type Source = "manual" | "health_connect";
+
+export type WorkoutKind = "walking" | "running" | "cycling" | "hiking" | "swimming" | "strength" | "yoga" | "team_sport" | "other";
+
+export interface MeasurementValues {
+  weight_g: number | null;
+  body_fat_permille: number | null;
+  muscle_g: number | null;
+  waist_mm: number | null;
+  hip_mm: number | null;
+  chest_mm: number | null;
+  arm_mm: number | null;
+  thigh_mm: number | null;
+}
+
+export interface Measurement extends MeasurementValues {
+  id: string;
+  date: string;
+  time: string | null;
+}
+
+export interface MeasurementInput extends Omit<Measurement, "id"> {
+  id: string | null;
+}
+
+export interface TrendPoint {
+  date: string;
+  weight_g: number;
+}
+
+export interface DayValues {
+  steps: number | null;
+  active_kcal: number | null;
+}
+
+export interface DayActivity extends DayValues {
+  date: string;
+  steps_source: Source | null;
+  active_kcal_source: Source | null;
+  manual: DayValues;
+}
+
+export interface WorkoutInput {
+  id: string | null;
+  date: string;
+  start_time: string | null;
+  minutes: number | null;
+  kind: WorkoutKind;
+  active_kcal: number | null;
+  note: string | null;
+}
+
+export interface Workout extends Omit<WorkoutInput, "id"> {
+  id: string;
+  source: Source;
+  imported: boolean;
+}
+
+export interface SleepPhases {
+  deep_minutes: number | null;
+  light_minutes: number | null;
+  rem_minutes: number | null;
+  awake_minutes: number | null;
+}
+
+export interface SleepInput {
+  id: string | null;
+  date: string;
+  start_time: string;
+  end_time: string;
+}
+
+export interface SleepSession extends SleepInput, SleepPhases {
+  id: string;
+  minutes: number;
+  asleep_minutes: number;
+  source: Source;
+  imported: boolean;
+}
+
+export interface SleepDay extends SleepPhases {
+  date: string;
+  asleep_minutes: number;
+}
+
+export interface Sleep {
+  from: string;
+  to: string;
+  days: SleepDay[];
+  sessions: SleepSession[];
+}
+
+export type Sex = "female" | "male";
+
+export interface Profile {
+  sex: Sex | null;
+  birth_date: string | null;
+  height_mm: number | null;
+  activity_factor_percent: number | null;
+  adjust_kcal: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  water_ml: number | null;
+  steps: number | null;
+}
+
+export type TargetReason = "no_profile" | "no_birth_date" | "underage" | "no_formula" | "no_height" | "no_weight" | "no_factor" | "no_positive_target";
+
+export interface Targets {
+  date: string;
+  kcal: number | null;
+  reason: TargetReason | null;
+  weight_g: number | null;
+  weight_date: string | null;
+  age: number | null;
+  resting_kcal: number | null;
+  factor_percent: number | null;
+  everyday_kcal: number | null;
+  workout_kcal: number;
+  workouts_without_kcal: number;
+  adjust_kcal: number;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  water_ml: number | null;
+  steps: number | null;
+}
+
+export interface Water {
+  id: string;
+  date: string;
+  ml: number;
+}
+
+export interface TodayWorkout {
+  id: string;
+  kind: WorkoutKind;
+  start_time: string | null;
+  minutes: number | null;
+  active_kcal: number | null;
+}
+
+export interface Today {
+  date: string;
+  entries: number;
+  eaten: Record<keyof Macros, Total>;
+  targets: Targets;
+  water_ml: number;
+  last_water_id: string | null;
+  steps: number | null;
+  steps_source: Source | null;
+  active_kcal: number | null;
+  active_kcal_source: Source | null;
+  workouts: TodayWorkout[];
+  weight_trend_g: number | null;
+}
+
+export interface NutrientRow {
+  key: string;
+  group: string;
+  unit: string;
+  name_en: string;
+  name_de: string;
+  sum: number | null;
+  average: number | null;
+  reference: number | null;
+  maximum: boolean;
+  unknown: number;
+  entries: number;
+}
+
+export interface Activity {
+  from: string;
+  to: string;
+  days: DayActivity[];
+  workouts: Workout[];
+}
+
+export interface HealthStatus {
+  availability: "available" | "update_required" | "unsupported";
+  steps: boolean;
+  active_calories: boolean;
+  exercise: boolean;
+  sleep: boolean;
+}
+
+export interface HealthImport {
+  status: HealthStatus;
+  found: boolean;
+  days: number;
+  workouts: number;
+  sleep: number;
+}
+
+export const api = {
+  ...core,
+  searchFoods: (query: string, limit?: number) => invoke<FoodSummary[]>("search_foods", { query, limit }),
+  getFood: (foodRef: string) => invoke<FoodDetail>("get_food", { foodRef }),
+  listFoods: () => invoke<OwnFood[]>("list_foods"),
+  saveFood: (input: FoodInput) => invoke<string>("save_food", { input }),
+  deleteFood: (id: string) => invoke<void>("delete_food", { id }),
+  setFavourite: (foodRef: string, on: boolean) => invoke<void>("set_favourite", { foodRef, on }),
+  listRecipes: () => invoke<Recipe[]>("list_recipes"),
+  saveRecipe: (input: RecipeInput) => invoke<string>("save_recipe", { input }),
+  deleteRecipe: (id: string) => invoke<void>("delete_recipe", { id }),
+  copyDay: (from: string, to: string, meal: Meal | null) => invoke<number>("copy_day", { from, to, meal }),
+  getDiary: (date: string) => invoke<Day>("get_diary", { date }),
+  saveEntry: (input: EntryInput) => invoke<Entry>("save_entry", { input }),
+  deleteEntry: (id: string) => invoke<void>("delete_entry", { id }),
+  listMeasurements: (from: string, to: string) => invoke<Measurement[]>("list_measurements", { from, to }),
+  saveMeasurement: (input: MeasurementInput) => invoke<string>("save_measurement", { input }),
+  deleteMeasurement: (id: string) => invoke<void>("delete_measurement", { id }),
+  weightTrend: (from: string, to: string) => invoke<TrendPoint[]>("weight_trend", { from, to }),
+  getProfile: () => invoke<Profile | null>("get_profile"),
+  saveProfile: (input: Profile) => invoke<void>("save_profile", { input }),
+  getTargets: (date: string) => invoke<Targets>("get_targets", { date }),
+  getToday: (date: string) => invoke<Today>("get_today", { date }),
+  listWater: (date: string) => invoke<Water[]>("list_water", { date }),
+  addWater: (date: string, ml: number) => invoke<string>("add_water", { date, ml }),
+  deleteWater: (id: string) => invoke<void>("delete_water", { id }),
+  nutrientReport: (from: string, to: string) => invoke<NutrientRow[]>("nutrient_report", { from, to }),
+  listActivity: (from: string, to: string) => invoke<Activity>("list_activity", { from, to }),
+  saveWorkout: (input: WorkoutInput) => invoke<string>("save_workout", { input }),
+  deleteWorkout: (id: string) => invoke<void>("delete_workout", { id }),
+  listSleep: (from: string, to: string) => invoke<Sleep>("list_sleep", { from, to }),
+  saveSleep: (input: SleepInput) => invoke<string>("save_sleep", { input }),
+  deleteSleep: (id: string) => invoke<void>("delete_sleep", { id }),
+  healthStatus: () => invoke<HealthStatus>("health_status"),
+  healthConnect: () => invoke<HealthStatus>("health_connect"),
+  healthOpenSettings: () => invoke<void>("health_open_settings"),
+  healthImport: () => invoke<HealthImport>("health_import"),
+};

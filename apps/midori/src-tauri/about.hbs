@@ -1,0 +1,34 @@
+THIRD-PARTY NOTICES
+
+Midori is licensed under the GNU Affero General Public License v3.0 (see LICENSE).
+Source code: https://github.com/jannikmenzel/mid
+
+Midori includes the following third-party software, fonts and data. Identical license texts are printed once,
+followed by the components they apply to.
+
+Fonts
+-----
+Hedvig Letters Serif and JetBrains Mono are distributed through the @fontsource npm packages listed below,
+together with their SIL Open Font License 1.1.
+
+Data
+----
+Foods: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0. Karlsruhe.
+DOI 10.25826/Data20251217-134202-0, licensed under Creative Commons Attribution 4.0
+(https://creativecommons.org/licenses/by/4.0/). Changes: selection of nutrients, units converted, traces set to 0.
+Reference values: Regulation (EU) No 1169/2011, Annex XIII. Others: EFSA, DGE and own calculation.
+
+Rust crates
+-----------
+{{#each licenses}}
+====================================================================================================
+{{{name}}} ({{id}}) applies to:
+{{#each used_by}}
+  - {{crate.name}} {{crate.version}}{{#if crate.repository}} - {{crate.repository}}{{/if}}
+{{/each}}
+----------------------------------------------------------------------------------------------------
+{{{text}}}
+
+{{/each}}
+npm packages
+------------
