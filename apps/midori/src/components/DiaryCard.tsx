@@ -37,7 +37,7 @@ export function DiaryCard({ day, targets, average, range, onOpen }: { day: Day |
       {energy && energy.protein + energy.carbs + energy.fat > 0 && (
         <div role="group" aria-label={t("Energy from")} className="flex flex-col gap-3 border-t border-line p-4">
           <span className="text-xs text-muted">{t("Energy from")}</span>
-          <StackBar ordered minWidth={90} color="var(--pos)" format={kcal} parts={MACROS.map(({ key, label }) => ({ key, label, value: energy[key], average: usual?.[key] ?? 0 }))} />
+          <StackBar ordered minWidth={92} color="var(--pos)" format={kcal} parts={MACROS.map(({ key, label }) => ({ key, label, value: energy[key], average: usual?.[key] ?? 0 }))} />
         </div>
       )}
       <WithoutValue totals={day && day.totals} />

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { money } from "../lib/format";
 import { t } from "../lib/i18n";
-import { cx, FIGURE } from "./ui-base";
+import { FIGURE } from "./ui-base";
 
 const SHADES = [100, 52, 27, 14, 8];
 
@@ -81,9 +81,11 @@ export function StackBar({
               <span className="size-2 shrink-0 rounded-[3px]" style={{ background: p.color }} />
               <span className="truncate">{p.label}</span>
             </dt>
-            <dd className={cx(FIGURE, "mt-1")}>{`${p.share} %`}</dd>
+            <dd className="mt-1 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className={FIGURE}>{`${p.share} %`}</span>
+              {averaged && <span className="text-xs text-muted">{t("Avg. {value}", { value: `${p.average} %` })}</span>}
+            </dd>
             <dd className="tabular text-xs text-muted">{format(p.value)}</dd>
-            {averaged && <dd className="tabular text-xs text-muted">{t("Avg. {value}", { value: `${p.average} %` })}</dd>}
           </div>
         ))}
       </dl>

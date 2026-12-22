@@ -25,7 +25,7 @@ function Phases({ values, average }: { values: SleepPhases; average: SleepPhases
   if (values.deep_minutes === null) return null;
   return (
     <div className="border-t border-line p-4">
-      <StackBar ordered minWidth={76} color="var(--pos)" format={hours} parts={PHASES.map((p) => ({ key: p.key, label: p.label, value: values[p.key] ?? 0, average: average?.[p.key] ?? 0 }))} />
+      <StackBar ordered minWidth={92} color="var(--pos)" format={hours} parts={PHASES.map((p) => ({ key: p.key, label: p.label, value: values[p.key] ?? 0, average: average?.[p.key] ?? 0 }))} />
     </div>
   );
 }
