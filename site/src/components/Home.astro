@@ -1,7 +1,7 @@
 ---
 import { ArrowDown, Bot, Lock, RefreshCw, Search, ShieldCheck, SunMoon, Download as UpdateIcon } from "@lucide/astro";
 import Layout from "../layouts/Layout.astro";
-import { REPO, apps, skyStyle, slugs } from "../data/apps";
+import { REPO, apps, homeSky, skyStyle, slugs } from "../data/apps";
 import { type Lang, t } from "../i18n/ui";
 import { SITE, homeData } from "../lib/seo";
 import AppCard from "./AppCard.astro";
@@ -25,8 +25,7 @@ const structuredData = homeData(lang, Astro.site ?? SITE, slugs.map((slug) => ap
 
 <Layout lang={lang} structuredData={structuredData}>
   <section class="relative isolate overflow-hidden">
-    <div class="sky sky-app" style={skyStyle(apps.midas)} aria-hidden="true"></div>
-    <div class="sky sky-app sky-fade" style={skyStyle(apps.midnight)} aria-hidden="true"></div>
+    <div class="sky sky-app" style={skyStyle({ sky: homeSky })} aria-hidden="true"></div>
     <Hero title={t(lang, "home.title")} lead={t(lang, "home.lead")}>
       <a href="#apps" class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
         <ArrowDown class="size-4" aria-hidden="true" />

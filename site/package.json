@@ -10,7 +10,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "typecheck": "astro check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sky:render": "mid-render-sky sky.json src/assets"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

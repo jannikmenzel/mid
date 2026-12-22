@@ -49,6 +49,36 @@ function fbm(x, y, octaves = 4) {
   return sum;
 }
 
+const LINEAR = [
+  [0.4122214708, 0.5363325363, 0.0514459929],
+  [0.2119034982, 0.6806995451, 0.1073969566],
+  [0.0883024619, 0.2817188376, 0.6299787005],
+];
+const LAB = [
+  [0.2104542553, 0.793617785, -0.0040720468],
+  [1.9779984951, -2.428592205, 0.4505937099],
+  [0.0259040371, 0.7827717662, -0.808675766],
+];
+const FROM_LAB = [
+  [1, 0.3963377774, 0.2158037573],
+  [1, -0.1055613458, -0.0638541728],
+  [1, -0.0894841775, -1.291485548],
+];
+const FROM_LINEAR = [
+  [4.0767416621, -3.3077115913, 0.2309699292],
+  [-1.2684380046, 2.6097574011, -0.3413193965],
+  [-0.0041960863, -0.7034186147, 1.707614701],
+];
+const apply = (matrix, v) => matrix.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
+const toLab = (rgb) => apply(LAB, apply(LINEAR, rgb.map((c) => (c / 255) ** 2.2)).map(Math.cbrt));
+const toRgb = (lab) => apply(FROM_LINEAR, apply(FROM_LAB, lab).map((c) => c ** 3)).map((c) => clamp(c) ** (1 / 2.2) * 255);
+
+function band(colors, t) {
+  const at = clamp(t) * (colors.length - 1);
+  const i = Math.min(Math.floor(at), colors.length - 2);
+  return colors[i].map((c, k) => mix(c, colors[i + 1][k], smooth(at - i)));
+}
+
 function crc32(buf) {
   let c = ~0;
   for (const byte of buf) {
@@ -86,6 +116,7 @@ function png(width, height, channels, data) {
 
 function renderSky(theme) {
   const data = Buffer.alloc(WIDTH * HEIGHT * 4);
+  const bands = theme.bands?.map(toLab);
   for (let py = 0; py < HEIGHT; py++) {
     for (let px = 0; px < WIDTH; px++) {
       const u = px / (WIDTH - 1);
@@ -106,11 +137,18 @@ function renderSky(theme) {
       const body = 0.5 + 0.5 * cloud;
       const alpha = clamp(fade * body * theme.strength);
 
+      const at = (py * WIDTH + px) * 4;
+      if (bands) {
+        const color = band(bands, u + (qx - 0.5) * 0.45 + (v - 0.2) * 0.12);
+        toRgb(color.map((c) => c * mix(theme.depth, 1, cloud))).forEach((c, i) => (data[at + i] = Math.round(c)));
+        data[at + 3] = Math.round(alpha * 255);
+        continue;
+      }
+
       const base = theme.cold.map((c, i) => mix(c, theme.mid[i], cloud * 0.9));
       const dusk = base.map((c, i) => mix(c, theme.rose[i], clamp(flush * 1.05)));
       const color = dusk.map((c, i) => mix(c, theme.warm[i], clamp(glow * theme.warmth)));
 
-      const at = (py * WIDTH + px) * 4;
       data[at] = Math.round(color[0]);
       data[at + 1] = Math.round(color[1]);
       data[at + 2] = Math.round(color[2]);

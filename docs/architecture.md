@@ -64,7 +64,7 @@ The first start is built from `OnboardingWelcome`, `OnboardingScreen` for each s
 
 Pages load their data with `useQuery` and the queries in the app's `lib/queries.ts`. After a change the app calls `dataChanged()`, and every open view reloads through `useDataChanged`. A sync that downloads data does the same.
 
-Apps import it as source, there is no build step. The Vite plugin `midUi()` adds the theme script, the font preload and the splash styles to `index.html` and ships the shared assets. The sky images are rendered per app with `mid-render-sky` from the app's `sky.json`.
+Apps import it as source, there is no build step. The Vite plugin `midUi()` adds the theme script, the font preload and the splash styles to `index.html` and ships the shared assets. The sky images are rendered per app with `mid-render-sky` from the app's `sky.json`. The start page of the site has its own rainbow sky in `site/sky.json`: `bands` lists its colors from left to right, `depth` darkens the gaps between the clouds.
 
 ## app
 

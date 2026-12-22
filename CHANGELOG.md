@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-23
+
+- `@mid/ui`: `mid-render-sky` takes `bands` for a sky with several colors side by side
+
 ## 2026-12-22
 
 - `mid-core`: `download::copy_checked` writes a download and checks its SHA-256, taken from the updater

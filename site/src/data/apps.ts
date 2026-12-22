@@ -24,6 +24,8 @@ import {
 } from "@lucide/astro";
 import type { Os, Variant } from "../lib/downloads";
 export { REPO } from "../lib/downloads";
+import skyDark from "../assets/sky-dark.webp";
+import skyLight from "../assets/sky-light.webp";
 import midasIcon from "../../../apps/midas/src-tauri/icons/128x128@2x.png";
 import midasSkyDark from "../../../apps/midas/public/sky-dark.webp";
 import midasSkyLight from "../../../apps/midas/public/sky-light.webp";
@@ -40,13 +42,15 @@ type Icon = typeof LayoutDashboard;
 
 export type Shot = { dark: ImageMetadata; light: ImageMetadata | null };
 
+type Sky = { light: ImageMetadata; dark: ImageMetadata };
+
 export type App = {
   slug: Slug;
   name: string;
   category: string;
   released: boolean;
   icon: ImageMetadata;
-  sky: { light: ImageMetadata; dark: ImageMetadata };
+  sky: Sky;
   overview: Shot;
   highlights: { id: string; image: Shot }[];
   areas: { id: string; icon: Icon }[];
@@ -155,6 +159,8 @@ export const apps: Record<Slug, App> = {
 
 export const slugs = Object.keys(apps) as Slug[];
 
-export function skyStyle(app: App): string {
-  return `--sky-light: url("${app.sky.light.src}"); --sky-dark: url("${app.sky.dark.src}")`;
+export const homeSky: Sky = { light: skyLight, dark: skyDark };
+
+export function skyStyle({ sky }: { sky: Sky }): string {
+  return `--sky-light: url("${sky.light.src}"); --sky-dark: url("${sky.dark.src}")`;
 }

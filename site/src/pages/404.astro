@@ -1,14 +1,13 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import { apps, skyStyle } from "../data/apps";
+import { homeSky, skyStyle } from "../data/apps";
 import { getLocalizedPath, t } from "../i18n/ui";
 import { SITE_NAME } from "../lib/seo";
 ---
 
 <Layout lang="de" title={`${t("de", "notFound.title")} | ${SITE_NAME}`} noindex bilingual>
   <section class="relative isolate flex flex-1 items-center justify-center overflow-hidden px-4 py-28 text-center sm:px-6" style="--sky-height: 100%">
-    <div class="sky sky-app" style={skyStyle(apps.midas)} aria-hidden="true"></div>
-    <div class="sky sky-app sky-fade" style={skyStyle(apps.midnight)} aria-hidden="true"></div>
+    <div class="sky sky-app" style={skyStyle({ sky: homeSky })} aria-hidden="true"></div>
     {
       (["de", "en"] as const).map((lang) => (
         <div lang={lang} data-lang-only={lang} data-title={`${t(lang, "notFound.title")} | ${SITE_NAME}`} class="reveal max-w-xl">
