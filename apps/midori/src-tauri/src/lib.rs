@@ -11,6 +11,7 @@ mod migrations;
 mod nutrients;
 mod products;
 mod recipes;
+mod scan;
 mod sleep;
 mod today;
 mod water;
@@ -113,7 +114,7 @@ pub fn run() {
         mid_core::desktop::focus_main(app)
     }));
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(health::init());
+    let builder = builder.plugin(health::init()).plugin(scan::init());
     builder
         .setup(mid_core::setup)
         .on_page_load(|webview, payload| {

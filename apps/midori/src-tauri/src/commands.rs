@@ -62,6 +62,7 @@ mid_core::commands! {
         crate::health::health_connect,
         crate::health::health_open_settings,
         crate::health::health_import,
+        crate::scan::scan_barcode,
     }
 }
 

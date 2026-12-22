@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Star } from "lucide-react";
-import { Button, DateInput, DeleteButton, Field, IconButton, Input, Meta, PickSelect, Sheet, dataChanged, errorMessage, isTouch, showKeyboard, t, useToast } from "@mid/ui";
+import { ScanBarcode, Star } from "lucide-react";
+import { Button, DateInput, DeleteButton, Field, IS_ANDROID, IconButton, Input, Meta, PickSelect, Sheet, dataChanged, errorMessage, isTouch, showKeyboard, t, useToast } from "@mid/ui";
 import { api, type BarcodeMatch, type Entry, type FoodSummary, type Macros, type Meal } from "../lib/api";
 import { fromDetail, looksLikeBarcode, macrosOf } from "../lib/barcode";
 import { MEALS, grams, kcal, macroParts, scale, toInput, toMg } from "../lib/format";
@@ -33,6 +33,7 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
   const searching = target !== null && food === null;
   const results = useFoodSearch(query, searching);
   const [match, setMatch] = useState<(BarcodeMatch & { typed: string }) | null>(null);
+  const [scanning, setScanning] = useState(false);
   const unknownCode = searching && results?.length === 0 && looksLikeBarcode(typed);
   const known = match?.typed === typed ? match : null;
   const product = known?.product;
@@ -84,6 +85,21 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
       toast.warn(found.database ? t("Unknown product. Enter the values from the package.") : t("Load the product database in the settings to recognise products."));
     }
     setCreating({ new: true, name: found?.barcode ? "" : typed, barcode: found?.barcode, product: found?.product });
+  };
+
+  const scan = async () => {
+    setScanning(true);
+    try {
+      const code = await api.scanBarcode();
+      if (!code) return;
+      const found = await api.findBarcode(code);
+      if (found.food) pick(fromDetail(found.food));
+      else create(found);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setScanning(false);
+    }
   };
 
   const pick = (f: FoodSummary) => {
@@ -160,9 +176,16 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
         <div className="flex flex-col gap-4">
           {!food ? (
             <>
-              <Field label={t("Food")}>
-                <Input ref={search} autoFocus value={query} placeholder={t("Name, brand or barcode")} enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} />
-              </Field>
+              <div className="flex items-end gap-2">
+                <Field className="min-w-0 flex-1" label={t("Food")}>
+                  <Input ref={search} autoFocus value={query} placeholder={t("Name, brand or barcode")} enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} />
+                </Field>
+                {IS_ANDROID && (
+                  <IconButton label={t("Scan barcode")} disabled={scanning} onClick={() => void scan()}>
+                    <ScanBarcode className="size-4 touch:size-5" />
+                  </IconButton>
+                )}
+              </div>
               {product && (
                 <FoodResults
                   foods={[{ ...product, ...macrosOf(product.nutrients), food_ref: product.barcode, portion_name: null, favourite: false }]}

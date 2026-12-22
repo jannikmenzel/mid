@@ -23,7 +23,7 @@ Midori is in development. There is no release yet.
 | Today | Calories and macros against your targets, water, steps and weight of a day |
 | Diary | 7140 foods from the German food database BLS, search in German and English, copying the meals of the day before |
 | Own foods | Foods with your own values, recipes with servings, favourites |
-| Barcodes | Typing the number of a package, offline with about 240,000 products from Germany |
+| Barcodes | Scanning packages on Android or typing the number, offline with about 240,000 products from Germany |
 | Nutrients | Vitamins, minerals and more for a day or as an average over up to a year, against the EU reference intakes |
 | Fitness | Steps and active calories from Health Connect, workouts from Health Connect or by hand, weight with trend, body fat, muscle mass and measurements |
 | Sleep | Nights and naps with sleep phases from Health Connect or by hand |
@@ -40,7 +40,7 @@ Midori is a diary, not a medical device, and gives no medical advice.
 
 ## Barcodes
 
-Download the product database once under **Settings**, about 10 MB. After that every search stays on the device. Midori never updates it on its own, **Update** gets the current version, which is built once a month.
+Download the product database once under **Settings**, about 10 MB. After that every scan stays on the device. Midori never updates it on its own, **Update** gets the current version, which is built once a month.
 
 The data comes from Open Food Facts and is entered by volunteers. Midori shows the values before you save a product and points out calories that do not match the nutrients. Saved products become own foods and sync to your other devices. The product database itself does not sync.
 
@@ -58,7 +58,7 @@ Midori only goes online for:
 - **Product database:** the download from GitHub Releases, only when you press the button.
 - **Sync:** a WebDAV folder you choose, off by default.
 
-The food database is part of the app, searches stay on the device. Passwords and keys are kept in the secure storage of the system. A forgotten app lock PIN cannot be reset.
+The food database is part of the app, searches and scans stay on the device. The camera is only used while the scanner is open and no picture is stored. Passwords and keys are kept in the secure storage of the system. A forgotten app lock PIN cannot be reset.
 
 ## Sync
 
@@ -89,5 +89,6 @@ Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
 - **Food data:** Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0. Karlsruhe. [DOI 10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed for Midori, see [`src-tauri/data/`](src-tauri/data/README.md).
 - **Product data:** contains data from [Open Food Facts](https://world.openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The [file Midori downloads](https://github.com/jannikmenzel/mid/releases/tag/midori-products) is a changed extract under the same license, built by [`scripts/products.py`](scripts/products.py).
 - **Reference intakes:** Regulation (EU) No 1169/2011, Annex XIII. Others from EFSA, DGE and own calculation, see [`src-tauri/data/`](src-tauri/data/README.md).
+- **Barcode scanner:** [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 - **Interface fonts:** Hedvig Letters Serif and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 - **Libraries:** all Rust crates and npm packages shipped with the app are listed with their licenses in `THIRD_PARTY_NOTICES.txt`, which is bundled with the app.

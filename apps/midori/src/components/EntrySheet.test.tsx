@@ -4,8 +4,9 @@ import { ToastProvider } from "@mid/ui";
 import { type Entry } from "../lib/api";
 import { EntrySheet, type EntryTarget } from "./EntrySheet";
 
-const { searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode } = vi.hoisted(() => ({
+const { searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode, scanBarcode } = vi.hoisted(() => ({
   findBarcode: vi.fn(),
+  scanBarcode: vi.fn(),
   getFood: vi.fn(),
   setFavourite: vi.fn(),
   saveFood: vi.fn(),
@@ -16,8 +17,10 @@ const { searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, fi
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode } };
+  return { ...mod, api: { ...mod.api, searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode, scanBarcode } };
 });
+
+vi.mock("@mid/ui", async (original) => ({ ...(await original<typeof import("@mid/ui")>()), IS_ANDROID: true }));
 
 const CODE = "4006381333931";
 const product = { barcode: CODE, name: "Riegel", brand: "Kornhof", portion_mg: 40000, nutrients: { energy_kcal: 400, fat: 10, carbs: 60, protein: 12 } };
@@ -127,6 +130,31 @@ describe("EntrySheet", () => {
     await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]));
     expect(saveFood).toHaveBeenCalledWith(expect.objectContaining({ name: "Riegel", barcode: CODE, nutrients: product.nutrients }));
     await waitFor(() => expect(amount().value).toBe("40"));
+  });
+
+  it("goes from a scanned own food straight to the amount", async () => {
+    scanBarcode.mockResolvedValue(CODE);
+    findBarcode.mockResolvedValue({ barcode: CODE, food: bar, product: null, database: false });
+    show({ new: true, meal: "breakfast" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Scan barcode" })));
+    expect(amount().value).toBe("40");
+  });
+
+  it("offers a new food for an unknown scanned barcode", async () => {
+    scanBarcode.mockResolvedValue(CODE);
+    findBarcode.mockResolvedValue({ barcode: CODE, food: null, product: null, database: true });
+    show({ new: true, meal: "breakfast" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Scan barcode" })));
+    expect((screen.getByRole("textbox", { name: "Barcode" }) as HTMLInputElement).value).toBe(CODE);
+    expect(screen.getByText(/Unknown product/)).toBeTruthy();
+  });
+
+  it("stays in the search when the scanner is closed", async () => {
+    scanBarcode.mockResolvedValue(null);
+    show({ new: true, meal: "breakfast" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Scan barcode" })));
+    expect(findBarcode).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Food" })).toBeTruthy();
   });
 
   it("focuses the food field on a touch screen", async () => {

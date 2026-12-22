@@ -320,6 +320,7 @@ export const api = {
   deleteFood: (id: string) => invoke<void>("delete_food", { id }),
   setFavourite: (foodRef: string, on: boolean) => invoke<void>("set_favourite", { foodRef, on }),
   findBarcode: (barcode: string) => invoke<BarcodeMatch>("find_barcode", { barcode }),
+  scanBarcode: () => invoke<string | null>("scan_barcode"),
   productDatabase: () => invoke<ProductDatabase | null>("product_database"),
   loadProducts: () => invoke<ProductDatabase>("load_products"),
   deleteProducts: () => invoke<void>("delete_products"),

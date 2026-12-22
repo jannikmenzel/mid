@@ -20,7 +20,7 @@ Paths below are relative to `apps/midori`.
 - Midori syncs row by row (`SyncKind::Records`). The rules for new tables and columns are in [docs/architecture.md](../../docs/architecture.md#sync-kinds).
 - Foods, nutrients and search words are CSV files in `src-tauri/data/`, see its [README](src-tauri/data/README.md). `cargo test` checks them.
 - Diary entries and recipes keep a copy of the nutrients, so later changes to a food do not alter past days.
-- Products are looked up by barcode in `src-tauri/src/products.rs`.
+- The barcode scanner is `ScanActivity.kt` next to the Health Connect code, products are looked up in `src-tauri/src/products.rs`.
 - Health Connect is read in `src-tauri/gen/android/app/src/main/java/app/midori/` and stored by `src-tauri/src/health.rs`.
 
 ## Product database
@@ -64,7 +64,7 @@ npm run tauri -w apps/midori -- android build --apk --target aarch64
 
 The APK lands in `src-tauri/gen/android/app/build/outputs/apk/universal/release/`. Without a key it is unsigned and Android refuses it. Signing works as described for [Midas](../midas/CONTRIBUTING.md#releases).
 
-The app needs the internet permission and, once the user allows it, read access to steps, active calories, workouts and sleep in Health Connect. Android's cloud backup and the direct transfer to a new phone both skip Midori data, use the sync instead.
+The app needs the internet permission, the camera for the barcode scanner and, once the user allows it, read access to steps, active calories, workouts and sleep in Health Connect. Android's cloud backup and the direct transfer to a new phone both skip Midori data, use the sync instead.
 
 ## License
 

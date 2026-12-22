@@ -29,6 +29,7 @@ export const de: Record<string, string> = {
   "Name or brand": "Name oder Marke",
   "Name, brand or barcode": "Name, Marke oder Barcode",
   "Barcode": "Barcode",
+  "Scan barcode": "Barcode scannen",
   "per 100 g, from Open Food Facts": "pro 100 g, von Open Food Facts",
   "Calories and nutrients do not match. Check the package.": "Kalorien und Nährwerte passen nicht zusammen. Vergleich sie mit der Packung.",
   "Unknown product. Enter the values from the package.": "Unbekanntes Produkt. Trag die Werte von der Packung ein.",
