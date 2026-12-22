@@ -68,6 +68,15 @@ export const RANGES: { value: Range; label: string }[] = [
   { value: "all", label: t("All") },
 ];
 
+export const AVERAGES: Record<Range, string> = {
+  week: t("Avg. {n} days", { n: 7 }),
+  month: t("Avg. {n} days", { n: 30 }),
+  "3m": t("Avg. 3 months"),
+  "6m": t("Avg. 6 months"),
+  "1y": t("Avg. 1 year"),
+  all: t("Avg. overall"),
+};
+
 export const EARLIEST = "2000-01-01";
 
 export function rangeStart(days: Day[], range: Range, to: string): string {

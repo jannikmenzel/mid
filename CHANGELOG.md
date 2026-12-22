@@ -4,7 +4,7 @@
 
 - `mid-core`: new sync kind `SyncKind::Records` merges listed tables record by record after checking them, with `records::stamp`, `records::tombstone` and one backup a day. All sync kinds reject invalid file names in `manifest.json`. `@mid/ui` also reloads the data after a failed sync and exports `afterRunningSync`
 - `@mid/ui`: `YGrid` takes `format` for labels that are not money
-- `@mid/ui`: `Stat`, `StatRow`, `RangeBar` and `StackBar` moved here from Midas. `StackBar` takes `minWidth` for the columns
+- `@mid/ui`: `Stat`, `StatRow`, `RangeBar` and `StackBar` moved here from Midas. `StackBar` takes `minWidth` for the columns and `average` per part to show the usual share below
 - `@mid/ui`: `DateInput` takes `label` and then shows as plain text that opens the calendar. `SyncCard` shows one button, Save after a change and otherwise Sync now
 - `@mid/ui`: `ChartTip` places a chart tooltip next to the hovered value, taken from `CashflowChart`
 

@@ -1,4 +1,5 @@
 export const de: Record<string, string> = {
+  "Avg. {value}": "Ø {value}",
   "Search or run an action…": "Suchen oder Aktion ausführen…",
   "Search": "Suche",
   "Weekly": "Wöchentlich",

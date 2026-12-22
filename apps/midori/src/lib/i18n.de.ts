@@ -95,6 +95,7 @@ export const de: Record<string, string> = {
   "Trend": "Trend",
   "1W": "1W",
   "1M": "1M",
+  "Compared with {range}": "Vergleich: {range}",
   "Avg. {n} days": "Ø {n} Tage",
   "Avg. 3 months": "Ø 3 Monate",
   "Avg. overall": "Ø Gesamt",

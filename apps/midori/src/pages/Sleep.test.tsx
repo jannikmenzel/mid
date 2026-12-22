@@ -46,7 +46,7 @@ function show(params = {}) {
   );
 }
 
-const group = (label: string, card = 0) => within(screen.getAllByRole("group", { name: label })[card]);
+const group = (label: string) => within(screen.getByRole("group", { name: label }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -59,11 +59,13 @@ beforeEach(() => {
 describe("Sleep", () => {
   it("adds up the day and takes the times from the night", async () => {
     show();
-    expect(await screen.findAllByText("7 h 40 min")).toHaveLength(2);
+    expect(await screen.findByText("7 h 40 min")).toBeTruthy();
+    expect(group("Asleep").getByText("Avg. 7 h 40 min")).toBeTruthy();
     expect(group("Fell asleep").getByText("23:10")).toBeTruthy();
     expect(group("Woke up").getByText("06:40")).toBeTruthy();
-    expect(screen.getAllByText("1 h 30 min")).toHaveLength(2);
-    expect(screen.getAllByText("Awake")).toHaveLength(2);
+    expect(screen.getByText("1 h 30 min")).toBeTruthy();
+    expect(screen.getAllByText("Awake")).toHaveLength(1);
+    expect(screen.getAllByText(/^Avg\. \d+ %$/)).toHaveLength(4);
     expect(screen.getByRole("img", { name: "Asleep" }).querySelectorAll('path[fill="var(--pos)"]')).toHaveLength(1);
   });
 
@@ -85,7 +87,7 @@ describe("Sleep", () => {
     listSleep.mockImplementation(async (from: string, to: string) => data(from, to, []));
     show();
     expect(await screen.findByText("No sleep in this range")).toBeTruthy();
-    expect(screen.queryByText(/^Avg/)).toBeNull();
+    expect(screen.queryByText(/Avg/)).toBeNull();
     fireEvent.click(group("Asleep").getByText("-"));
     expect(screen.getByRole("dialog", { name: "Add sleep" })).toBeTruthy();
   });
@@ -107,23 +109,23 @@ describe("Sleep", () => {
       return { from, to, sessions: [older, night], days: [older, night] };
     });
     show();
-    expect(await screen.findByText("Avg. 7 days")).toBeTruthy();
-    expect(group("Asleep", 1).getByText("7 h 10 min")).toBeTruthy();
+    expect(await screen.findByText("Compared with Avg. 7 days")).toBeTruthy();
+    expect(group("Asleep").getByText("Avg. 7 h 10 min")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "1M" }));
-    expect(screen.getByText("Avg. 30 days")).toBeTruthy();
-    expect(group("Asleep", 1).getByText("6 h 40 min")).toBeTruthy();
-    expect(group("Fell asleep", 1).getByText("23:40")).toBeTruthy();
-    expect(group("Woke up", 1).getByText("06:40")).toBeTruthy();
+    expect(screen.getByText("Compared with Avg. 30 days")).toBeTruthy();
+    expect(group("Asleep").getByText("Avg. 6 h 40 min")).toBeTruthy();
+    expect(group("Fell asleep").getByText("Avg. 23:40")).toBeTruthy();
+    expect(group("Woke up").getByText("Avg. 06:40")).toBeTruthy();
     expect(group("Fell asleep").getByText("23:10")).toBeTruthy();
   });
 
   it("opens with the range chosen last", async () => {
     show();
-    await screen.findByText("Avg. 7 days");
+    await screen.findByText("Compared with Avg. 7 days");
     fireEvent.click(screen.getByRole("button", { name: "3M" }));
     cleanup();
     show();
-    expect(await screen.findByText("Avg. 3 months")).toBeTruthy();
+    expect(await screen.findByText("Compared with Avg. 3 months")).toBeTruthy();
   });
 
   it("wants both times for a new entry", async () => {

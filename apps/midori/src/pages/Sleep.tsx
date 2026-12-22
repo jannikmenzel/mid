@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Card, Empty, ErrorNote, PageHeader, Placeholder, RangeBar, Skeleton, StackBar, Stat, StatRow, t, todayIso, useDataChanged } from "@mid/ui";
+import { Compared, avg } from "../components/Compared";
 import { DayBars } from "../components/DayBars";
 import { DaySwitch } from "../components/DaySwitch";
 import { SleepSheet, type SleepTarget } from "../components/SleepSheet";
@@ -20,20 +21,11 @@ const PHASES: { key: keyof SleepPhases; label: string }[] = [
   { key: "awake_minutes", label: t("Awake") },
 ];
 
-const AVERAGES: Record<Range, string> = {
-  week: t("Avg. {n} days", { n: 7 }),
-  month: t("Avg. {n} days", { n: 30 }),
-  "3m": t("Avg. 3 months"),
-  "6m": t("Avg. 6 months"),
-  "1y": t("Avg. 1 year"),
-  all: t("Avg. overall"),
-};
-
-function Phases({ values }: { values: SleepPhases }) {
+function Phases({ values, average }: { values: SleepPhases; average: SleepPhases | null }) {
   if (values.deep_minutes === null) return null;
   return (
     <div className="border-t border-line p-4">
-      <StackBar ordered minWidth={76} color="var(--pos)" format={hours} parts={PHASES.map((p) => ({ key: p.key, label: p.label, value: values[p.key] ?? 0 }))} />
+      <StackBar ordered minWidth={76} color="var(--pos)" format={hours} parts={PHASES.map((p) => ({ key: p.key, label: p.label, value: values[p.key] ?? 0, average: average?.[p.key] ?? 0 }))} />
     </div>
   );
 }
@@ -67,12 +59,13 @@ export default function Sleep() {
       <Card className="overflow-hidden" actions={<DaySwitch />}>
         <button type="button" className="block w-full text-left hover:bg-subtle" onClick={() => sleep.settled && setSheet(night ?? { new: true })}>
           <StatRow>
-            <Stat label={t("Asleep")} value={figure(current && hours(current.asleep_minutes))} />
-            <Stat label={t("Fell asleep")} value={figure(night?.start_time)} />
-            <Stat label={t("Woke up")} value={figure(night?.end_time)} />
+            <Stat label={t("Asleep")} value={figure(current && hours(current.asleep_minutes))} sub={average && avg(hours(average.asleep_minutes))} />
+            <Stat label={t("Fell asleep")} value={figure(night?.start_time)} sub={average && avg(average.start_time)} />
+            <Stat label={t("Woke up")} value={figure(night?.end_time)} sub={average && avg(average.end_time)} />
           </StatRow>
         </button>
-        {current && <Phases values={current} />}
+        {current && <Phases values={current} average={average} />}
+        {average && <Compared range={range} />}
       </Card>
 
       <Card className="@container overflow-hidden" title={t("Duration")}>
@@ -85,17 +78,6 @@ export default function Sleep() {
         )}
         <RangeBar items={RANGES} value={range} onChange={setRange} />
       </Card>
-
-      {average && (
-        <Card className="overflow-hidden" title={AVERAGES[range]}>
-          <StatRow>
-            <Stat label={t("Asleep")} value={hours(average.asleep_minutes)} />
-            <Stat label={t("Fell asleep")} value={average.start_time} />
-            <Stat label={t("Woke up")} value={average.end_time} />
-          </StatRow>
-          <Phases values={average} />
-        </Card>
-      )}
 
       <SleepSheet target={sheet} date={date} onClose={() => setSheet(null)} />
     </div>

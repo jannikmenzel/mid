@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { money } from "../lib/format";
+import { t } from "../lib/i18n";
 import { cx, FIGURE } from "./ui-base";
 
 const SHADES = [100, 52, 27, 14, 8];
@@ -51,7 +52,7 @@ export function StackBar({
   ordered = false,
   minWidth,
 }: {
-  parts: { key: string; label: string; value: number }[];
+  parts: { key: string; label: string; value: number; average?: number }[];
   color?: string;
   format?: (value: number) => string;
   ordered?: boolean;
@@ -63,7 +64,9 @@ export function StackBar({
   const { ref, columns } = useColumns(positive.length, total > 0, minWidth);
   if (total <= 0) return null;
   const shares = percentages(positive.map((p) => p.value));
-  const rows = positive.map((p, i) => ({ ...p, color: shade(i, color), share: shares[i] }));
+  const averages = percentages(positive.map((p) => p.average ?? 0));
+  const averaged = positive.some((p) => p.average);
+  const rows = positive.map((p, i) => ({ ...p, color: shade(i, color), share: shares[i], average: averages[i] }));
   return (
     <div className="flex flex-col gap-5">
       <div className="flex h-2 gap-[3px]" aria-hidden>
@@ -80,6 +83,7 @@ export function StackBar({
             </dt>
             <dd className={cx(FIGURE, "mt-1")}>{`${p.share} %`}</dd>
             <dd className="tabular text-xs text-muted">{format(p.value)}</dd>
+            {averaged && <dd className="tabular text-xs text-muted">{t("Avg. {value}", { value: `${p.average} %` })}</dd>}
           </div>
         ))}
       </dl>
