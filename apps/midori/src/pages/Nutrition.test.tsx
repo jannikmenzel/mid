@@ -62,10 +62,12 @@ describe("Nutrition", () => {
   });
 
   it("shows what is left, the protein per kilo and explains the target", async () => {
-    getTargets.mockImplementation(async (date: string) => targets({ date }));
+    getTargets.mockImplementation(async (date: string) => targets({ date, protein_g: 120, weight_g: 80000 }));
     show("2026-03-01");
     expect(await screen.findByText("1,666 kcal")).toBeTruthy();
-    expect(total("Left").getByText("of 2,900 kcal")).toBeTruthy();
+    expect(total("Left").getByText("57 % of target")).toBeTruthy();
+    expect(total("Calories").getByText("of 2,900 kcal")).toBeTruthy();
+    expect(total("Protein per kg").getByText("of 1.5 g")).toBeTruthy();
     expect(total("Protein per kg").getByText("0 g")).toBeTruthy();
     fireEvent.click(screen.getByText("1,666 kcal"));
     expect(screen.getByText("Resting energy")).toBeTruthy();
@@ -75,7 +77,7 @@ describe("Nutrition", () => {
     getTargets.mockImplementation(async (date: string) => targets({ date, kcal: 1000 }));
     show("2026-03-01");
     await screen.findByText("234 kcal");
-    expect(total("Over target").getByText("of 1,000 kcal")).toBeTruthy();
+    expect(total("Over target").getByText("23 % of target")).toBeTruthy();
   });
 
   it("compares the day with the average of the chosen range", async () => {

@@ -158,6 +158,7 @@ export const de: Record<string, string> = {
   "Fats and others": "Fette und Weiteres",
   "max. {value}": "max. {value}",
   "of {value}": "von {value}",
+  "{value} of target": "{value} vom Ziel",
   "Calorie target": "Kalorienziel",
   "Resting energy": "Grundumsatz",
   "With everyday activity": "Mit Alltagsbewegung",
