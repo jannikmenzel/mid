@@ -7,7 +7,7 @@
 - Food diary: search the German food database BLS, log what you eat, see what is left of the day, where the energy comes from and how your calories develop, synced between devices
 - Own foods and recipes, favourites and copying the meals of the day before
 - Barcodes: scan a package on Android or type its number, check the values and log it. Works offline with a product database of Open Food Facts that you download in the settings
-- Fitness: track weight and measurements with a weight trend, log workouts
+- Fitness: track weight and body fat with a weight trend, log workouts
 - Sleep: duration, times and sleep phases of each night next to your average, from Health Connect or by hand
 - Daily targets for calories, macros, water and steps from your profile, with the calories of your workouts added
 - Health Connect on Android: steps, active calories, workouts, sleep, weight and body fat of the last 30 days come in on their own, the same workout or night from two apps counts once

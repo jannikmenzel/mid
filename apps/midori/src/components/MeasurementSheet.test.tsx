@@ -14,8 +14,6 @@ vi.mock("../lib/api", async (original) => {
   return { ...mod, api: { ...mod.api, saveMeasurement, deleteMeasurement } };
 });
 
-const empty = { muscle_g: null, hip_mm: null, chest_mm: null, arm_mm: null, thigh_mm: null };
-
 function show(target: MeasurementTarget) {
   render(
     <ToastProvider>
@@ -33,13 +31,12 @@ beforeEach(() => {
 });
 
 describe("MeasurementSheet", () => {
-  it("saves kg, percent and cm as whole units", async () => {
+  it("saves kg and percent as whole units", async () => {
     show({ new: true });
     fireEvent.change(field("Gewicht in kg"), { target: { value: "82,4" } });
     fireEvent.change(field("Körperfett in %"), { target: { value: "18,5" } });
-    fireEvent.change(field("Taille in cm"), { target: { value: "85,5" } });
     await save();
-    expect(saveMeasurement).toHaveBeenCalledWith(expect.objectContaining({ id: null, time: null, weight_g: 82400, body_fat_permille: 185, waist_mm: 855, muscle_g: null, hip_mm: null }));
+    expect(saveMeasurement).toHaveBeenCalledWith(expect.objectContaining({ id: null, time: null, weight_g: 82400, body_fat_permille: 185 }));
   });
 
   it("asks for at least one valid value", async () => {
@@ -51,10 +48,10 @@ describe("MeasurementSheet", () => {
   });
 
   it("keeps all values of an edited measurement", async () => {
-    show({ id: "m1", date: "2026-03-01", time: "07:30", weight_g: 82450, body_fat_permille: null, waist_mm: 850, ...empty, source: "manual", imported: false });
+    show({ id: "m1", date: "2026-03-01", time: "07:30", weight_g: 82450, body_fat_permille: 185, source: "manual", imported: false });
     expect(field("Gewicht in kg").value).toBe("82,45");
-    expect(field("Taille in cm").value).toBe("85");
+    expect(field("Körperfett in %").value).toBe("18,5");
     await save();
-    expect(saveMeasurement).toHaveBeenCalledWith({ id: "m1", date: "2026-03-01", time: "07:30", weight_g: 82450, body_fat_permille: null, waist_mm: 850, ...empty });
+    expect(saveMeasurement).toHaveBeenCalledWith({ id: "m1", date: "2026-03-01", time: "07:30", weight_g: 82450, body_fat_permille: 185 });
   });
 });

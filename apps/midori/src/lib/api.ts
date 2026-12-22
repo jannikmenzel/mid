@@ -132,12 +132,6 @@ export type WorkoutKind = "walking" | "running" | "cycling" | "hiking" | "swimmi
 export interface MeasurementValues {
   weight_g: number | null;
   body_fat_permille: number | null;
-  muscle_g: number | null;
-  waist_mm: number | null;
-  hip_mm: number | null;
-  chest_mm: number | null;
-  arm_mm: number | null;
-  thigh_mm: number | null;
 }
 
 export interface Measurement extends MeasurementValues {

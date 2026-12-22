@@ -25,7 +25,7 @@ Midori is in development. There is no release yet.
 | Own foods | Foods with your own values, recipes with servings, favourites |
 | Barcodes | Scanning packages on Android or typing the number, offline with about 240,000 products from Germany |
 | Nutrients | Vitamins, minerals and more for a day or as an average over up to a year, against the EU reference intakes |
-| Fitness | Steps and active calories from Health Connect, workouts from Health Connect or by hand, weight with trend and body fat from Health Connect or by hand, muscle mass and measurements |
+| Fitness | Steps and active calories from Health Connect, workouts from Health Connect or by hand, weight with trend and body fat from Health Connect or by hand |
 | Sleep | Nights and naps with sleep phases from Health Connect or by hand |
 | Targets | Calories from your profile, own targets for macros, water and steps |
 | Other | App lock, sync over WebDAV, MCP server, search, hidden values, light and dark theme, English and German, Android |

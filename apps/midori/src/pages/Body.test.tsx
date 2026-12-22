@@ -19,12 +19,6 @@ const row = (id: string, ago: number, weight_g: number): Measurement => ({
   time: null,
   weight_g,
   body_fat_permille: null,
-  muscle_g: null,
-  waist_mm: null,
-  hip_mm: null,
-  chest_mm: null,
-  arm_mm: null,
-  thigh_mm: null,
   source: "manual",
   imported: false,
 });
@@ -53,7 +47,7 @@ describe("Body", () => {
     const weight = within(await screen.findByRole("group", { name: "Weight" }));
     expect(weight.getByText("82.4 kg")).toBeTruthy();
     expect(weight.getByText(/^-1\.6 kg since /)).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Waist" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Body fat" })).toBeNull();
   });
 
   it("draws the weights of the chosen range with the trend", async () => {

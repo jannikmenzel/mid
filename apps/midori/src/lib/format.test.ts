@@ -7,11 +7,10 @@ vi.hoisted(() => localStorage.setItem("language", "de"));
 const measure = (key: string) => MEASURES.find((m) => m.key === key)!;
 
 describe("units", () => {
-  it("reads kg, percent and cm with a decimal comma", () => {
+  it("reads kg and percent with a decimal comma", () => {
     expect(fromUnit("82,4", measure("weight_g"))).toBe(82400);
     expect(fromUnit(" 18,5 ", measure("body_fat_permille"))).toBe(185);
-    expect(fromUnit("85,5", measure("waist_mm"))).toBe(855);
-    expect(fromUnit("82.4", measure("muscle_g"))).toBe(82400);
+    expect(fromUnit("82.4", measure("weight_g"))).toBe(82400);
     expect(fromUnit("", measure("weight_g"))).toBeNull();
     for (const bad of ["abc", "-3", "1,2,3"]) expect(fromUnit(bad, measure("weight_g"))).toBeUndefined();
   });
@@ -19,8 +18,8 @@ describe("units", () => {
   it("writes stored values back with a decimal comma", () => {
     expect(toUnit(82450, measure("weight_g"))).toBe("82,45");
     expect(toUnit(185, measure("body_fat_permille"))).toBe("18,5");
-    expect(toUnit(850, measure("hip_mm"))).toBe("85");
-    expect(toUnit(null, measure("hip_mm"))).toBe("");
+    expect(toUnit(82000, measure("weight_g"))).toBe("82");
+    expect(toUnit(null, measure("weight_g"))).toBe("");
     expect(measureText(82450, measure("weight_g"))).toBe("82,5 kg");
     expect(measureText(185, measure("body_fat_permille"))).toBe("18,5 %");
   });

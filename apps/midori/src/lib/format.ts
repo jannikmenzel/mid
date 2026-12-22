@@ -67,12 +67,6 @@ export interface Measure {
 export const MEASURES: Measure[] = [
   { key: "weight_g", label: t("Weight"), unit: "kg", factor: 1000 },
   { key: "body_fat_permille", label: t("Body fat"), unit: "%", factor: 10 },
-  { key: "muscle_g", label: t("Muscle mass"), unit: "kg", factor: 1000 },
-  { key: "waist_mm", label: t("Waist"), unit: "cm", factor: 10 },
-  { key: "hip_mm", label: t("Hip"), unit: "cm", factor: 10 },
-  { key: "chest_mm", label: t("Chest"), unit: "cm", factor: 10 },
-  { key: "arm_mm", label: t("Arm"), unit: "cm", factor: 10 },
-  { key: "thigh_mm", label: t("Thigh"), unit: "cm", factor: 10 },
 ];
 
 export function fromUnit(text: string, { factor }: Measure): number | null | undefined {

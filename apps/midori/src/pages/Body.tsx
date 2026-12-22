@@ -4,11 +4,12 @@ import { Card, Empty, ErrorNote, FIGURE_LG, Kpi, ListGroup, ListRow, RangeBar, S
 import { FitnessHeader } from "../components/FitnessHeader";
 import { MeasurementSheet, type MeasurementTarget } from "../components/MeasurementSheet";
 import { WeightChart } from "../components/WeightChart";
-import { type Measurement } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useChoice } from "../lib/choice";
 import { MEASURES, amount, change, latest, measureText, shortDate, sourceText, type Measure } from "../lib/format";
 import { queries } from "../lib/queries";
+
+const [WEIGHT, BODY_FAT] = MEASURES;
 
 type Range = "30" | "90" | "365" | "all";
 
@@ -23,14 +24,6 @@ function since(diff: number, from: string, { factor, unit }: Measure) {
   const rounded = Math.round((diff / factor) * 10) / 10 || 0;
   const change = `${rounded > 0 ? "+" : ""}${amount(rounded)} ${unit}`;
   return t("{change} since {date}", { change, date: shortDate(from) });
-}
-
-function details(row: Measurement) {
-  const parts = MEASURES.slice(1).flatMap((m) => {
-    const value = row[m.key];
-    return value === null ? [] : [`${m.label} ${measureText(value, m)}`];
-  });
-  return parts.length > 2 ? [...parts.slice(0, 2), `+${parts.length - 2}`] : parts;
 }
 
 export default function Body() {
@@ -53,10 +46,7 @@ export default function Body() {
   });
 
   const newestWeight = latest(rows, "weight_g");
-  const others = MEASURES.slice(1).flatMap((measure) => {
-    const last = latest(rows, measure.key);
-    return last ? [{ measure, last }] : [];
-  });
+  const newestFat = latest(rows, "body_fat_permille");
   const subline = (measure: Measure, last: string) => {
     const delta = change(rows, measure.key);
     return delta ? since(delta.diff, delta.date, measure) : date(last);
@@ -85,10 +75,10 @@ export default function Body() {
         <>
           {newestWeight && (
             <Card className="@container overflow-hidden">
-              <div role="group" aria-label={MEASURES[0].label} className="px-4 pt-4 pb-3">
-                <span className="text-xs text-muted">{MEASURES[0].label}</span>
-                <div className={cx(FIGURE_LG, "mt-0.5")}>{measureText(newestWeight.value, MEASURES[0])}</div>
-                <div className="mt-1 text-xs text-muted">{subline(MEASURES[0], newestWeight.date)}</div>
+              <div role="group" aria-label={WEIGHT.label} className="px-4 pt-4 pb-3">
+                <span className="text-xs text-muted">{WEIGHT.label}</span>
+                <div className={cx(FIGURE_LG, "mt-0.5")}>{measureText(newestWeight.value, WEIGHT)}</div>
+                <div className="mt-1 text-xs text-muted">{subline(WEIGHT, newestWeight.date)}</div>
               </div>
               {weighed.length > 1 && (
                 <>
@@ -103,13 +93,9 @@ export default function Body() {
             </Card>
           )}
 
-          {others.length > 0 && (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-              {others.map(({ measure, last }) => (
-                <div key={measure.key} role="group" aria-label={measure.label} className="grid min-w-0 max-md:last:odd:col-span-2">
-                  <Kpi label={measure.label} value={measureText(last.value, measure)} sub={subline(measure, last.date)} />
-                </div>
-              ))}
+          {newestFat && (
+            <div role="group" aria-label={BODY_FAT.label} className="grid min-w-0">
+              <Kpi label={BODY_FAT.label} value={measureText(newestFat.value, BODY_FAT)} sub={subline(BODY_FAT, newestFat.date)} />
             </div>
           )}
 
@@ -119,8 +105,8 @@ export default function Body() {
                 <ListRow
                   key={row.id}
                   title={[date(row.date), row.time].filter(Boolean).join(" ")}
-                  meta={[...details(row), row.imported ? sourceText(row.source, true) : null]}
-                  value={row.weight_g === null ? undefined : measureText(row.weight_g, MEASURES[0])}
+                  meta={[row.body_fat_permille === null ? null : `${BODY_FAT.label} ${measureText(row.body_fat_permille, BODY_FAT)}`, row.imported ? sourceText(row.source, true) : null]}
+                  value={row.weight_g === null ? undefined : measureText(row.weight_g, WEIGHT)}
                   onClick={() => setSheet(row)}
                 />
               ))}

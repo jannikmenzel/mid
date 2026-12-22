@@ -18,12 +18,6 @@ pub struct MeasurementInput {
     pub time: Option<String>,
     pub weight_g: Option<i64>,
     pub body_fat_permille: Option<i64>,
-    pub muscle_g: Option<i64>,
-    pub waist_mm: Option<i64>,
-    pub hip_mm: Option<i64>,
-    pub chest_mm: Option<i64>,
-    pub arm_mm: Option<i64>,
-    pub thigh_mm: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -33,12 +27,6 @@ pub struct Measurement {
     pub time: Option<String>,
     pub weight_g: Option<i64>,
     pub body_fat_permille: Option<i64>,
-    pub muscle_g: Option<i64>,
-    pub waist_mm: Option<i64>,
-    pub hip_mm: Option<i64>,
-    pub chest_mm: Option<i64>,
-    pub arm_mm: Option<i64>,
-    pub thigh_mm: Option<i64>,
     pub source: Source,
     pub imported: bool,
 }
@@ -49,31 +37,13 @@ pub struct TrendPoint {
     pub weight_g: i64,
 }
 
-const LIMITS: [(i64, i64); 8] = [
-    (1_000, 500_000),
-    (10, 750),
-    (1_000, 200_000),
-    (100, 3_000),
-    (100, 3_000),
-    (100, 3_000),
-    (100, 3_000),
-    (100, 3_000),
-];
+const LIMITS: [(i64, i64); 2] = [(1_000, 500_000), (10, 750)];
 const WINDOW_DAYS: usize = 7;
-const COLUMNS: &str = "date, time, weight_g, body_fat_permille, muscle_g, waist_mm, hip_mm, chest_mm, arm_mm, thigh_mm, source";
+const COLUMNS: &str = "date, time, weight_g, body_fat_permille, source";
 
 impl MeasurementInput {
-    fn values(&self) -> [Option<i64>; 8] {
-        [
-            self.weight_g,
-            self.body_fat_permille,
-            self.muscle_g,
-            self.waist_mm,
-            self.hip_mm,
-            self.chest_mm,
-            self.arm_mm,
-            self.thigh_mm,
-        ]
+    fn values(&self) -> [Option<i64>; 2] {
+        [self.weight_g, self.body_fat_permille]
     }
 
     fn check(&self) -> AppResult<()> {
@@ -115,13 +85,7 @@ fn read(r: &Row) -> rusqlite::Result<Measurement> {
         time: r.get(2)?,
         weight_g: r.get(3)?,
         body_fat_permille: r.get(4)?,
-        muscle_g: r.get(5)?,
-        waist_mm: r.get(6)?,
-        hip_mm: r.get(7)?,
-        chest_mm: r.get(8)?,
-        arm_mm: r.get(9)?,
-        thigh_mm: r.get(10)?,
-        source: Source::of(r.get::<_, Option<String>>(11)?.as_deref()),
+        source: Source::of(r.get::<_, Option<String>>(5)?.as_deref()),
     })
 }
 
@@ -151,7 +115,7 @@ pub fn save_measurement(conn: &Connection, input: MeasurementInput) -> AppResult
                     "SELECT id, {COLUMNS}, updated_at FROM measurements WHERE id = ?1 AND deleted = 0"
                 ),
                 [id],
-                |r| Ok((read(r)?, r.get::<_, String>(12)?)),
+                |r| Ok((read(r)?, r.get::<_, String>(6)?)),
             )
             .optional()?
             .ok_or_else(not_found)?,
@@ -162,16 +126,7 @@ pub fn save_measurement(conn: &Connection, input: MeasurementInput) -> AppResult
         Some((old, previous)) => {
             let unchanged = old.date == input.date
                 && old.time == input.time
-                && [
-                    old.weight_g,
-                    old.body_fat_permille,
-                    old.muscle_g,
-                    old.waist_mm,
-                    old.hip_mm,
-                    old.chest_mm,
-                    old.arm_mm,
-                    old.thigh_mm,
-                ] == input.values();
+                && [old.weight_g, old.body_fat_permille] == input.values();
             if unchanged {
                 return Ok(old.id);
             }
@@ -186,12 +141,6 @@ pub fn save_measurement(conn: &Connection, input: MeasurementInput) -> AppResult
         time: input.time,
         weight_g: input.weight_g,
         body_fat_permille: input.body_fat_permille,
-        muscle_g: input.muscle_g,
-        waist_mm: input.waist_mm,
-        hip_mm: input.hip_mm,
-        chest_mm: input.chest_mm,
-        arm_mm: input.arm_mm,
-        thigh_mm: input.thigh_mm,
         source: Source::Manual,
     };
     write(conn, &measurement, &stamp)?;
@@ -202,7 +151,7 @@ fn write(conn: &Connection, m: &Measurement, stamp: &str) -> AppResult<()> {
     conn.execute(
         &format!(
             "INSERT OR REPLACE INTO measurements (id, {COLUMNS}, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"
         ),
         params![
             m.id,
@@ -210,12 +159,6 @@ fn write(conn: &Connection, m: &Measurement, stamp: &str) -> AppResult<()> {
             m.time,
             m.weight_g,
             m.body_fat_permille,
-            m.muscle_g,
-            m.waist_mm,
-            m.hip_mm,
-            m.chest_mm,
-            m.arm_mm,
-            m.thigh_mm,
             m.source.key(),
             stamp
         ],
@@ -246,12 +189,6 @@ fn readings(body: &[HealthBody]) -> Vec<Measurement> {
             time: Some(read.time.clone()),
             weight_g: None,
             body_fat_permille: None,
-            muscle_g: None,
-            waist_mm: None,
-            hip_mm: None,
-            chest_mm: None,
-            arm_mm: None,
-            thigh_mm: None,
             source: Source::HealthConnect,
             imported: true,
         });
@@ -278,7 +215,7 @@ pub fn import_body(conn: &Connection, body: &[HealthBody]) -> AppResult<usize> {
         ))?
         .query_map([HEALTH_ID], |r| {
             let row = read(r)?;
-            Ok((row.id.clone(), (row, r.get(12)?, r.get(13)?)))
+            Ok((row.id.clone(), (row, r.get(6)?, r.get(7)?)))
         })?
         .collect::<Result<_, _>>()?;
     let mut changed = 0;
@@ -391,12 +328,12 @@ mod tests {
         let conn = conn();
         weigh(&conn, "2026-03-03", 80_000);
         weigh(&conn, "2026-03-07", 82_000);
-        let waist = MeasurementInput {
+        let fat = MeasurementInput {
             date: "2026-03-20".into(),
-            waist_mm: Some(850),
+            body_fat_permille: Some(185),
             ..Default::default()
         };
-        save_measurement(&conn, waist).unwrap();
+        save_measurement(&conn, fat).unwrap();
         let got = trend(&conn, "2026-03-01", "2026-03-25");
         let want: Vec<(String, i64)> = [
             ("03", 80_000),
@@ -549,7 +486,6 @@ mod tests {
             id: Some("hc:1".into()),
             date: "2026-03-01".into(),
             weight_g: Some(82_000),
-            muscle_g: Some(38_000),
             ..Default::default()
         };
         save_measurement(&conn, edited).unwrap();
@@ -631,18 +567,6 @@ mod tests {
             },
             MeasurementInput {
                 body_fat_permille: Some(751),
-                ..base.clone()
-            },
-            MeasurementInput {
-                muscle_g: Some(200_001),
-                ..base.clone()
-            },
-            MeasurementInput {
-                waist_mm: Some(99),
-                ..base.clone()
-            },
-            MeasurementInput {
-                thigh_mm: Some(3_001),
                 ..base.clone()
             },
         ];

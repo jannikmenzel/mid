@@ -187,9 +187,6 @@ for (let i = 0; i < DAYS; i++) {
       time: "06:50",
       weight_g: Math.round((71_800 - done * 4_200 + between(-450, 450)) / 100) * 100,
       body_fat_permille: full ? Math.round(284 - done * 24) : null,
-      muscle_g: full ? 48_200 + Math.round(done * 6) * 100 : null,
-      waist_mm: full ? Math.round(812 - done * 38) : null,
-      hip_mm: full ? Math.round(1004 - done * 22) : null,
       updated_at: stamp(date),
     });
   }
