@@ -85,7 +85,7 @@ export default function App() {
 
   const paletteItems: PaletteItem[] = [
     ...ADD.map((a) => ({ id: a.id, group: t("Actions"), title: a.label, icon: <Plus className="size-4" />, run: () => go(a.route, { new: "1" }) })),
-    { id: "p-foods", group: t("Pages"), title: t("My foods"), icon: <BookOpen className="size-4" />, run: () => go("foods") },
+    { id: "p-foods", group: t("Pages"), title: t("Dishes"), icon: <BookOpen className="size-4" />, run: () => go("foods") },
     ...[...PAGES, NUTRIENTS, BODY, SETTINGS].map((p) => ({ id: `p-${p.route}`, group: t("Pages"), title: p.label, icon: <p.icon className="size-4" />, run: () => go(p.route as Route) })),
   ];
 

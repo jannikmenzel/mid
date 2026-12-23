@@ -8,14 +8,14 @@ type Tab = "nutrition" | "nutrients" | "foods";
 const TABS: { value: Tab; label: string }[] = [
   { value: "nutrition", label: t("Diary") },
   { value: "nutrients", label: t("Nutrients") },
-  { value: "foods", label: t("My foods") },
+  { value: "foods", label: t("Dishes") },
 ];
 
 export function NutritionHeader({ tab, actions }: { tab: Tab; actions?: ReactNode }) {
   const { go } = useApp();
   return (
     <>
-      <PageHeader title={t("Nutrition")} subtitle={t("Diary, nutrients and own foods.")} actions={actions} primary={{ label: t("Add food"), icon: <Plus className="size-3.5" />, onClick: () => go("nutrition", { new: "1" }) }} />
+      <PageHeader title={t("Nutrition")} subtitle={t("Diary, nutrients and dishes.")} actions={actions} primary={{ label: t("Add food"), icon: <Plus className="size-3.5" />, onClick: () => go("nutrition", { new: "1" }) }} />
       <Tabs items={TABS} value={tab} onChange={(next) => next !== tab && go(next)} />
     </>
   );

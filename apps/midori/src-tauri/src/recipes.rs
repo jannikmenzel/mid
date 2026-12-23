@@ -171,7 +171,7 @@ pub fn list_recipes(conn: &Connection) -> AppResult<Vec<Recipe>> {
 }
 
 fn not_found() -> AppError {
-    msg(tr!("Recipe not found", "Rezept nicht gefunden"))
+    msg(tr!("Dish not found", "Gericht nicht gefunden"))
 }
 
 fn contains(conn: &Connection, food_ref: &str, id: &str) -> AppResult<bool> {
@@ -242,8 +242,8 @@ pub fn save_recipe(conn: &Connection, input: RecipeInput) -> AppResult<String> {
     }
     if !(1..=MAX_INGREDIENTS).contains(&input.ingredients.len()) {
         return Err(msg(tr!(
-            "A recipe needs 1 to 100 ingredients",
-            "Ein Rezept braucht 1 bis 100 Zutaten"
+            "A dish needs 1 to 100 ingredients",
+            "Ein Gericht braucht 1 bis 100 Zutaten"
         )));
     }
     let (id, kept, stamp) = match input.id {
@@ -264,8 +264,8 @@ pub fn save_recipe(conn: &Connection, input: RecipeInput) -> AppResult<String> {
     for ingredient in input.ingredients {
         if contains(conn, &ingredient.food_ref, &id)? {
             return Err(msg(tr!(
-                "A recipe cannot contain itself",
-                "Ein Rezept kann sich nicht selbst enthalten"
+                "A dish cannot contain itself",
+                "Ein Gericht kann sich nicht selbst enthalten"
             )));
         }
         ingredients.push(snapshot(conn, ingredient, &kept)?);

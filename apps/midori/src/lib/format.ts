@@ -42,6 +42,11 @@ export function scale(m: Macros, factor: number): Macros {
   return { kcal: by(m.kcal), protein: by(m.protein), carbs: by(m.carbs), fat: by(m.fat) };
 }
 
+export function sumMacros(all: Macros[]): Macros {
+  const sum = (key: keyof Macros) => all.reduce<number | null>((total, m) => (total === null || m[key] === null ? null : total + m[key]), 0);
+  return { kcal: sum("kcal"), protein: sum("protein"), carbs: sum("carbs"), fat: sum("fat") };
+}
+
 export const numberText = (value: number) => (lang() === "de" ? String(value).replace(".", ",") : String(value));
 
 export const toInput = (mg: number) => numberText(mg / 1000);

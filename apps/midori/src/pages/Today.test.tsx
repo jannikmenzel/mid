@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider, addDays, setSyncInfo, todayIso } from "@mid/ui";
+import { MomentProvider, ToastProvider, addDays, setSyncInfo, todayIso } from "@mid/ui";
 import { type Today as Data } from "../lib/api";
 import { AppContext } from "../lib/app";
 import { targets } from "../lib/targets.fixture";
@@ -119,6 +119,23 @@ describe("Today", () => {
     await press("+250 ml");
     expect(addWater.mock.calls).toEqual([[day, 250], [day, 250]]);
     expect(getToday.mock.calls.length).toBe(loads + 2);
+  });
+
+  it("celebrates the glass that reaches the water target", async () => {
+    getToday.mockImplementation(async (date: string) => ({ ...full(date), water_ml: 1800 }));
+    const app = { route: "today", params: {}, go, day: todayIso(), setDay: () => {}, settings: {}, updateSettings: async () => true } as never;
+    render(
+      <AppContext.Provider value={app}>
+        <ToastProvider>
+          <MomentProvider>
+            <Today />
+          </MomentProvider>
+        </ToastProvider>
+      </AppContext.Provider>,
+    );
+    await block("Water");
+    await press("+250 ml");
+    expect(await screen.findByText("Water target reached")).toBeTruthy();
   });
 
   it("undoes the last entry", async () => {

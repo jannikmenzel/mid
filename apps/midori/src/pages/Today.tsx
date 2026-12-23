@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { RefreshCw, Undo2 } from "lucide-react";
-import { Button, Card, ErrorNote, FIGURE_LG, IconButton, Meter, PageHeader, Skeleton, dataChanged, doneMessage, errorMessage, t, todayIso, useDataChanged, useSyncStatus, useToast } from "@mid/ui";
+import { Button, Card, ErrorNote, FIGURE_LG, IconButton, Meter, PageHeader, Skeleton, dataChanged, doneMessage, errorMessage, t, todayIso, useDataChanged, useMoment, useSyncStatus, useToast } from "@mid/ui";
 import { DaySwitch } from "../components/DaySwitch";
 import { EatenCard } from "../components/EatenCard";
 import { HealthTrend } from "../components/HealthTrend";
@@ -9,6 +9,7 @@ import { WeightLine } from "../components/WeightLine";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { MEASURES, amount, kcal, measureText } from "../lib/format";
+import { crossed } from "../lib/goals";
 import { connected, syncAll, useHealth } from "../lib/health";
 import { queries } from "../lib/queries";
 import { useShown } from "../lib/shown";
@@ -20,6 +21,7 @@ const millilitres = (value: number) => `${amount(value, 0)} ml`;
 export default function Today() {
   const { day, go } = useApp();
   const toast = useToast();
+  const moment = useMoment();
   const date = day ?? todayIso();
   const today = useShown(queries.today(date), (d) => d.date === date);
   const data = today.data;
@@ -40,6 +42,11 @@ export default function Today() {
     try {
       await api.addWater(date, GLASS_ML);
       dataChanged();
+      const target = data?.targets.water_ml ?? null;
+      const drunk = data ? data.water_ml + GLASS_ML : 0;
+      if (data && date === todayIso() && today.settled && crossed(data.water_ml, drunk, target)) {
+        void moment.show({ tone: "pos", title: t("Water target reached"), detail: millilitres(drunk) });
+      }
     } catch (e) {
       toast.error(errorMessage(e));
     }

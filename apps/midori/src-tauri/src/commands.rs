@@ -2,7 +2,7 @@ use mid_core::settings::{CoreSettings, McpAccess};
 
 use crate::activity::{Activity, DayInput, WorkoutInput};
 use crate::body::{Measurement, MeasurementInput, TrendPoint};
-use crate::diary::{Day, DayTotals, Entry, EntryInput, Meal};
+use crate::diary::{Day, DayTotals, Entry, EntryInput, FoodAmount, Meal, UsualFood};
 use crate::foods::{FoodDetail, FoodInput, FoodSummary, OwnFood};
 use crate::goals::{ProfileInput, Targets};
 use crate::nutrients::NutrientRow;
@@ -33,6 +33,8 @@ mid_core::commands! {
     read diary::diary_days(from: String, to: String) -> Vec<DayTotals>, "Returns the diary totals of every day with entries between from and to (YYYY-MM-DD, both included): kcal, protein, carbs and fat as in get_diary and the number of entries. Days without entries are left out.";
     add diary::copy_day(from: String, to: String, meal: Option<Meal>) -> usize, "Copies the diary entries of the day from to the day to (YYYY-MM-DD), only one meal if meal is given, and returns how many were added. Entries keep meal, amount and values. Copying again adds nothing, but brings back a copy that was deleted. from and to must differ.";
     write diary::save_entry(input: EntryInput) -> Entry, "Logs a food or recipe (without id) or changes a diary entry (with id) and returns it. amount_mg is above 0 and at most 10000000 (10 kg). Name and nutrients are copied from the food when logged and stay as they are when amount, meal or date change. A new food_ref copies them anew, and so does refresh: true for the same food. To change an entry, send id, date, meal, food_ref and amount_mg.";
+    add diary::add_entries(date: String, meal: Meal, foods: Vec<FoodAmount>) -> Vec<Entry>, "Logs 1 to 100 foods or recipes for one meal of one day (YYYY-MM-DD) and returns the new entries. Each food is a food_ref and amount_mg as in save_entry. If one of them is not valid, none is logged.";
+    read diary::usual_foods(date: String, meal: Meal) -> Vec<UsualFood>, "Returns up to 8 foods or recipes often logged for this meal in the 60 days up to date (YYYY-MM-DD), the frequent and recent ones first. amount_mg is the amount logged last, kcal, protein, carbs and fat are per 100 g.";
     delete diary::delete_entry(id: String) -> (), "Deletes a diary entry.";
     read water::list_water(date: String) -> Vec<Water>, "Lists the water entries of one day (YYYY-MM-DD), oldest first, with their amount in millilitres (ml). The day total is their sum.";
     add water::add_water(date: String, ml: i64) -> String, "Logs water drunk on one day (YYYY-MM-DD) and returns the id. ml is millilitres, 1 to 5000. Every call adds another entry, the daily total is the sum.";
@@ -115,6 +117,8 @@ mod tests {
                 "diary_days",
                 "copy_day",
                 "save_entry",
+                "add_entries",
+                "usual_foods",
                 "delete_entry",
                 "list_water",
                 "add_water",

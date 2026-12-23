@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { Button, DeleteButton, Field, IconButton, Input, Meta, Sheet, dataChanged, errorMessage, t, useToast } from "@mid/ui";
+import { Button, DeleteButton, Field, IconButton, Input, Meta, Sheet, dataChanged, errorMessage, t, useMoment, useToast } from "@mid/ui";
 import { api, type FoodSummary, type Macros, type Recipe } from "../lib/api";
-import { grams, kcal, macroParts, scale, toInput, toMg } from "../lib/format";
+import { grams, kcal, macroParts, scale, sumMacros, toInput, toMg } from "../lib/format";
 import { FoodResults, useFoodSearch } from "./FoodSearch";
 
-export type RecipeTarget = Recipe | { new: true } | null;
+export interface NewPart {
+  food_ref: string;
+  name: string;
+  per100: Macros;
+  amount_mg: number;
+}
+
+export type RecipeTarget = Recipe | { new: true; parts?: NewPart[] } | null;
 
 interface Part {
   food_ref: string;
@@ -18,7 +25,7 @@ const EMPTY = { name: "", servings: "1", weight: "", parts: [] as Part[] };
 const KEYS: (keyof Macros)[] = ["kcal", "protein", "carbs", "fat"];
 
 function toForm(target: Exclude<RecipeTarget, null>): typeof EMPTY {
-  if ("new" in target) return EMPTY;
+  if ("new" in target) return { ...EMPTY, parts: (target.parts ?? []).map(({ amount_mg, ...part }) => ({ ...part, text: toInput(amount_mg) })) };
   return {
     name: target.name,
     servings: String(target.servings),
@@ -27,17 +34,9 @@ function toForm(target: Exclude<RecipeTarget, null>): typeof EMPTY {
   };
 }
 
-function total(parts: Part[]): Macros {
-  const sum = (key: keyof Macros) =>
-    parts.reduce<number | null>((all, p) => {
-      const value = p.per100[key];
-      return all === null || value === null ? null : all + (value * (toMg(p.text) ?? 0)) / 100_000;
-    }, 0);
-  return { kcal: sum("kcal"), protein: sum("protein"), carbs: sum("carbs"), fat: sum("fat") };
-}
-
 export function RecipeSheet({ target, onClose }: { target: RecipeTarget; onClose: () => void }) {
   const toast = useToast();
+  const moment = useMoment();
   const [form, setForm] = useState(EMPTY);
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
@@ -56,7 +55,7 @@ export function RecipeSheet({ target, onClose }: { target: RecipeTarget; onClose
   const complete = form.parts.length > 0 && amounts.every(Boolean);
   const servings = /^\d+$/.test(form.servings.trim()) ? Number(form.servings) : 0;
   const weight = toMg(form.weight) ?? amounts.reduce<number>((sum, mg) => sum + (mg ?? 0), 0);
-  const serving = complete && servings > 0 ? scale(total(form.parts), 1 / servings) : null;
+  const serving = complete && servings > 0 ? scale(sumMacros(form.parts.map((p, i) => scale(p.per100, (amounts[i] ?? 0) / 100_000))), 1 / servings) : null;
   const lacking = form.parts.filter((p) => KEYS.some((key) => p.per100[key] === null)).map((p) => p.name);
 
   const add = (f: FoodSummary) => {
@@ -80,7 +79,8 @@ export function RecipeSheet({ target, onClose }: { target: RecipeTarget; onClose
         ingredients: form.parts.map((p, i) => ({ food_ref: p.food_ref, amount_mg: amounts[i] as number })),
       });
       dataChanged();
-      toast.success(t("Saved"));
+      if (existing) toast.success(t("Saved"));
+      else void moment.show({ title: t("Dish saved"), detail: form.name.trim() });
       onClose();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -104,7 +104,7 @@ export function RecipeSheet({ target, onClose }: { target: RecipeTarget; onClose
     <Sheet
       open={target !== null}
       onClose={onClose}
-      title={existing ? t("Edit recipe") : t("New recipe")}
+      title={existing ? t("Edit dish") : t("New dish")}
       footer={
         <>
           {existing && <DeleteButton className="mr-auto" onConfirm={remove} />}

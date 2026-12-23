@@ -6,11 +6,11 @@ import { targets } from "../lib/targets.fixture";
 import { AppContext } from "../lib/app";
 import Nutrition from "./Nutrition";
 
-const { getDiary, copyDay, getTargets, diaryDays } = vi.hoisted(() => ({ diaryDays: vi.fn(), getDiary: vi.fn(), copyDay: vi.fn(), getTargets: vi.fn() }));
+const { getFood, getDiary, copyDay, getTargets, diaryDays } = vi.hoisted(() => ({ getFood: vi.fn(), diaryDays: vi.fn(), getDiary: vi.fn(), copyDay: vi.fn(), getTargets: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, getDiary, copyDay, getTargets, diaryDays } };
+  return { ...mod, api: { ...mod.api, getFood, getDiary, copyDay, getTargets, diaryDays } };
 });
 
 const day = (date: string): Day => ({
@@ -124,6 +124,24 @@ describe("Nutrition", () => {
     expect(lunch.closest("li")!.textContent).toContain("Apfel roh");
     fireEvent.click(lunch);
     expect(copyDay).toHaveBeenLastCalledWith("2026-02-28", "2026-03-01", "lunch");
+  });
+
+  it("saves a meal with several entries as a dish", async () => {
+    getDiary.mockImplementation(async (date: string) => {
+      const one = day(date);
+      return { ...one, entries: [one.entries[0], { ...one.entries[0], id: "second", name: "Brot", food_ref: "own:gone" }] };
+    });
+    show("2026-03-01");
+    getFood.mockImplementation(async (food_ref: string) => {
+      if (food_ref === "own:gone") throw new Error("Unknown food");
+      return { food_ref, name: "Apfel roh", brand: null, portion_name: null, portion_mg: null, favourite: false, nutrients: { energy_kcal: 58 } };
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Save Lunch as dish" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("New dish")).toBeTruthy();
+    expect(dialog.getByText("Apfel roh")).toBeTruthy();
+    expect(dialog.queryByText("Brot")).toBeNull();
+    expect(screen.getByText("No longer available: Brot")).toBeTruthy();
   });
 
   it("switches the day", async () => {

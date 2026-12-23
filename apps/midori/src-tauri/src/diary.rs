@@ -7,7 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::foods::{get_food, parse_nutrients, Macros};
+use crate::foods::{favourite_refs, get_food, parse_nutrients, FoodSummary, Macros};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -27,6 +27,19 @@ pub struct EntryInput {
     pub amount_mg: i64,
     #[serde(default)]
     pub refresh: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct FoodAmount {
+    pub food_ref: String,
+    pub amount_mg: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UsualFood {
+    #[serde(flatten)]
+    pub food: FoodSummary,
+    pub amount_mg: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -71,6 +84,10 @@ pub struct DayTotals {
 
 const MAX_AMOUNT_MG: i64 = 10_000_000;
 const COPY: &str = "copy:";
+const MAX_FOODS: usize = 100;
+const USUAL_DAYS: i64 = 60;
+const USUAL_HALF_LIFE: f64 = 14.0;
+const USUAL_LIMIT: usize = 8;
 const PER_100G_MG: f64 = 100_000.0;
 
 impl Meal {
@@ -282,6 +299,77 @@ pub fn save_entry(conn: &Connection, input: EntryInput) -> AppResult<Entry> {
     entries(conn, "id", &id)?.pop().ok_or_else(not_found)
 }
 
+pub fn add_entries(
+    conn: &Connection,
+    date: String,
+    meal: Meal,
+    foods: Vec<FoodAmount>,
+) -> AppResult<Vec<Entry>> {
+    if !(1..=MAX_FOODS).contains(&foods.len()) {
+        return Err(msg(tr!(
+            "Log 1 to 100 foods at once",
+            "Trag 1 bis 100 Lebensmittel auf einmal ein"
+        )));
+    }
+    let tx = conn.unchecked_transaction()?;
+    let entries = foods
+        .into_iter()
+        .map(|food| {
+            let input = EntryInput {
+                id: None,
+                date: date.clone(),
+                meal,
+                food_ref: food.food_ref,
+                amount_mg: food.amount_mg,
+                refresh: false,
+            };
+            save_entry(&tx, input)
+        })
+        .collect::<AppResult<_>>()?;
+    tx.commit()?;
+    Ok(entries)
+}
+
+pub fn usual_foods(conn: &Connection, date: String, meal: Meal) -> AppResult<Vec<UsualFood>> {
+    check_date(&date)?;
+    let mut statement = conn.prepare(
+        "SELECT food_ref, date, amount_mg, julianday(?1) - julianday(date) FROM diary
+         WHERE deleted = 0 AND meal = ?2 AND date <= ?1 AND julianday(?1) - julianday(date) < ?3
+         ORDER BY date DESC, updated_at DESC, rowid DESC",
+    )?;
+    let rows = statement
+        .query_map(params![date, meal.key(), USUAL_DAYS], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?
+        .collect::<Result<Vec<(String, String, i64, f64)>, _>>()?;
+    let mut seen = HashSet::new();
+    let mut usual: Vec<(String, i64, f64)> = Vec::new();
+    for (food_ref, day, amount_mg, age) in rows {
+        if !seen.insert((food_ref.clone(), day)) {
+            continue;
+        }
+        let weight = 0.5_f64.powf(age / USUAL_HALF_LIFE);
+        match usual.iter_mut().find(|(known, ..)| *known == food_ref) {
+            Some((_, _, score)) => *score += weight,
+            None => usual.push((food_ref, amount_mg, weight)),
+        }
+    }
+    usual.sort_by(|a, b| b.2.total_cmp(&a.2));
+    let favourites = favourite_refs(conn)?;
+    Ok(usual
+        .into_iter()
+        .filter_map(|(food_ref, amount_mg, _)| {
+            let mut food = get_food(conn, food_ref).ok()?;
+            food.favourite = favourites.contains(&food.food_ref);
+            Some(UsualFood {
+                food: food.into(),
+                amount_mg,
+            })
+        })
+        .take(USUAL_LIMIT)
+        .collect())
+}
+
 pub fn delete_entry(conn: &Connection, id: String) -> AppResult<()> {
     if records::tombstone(conn, "diary", &id, &[])? {
         Ok(())
@@ -428,6 +516,97 @@ mod tests {
 
     fn day(conn: &Connection) -> Day {
         get_diary(conn, "2026-03-01".into()).unwrap()
+    }
+
+    fn eat(conn: &Connection, date: &str, meal: Meal, food_ref: &str, amount_mg: i64) -> Entry {
+        let entry = EntryInput {
+            date: date.into(),
+            meal,
+            ..input(food_ref, amount_mg)
+        };
+        save_entry(conn, entry).unwrap()
+    }
+
+    fn usual(conn: &Connection, date: &str, meal: Meal) -> Vec<(String, i64)> {
+        usual_foods(conn, date.into(), meal)
+            .unwrap()
+            .into_iter()
+            .map(|u| (u.food.name, u.amount_mg))
+            .collect()
+    }
+
+    #[test]
+    fn usual_foods_are_the_frequent_and_recent_ones_of_the_meal() {
+        let conn = conn();
+        for (id, name) in [("a", "Skyr"), ("b", "Hafer"), ("c", "Suppe"), ("d", "Alt")] {
+            own(&conn, id, name, r#"{"energy_kcal": 60}"#);
+        }
+        eat(&conn, "2026-01-01", Meal::Breakfast, "own:d", 10_000);
+        eat(&conn, "2026-03-01", Meal::Breakfast, "own:a", 100_000);
+        eat(&conn, "2026-03-02", Meal::Breakfast, "own:a", 150_000);
+        eat(&conn, "2026-03-03", Meal::Breakfast, "own:b", 50_000);
+        eat(&conn, "2026-03-03", Meal::Breakfast, "own:b", 60_000);
+        eat(&conn, "2026-03-03", Meal::Lunch, "own:c", 300_000);
+        eat(&conn, "2026-03-09", Meal::Breakfast, "own:c", 300_000);
+        let gone = eat(&conn, "2026-03-04", Meal::Breakfast, "own:c", 1_000);
+        delete_entry(&conn, gone.id).unwrap();
+        assert_eq!(
+            usual(&conn, "2026-03-05", Meal::Breakfast),
+            [("Skyr".to_string(), 150_000), ("Hafer".to_string(), 60_000)]
+        );
+        assert_eq!(
+            usual(&conn, "2026-03-05", Meal::Lunch),
+            [("Suppe".to_string(), 300_000)]
+        );
+        assert!(usual(&conn, "2026-03-05", Meal::Dinner).is_empty());
+        assert!(usual_foods(&conn, "x".into(), Meal::Lunch).is_err());
+    }
+
+    #[test]
+    fn usual_foods_leave_out_deleted_foods_and_stop_at_the_limit() {
+        let conn = conn();
+        for i in 0..=USUAL_LIMIT {
+            let id = format!("f{i}");
+            own(&conn, &id, &id, "{}");
+            eat(
+                &conn,
+                "2026-03-01",
+                Meal::Lunch,
+                &format!("own:{id}"),
+                1_000,
+            );
+        }
+        own(&conn, "gone", "Gone", "{}");
+        eat(&conn, "2026-03-01", Meal::Lunch, "own:gone", 1_000);
+        crate::foods::delete_food(&conn, "gone".into()).unwrap();
+        crate::foods::set_favourite(&conn, "own:f1".into(), true).unwrap();
+        let found = usual_foods(&conn, "2026-03-01".into(), Meal::Lunch).unwrap();
+        assert_eq!(found.len(), USUAL_LIMIT);
+        assert!(found.iter().all(|u| u.food.name != "Gone"));
+        assert!(found
+            .iter()
+            .all(|u| u.food.favourite == (u.food.name == "f1")));
+    }
+
+    #[test]
+    fn several_foods_are_logged_together_or_not_at_all() {
+        let conn = conn();
+        own(&conn, "a", "Skyr", r#"{"energy_kcal": 60}"#);
+        let food = |food_ref: &str, amount_mg| FoodAmount {
+            food_ref: food_ref.into(),
+            amount_mg,
+        };
+        let add = |foods| add_entries(&conn, "2026-03-01".into(), Meal::Lunch, foods);
+        assert!(add(vec![food("own:a", 100_000), food("own:nope", 1)]).is_err());
+        assert!(add(vec![food("own:a", 100_000), food("own:a", 0)]).is_err());
+        assert!(add(Vec::new()).is_err());
+        assert!(day(&conn).entries.is_empty());
+        let saved = add(vec![food("own:a", 100_000), food("bls:B101000", 50_000)]).unwrap();
+        assert_eq!(saved.len(), 2);
+        let entries = day(&conn).entries;
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].eaten.kcal, Some(60.0));
+        assert_eq!(entries[1].amount_mg, 50_000);
     }
 
     #[test]

@@ -1,10 +1,14 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider } from "@mid/ui";
+import { MomentProvider, ToastProvider, todayIso } from "@mid/ui";
 import { type Entry } from "../lib/api";
 import { EntrySheet, type EntryTarget } from "./EntrySheet";
 
-const { searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode, scanBarcode } = vi.hoisted(() => ({
+const { addEntries, usualFoods, getToday, saveRecipe, searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode, scanBarcode } = vi.hoisted(() => ({
+  addEntries: vi.fn(),
+  usualFoods: vi.fn(),
+  getToday: vi.fn(),
+  saveRecipe: vi.fn(),
   findBarcode: vi.fn(),
   scanBarcode: vi.fn(),
   getFood: vi.fn(),
@@ -17,7 +21,7 @@ const { searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, fi
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode, scanBarcode } };
+  return { ...mod, api: { ...mod.api, addEntries, usualFoods, getToday, saveRecipe, searchFoods, saveEntry, deleteEntry, getFood, setFavourite, saveFood, findBarcode, scanBarcode } };
 });
 
 vi.mock("@mid/ui", async (original) => ({ ...(await original<typeof import("@mid/ui")>()), IS_ANDROID: true }));
@@ -27,6 +31,10 @@ const product = { barcode: CODE, name: "Riegel", brand: "Kornhof", portion_mg: 4
 const bar = { food_ref: "own:f9", name: "Riegel", brand: "Kornhof", portion_name: null, portion_mg: 40000, favourite: false, nutrients: product.nutrients };
 
 const apple = { food_ref: "bls:F110100", name: "Apfel roh", brand: null, portion_name: null, portion_mg: null, favourite: false, kcal: 60, protein: 0.3, carbs: 12, fat: null };
+
+const bread = { ...apple, food_ref: "bls:B101000", name: "Brot", portion_name: "Slice", portion_mg: 50000, kcal: 200 };
+
+const skyr = { ...apple, food_ref: "own:s1", name: "Skyr", portion_name: null, portion_mg: null };
 
 const entry: Entry = { id: "e1", date: "2026-03-01", meal: "lunch", food_ref: "bls:F110100", name: "Apfel roh", amount_mg: 150000, kcal: 90, protein: 0.45, carbs: 18, fat: null };
 
@@ -44,6 +52,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   searchFoods.mockResolvedValue([apple]);
   saveEntry.mockResolvedValue(entry);
+  addEntries.mockResolvedValue([entry]);
+  usualFoods.mockResolvedValue([]);
+  getToday.mockRejectedValue(new Error("offline"));
+  saveRecipe.mockResolvedValue("r1");
   deleteEntry.mockResolvedValue(undefined);
   setFavourite.mockResolvedValue(undefined);
   saveFood.mockResolvedValue("f9");
@@ -71,19 +83,101 @@ describe("EntrySheet", () => {
     await pickApple();
     fireEvent.change(amount(), { target: { value: "12,5" } });
     expect(screen.getByText(/8 kcal/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(saveEntry).toHaveBeenCalledWith({ id: null, date: "2026-03-01", meal: "breakfast", food_ref: "bls:F110100", amount_mg: 12500 });
+    fireEvent.keyDown(amount(), { key: "Enter" });
+    fireEvent.keyDown(amount(), { key: "Enter" });
+    expect(await screen.findByRole("button", { name: "Logged" })).toBeTruthy();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(addEntries.mock.calls).toEqual([["2026-03-01", "breakfast", [{ food_ref: "bls:F110100", amount_mg: 12500 }]]]);
   });
 
   it("does not save without an amount", async () => {
     show({ new: true, meal: "breakfast" });
+    expect((screen.getByRole("button", { name: "Log" }) as HTMLButtonElement).disabled).toBe(true);
     await pickApple();
     for (const value of ["", "0", "abc", "-5"]) {
       fireEvent.change(amount(), { target: { value } });
-      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Log" })));
     }
-    expect(saveEntry).not.toHaveBeenCalled();
+    expect(addEntries).not.toHaveBeenCalled();
+  });
+
+  it("collects usual and searched foods and logs them together", async () => {
+    usualFoods.mockResolvedValue([
+      { ...bread, amount_mg: 100000 },
+      { ...skyr, amount_mg: 170000 },
+    ]);
+    show({ new: true, meal: "breakfast" });
+    expect(await screen.findByText("Often eaten")).toBeTruthy();
+    expect(usualFoods).toHaveBeenCalledWith("2026-03-01", "breakfast");
+    fireEvent.click(screen.getByRole("button", { name: "Brot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skyr" }));
+    expect(screen.queryByText("Often eaten")).toBeNull();
+    expect((screen.getByRole("textbox", { name: "Amount of Brot" }) as HTMLInputElement).value).toBe("2");
+    expect((screen.getByRole("textbox", { name: "Amount of Skyr" }) as HTMLInputElement).value).toBe("170");
+    await pickApple();
+    fireEvent.change(screen.getByRole("textbox", { name: "Amount of Apfel roh" }), { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove Skyr" }));
+    expect(screen.getByRole("button", { name: "Skyr" })).toBeTruthy();
+    expect(screen.getByText("230 kcal")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Log 2" })));
+    expect(addEntries).toHaveBeenCalledWith("2026-03-01", "breakfast", [
+      { food_ref: "bls:B101000", amount_mg: 100000 },
+      { food_ref: "bls:F110100", amount_mg: 50000 },
+    ]);
+  });
+
+  it("keeps the selection when logging fails", async () => {
+    const onClose = vi.fn();
+    addEntries.mockRejectedValue(new Error("Disk full"));
+    usualFoods.mockResolvedValue([{ ...bread, amount_mg: 50000 }]);
+    show({ new: true, meal: "breakfast" }, onClose);
+    fireEvent.click(await screen.findByRole("button", { name: "Brot" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Log" })));
+    expect(screen.getByText("Disk full")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Amount of Brot" })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("saves the selection as a dish", async () => {
+    usualFoods.mockResolvedValue([
+      { ...bread, amount_mg: 100000 },
+      { ...skyr, amount_mg: 170000 },
+    ]);
+    show({ new: true, meal: "breakfast" });
+    fireEvent.click(await screen.findByRole("button", { name: "Brot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skyr" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save as dish" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "Mein Frühstück" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect(saveRecipe).toHaveBeenCalledWith({
+      id: null,
+      name: "Mein Frühstück",
+      servings: 1,
+      yield_mg: null,
+      ingredients: [
+        { food_ref: "bls:B101000", amount_mg: 100000 },
+        { food_ref: "own:s1", amount_mg: 170000 },
+      ],
+    });
+    expect(screen.getByRole("button", { name: "Log 2" })).toBeTruthy();
+  });
+
+  it("celebrates when the entries reach the protein target", async () => {
+    const day = (sum: number) => ({ eaten: { protein: { sum, unknown: 0 } }, targets: { protein_g: 100 } });
+    getToday.mockReset();
+    getToday.mockResolvedValueOnce(day(90)).mockResolvedValueOnce(day(104));
+    usualFoods.mockResolvedValue([{ ...bread, amount_mg: 50000 }]);
+    render(
+      <ToastProvider>
+        <MomentProvider>
+          <EntrySheet target={{ new: true, meal: "breakfast" }} date={todayIso()} onClose={() => {}} />
+        </MomentProvider>
+      </ToastProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Brot" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Log" })));
+    expect(await screen.findByText("Protein target reached")).toBeTruthy();
+    expect(screen.getByText("104 g")).toBeTruthy();
   });
 
   it("lists the favourites before anything is typed and sets the star", async () => {
@@ -97,13 +191,14 @@ describe("EntrySheet", () => {
     expect(setFavourite).toHaveBeenLastCalledWith("bls:F110100", true);
   });
 
-  it("offers one serving as a quick amount", async () => {
+  it("starts with one portion and counts portions or grams", async () => {
     searchFoods.mockResolvedValue([{ ...apple, food_ref: "recipe:r1", portion_name: "Serving", portion_mg: 250000 }]);
     show({ new: true, meal: "breakfast" });
     await pickApple();
-    expect(amount().value).toBe("250");
-    fireEvent.change(amount(), { target: { value: "10" } });
-    fireEvent.click(screen.getByRole("button", { name: "Serving, 250 g" }));
+    expect(amount().value).toBe("1");
+    expect(screen.getByText("150 kcal")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Unit of Apfel roh" }));
+    fireEvent.click(within(await screen.findByRole("option", { name: "g" })).getByRole("button"));
     expect(amount().value).toBe("250");
   });
 
@@ -113,7 +208,7 @@ describe("EntrySheet", () => {
     show({ new: true, meal: "breakfast" });
     fireEvent.change(screen.getByRole("textbox", { name: /Food/ }), { target: { value: "Kimchi" } });
     fireEvent.click(await screen.findByRole("button", { name: "Create food" }));
-    await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
     expect(saveFood).toHaveBeenCalledWith(expect.objectContaining({ id: null, name: "Kimchi", nutrients: {} }));
     expect(getFood).toHaveBeenCalledWith("own:f9");
     await screen.findByRole("textbox", { name: /Amount/ });
@@ -127,9 +222,9 @@ describe("EntrySheet", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Food" }), { target: { value: CODE } });
     fireEvent.click(await screen.findByRole("button", { name: "Riegel" }));
     expect(screen.queryByText("No foods found")).toBeNull();
-    await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Save" })[1]));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
     expect(saveFood).toHaveBeenCalledWith(expect.objectContaining({ name: "Riegel", barcode: CODE, nutrients: product.nutrients }));
-    await waitFor(() => expect(amount().value).toBe("40"));
+    await waitFor(() => expect(amount().value).toBe("1"));
   });
 
   it("goes from a scanned own food straight to the amount", async () => {
@@ -137,7 +232,8 @@ describe("EntrySheet", () => {
     findBarcode.mockResolvedValue({ barcode: CODE, food: bar, product: null, database: false });
     show({ new: true, meal: "breakfast" });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Scan barcode" })));
-    expect(amount().value).toBe("40");
+    expect(amount().value).toBe("1");
+    expect(screen.getByText("160 kcal")).toBeTruthy();
   });
 
   it("offers a new food for an unknown scanned barcode", async () => {
@@ -153,7 +249,7 @@ describe("EntrySheet", () => {
     scanBarcode.mockResolvedValue(CODE);
     findBarcode.mockResolvedValue({ barcode: CODE, food: bar, product: null, database: false });
     show({ new: true, meal: "breakfast", scan: true });
-    await waitFor(() => expect(amount().value).toBe("40"));
+    await waitFor(() => expect(amount().value).toBe("1"));
     expect(scanBarcode).toHaveBeenCalledTimes(1);
   });
 
@@ -173,6 +269,19 @@ describe("EntrySheet", () => {
     show({ new: true, meal: "breakfast" });
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: /Food/ })));
     expect(keyboard).toHaveBeenCalled();
+    window.matchMedia = plain;
+    Object.assign(window, { MidAndroid: undefined });
+  });
+
+  it("leaves the keyboard closed when usual foods are there to tap", async () => {
+    const plain = window.matchMedia;
+    const keyboard = vi.fn();
+    usualFoods.mockResolvedValue([{ ...bread, amount_mg: 50000 }]);
+    window.matchMedia = ((query: string) => ({ matches: query.includes("pointer: coarse"), media: query })) as unknown as typeof window.matchMedia;
+    Object.assign(window, { MidAndroid: { showKeyboard: keyboard } });
+    show({ new: true, meal: "breakfast" });
+    await screen.findByRole("button", { name: "Brot" });
+    expect(keyboard).not.toHaveBeenCalled();
     window.matchMedia = plain;
     Object.assign(window, { MidAndroid: undefined });
   });

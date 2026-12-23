@@ -5,7 +5,10 @@
 - First version, created from the Mid template
 - Today page as the start: calories, macros, water with quick add and undo, steps and weight of a day, and how your health develops from steps, sleep, calories and water
 - Food diary: search the German food database BLS, log what you eat, see what is left of the day, where the energy comes from and how your calories develop, synced between devices
-- Own foods and recipes, favourites and copying the meals of the day before
+- Quick logging: the foods you often eat at a meal come up first with your last amount, several foods are logged at once, and every food has a usual portion like a piece, slice or glass
+- Dishes: save recurring meals and log them with one tap
+- Own foods, favourites and copying the meals of the day before
+- Short animations when you reach your water or protein target, save a dish or log food
 - Barcodes: scan a package on Android or type its number, check the values and log it. Works offline with a product database of Open Food Facts that you download in the settings
 - Fitness: track weight and body fat with a weight trend, log workouts
 - Sleep: duration, times and sleep phases of each night next to your average, from Health Connect or by hand

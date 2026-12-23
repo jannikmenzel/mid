@@ -107,7 +107,7 @@
       "areas": {
         "today": { "title": "Heute", "text": "Kalorien, Makros, Wasser, Schritte und Gewicht eines Tages." },
         "diary": { "title": "Tagebuch", "text": "7140 Lebensmittel aus der deutschen Datenbank BLS." },
-        "foods": { "title": "Eigene Lebensmittel", "text": "Mit eigenen Werten, dazu Rezepte mit Portionen und Favoriten." },
+        "foods": { "title": "Eigene Lebensmittel", "text": "Mit eigenen Werten, dazu Gerichte mit Portionen und Favoriten." },
         "barcodes": { "title": "Barcodes", "text": "Packungen auf Android scannen, offline mit rund 240.000 Produkten." },
         "nutrients": { "title": "Nährstoffe", "text": "Fehlt ein Wert, gilt er als unbekannt und nicht als null." },
         "fitness": { "title": "Fitness", "text": "Schritte, aktive Kalorien und Trainings." },

@@ -79,7 +79,7 @@ export interface RecipeInput {
   name: string;
   servings: number;
   yield_mg: number | null;
-  ingredients: { food_ref: string; amount_mg: number }[];
+  ingredients: FoodAmount[];
 }
 
 export interface EntryInput {
@@ -97,6 +97,15 @@ export interface Entry extends Macros {
   meal: Meal;
   food_ref: string;
   name: string;
+  amount_mg: number;
+}
+
+export interface FoodAmount {
+  food_ref: string;
+  amount_mg: number;
+}
+
+export interface UsualFood extends FoodSummary {
   amount_mg: number;
 }
 
@@ -341,6 +350,8 @@ export const api = {
   healthScore: (from: string, to: string) => invoke<HealthScore[]>("health_score", { from, to }),
   diaryDays: (from: string, to: string) => invoke<DayTotals[]>("diary_days", { from, to }),
   saveEntry: (input: EntryInput) => invoke<Entry>("save_entry", { input }),
+  addEntries: (date: string, meal: Meal, foods: FoodAmount[]) => invoke<Entry[]>("add_entries", { date, meal, foods }),
+  usualFoods: (date: string, meal: Meal) => invoke<UsualFood[]>("usual_foods", { date, meal }),
   deleteEntry: (id: string) => invoke<void>("delete_entry", { id }),
   listMeasurements: (from: string, to: string) => invoke<Measurement[]>("list_measurements", { from, to }),
   saveMeasurement: (input: MeasurementInput) => invoke<string>("save_measurement", { input }),
