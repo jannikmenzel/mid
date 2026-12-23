@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type HealthStatus } from "../lib/api";
 
@@ -16,6 +16,13 @@ const NOTHING = "Nothing found. Another app has to share its data first.";
 
 const button = (name: string) => screen.queryByRole("button", { name });
 const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
+
+const READS = "Reads the last 30 days";
+const DENIED = "Not allowed";
+const listed = (title: string) => {
+  const section = screen.queryByRole("heading", { name: title })?.closest("section");
+  return section ? within(section).getAllByRole("listitem").map((item) => item.textContent) : null;
+};
 
 async function show(status: HealthStatus) {
   healthStatus.mockResolvedValue(status);
@@ -41,6 +48,18 @@ describe("HealthCard", () => {
     await show({ ...none, availability: "update_required" });
     expect(screen.getByText("Update required")).toBeTruthy();
     expect(button("Connect")).toBeNull();
+  });
+
+  it("names the data before connecting", async () => {
+    await show(none);
+    expect(listed(READS)).toEqual(["Steps", "Active calories", "Workouts", "Sleep", "Weight", "Body fat"]);
+    expect(listed(DENIED)).toBeNull();
+  });
+
+  it("separates allowed data from the rest", async () => {
+    await show({ ...none, steps: true, exercise: true });
+    expect(listed(READS)).toEqual(["Steps", "Workouts"]);
+    expect(listed(DENIED)).toEqual(["Active calories", "Sleep", "Weight", "Body fat"]);
   });
 
   it("offers to connect and leads to the settings after a refusal", async () => {
