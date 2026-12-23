@@ -4,7 +4,6 @@ import {
   api,
   AppShell,
   CommandPalette,
-  dataChanged,
   LoadError,
   LockScreen,
   PrivacyToggle,
@@ -50,10 +49,7 @@ export default function App() {
   usePrivacy();
   useAppShortcuts(() => setPaletteOpen((o) => !o));
 
-  useAutoSync(() => {
-    dataChanged();
-    void reloadSettings();
-  });
+  useAutoSync(reloadSettings);
 
   const paletteItems: PaletteItem[] = [...PAGES, SETTINGS].map((p) => ({ id: `p-${p.route}`, group: t("Pages"), title: p.label, icon: <p.icon className="size-4" />, run: () => go(p.route as Route) }));
 
@@ -87,7 +83,7 @@ export default function App() {
         {route === "settings" && <SettingsPage />}
       </AppShell>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} />
-      <SyncConflict onDownloaded={dataChanged} />
+      <SyncConflict onDownloaded={reloadSettings} />
       <SyncStatusDock />
     </AppContext.Provider>
   );

@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Sync between devices also runs shortly after changes and when you return to the app. Fetched data such as prices no longer causes a sync conflict
+
 ### Fixed
 
 - On the phone the note above the statistics chart is on one line with income and expenses

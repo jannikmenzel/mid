@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::config::{config, SyncKind};
+use crate::config::{config, SyncKind, Untracked};
 use crate::db::AppState;
 use crate::error::{msg, AppError, AppResult};
 use crate::records;
@@ -26,11 +26,20 @@ const MERGE_ATTEMPTS: usize = 3;
 pub trait Local {
     fn snapshot_name(&self, version: u64, id: &str) -> String;
     fn fingerprint(&self) -> AppResult<String>;
+    fn prints(&self) -> AppResult<(String, Option<String>)> {
+        Ok((self.fingerprint()?, None))
+    }
     fn export(&self) -> AppResult<Vec<u8>>;
     fn snapshot(&self, fingerprint: String) -> AppResult<(Vec<u8>, String)> {
         Ok((self.export()?, fingerprint))
     }
-    fn import(&self, bytes: &[u8]) -> AppResult<()>;
+    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<bool>;
+    fn is_still(&self, expected: Option<&str>) -> AppResult<bool> {
+        match expected {
+            Some(expected) => Ok(self.fingerprint()? == expected),
+            None => Ok(true),
+        }
+    }
     fn merges(&self) -> bool {
         false
     }
@@ -60,6 +69,8 @@ pub struct Manifest {
     pub previous: Option<String>,
     pub sha256: String,
     pub fingerprint: String,
+    #[serde(default)]
+    pub content: Option<String>,
     pub updated_at: String,
 }
 
@@ -68,6 +79,7 @@ pub struct Manifest {
 pub struct State {
     pub version: u64,
     pub fingerprint: Option<String>,
+    pub content: Option<String>,
     pub synced_at: Option<String>,
 }
 
@@ -105,9 +117,10 @@ fn sha256_hex(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-fn adopt(state: &mut State, version: u64, fingerprint: String) {
+fn adopt(state: &mut State, version: u64, fingerprint: String, content: Option<String>) {
     state.version = version;
     state.fingerprint = Some(fingerprint);
+    state.content = content;
     state.synced_at = Some(now_ts());
 }
 
@@ -153,12 +166,12 @@ pub fn sync(
         return sync_records(local, remote, state);
     }
     let (manifest, etag) = read_manifest(remote)?;
-    let fingerprint = local.fingerprint()?;
+    let (fingerprint, content) = local.prints()?;
     let remote_version = manifest.as_ref().map_or(0, |m| m.version);
 
     if mode == Mode::Auto {
         if let Some(m) = manifest.as_ref().filter(|m| m.fingerprint == fingerprint) {
-            adopt(state, m.version, fingerprint);
+            adopt(state, m.version, fingerprint, content);
             return Ok(Outcome::UpToDate);
         }
     }
@@ -168,23 +181,49 @@ pub fn sync(
     let action = match (mode, &manifest) {
         (_, None) | (Mode::KeepLocal, _) => Action::Upload,
         (Mode::KeepRemote, Some(_)) => Action::Download,
-        (Mode::Auto, Some(_)) => match (local_changed, remote_changed) {
+        (Mode::Auto, Some(m)) => match (local_changed, remote_changed) {
             (false, false) => {
+                state.content = content;
                 state.synced_at = Some(now_ts());
                 return Ok(Outcome::UpToDate);
             }
             (true, false) => Action::Upload,
             (false, true) => Action::Download,
-            (true, true) => return Ok(Outcome::Conflict),
+            (true, true) => match without_untracked(&content, &state.content, &m.content) {
+                Some(action) => action,
+                None => return Ok(Outcome::Conflict),
+            },
         },
     };
 
     match action {
-        Action::Upload => upload(local, remote, state, fingerprint, manifest.as_ref(), etag),
+        Action::Upload => upload(
+            local,
+            remote,
+            state,
+            (fingerprint, content),
+            manifest.as_ref(),
+            etag,
+        ),
         Action::Download => {
             let manifest = manifest.ok_or_else(|| msg("missing manifest"))?;
             download(local, remote, state, mode, fingerprint, manifest)
         }
+    }
+}
+
+fn without_untracked(
+    local: &Option<String>,
+    last: &Option<String>,
+    remote: &Option<String>,
+) -> Option<Action> {
+    local.as_ref()?;
+    if local == last || local == remote {
+        Some(Action::Download)
+    } else if remote.is_some() && remote == last {
+        Some(Action::Upload)
+    } else {
+        None
     }
 }
 
@@ -208,10 +247,17 @@ fn sync_records(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> Ap
         }
         let fingerprint = local.fingerprint()?;
         if let Some(m) = manifest.as_ref().filter(|m| m.fingerprint == fingerprint) {
-            adopt(state, m.version, fingerprint);
+            adopt(state, m.version, fingerprint, None);
             return done(merged, Outcome::UpToDate);
         }
-        let outcome = upload(local, remote, state, fingerprint, manifest.as_ref(), etag)?;
+        let outcome = upload(
+            local,
+            remote,
+            state,
+            (fingerprint, None),
+            manifest.as_ref(),
+            etag,
+        )?;
         if outcome == Outcome::Uploaded {
             return done(merged, outcome);
         }
@@ -230,7 +276,7 @@ fn upload(
     local: &dyn Local,
     remote: &dyn Remote,
     state: &mut State,
-    fingerprint: String,
+    (fingerprint, content): (String, Option<String>),
     current: Option<&Manifest>,
     etag: Option<String>,
 ) -> AppResult<Outcome> {
@@ -252,6 +298,7 @@ fn upload(
         previous: current.map(|m| snapshot_of(local, m)),
         sha256: sha256_hex(&body),
         fingerprint: fingerprint.clone(),
+        content: content.clone(),
         updated_at: now_ts(),
     };
     if !remote.put(MANIFEST, &serde_json::to_vec(&manifest)?, etag.as_deref())? {
@@ -261,7 +308,7 @@ fn upload(
     if let Some(stale) = current.and_then(|m| m.previous.as_deref()) {
         let _ = remote.delete(stale);
     }
-    adopt(state, version, fingerprint);
+    adopt(state, version, fingerprint, content);
     Ok(Outcome::Uploaded)
 }
 
@@ -290,40 +337,83 @@ fn download(
     manifest: Manifest,
 ) -> AppResult<Outcome> {
     let body = fetch(local, remote, &manifest)?;
-    if mode == Mode::Auto && local.fingerprint()? != fingerprint {
+    let expected = (mode == Mode::Auto).then_some(fingerprint.as_str());
+    if !local.import(&body, expected)? {
         return Ok(Outcome::Conflict);
     }
-    local.import(&body)?;
-    adopt(state, manifest.version, local.fingerprint()?);
+    let (fingerprint, content) = local.prints()?;
+    adopt(state, manifest.version, fingerprint, content);
     Ok(Outcome::Downloaded)
 }
 
 pub fn fingerprint(conn: &Connection) -> AppResult<String> {
+    hash_tables(conn, &all_tables(conn)?, &[])
+}
+
+fn database_prints(conn: &Connection, untracked: &[Untracked]) -> AppResult<(String, String)> {
+    let tables = all_tables(conn)?;
+    Ok((
+        hash_tables(conn, &tables, &[])?,
+        hash_tables(conn, &tables, untracked)?,
+    ))
+}
+
+fn all_tables(conn: &Connection) -> AppResult<Vec<String>> {
     let tables: Vec<String> = conn
         .prepare(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
         )?
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
-    hash_tables(conn, &tables)
+    Ok(tables)
 }
 
-fn hash_tables(conn: &Connection, tables: &[String]) -> AppResult<String> {
+fn select_without(table: &str, columns: &[String], untracked: &[Untracked]) -> String {
+    let mut skipped: Vec<&str> = Vec::new();
+    let mut filter = String::new();
+    for data in untracked {
+        match data {
+            Untracked::Rows(name, rows) if *name == table => {
+                let word = if filter.is_empty() { "WHERE" } else { "AND" };
+                filter.push_str(&format!(" {word} ({rows}) IS NOT TRUE"));
+            }
+            Untracked::Columns(name, columns) if *name == table => skipped.extend(*columns),
+            _ => {}
+        }
+    }
+    let list: Vec<String> = columns
+        .iter()
+        .map(|c| {
+            if skipped.contains(&c.as_str()) {
+                "NULL".to_string()
+            } else {
+                format!("\"{c}\"")
+            }
+        })
+        .collect();
+    format!("SELECT {} FROM \"{table}\"{filter}", list.join(", "))
+}
+
+fn hash_tables(conn: &Connection, tables: &[String], untracked: &[Untracked]) -> AppResult<String> {
     let mut hash = Sha256::new();
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     hash.update(version.to_le_bytes());
     for table in tables {
-        let columns: usize =
-            conn.query_row("SELECT COUNT(*) FROM pragma_table_info(?1)", [table], |r| {
-                r.get::<_, i64>(0).map(|n| n as usize)
-            })?;
+        let names: Vec<String> = conn
+            .prepare("SELECT name FROM pragma_table_info(?1) ORDER BY cid")?
+            .query_map([table], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        let columns = names.len();
         let order = (1..=columns)
             .map(|i| i.to_string())
             .collect::<Vec<_>>()
             .join(", ");
         hash.update(table.as_bytes());
         hash.update([0]);
-        let mut stmt = conn.prepare(&format!("SELECT * FROM \"{table}\" ORDER BY {order}"))?;
+        let mut stmt = conn.prepare(&format!(
+            "{} ORDER BY {order}",
+            select_without(table, &names, untracked)
+        ))?;
         let mut rows = stmt.query([])?;
         while let Some(row) = rows.next()? {
             for i in 0..columns {
@@ -659,6 +749,7 @@ fn restore_from(state: &AppState, source: &Connection) -> AppResult<()> {
 
 pub struct Database<'a> {
     pub state: &'a AppState,
+    pub untracked: &'a [Untracked],
 }
 
 impl Local for Database<'_> {
@@ -675,16 +766,25 @@ impl Local for Database<'_> {
         fingerprint(&*self.state.conn()?)
     }
 
+    fn prints(&self) -> AppResult<(String, Option<String>)> {
+        let (all, tracked) = database_prints(&*self.state.conn()?, self.untracked)?;
+        Ok((all, Some(tracked)))
+    }
+
     fn export(&self) -> AppResult<Vec<u8>> {
         vacuum(self.state)
     }
 
-    fn import(&self, bytes: &[u8]) -> AppResult<()> {
+    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<bool> {
         let path = self.state.dir.join("sync-import.db");
         std::fs::write(&path, bytes)?;
         let result = (|| {
             let source = Connection::open(&path)?;
-            restore_from(self.state, &source)
+            if !self.is_still(expected)? {
+                return Ok(false);
+            }
+            restore_from(self.state, &source)?;
+            Ok(true)
         })();
         let _ = std::fs::remove_file(&path);
         result
@@ -761,6 +861,27 @@ fn undo_swap(files_dir: &Path, old: &Path) {
 pub struct Archive<'a> {
     pub state: &'a AppState,
     pub skip: &'a [&'a str],
+    pub untracked: &'a [Untracked],
+}
+
+impl Archive<'_> {
+    fn file_hashes(&self) -> AppResult<Vec<(String, Vec<u8>)>> {
+        collect_files(&self.state.files_dir(), self.skip)?
+            .into_iter()
+            .map(|(rel, path)| Ok((rel, Sha256::digest(std::fs::read(&path)?).to_vec())))
+            .collect()
+    }
+}
+
+fn with_files(database: &str, files: &[(String, Vec<u8>)]) -> String {
+    let mut hash = Sha256::new();
+    hash.update(database.as_bytes());
+    for (rel, digest) in files {
+        hash.update(rel.as_bytes());
+        hash.update([0]);
+        hash.update(digest);
+    }
+    format!("{:x}", hash.finalize())
 }
 
 impl Local for Archive<'_> {
@@ -774,14 +895,14 @@ impl Local for Archive<'_> {
     }
 
     fn fingerprint(&self) -> AppResult<String> {
-        let mut hash = Sha256::new();
-        hash.update(fingerprint(&*self.state.conn()?)?.as_bytes());
-        for (rel, path) in collect_files(&self.state.files_dir(), self.skip)? {
-            hash.update(rel.as_bytes());
-            hash.update([0]);
-            hash.update(Sha256::digest(std::fs::read(&path)?));
-        }
-        Ok(format!("{:x}", hash.finalize()))
+        let database = fingerprint(&*self.state.conn()?)?;
+        Ok(with_files(&database, &self.file_hashes()?))
+    }
+
+    fn prints(&self) -> AppResult<(String, Option<String>)> {
+        let (all, tracked) = database_prints(&*self.state.conn()?, self.untracked)?;
+        let files = self.file_hashes()?;
+        Ok((with_files(&all, &files), Some(with_files(&tracked, &files))))
     }
 
     fn export(&self) -> AppResult<Vec<u8>> {
@@ -798,11 +919,11 @@ impl Local for Archive<'_> {
         Ok(zip.finish().map_err(zip_error)?.into_inner())
     }
 
-    fn import(&self, bytes: &[u8]) -> AppResult<()> {
+    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<bool> {
         let staging = self.state.dir.join("sync-import");
         let files_dir = self.state.files_dir();
         let _ = std::fs::remove_dir_all(&staging);
-        let result = (|| -> AppResult<()> {
+        let result = (|| -> AppResult<bool> {
             std::fs::create_dir_all(staging.join("files"))?;
             let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(zip_error)?;
             let entry_name = db_entry();
@@ -838,6 +959,9 @@ impl Local for Archive<'_> {
             }
             let source = Connection::open(staging.join(&entry_name))?;
             crate::db::check_restorable(&source)?;
+            if !self.is_still(expected)? {
+                return Ok(false);
+            }
             let old = swap_files(&files_dir, &staging.join("files"), self.skip)?;
             if let Err(e) = restore_from(self.state, &source) {
                 undo_swap(&files_dir, &old);
@@ -845,7 +969,7 @@ impl Local for Archive<'_> {
             }
             drop(source);
             let _ = std::fs::remove_dir_all(&old);
-            Ok(())
+            Ok(true)
         })();
         let _ = std::fs::remove_dir_all(&staging);
         result
@@ -861,13 +985,17 @@ impl Records<'_> {
     fn hash(&self, conn: &Connection) -> AppResult<String> {
         let mut tables: Vec<String> = self.tables.iter().map(|t| t.to_string()).collect();
         tables.sort();
-        hash_tables(conn, &tables)
+        hash_tables(conn, &tables, &[])
     }
 }
 
 impl Local for Records<'_> {
     fn snapshot_name(&self, version: u64, id: &str) -> String {
-        Database { state: self.state }.snapshot_name(version, id)
+        Database {
+            state: self.state,
+            untracked: &[],
+        }
+        .snapshot_name(version, id)
     }
 
     fn fingerprint(&self) -> AppResult<String> {
@@ -891,8 +1019,8 @@ impl Local for Records<'_> {
         result
     }
 
-    fn import(&self, bytes: &[u8]) -> AppResult<()> {
-        self.merge(bytes).map(drop)
+    fn import(&self, bytes: &[u8], _expected: Option<&str>) -> AppResult<bool> {
+        self.merge(bytes).map(|_| true)
     }
 
     fn merges(&self) -> bool {
@@ -918,8 +1046,12 @@ impl Local for Records<'_> {
 
 pub fn local(state: &AppState) -> Box<dyn Local + '_> {
     match config().sync {
-        SyncKind::Database => Box::new(Database { state }),
-        SyncKind::Archive { skip } => Box::new(Archive { state, skip }),
+        SyncKind::Database { untracked } => Box::new(Database { state, untracked }),
+        SyncKind::Archive { skip, untracked } => Box::new(Archive {
+            state,
+            skip,
+            untracked,
+        }),
         SyncKind::Records { tables } => Box::new(Records { state, tables }),
     }
 }
@@ -1036,6 +1168,11 @@ mod tests {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
+    const UNTRACKED: &[Untracked] = &[
+        Untracked::Rows("seeded", "note LIKE 'price%'"),
+        Untracked::Columns("items", &["tag"]),
+    ];
+
     #[derive(Default)]
     struct Nas {
         files: RefCell<HashMap<String, (Vec<u8>, u32)>>,
@@ -1092,7 +1229,16 @@ mod tests {
 
         fn sync(&mut self, nas: &Nas, mode: Mode) -> Outcome {
             let app = self.app.clone();
-            sync(&Database { state: &app }, nas, &mut self.state, mode).unwrap()
+            sync(
+                &Database {
+                    state: &app,
+                    untracked: UNTRACKED,
+                },
+                nas,
+                &mut self.state,
+                mode,
+            )
+            .unwrap()
         }
 
         fn add(&self, name: &str) {
@@ -1140,6 +1286,82 @@ mod tests {
         assert_eq!(mac.accounts(), vec!["Phone"]);
     }
 
+    fn synced_pair(nas: &Nas) -> (Device, Device) {
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.add("Giro");
+        mac.sync(nas, Mode::Auto);
+        phone.sync(nas, Mode::KeepRemote);
+        (mac, phone)
+    }
+
+    fn fetch_data(device: &Device, price: &str) {
+        let conn = device.app.conn().unwrap();
+        conn.execute("INSERT INTO seeded (note) VALUES (?1)", [price])
+            .unwrap();
+        conn.execute("UPDATE items SET tag = ?1", [price]).unwrap();
+    }
+
+    #[test]
+    fn fetched_data_gives_way_to_changes_on_the_server() {
+        let nas = Nas::default();
+        let (mut mac, mut phone) = synced_pair(&nas);
+        mac.add("Mac");
+        mac.sync(&nas, Mode::Auto);
+        fetch_data(&phone, "price 1");
+        assert_eq!(phone.sync(&nas, Mode::Auto), Outcome::Downloaded);
+        assert_eq!(phone.accounts(), vec!["Giro", "Mac"]);
+    }
+
+    #[test]
+    fn changes_replace_data_that_was_only_fetched_on_the_server() {
+        let nas = Nas::default();
+        let (mut mac, mut phone) = synced_pair(&nas);
+        fetch_data(&mac, "price 1");
+        assert_eq!(mac.sync(&nas, Mode::Auto), Outcome::Uploaded);
+        phone.add("Phone");
+        assert_eq!(phone.sync(&nas, Mode::Auto), Outcome::Uploaded);
+        assert_eq!(mac.sync(&nas, Mode::Auto), Outcome::Downloaded);
+        assert_eq!(mac.accounts(), vec!["Giro", "Phone"]);
+    }
+
+    #[test]
+    fn data_fetched_on_both_sides_is_no_conflict() {
+        let nas = Nas::default();
+        let (mut mac, mut phone) = synced_pair(&nas);
+        fetch_data(&mac, "price 1");
+        fetch_data(&phone, "price 2");
+        assert_eq!(mac.sync(&nas, Mode::Auto), Outcome::Uploaded);
+        assert_eq!(phone.sync(&nas, Mode::Auto), Outcome::Downloaded);
+    }
+
+    #[test]
+    fn changes_next_to_fetched_data_are_still_a_conflict() {
+        let nas = Nas::default();
+        let (mut mac, mut phone) = synced_pair(&nas);
+        mac.add("Mac");
+        fetch_data(&mac, "price 1");
+        mac.sync(&nas, Mode::Auto);
+        phone.add("Phone");
+        fetch_data(&phone, "price 2");
+        assert_eq!(phone.sync(&nas, Mode::Auto), Outcome::Conflict);
+        assert_eq!(phone.accounts(), vec!["Giro", "Phone"]);
+    }
+
+    #[test]
+    fn a_manifest_without_content_stays_a_conflict() {
+        let nas = Nas::default();
+        let (mut mac, mut phone) = synced_pair(&nas);
+        fetch_data(&mac, "price 1");
+        mac.sync(&nas, Mode::Auto);
+        let mut manifest = read_manifest(&nas).unwrap().0.unwrap();
+        manifest.content = None;
+        nas.put(MANIFEST, &serde_json::to_vec(&manifest).unwrap(), None)
+            .unwrap();
+        phone.add("Phone");
+        assert_eq!(phone.sync(&nas, Mode::Auto), Outcome::Conflict);
+    }
+
     #[test]
     fn a_changed_manifest_stops_the_upload() {
         let nas = Nas::default();
@@ -1149,7 +1371,10 @@ mod tests {
         let tag = nas.files.borrow().get(MANIFEST).unwrap().1;
         nas.files.borrow_mut().get_mut(MANIFEST).unwrap().1 = tag + 100;
         let app = mac.app.clone();
-        let local = Database { state: &app };
+        let local = Database {
+            state: &app,
+            untracked: UNTRACKED,
+        };
         let fingerprint = local.fingerprint().unwrap();
         let (current, _) = read_manifest(&nas).unwrap();
         let before = nas.files.borrow().len();
@@ -1157,7 +1382,7 @@ mod tests {
             &local,
             &nas,
             &mut mac.state,
-            fingerprint,
+            (fingerprint, None),
             current.as_ref(),
             Some(format!("\"{tag}\"")),
         )
@@ -1179,13 +1404,16 @@ mod tests {
         assert_eq!(mac.sync(&nas, Mode::Auto), Outcome::Uploaded);
         phone.add("Phone");
         let app = phone.app.clone();
-        let local = Database { state: &app };
+        let local = Database {
+            state: &app,
+            untracked: UNTRACKED,
+        };
         let fingerprint = local.fingerprint().unwrap();
         let outcome = upload(
             &local,
             &nas,
             &mut phone.state,
-            fingerprint,
+            (fingerprint, None),
             stale.as_ref(),
             None,
         )
@@ -1279,7 +1507,10 @@ mod tests {
         let mut phone = Device::new("phone");
         let app = phone.app.clone();
         assert!(sync(
-            &Database { state: &app },
+            &Database {
+                state: &app,
+                untracked: UNTRACKED
+            },
             &nas,
             &mut phone.state,
             Mode::KeepRemote
@@ -1298,7 +1529,10 @@ mod tests {
         let app = AppState::open(dir.path()).unwrap();
         let reader = crate::db::open(&dir.path().join("test-app.db")).unwrap();
         let mut state = State::default();
-        let local = Database { state: &app };
+        let local = Database {
+            state: &app,
+            untracked: UNTRACKED,
+        };
         assert_eq!(
             sync(&local, &nas, &mut state, Mode::KeepRemote).unwrap(),
             Outcome::Downloaded
@@ -1329,7 +1563,11 @@ mod tests {
         std::fs::write(files.join("cache/big.bin"), "skip me").unwrap();
         mac.add("Giro");
         let app = mac.app.clone();
-        let mac_local = Archive { state: &app, skip };
+        let mac_local = Archive {
+            state: &app,
+            skip,
+            untracked: UNTRACKED,
+        };
         assert_eq!(
             sync(&mac_local, &nas, &mut mac.state, Mode::Auto).unwrap(),
             Outcome::Uploaded
@@ -1339,7 +1577,11 @@ mod tests {
         std::fs::create_dir_all(phone_files.join("cache")).unwrap();
         std::fs::write(phone_files.join("cache/own.bin"), "mine").unwrap();
         let app = phone.app.clone();
-        let phone_local = Archive { state: &app, skip };
+        let phone_local = Archive {
+            state: &app,
+            skip,
+            untracked: UNTRACKED,
+        };
         assert_eq!(
             sync(&phone_local, &nas, &mut phone.state, Mode::KeepRemote).unwrap(),
             Outcome::Downloaded
@@ -1357,6 +1599,75 @@ mod tests {
         assert_eq!(
             mac_local.fingerprint().unwrap(),
             phone_local.fingerprint().unwrap()
+        );
+    }
+
+    #[test]
+    fn a_file_added_during_the_download_is_kept() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let phone = Device::new("phone");
+        mac.add("Giro");
+        let app = mac.app.clone();
+        let local = Archive {
+            state: &app,
+            skip: &[],
+            untracked: UNTRACKED,
+        };
+        sync(&local, &nas, &mut mac.state, Mode::Auto).unwrap();
+        let body = fetch(&local, &nas, &read_manifest(&nas).unwrap().0.unwrap()).unwrap();
+
+        let local = Archive {
+            state: &phone.app,
+            skip: &[],
+            untracked: UNTRACKED,
+        };
+        let before = local.fingerprint().unwrap();
+        let file = phone.app.files_dir().join("invoice.pdf");
+        std::fs::create_dir_all(phone.app.files_dir()).unwrap();
+        std::fs::write(&file, "new").unwrap();
+        assert!(!local.import(&body, Some(&before)).unwrap());
+        assert!(file.exists());
+        assert!(phone.accounts().is_empty());
+        let now = local.fingerprint().unwrap();
+        assert!(local.import(&body, Some(&now)).unwrap());
+        assert_eq!(phone.accounts(), vec!["Giro"]);
+    }
+
+    #[test]
+    fn archives_compare_files_but_not_untracked_data() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        let (mac_app, phone_app) = (mac.app.clone(), phone.app.clone());
+        let on_mac = Archive {
+            state: &mac_app,
+            skip: &[],
+            untracked: UNTRACKED,
+        };
+        let on_phone = Archive {
+            state: &phone_app,
+            skip: &[],
+            untracked: UNTRACKED,
+        };
+        sync(&on_mac, &nas, &mut mac.state, Mode::Auto).unwrap();
+        sync(&on_phone, &nas, &mut phone.state, Mode::KeepRemote).unwrap();
+
+        mac.add("Mac");
+        sync(&on_mac, &nas, &mut mac.state, Mode::Auto).unwrap();
+        fetch_data(&phone, "price 1");
+        assert_eq!(
+            sync(&on_phone, &nas, &mut phone.state, Mode::Auto).unwrap(),
+            Outcome::Downloaded
+        );
+
+        mac.add("Again");
+        sync(&on_mac, &nas, &mut mac.state, Mode::Auto).unwrap();
+        std::fs::create_dir_all(phone_app.files_dir()).unwrap();
+        std::fs::write(phone_app.files_dir().join("a.txt"), "new").unwrap();
+        assert_eq!(
+            sync(&on_phone, &nas, &mut phone.state, Mode::Auto).unwrap(),
+            Outcome::Conflict
         );
     }
 
@@ -1625,6 +1936,7 @@ mod tests {
             previous: None,
             sha256: sha256_hex(body),
             fingerprint: "other".into(),
+            content: None,
             updated_at: now_ts(),
         };
         nas.put("snapshot.db", body, None).unwrap();
@@ -2147,8 +2459,8 @@ mod tests {
             self.inner.snapshot(fingerprint)
         }
 
-        fn import(&self, bytes: &[u8]) -> AppResult<()> {
-            self.inner.import(bytes)
+        fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<bool> {
+            self.inner.import(bytes, expected)
         }
 
         fn merges(&self) -> bool {
@@ -2180,7 +2492,7 @@ mod tests {
         tables.sort();
         assert_eq!(
             manifest.fingerprint,
-            hash_tables(&snapshot, &tables).unwrap()
+            hash_tables(&snapshot, &tables, &[]).unwrap()
         );
         assert_eq!(mac.state.fingerprint, Some(manifest.fingerprint));
     }
@@ -2204,6 +2516,7 @@ mod tests {
                     previous: previous.map(String::from),
                     sha256: String::new(),
                     fingerprint: "other".into(),
+                    content: None,
                     updated_at: now_ts(),
                 };
                 nas.put(MANIFEST, &serde_json::to_vec(&manifest).unwrap(), None)
@@ -2212,7 +2525,16 @@ mod tests {
                 assert!(error.contains("file name"), "{name}: {error}");
                 let mut mac = Device::new("mac");
                 let app = mac.app.clone();
-                assert!(sync(&Database { state: &app }, &nas, &mut mac.state, Mode::Auto).is_err());
+                assert!(sync(
+                    &Database {
+                        state: &app,
+                        untracked: UNTRACKED
+                    },
+                    &nas,
+                    &mut mac.state,
+                    Mode::Auto
+                )
+                .is_err());
                 assert_eq!(nas.files.borrow().len(), 1);
             }
         }
@@ -2255,8 +2577,14 @@ mod tests {
         }
         let left = || names.iter().filter(|n| dir.path().join(n).exists()).count();
         drop(AppState::open(dir.path()).unwrap());
-        remove_leftovers(dir.path(), &SyncKind::Database);
-        remove_leftovers(dir.path(), &SyncKind::Archive { skip: &[] });
+        remove_leftovers(dir.path(), &SyncKind::Database { untracked: &[] });
+        remove_leftovers(
+            dir.path(),
+            &SyncKind::Archive {
+                skip: &[],
+                untracked: &[],
+            },
+        );
         assert_eq!(left(), names.len());
         remove_leftovers(dir.path(), &SyncKind::Records { tables: TABLES });
         assert_eq!(left(), 0);

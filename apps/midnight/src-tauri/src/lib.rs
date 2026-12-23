@@ -38,7 +38,7 @@ mod util;
 mod vat;
 mod vault;
 
-use mid_core::{Config, Hooks, McpConfig, McpHooks, SyncKind, UpdaterConfig};
+use mid_core::{Config, Hooks, McpConfig, McpHooks, SyncKind, Untracked, UpdaterConfig};
 use tauri::Manager;
 
 const MCP_INSTRUCTIONS: &str = "Midnight is a local bookkeeping app for freelancers in Germany. \
@@ -46,6 +46,15 @@ Money amounts are always whole cents (€12.50 = 1250), dates are YYYY-MM-DD. \
 save_* tools create a record without id and update it with id; before changing a record, always read it and write it back in full. \
 Updates with missing fields are rejected. Only draft invoices can be changed or deleted. \
 File paths must be absolute. Resetting all data is only possible inside the app.";
+
+const UNTRACKED: &[Untracked] = &[
+    Untracked::Rows("activities", "TRUE"),
+    Untracked::Rows("documents_fts_data", "TRUE"),
+    Untracked::Rows("documents_fts_idx", "TRUE"),
+    Untracked::Columns("documents", &["path"]),
+    Untracked::Columns("receipts", &["path"]),
+    Untracked::Columns("invoices", &["file_path"]),
+];
 
 pub static CONFIG: Config = Config {
     name: "Midnight",
@@ -55,6 +64,7 @@ pub static CONFIG: Config = Config {
     migrations: migrations::ALL,
     sync: SyncKind::Archive {
         skip: &["previews"],
+        untracked: UNTRACKED,
     },
     mcp: McpConfig {
         instructions: MCP_INSTRUCTIONS,
@@ -186,9 +196,35 @@ mod tests {
         assert_eq!(
             config.sync,
             SyncKind::Archive {
-                skip: &["previews"]
+                skip: &["previews"],
+                untracked: super::UNTRACKED,
             }
         );
+    }
+
+    #[test]
+    fn only_notifications_file_locations_and_the_search_index_are_left_out_of_the_sync_comparison()
+    {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::db::state(dir.path());
+        let run = |sql: &str| state.conn().unwrap().execute_batch(sql).unwrap();
+        let prints = || mid_core::sync::local(&state).prints().unwrap();
+        run("PRAGMA foreign_keys = OFF;
+             INSERT INTO documents (id, name, path) VALUES ('d', 'a.pdf', '/Users/a/a.pdf');
+             INSERT INTO receipts (id, expense_id, name, path) VALUES ('r', 'e', 'b.pdf', '/Users/a/b.pdf');");
+        let before = prints();
+        run(
+            "INSERT INTO activities (id, type, message) VALUES ('a', 'invoice_overdue', 'x');
+             UPDATE documents SET path = '/Users/b/a.pdf';
+             UPDATE receipts SET path = '/Users/b/b.pdf';",
+        );
+        let after = prints();
+        assert_ne!(after.0, before.0);
+        run("INSERT INTO documents_fts(documents_fts) VALUES ('rebuild')");
+        assert_eq!(prints().1, before.1);
+        assert_eq!(after.1, before.1);
+        run("UPDATE documents SET name = 'c.pdf'");
+        assert_ne!(prints().1, before.1);
     }
 
     #[test]

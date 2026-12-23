@@ -3,7 +3,6 @@ import { BookOpen, Dumbbell, ListChecks, Moon, Plus, Scale, ScanBarcode, Setting
 import {
   AppShell,
   CommandPalette,
-  dataChanged,
   IS_ANDROID,
   LoadError,
   LockScreen,
@@ -81,10 +80,7 @@ export default function App() {
   useDarkMode();
   useAppShortcuts(() => setPaletteOpen((o) => !o), { mask: false });
 
-  useAutoSync(() => {
-    dataChanged();
-    void reloadSettings();
-  });
+  useAutoSync(reloadSettings);
   useHealthImport();
 
   const paletteItems: PaletteItem[] = [
@@ -143,7 +139,7 @@ export default function App() {
         {route === "settings" && <SettingsPage />}
       </AppShell>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} mask={false} />
-      <SyncConflict onDownloaded={dataChanged} />
+      <SyncConflict onDownloaded={reloadSettings} />
       <SyncStatusDock />
     </AppContext.Provider>
   );

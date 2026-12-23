@@ -13,7 +13,7 @@ pub static CONFIG: Config = Config {
     identifier: "app.mid.template",
     version: env!("CARGO_PKG_VERSION"),
     migrations: &[],
-    sync: SyncKind::Database,
+    sync: SyncKind::Database { untracked: &[] },
     mcp: McpConfig {
         instructions: MCP_INSTRUCTIONS,
         tools: commands::TOOLS,

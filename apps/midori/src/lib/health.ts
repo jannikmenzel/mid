@@ -21,7 +21,6 @@ const listeners = new Set<() => void>();
 let queue = Promise.resolve();
 let pending = 0;
 let readAt = -Infinity;
-let syncedAt = -Infinity;
 let returning = false;
 
 function set(patch: Partial<HealthState>) {
@@ -64,22 +63,13 @@ function autoImport() {
   if (due(readAt)) void importHealth();
 }
 
-async function syncFirst() {
-  if (!due(syncedAt)) return;
-  syncedAt = Date.now();
-  await afterFirstSync();
-  await afterRunningSync();
-  if ((await loadSyncInfo())?.configured) await syncNow("auto");
-}
-
 async function syncFolder(): Promise<SyncOutcome> {
-  await afterRunningSync();
   if (!(await loadSyncInfo())?.configured) {
     const error = syncError();
     if (error) throw new Error(error);
     return "up_to_date";
   }
-  syncedAt = Date.now();
+  await afterRunningSync();
   const outcome = await syncNow("auto");
   if (!outcome) throw new Error(syncError() ?? t("Sync failed"));
   return outcome;
@@ -100,7 +90,8 @@ async function importOnReturn() {
   if (returning || !due(readAt)) return;
   returning = true;
   try {
-    await syncFirst();
+    await afterFirstSync();
+    await afterRunningSync();
     if (due(readAt)) await importHealth();
   } finally {
     returning = false;

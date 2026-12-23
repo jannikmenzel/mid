@@ -1,4 +1,4 @@
-import { AppearanceCard, AppLockCard, McpCard, PageHeader, SyncCard, UpdatesCard, dataChanged, t } from "@mid/ui";
+import { AppearanceCard, AppLockCard, McpCard, PageHeader, SyncCard, UpdatesCard, t } from "@mid/ui";
 import { useApp } from "../lib/app";
 
 export default function SettingsPage() {
@@ -10,7 +10,7 @@ export default function SettingsPage() {
         <AppearanceCard onLanguage={(language) => void updateSettings({ language })} />
         <AppLockCard />
         <UpdatesCard checkUpdates={settings.check_updates} onCheckUpdates={(v) => void updateSettings({ check_updates: v })} />
-        <SyncCard onDownloaded={dataChanged} />
+        <SyncCard />
         <McpCard />
       </div>
     </>

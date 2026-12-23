@@ -1,7 +1,7 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { api, errorMessage, type SyncInfo, type SyncMode, type SyncOutcome } from "./api";
 import { t } from "./i18n";
-import { dataChanged } from "./events";
+import { dataChanged, useDataChanged } from "./events";
 
 export interface SyncStatus {
   info: SyncInfo | null;
@@ -57,6 +57,16 @@ export async function loadSyncInfo(): Promise<SyncInfo | null> {
 }
 
 let settled = Promise.resolve();
+let reloading = false;
+
+function reloadViews() {
+  reloading = true;
+  try {
+    dataChanged();
+  } finally {
+    reloading = false;
+  }
+}
 
 export const afterRunningSync = () => settled;
 
@@ -69,13 +79,13 @@ export async function syncNow(mode: SyncMode = "auto", onDownloaded?: () => void
     const report = await api.syncNow(mode);
     set({ info: report.info, conflict: report.outcome === "conflict" });
     if (report.outcome === "downloaded") {
-      dataChanged();
+      reloadViews();
       onDownloaded?.();
     }
     return report.outcome;
   } catch (e) {
     set({ error: errorMessage(e) });
-    dataChanged();
+    reloadViews();
     return null;
   } finally {
     set({ running: false });
@@ -87,16 +97,34 @@ let firstSync: Promise<unknown> = Promise.resolve();
 
 export const afterFirstSync = () => firstSync;
 
+const CHANGE_DELAY = 10_000;
+
 export function useAutoSync(onDownloaded: () => void) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const queued = useRef(false);
+  const run = async () => {
+    clearTimeout(timer.current);
+    if (status.info?.configured) await syncNow("auto", onDownloaded);
+  };
+  const enqueue = () => {
+    if (queued.current) return;
+    queued.current = true;
+    settled = settled.then(() => {
+      queued.current = false;
+      return run();
+    });
+  };
+  useDataChanged(() => {
+    if (reloading) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(enqueue, CHANGE_DELAY);
+  });
   useEffect(() => {
-    const run = async () => {
-      if (status.info?.configured) await syncNow("auto", onDownloaded);
-    };
     firstSync = loadSyncInfo().then(run).catch(() => {});
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") run();
+    document.addEventListener("visibilitychange", enqueue);
+    return () => {
+      clearTimeout(timer.current);
+      document.removeEventListener("visibilitychange", enqueue);
     };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 }

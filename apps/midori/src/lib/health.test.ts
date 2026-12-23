@@ -88,70 +88,29 @@ describe("Health Connect import", () => {
     hook.unmount();
   });
 
-  it("syncs before reading on return, not at start", async () => {
-    let done = () => {};
-    syncNow.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
-    const hook = renderHook(() => health.useHealthImport());
-    await wait(0);
-    expect(syncNow).not.toHaveBeenCalled();
-    await wait(60_000);
-    await show("visible");
-    expect(syncNow).toHaveBeenCalledExactlyOnceWith("auto");
-    expect(healthImport).toHaveBeenCalledTimes(1);
-    await act(async () => done());
-    expect(healthImport).toHaveBeenCalledTimes(2);
-    hook.unmount();
-  });
-
   it("waits for a sync that is still running", async () => {
     let done = () => {};
     afterRunningSync.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
     const hook = renderHook(() => health.useHealthImport());
     await wait(60_000);
     await show("visible");
-    expect(syncNow).not.toHaveBeenCalled();
     expect(healthImport).toHaveBeenCalledTimes(1);
     await act(async () => done());
-    expect(syncNow).toHaveBeenCalledTimes(1);
-    expect(healthImport).toHaveBeenCalledTimes(2);
-    hook.unmount();
-  });
-
-  it("only reads without sync set up", async () => {
-    loadSyncInfo.mockResolvedValue({ configured: false });
-    const hook = renderHook(() => health.useHealthImport());
-    await wait(60_000);
-    await show("visible");
-    expect(syncNow).not.toHaveBeenCalled();
     expect(healthImport).toHaveBeenCalledTimes(2);
     hook.unmount();
   });
 
   it("never returns twice at the same time", async () => {
     let done = () => {};
-    syncNow.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
+    afterRunningSync.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
     const hook = renderHook(() => health.useHealthImport());
     await wait(60_000);
     await show("visible");
     await wait(120_000);
     await show("visible");
-    expect(syncNow).toHaveBeenCalledTimes(1);
+    expect(healthImport).toHaveBeenCalledTimes(1);
     await act(async () => done());
     expect(healthImport).toHaveBeenCalledTimes(2);
-    hook.unmount();
-  });
-
-  it("syncs at most once a minute while nothing is connected", async () => {
-    healthImport.mockResolvedValue({ ...result, status: none, found: false });
-    const hook = renderHook(() => health.useHealthImport());
-    await wait(0);
-    await show("visible");
-    await show("visible");
-    expect(syncNow).toHaveBeenCalledTimes(1);
-    expect(healthImport).toHaveBeenCalledTimes(3);
-    await wait(60_000);
-    await show("visible");
-    expect(syncNow).toHaveBeenCalledTimes(2);
     hook.unmount();
   });
 

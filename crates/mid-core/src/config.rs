@@ -21,10 +21,23 @@ pub struct Config {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Untracked {
+    Rows(&'static str, &'static str),
+    Columns(&'static str, &'static [&'static str]),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SyncKind {
-    Database,
-    Archive { skip: &'static [&'static str] },
-    Records { tables: &'static [&'static str] },
+    Database {
+        untracked: &'static [Untracked],
+    },
+    Archive {
+        skip: &'static [&'static str],
+        untracked: &'static [Untracked],
+    },
+    Records {
+        tables: &'static [&'static str],
+    },
 }
 
 pub struct McpConfig {

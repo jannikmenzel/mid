@@ -1,4 +1,4 @@
-import { AppearanceCard, AppLockCard, IS_ANDROID, McpCard, PageHeader, SyncCard, UpdatesCard, dataChanged, t } from "@mid/ui";
+import { AppearanceCard, AppLockCard, IS_ANDROID, McpCard, PageHeader, SyncCard, UpdatesCard, t } from "@mid/ui";
 import { HealthCard } from "../components/HealthCard";
 import { ProductsCard } from "../components/ProductsCard";
 import { ProfileCard } from "../components/ProfileCard";
@@ -16,7 +16,7 @@ export default function SettingsPage() {
         <ProductsCard />
         <AppLockCard />
         <UpdatesCard checkUpdates={settings.check_updates} onCheckUpdates={(v) => void updateSettings({ check_updates: v })} />
-        <SyncCard onDownloaded={dataChanged} />
+        <SyncCard />
         <McpCard />
       </div>
     </>

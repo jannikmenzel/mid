@@ -23,7 +23,7 @@ pub mod updater;
 pub mod util;
 
 pub use config::{
-    config, init, Config, FullWrite, Hooks, McpConfig, McpHooks, SyncKind, UpdaterConfig,
+    config, init, Config, FullWrite, Hooks, McpConfig, McpHooks, SyncKind, Untracked, UpdaterConfig,
 };
 pub use db::{AppState, Migration};
 pub use error::{msg, AppError, AppResult};

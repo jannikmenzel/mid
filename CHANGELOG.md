@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- `mid-core`: `SyncKind::Database` and `SyncKind::Archive` take `untracked`, data that is synced but does not cause a conflict. A download checks for local changes right before it replaces the data. `@mid/ui`: `useAutoSync` also syncs after changes and when the app comes back
 - `@mid/ui`: `mid-render-sky` takes `bands` for a sky with several colors side by side
 
 ## 2026-12-22

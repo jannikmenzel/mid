@@ -36,7 +36,7 @@ mod util;
 mod wealthfolio;
 
 use mid_core::{error, secrets};
-use mid_core::{Config, FullWrite, Hooks, McpConfig, McpHooks, SyncKind, UpdaterConfig};
+use mid_core::{Config, FullWrite, Hooks, McpConfig, McpHooks, SyncKind, Untracked, UpdaterConfig};
 
 const MCP_INSTRUCTIONS: &str = "Midas is a local personal finance app. \
 Money amounts are whole cents (€12.50 = 1250), negative amounts are money going out, dates are YYYY-MM-DD. \
@@ -44,13 +44,27 @@ Order quantities are units × 100,000,000 and price_micros is the price × 1,000
 save_* tools create a record without id and update it with id; before changing a record, read it and send it back in full. \
 Updates with missing fields are rejected. Imports and settings can only be changed inside the app.";
 
+const UNTRACKED: &[Untracked] = &[
+    Untracked::Rows("prices", "source = 'yahoo'"),
+    Untracked::Rows("security_dividends", "TRUE"),
+    Untracked::Rows("benchmark_values", "TRUE"),
+    Untracked::Rows("account_history", "TRUE"),
+    Untracked::Rows(
+        "settings",
+        "key IN ('quotes_refreshed_at', 'benchmark_refreshed_on')",
+    ),
+    Untracked::Columns("securities", &["dividends_checked_at"]),
+    Untracked::Columns("accounts", &["fints_fetched_at"]),
+    Untracked::Columns("bank_connections", &["last_sync_at", "last_error"]),
+];
+
 pub static CONFIG: Config = Config {
     name: "Midas",
     slug: "midas",
     identifier: "app.midas",
     version: env!("CARGO_PKG_VERSION"),
     migrations: migrations::ALL,
-    sync: SyncKind::Database,
+    sync: SyncKind::Database { untracked: UNTRACKED },
     mcp: McpConfig {
         instructions: MCP_INSTRUCTIONS,
         tools: commands::TOOLS,
@@ -182,6 +196,35 @@ mod tests {
             "id": id, "name": "Giro", "kind": "checking", "institution": null, "iban": null,
             "currency": "EUR", "opening_balance_cents": 0, "color": "#4f7a8a", "in_net_worth": true, "archived": false, "business": false,
         })
+    }
+
+    #[test]
+    fn only_fetched_data_is_left_out_of_the_sync_comparison() {
+        let state = state();
+        let run = |sql: &str| state.conn().unwrap().execute_batch(sql).unwrap();
+        let content = || mid_core::sync::local(&state).prints().unwrap().1.unwrap();
+        run(
+            "INSERT INTO securities (id, name, kind, created_at) VALUES ('etf', 'ETF', 'etf', '2026-01-01');
+             INSERT INTO accounts (id, name, kind, created_at) VALUES ('giro', 'Giro', 'checking', '2026-01-01');
+             INSERT INTO bank_connections (id, kind, name, created_at) VALUES ('bank', 'fints', 'Bank', '2026-01-01');",
+        );
+        let before = content();
+        run(
+            "INSERT INTO prices (security_id, date, price_micros, source) VALUES ('etf', '2026-01-02', 1000000, 'yahoo');
+             INSERT INTO security_dividends (security_id, ex_date, amount_micros) VALUES ('etf', '2026-01-02', 1000);
+             INSERT INTO benchmark_values (benchmark, date, value_micros) VALUES ('sp500', '2026-01-02', 1000000);
+             INSERT INTO account_history (account_id, date, value_cents, contribution_cents) VALUES ('giro', '2026-01-02', 1, 1);
+             INSERT INTO settings (key, value) VALUES ('quotes_refreshed_at', 'x'), ('benchmark_refreshed_on', 'x');
+             UPDATE securities SET dividends_checked_at = 'x';
+             UPDATE accounts SET fints_fetched_at = 'x';
+             UPDATE bank_connections SET last_sync_at = 'x', last_error = 'x';",
+        );
+        assert_eq!(content(), before);
+        run("UPDATE prices SET source = 'manual'");
+        let manual = content();
+        assert_ne!(manual, before);
+        run("UPDATE accounts SET name = 'Konto'");
+        assert_ne!(content(), manual);
     }
 
     #[test]

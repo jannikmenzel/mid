@@ -115,7 +115,7 @@ pub static CONFIG: Config = Config {
     identifier: "app.mid.test",
     version: "0.1.0",
     migrations: MIGRATIONS,
-    sync: SyncKind::Database,
+    sync: SyncKind::Database { untracked: &[] },
     mcp: McpConfig {
         instructions: "Test App keeps items.",
         tools: commands::TOOLS,
