@@ -51,8 +51,8 @@ export function ProductsCard() {
       title={t("Product database")}
       actions={
         <div className="flex shrink-0 gap-2">
-          {(database || error) && !loading && <DeleteButton size="sm" collapse onConfirm={remove} />}
-          <Button size="sm" variant={database ? undefined : "primary"} loading={loading} onClick={() => void load()}>
+          {(database || error) && !loading && <DeleteButton size="sm" collapse className="max-md:px-0! touch:h-8!" onConfirm={remove} />}
+          <Button size="sm" className="touch:h-8! touch:px-3!" variant={database ? undefined : "primary"} loading={loading} onClick={() => void load()}>
             {database ? t("Update") : t("Download")}
           </Button>
         </div>

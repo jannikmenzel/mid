@@ -12,7 +12,7 @@ vi.mock("../lib/api", async (original) => {
 const all: HealthStatus = { availability: "available", steps: true, active_calories: true, exercise: true, sleep: true, weight: true, body_fat: true };
 const none: HealthStatus = { ...all, steps: false, active_calories: false, exercise: false, sleep: false, weight: false, body_fat: false };
 const SETTINGS = "Settings";
-const NOTHING = "Nothing found. Another app has to share its data with Health Connect first.";
+const NOTHING = "Nothing found. Another app has to share its data first.";
 
 const button = (name: string) => screen.queryByRole("button", { name });
 const press = (name: string) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
@@ -49,15 +49,14 @@ describe("HealthCard", () => {
     expect(button("Read now")).toBeNull();
     healthConnect.mockResolvedValue(none);
     await press("Connect");
-    expect(screen.getByText("Android only asks twice. Allow access in the Health Connect settings.")).toBeTruthy();
+    expect(screen.getByText("Allow access in the settings.")).toBeTruthy();
     await press(SETTINGS);
     expect(healthOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  it("names the data of a partial grant", async () => {
+  it("asks for more after a partial grant", async () => {
     await show({ ...none, steps: true, exercise: true });
     expect(screen.getByText("Connected")).toBeTruthy();
-    expect(screen.getByText("Reads Steps, Workouts")).toBeTruthy();
     expect(button("Read now")).toBeTruthy();
     expect(button("Connect")).toBeNull();
     expect(button(SETTINGS)).toBeNull();
@@ -74,7 +73,6 @@ describe("HealthCard", () => {
     await show({ ...all, weight: false, body_fat: false });
     healthConnect.mockResolvedValue(all);
     await press("Allow more");
-    expect(screen.getByText("Reads Steps, Active calories, Workouts, Sleep, Weight, Body fat")).toBeTruthy();
     expect(healthImport).toHaveBeenCalledTimes(1);
     expect(button("Allow more")).toBeNull();
     expect(button(SETTINGS)).toBeNull();
