@@ -12,6 +12,7 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -149,14 +150,18 @@ class HealthPlugin(private val activity: Activity) : Plugin(activity) {
       today.minusDays(days - 1L).atStartOfDay(),
       today.plusDays(1).atStartOfDay(),
     )
-    for (bucket in client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(metrics, range, Period.ofDays(1)))) {
-      val count = bucket.result[StepsRecord.COUNT_TOTAL]
-      val energy = bucket.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]
+    suspend fun totals(origins: Set<DataOrigin>) =
+      client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(metrics, range, Period.ofDays(1), origins))
+    val origins = totals(emptySet()).flatMap { it.result.dataOrigins }.toSet()
+    val sources = origins.flatMap { totals(setOf(it)) }.groupBy { it.startTime.toLocalDate() }
+    for ((date, buckets) in sources.toSortedMap()) {
+      val count = buckets.mapNotNull { it.result[StepsRecord.COUNT_TOTAL] }.maxOrNull()
+      val energy = buckets.mapNotNull { it.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories }.maxOrNull()
       if (count == null && energy == null) continue
       result.put(JSObject().apply {
-        put("date", bucket.startTime.toLocalDate().toString())
+        put("date", date.toString())
         count?.let { put("steps", it) }
-        energy?.let { put("active_kcal", it.inKilocalories) }
+        energy?.let { put("active_kcal", it) }
       })
     }
     return result

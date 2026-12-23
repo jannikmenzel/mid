@@ -56,7 +56,7 @@ The data comes from Open Food Facts and is entered by volunteers. Midori shows t
 
 ## Health Connect
 
-On Android, Midori reads steps, active calories, workouts, sleep, weight and body fat of the last 30 days once you allow it under **Settings**. It never writes to Health Connect. Apps like Samsung Health or Gadgetbridge have to share their data with Health Connect first. The same workout or night from two apps counts once. A night belongs to the day you wake up.
+On Android, Midori reads steps, active calories, workouts, sleep, weight and body fat of the last 30 days once you allow it under **Settings**. It never writes to Health Connect. Apps like Samsung Health or Gadgetbridge have to share their data with Health Connect first. The same workout or night from two apps counts once. If several apps or the phone count steps or active calories, the highest total of the day counts. A night belongs to the day you wake up.
 
 ## Privacy and data
 
