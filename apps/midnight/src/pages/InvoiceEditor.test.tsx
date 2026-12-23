@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { centsToInput, money, MomentProvider, ToastProvider } from "@mid/ui";
+import { addDays, centsToInput, dataChanged, date, money, MomentProvider, ToastProvider, todayIso } from "@mid/ui";
 import { AppContext } from "../lib/nav";
-import { type Category, type Invoice, type InvoiceInput, type Settings } from "../lib/api";
+import { type Category, type Invoice, type InvoiceInput, type Settings, type TrackerInvoiceDraft } from "../lib/api";
 import { InvoiceEditor } from "./InvoiceEditor";
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   saveInvoice: vi.fn(),
   setInvoiceStatus: vi.fn(),
   listCategories: vi.fn(),
+  listCustomers: vi.fn(async (): Promise<unknown[]> => []),
 }));
 
 vi.mock("../lib/api", async (original) => ({
@@ -183,5 +184,30 @@ describe("the line description", () => {
 
     await waitFor(() => expect(mocks.saveInvoice).toHaveBeenCalledOnce());
     expect(mocks.saveInvoice.mock.calls[0][0].line_items[0].name).toBe("Konzeption und Umsetzung der Website");
+  });
+});
+
+describe("an invoice from tracked time", () => {
+  it("keeps an edited due date when the data reloads", async () => {
+    mocks.listCustomers.mockImplementation(async () => [{ id: "c", name: "Acme GmbH", default_payment_terms: 30, preferred_currency: "USD" }]);
+    const prefill = { customer_id: "c", currency: null, lines: [], entry_ids: [] } as unknown as TrackerInvoiceDraft;
+    render(
+      <ToastProvider>
+        <MomentProvider>
+          <AppContext.Provider value={context}>
+            <InvoiceEditor invoiceId={null} isNew prefill={prefill} onClose={() => {}} />
+          </AppContext.Provider>
+        </MomentProvider>
+      </ToastProvider>,
+    );
+    const preset = date(addDays(todayIso(), 30));
+    const due = (await screen.findByDisplayValue(preset)) as HTMLInputElement;
+    fireEvent.change(due, { target: { value: "01/06/2099" } });
+    fireEvent.blur(due);
+    const loads = mocks.listCustomers.mock.calls.length;
+    await act(async () => dataChanged());
+    expect(mocks.listCustomers.mock.calls.length).toBeGreaterThan(loads);
+    expect(due.value).toBe("01/06/2099");
+    mocks.listCustomers.mockImplementation(async () => []);
   });
 });

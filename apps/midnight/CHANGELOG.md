@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file. The format is b
 
 - Sync between devices also runs shortly after changes and when you return to the app. Notifications no longer cause a sync conflict
 
+### Fixed
+
+- A new invoice from tracked time keeps a changed due date and currency when the data reloads
+
 ## [1.2.1] - 2026-12-16
 
 ### Changed

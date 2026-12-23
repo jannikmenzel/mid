@@ -119,6 +119,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
   const [adding, setAdding] = useState<"order" | "discount" | null>(null);
   const [trackerProject, setTrackerProject] = useState<string | null>(null);
 
+  const presetFor = useRef<TrackerInvoiceDraft | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const { visible, state } = usePresence(open);
@@ -156,6 +157,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
     if (scroller.current) scroller.current.scrollTop = 0;
     setAdding(null);
     setTrackerProject(null);
+    presetFor.current = null;
     if (invoiceId) {
       api
         .getInvoice(invoiceId)
@@ -182,9 +184,10 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
 
   useEffect(() => {
     const c = isNew && !invoiceId && prefill?.customer_id ? customers.data?.find((x) => x.id === prefill.customer_id) : undefined;
-    if (!c) return;
+    if (!c || !prefill || presetFor.current === prefill) return;
+    presetFor.current = prefill;
     if (c.default_payment_terms) setDueDate(addDays(todayIso(), c.default_payment_terms));
-    if (!prefill?.currency && c.preferred_currency) setCurrency(c.preferred_currency);
+    if (!prefill.currency && c.preferred_currency) setCurrency(c.preferred_currency);
   }, [isNew, invoiceId, prefill, customers.data]);
 
   const changeIssueDate = (value: string) => {
