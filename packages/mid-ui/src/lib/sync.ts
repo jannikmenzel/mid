@@ -99,7 +99,7 @@ export const afterFirstSync = () => firstSync;
 
 const CHANGE_DELAY = 10_000;
 
-export function useAutoSync(onDownloaded: () => void) {
+export function useAutoSync(onDownloaded: () => void, changeDelay = CHANGE_DELAY) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const queued = useRef(false);
   const run = async () => {
@@ -117,7 +117,7 @@ export function useAutoSync(onDownloaded: () => void) {
   useDataChanged(() => {
     if (reloading) return;
     clearTimeout(timer.current);
-    timer.current = setTimeout(enqueue, CHANGE_DELAY);
+    timer.current = setTimeout(enqueue, changeDelay);
   });
   useEffect(() => {
     firstSync = loadSyncInfo().then(run).catch(() => {});

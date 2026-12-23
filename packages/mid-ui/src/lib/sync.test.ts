@@ -77,9 +77,9 @@ test("a running sync can be waited for", async () => {
 
 const syncs = () => vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "sync_now").length;
 
-async function autoSync(sync: () => Promise<unknown> = async () => ({ outcome: "uploaded", info })) {
+async function autoSync(sync: () => Promise<unknown> = async () => ({ outcome: "uploaded", info }), changeDelay?: number) {
   vi.mocked(invoke).mockImplementation(async (cmd) => (cmd === "sync_now" ? sync() : info));
-  const hook = renderHook(() => useAutoSync(() => {}));
+  const hook = renderHook(() => useAutoSync(() => {}, changeDelay));
   await act(() => vi.advanceTimersByTimeAsync(0));
   return hook;
 }
@@ -104,6 +104,18 @@ test("auto sync bundles changes and runs again when the app comes back", async (
   unmount();
   await wait(20_000);
   expect(syncs()).toBe(3);
+  vi.useRealTimers();
+});
+
+test("an app can wait longer after changes", async () => {
+  vi.useFakeTimers();
+  const { unmount } = await autoSync(undefined, 120_000);
+  dataChanged();
+  await wait(119_000);
+  expect(syncs()).toBe(1);
+  await wait(1_000);
+  expect(syncs()).toBe(2);
+  unmount();
   vi.useRealTimers();
 });
 

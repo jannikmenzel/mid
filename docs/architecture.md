@@ -33,7 +33,7 @@ Tools that read-only access or the app's `hidden` hook block do not show up in t
 
 `untracked` lists data that causes no conflict, like prices the app can fetch again or file paths that differ per device: `Untracked::Rows(table, condition)` for rows, `Untracked::Columns(table, names)` for columns. It is still synced. If one side changed nothing else, the other side wins without asking. Only list data whose loss does not matter.
 
-`useAutoSync` syncs on start, when the app goes to the background or comes back and 10 seconds after the last change. A change uploads the whole snapshot each time, with `Archive` including all files.
+`useAutoSync` syncs on start, when the app goes to the background or comes back and 10 seconds after the last change. A change uploads the whole snapshot each time, with `Archive` including all files. An app with large files passes a longer delay, Midnight waits 2 minutes.
 
 `Records` merges row by row and never reports a conflict. It is made for apps used on several devices at once. Only the listed tables are synced. Other tables, settings included, stay on the device and are emptied in the upload. Files are not synced and `after_restore` does not run. Whenever the data differs from the server, the server snapshot is merged before uploading.
 

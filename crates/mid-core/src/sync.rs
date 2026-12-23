@@ -23,23 +23,19 @@ const CONFIG_FILE: &str = "sync.json";
 const MAX_DOWNLOAD: u64 = 1 << 30;
 const MERGE_ATTEMPTS: usize = 3;
 
+type Prints = (String, Option<String>);
+
 pub trait Local {
     fn snapshot_name(&self, version: u64, id: &str) -> String;
     fn fingerprint(&self) -> AppResult<String>;
-    fn prints(&self) -> AppResult<(String, Option<String>)> {
+    fn prints(&self) -> AppResult<Prints> {
         Ok((self.fingerprint()?, None))
     }
     fn export(&self) -> AppResult<Vec<u8>>;
     fn snapshot(&self, fingerprint: String) -> AppResult<(Vec<u8>, String)> {
         Ok((self.export()?, fingerprint))
     }
-    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<bool>;
-    fn is_still(&self, expected: Option<&str>) -> AppResult<bool> {
-        match expected {
-            Some(expected) => Ok(self.fingerprint()? == expected),
-            None => Ok(true),
-        }
-    }
+    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<Option<Prints>>;
     fn merges(&self) -> bool {
         false
     }
@@ -338,10 +334,9 @@ fn download(
 ) -> AppResult<Outcome> {
     let body = fetch(local, remote, &manifest)?;
     let expected = (mode == Mode::Auto).then_some(fingerprint.as_str());
-    if !local.import(&body, expected)? {
+    let Some((fingerprint, content)) = local.import(&body, expected)? else {
         return Ok(Outcome::Conflict);
-    }
-    let (fingerprint, content) = local.prints()?;
+    };
     adopt(state, manifest.version, fingerprint, content);
     Ok(Outcome::Downloaded)
 }
@@ -738,11 +733,10 @@ fn vacuum(state: &AppState) -> AppResult<Vec<u8>> {
     result
 }
 
-fn restore_from(state: &AppState, source: &Connection) -> AppResult<()> {
-    let mut conn = state.conn()?;
-    crate::db::restore(source, &mut conn)?;
+fn restore_from(source: &Connection, conn: &mut Connection, files_dir: &Path) -> AppResult<()> {
+    crate::db::restore(source, conn)?;
     if let Some(after_restore) = config().hooks.after_restore {
-        after_restore(&conn, &state.files_dir())?;
+        after_restore(conn, files_dir)?;
     }
     Ok(())
 }
@@ -750,6 +744,13 @@ fn restore_from(state: &AppState, source: &Connection) -> AppResult<()> {
 pub struct Database<'a> {
     pub state: &'a AppState,
     pub untracked: &'a [Untracked],
+}
+
+impl Database<'_> {
+    fn prints_of(&self, conn: &Connection) -> AppResult<Prints> {
+        let (all, tracked) = database_prints(conn, self.untracked)?;
+        Ok((all, Some(tracked)))
+    }
 }
 
 impl Local for Database<'_> {
@@ -766,25 +767,25 @@ impl Local for Database<'_> {
         fingerprint(&*self.state.conn()?)
     }
 
-    fn prints(&self) -> AppResult<(String, Option<String>)> {
-        let (all, tracked) = database_prints(&*self.state.conn()?, self.untracked)?;
-        Ok((all, Some(tracked)))
+    fn prints(&self) -> AppResult<Prints> {
+        self.prints_of(&*self.state.conn()?)
     }
 
     fn export(&self) -> AppResult<Vec<u8>> {
         vacuum(self.state)
     }
 
-    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<bool> {
+    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<Option<Prints>> {
         let path = self.state.dir.join("sync-import.db");
         std::fs::write(&path, bytes)?;
         let result = (|| {
             let source = Connection::open(&path)?;
-            if !self.is_still(expected)? {
-                return Ok(false);
+            let mut conn = self.state.conn()?;
+            if expected.is_some() && expected != Some(fingerprint(&conn)?.as_str()) {
+                return Ok(None);
             }
-            restore_from(self.state, &source)?;
-            Ok(true)
+            restore_from(&source, &mut conn, &self.state.files_dir())?;
+            self.prints_of(&conn).map(Some)
         })();
         let _ = std::fs::remove_file(&path);
         result
@@ -871,6 +872,11 @@ impl Archive<'_> {
             .map(|(rel, path)| Ok((rel, Sha256::digest(std::fs::read(&path)?).to_vec())))
             .collect()
     }
+
+    fn with_file_hashes(&self, (all, tracked): (String, String)) -> AppResult<Prints> {
+        let files = self.file_hashes()?;
+        Ok((with_files(&all, &files), Some(with_files(&tracked, &files))))
+    }
 }
 
 fn with_files(database: &str, files: &[(String, Vec<u8>)]) -> String {
@@ -899,10 +905,9 @@ impl Local for Archive<'_> {
         Ok(with_files(&database, &self.file_hashes()?))
     }
 
-    fn prints(&self) -> AppResult<(String, Option<String>)> {
-        let (all, tracked) = database_prints(&*self.state.conn()?, self.untracked)?;
-        let files = self.file_hashes()?;
-        Ok((with_files(&all, &files), Some(with_files(&tracked, &files))))
+    fn prints(&self) -> AppResult<Prints> {
+        let database = database_prints(&*self.state.conn()?, self.untracked)?;
+        self.with_file_hashes(database)
     }
 
     fn export(&self) -> AppResult<Vec<u8>> {
@@ -919,11 +924,11 @@ impl Local for Archive<'_> {
         Ok(zip.finish().map_err(zip_error)?.into_inner())
     }
 
-    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<bool> {
+    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<Option<Prints>> {
         let staging = self.state.dir.join("sync-import");
         let files_dir = self.state.files_dir();
         let _ = std::fs::remove_dir_all(&staging);
-        let result = (|| -> AppResult<bool> {
+        let result = (|| -> AppResult<Option<Prints>> {
             std::fs::create_dir_all(staging.join("files"))?;
             let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(zip_error)?;
             let entry_name = db_entry();
@@ -959,17 +964,23 @@ impl Local for Archive<'_> {
             }
             let source = Connection::open(staging.join(&entry_name))?;
             crate::db::check_restorable(&source)?;
-            if !self.is_still(expected)? {
-                return Ok(false);
+            let mut conn = self.state.conn()?;
+            if let Some(expected) = expected {
+                let files = self.file_hashes()?;
+                if with_files(&fingerprint(&conn)?, &files) != expected {
+                    return Ok(None);
+                }
             }
             let old = swap_files(&files_dir, &staging.join("files"), self.skip)?;
-            if let Err(e) = restore_from(self.state, &source) {
+            if let Err(e) = restore_from(&source, &mut conn, &files_dir) {
                 undo_swap(&files_dir, &old);
                 return Err(e);
             }
             drop(source);
             let _ = std::fs::remove_dir_all(&old);
-            Ok(true)
+            let database = database_prints(&conn, self.untracked)?;
+            drop(conn);
+            self.with_file_hashes(database).map(Some)
         })();
         let _ = std::fs::remove_dir_all(&staging);
         result
@@ -1019,8 +1030,9 @@ impl Local for Records<'_> {
         result
     }
 
-    fn import(&self, bytes: &[u8], _expected: Option<&str>) -> AppResult<bool> {
-        self.merge(bytes).map(|_| true)
+    fn import(&self, bytes: &[u8], _expected: Option<&str>) -> AppResult<Option<Prints>> {
+        self.merge(bytes)?;
+        self.prints().map(Some)
     }
 
     fn merges(&self) -> bool {
@@ -1474,6 +1486,49 @@ mod tests {
         assert_eq!(kept, expected);
     }
 
+    fn change_during_a_download(app: &AppState, local: &dyn Local) {
+        let body = local.export().unwrap();
+        for round in 0..40 {
+            let before = local.fingerprint().unwrap();
+            let name = format!("Late {round}");
+            let writer = {
+                let (app, name) = (app.clone(), name.clone());
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_micros(round * 100));
+                    testing::add_item(&app.conn().unwrap(), &name);
+                })
+            };
+            let imported = local.import(&body, Some(&before)).unwrap();
+            writer.join().unwrap();
+            assert!(testing::item_names(&app.conn().unwrap()).contains(&name));
+            if let Some((adopted, _)) = imported {
+                assert_ne!(adopted, local.fingerprint().unwrap());
+            }
+        }
+    }
+
+    #[test]
+    fn a_change_during_a_download_is_kept_and_stays_unsynced() {
+        let device = Device::new("mac");
+        device.add("Giro");
+        let state = &device.app;
+        change_during_a_download(
+            state,
+            &Database {
+                state,
+                untracked: UNTRACKED,
+            },
+        );
+        change_during_a_download(
+            state,
+            &Archive {
+                state,
+                skip: &[],
+                untracked: UNTRACKED,
+            },
+        );
+    }
+
     #[test]
     fn fingerprint_ignores_row_order() {
         testing::init();
@@ -1626,11 +1681,11 @@ mod tests {
         let file = phone.app.files_dir().join("invoice.pdf");
         std::fs::create_dir_all(phone.app.files_dir()).unwrap();
         std::fs::write(&file, "new").unwrap();
-        assert!(!local.import(&body, Some(&before)).unwrap());
+        assert!(local.import(&body, Some(&before)).unwrap().is_none());
         assert!(file.exists());
         assert!(phone.accounts().is_empty());
         let now = local.fingerprint().unwrap();
-        assert!(local.import(&body, Some(&now)).unwrap());
+        assert!(local.import(&body, Some(&now)).unwrap().is_some());
         assert_eq!(phone.accounts(), vec!["Giro"]);
     }
 
@@ -2459,7 +2514,7 @@ mod tests {
             self.inner.snapshot(fingerprint)
         }
 
-        fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<bool> {
+        fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<Option<Prints>> {
             self.inner.import(bytes, expected)
         }
 

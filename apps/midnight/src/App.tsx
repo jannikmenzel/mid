@@ -65,6 +65,8 @@ import Reports from "./pages/Reports";
 import SettingsPage from "./pages/Settings";
 import Onboarding from "./pages/Onboarding";
 
+const SYNC_DELAY = 2 * 60_000;
+
 const NAV: (NavItem & { route: Route })[] = [
   { route: "overview", label: t("Overview"), icon: LayoutDashboard },
   { route: "invoices", label: t("Invoices"), icon: FileText },
@@ -137,7 +139,7 @@ export default function App() {
     if (!tourOpen) setPaletteOpen((o) => !o);
   });
 
-  useAutoSync(reloadSettings);
+  useAutoSync(reloadSettings, SYNC_DELAY);
   useMenuBarTimerChanged(dataChanged);
 
   useEffect(() => {
