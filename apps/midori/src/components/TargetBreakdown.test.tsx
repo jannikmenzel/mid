@@ -19,6 +19,14 @@ describe("TargetBreakdown", () => {
     expect(screen.queryByText(/without calories/)).toBeNull();
   });
 
+  it("shows the measured need instead of the formula", () => {
+    render(<TargetBreakdown targets={targets({ measured_kcal: 2300, measured_on: "2026-02-20", everyday_kcal: 2300, kcal: 2750 })} />);
+    expect(row("Measured need")).toContain("2,300 kcal");
+    expect(row("Measured need")).toContain("20/02/2026");
+    expect(screen.queryByText("Resting energy")).toBeNull();
+    expect(screen.queryByText("With everyday activity")).toBeNull();
+  });
+
   it("says when a workout has no calories", () => {
     render(<TargetBreakdown targets={targets({ workouts_without_kcal: 2 })} />);
     expect(row("Workouts")).toContain("2 workouts without calories");

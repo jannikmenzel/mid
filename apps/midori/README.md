@@ -34,6 +34,8 @@ Midori is in development. There is no release yet.
 
 Resting energy by the Mifflin-St Jeor formula, times your everyday activity, plus the calories of the day's workouts, plus your own adjustment. Steps and daily active calories are not added, so nothing counts twice. There is no target below 18, because the formula is for adults.
 
+The formula can be off by a few hundred kcal. After 3 to 6 weeks Midori estimates your real need: calories eaten per day minus the change of your weight, at 7700 kcal per kg. The average of your workouts is taken out, because the target adds them on the day. It takes 80 % fully logged days and at least 8 days with a weight. The profile shows the result with its uncertainty, and you decide whether the target uses it. Forgotten entries make it too low.
+
 A food without a value for a nutrient counts as unknown, not as zero. Midori shows how many entries lack a value.
 
 ## Health over time

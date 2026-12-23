@@ -6,6 +6,7 @@ pub const ALL: &[Migration] = &[
     Migration::sql(include_str!("../migrations/0.2.0.sql")),
     Migration::sql(include_str!("../migrations/0.2.0-body.sql")),
     Migration::sql(include_str!("../migrations/0.2.0-measurements.sql")),
+    Migration::sql(include_str!("../migrations/0.2.0-goals.sql")),
 ];
 
 #[cfg(test)]

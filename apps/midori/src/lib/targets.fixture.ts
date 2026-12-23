@@ -1,4 +1,4 @@
-import { type Targets } from "./api";
+import { type EnergyNeed, type Targets } from "./api";
 
 export const targets = (patch: Partial<Targets> = {}): Targets => ({
   date: "2026-03-01",
@@ -9,6 +9,9 @@ export const targets = (patch: Partial<Targets> = {}): Targets => ({
   age: 36,
   resting_kcal: 1750,
   factor_percent: 140,
+  formula_kcal: 2450,
+  measured_kcal: null,
+  measured_on: null,
   everyday_kcal: 2450,
   workout_kcal: 650,
   workouts_without_kcal: 0,
@@ -18,5 +21,22 @@ export const targets = (patch: Partial<Targets> = {}): Targets => ({
   fat_g: null,
   water_ml: null,
   steps: null,
+  ...patch,
+});
+
+export const need = (patch: Partial<EnergyNeed> = {}): EnergyNeed => ({
+  date: "2026-03-01",
+  reason: null,
+  days: 42,
+  logged_days: 38,
+  needed_days: 34,
+  weigh_days: 20,
+  needed_weights: 8,
+  eaten_kcal: 2100,
+  weight_change_g_per_week: -350,
+  workout_kcal: 180,
+  everyday_kcal: 2310,
+  range_kcal: 150,
+  formula_kcal: 2450,
   ...patch,
 });

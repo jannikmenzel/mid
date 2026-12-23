@@ -250,6 +250,21 @@ pub fn delete_measurement(conn: &Connection, id: String) -> AppResult<()> {
     }
 }
 
+pub(crate) fn daily_weights(
+    conn: &Connection,
+    from: &str,
+    to: &str,
+) -> AppResult<BTreeMap<String, f64>> {
+    let daily = conn
+        .prepare(
+            "SELECT date, AVG(weight_g) FROM measurements
+             WHERE deleted = 0 AND weight_g IS NOT NULL AND date BETWEEN ?1 AND ?2 GROUP BY date",
+        )?
+        .query_map([from, to], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(daily)
+}
+
 pub fn weight_trend(conn: &Connection, from: String, to: String) -> AppResult<Vec<TrendPoint>> {
     check_date(&from)?;
     check_date(&to)?;

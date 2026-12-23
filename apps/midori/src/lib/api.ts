@@ -249,6 +249,9 @@ export interface Targets {
   age: number | null;
   resting_kcal: number | null;
   factor_percent: number | null;
+  formula_kcal: number | null;
+  measured_kcal: number | null;
+  measured_on: string | null;
   everyday_kcal: number | null;
   workout_kcal: number;
   workouts_without_kcal: number;
@@ -258,6 +261,24 @@ export interface Targets {
   fat_g: number | null;
   water_ml: number | null;
   steps: number | null;
+}
+
+export type NeedReason = "no_resting" | "few_days" | "few_weights" | "uneven_weights" | "uncertain" | "implausible";
+
+export interface EnergyNeed {
+  date: string;
+  reason: NeedReason | null;
+  days: number;
+  logged_days: number;
+  needed_days: number;
+  weigh_days: number;
+  needed_weights: number;
+  eaten_kcal: number | null;
+  weight_change_g_per_week: number | null;
+  workout_kcal: number | null;
+  everyday_kcal: number | null;
+  range_kcal: number | null;
+  formula_kcal: number | null;
 }
 
 export interface Water {
@@ -360,6 +381,8 @@ export const api = {
   getProfile: () => invoke<Profile | null>("get_profile"),
   saveProfile: (input: Profile) => invoke<void>("save_profile", { input }),
   getTargets: (date: string) => invoke<Targets>("get_targets", { date }),
+  energyNeed: (date: string) => invoke<EnergyNeed>("energy_need", { date }),
+  applyEnergyNeed: (on: boolean) => invoke<void>("apply_energy_need", { on }),
   getToday: (date: string) => invoke<Today>("get_today", { date }),
   listWater: (date: string) => invoke<Water[]>("list_water", { date }),
   addWater: (date: string, ml: number) => invoke<string>("add_water", { date, ml }),

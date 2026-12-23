@@ -1,14 +1,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider, dataChanged } from "@mid/ui";
-import { targets } from "../lib/targets.fixture";
+import { need, targets } from "../lib/targets.fixture";
 import { ProfileCard } from "./ProfileCard";
 
-const { getProfile, saveProfile, getTargets } = vi.hoisted(() => ({ getProfile: vi.fn(), saveProfile: vi.fn(), getTargets: vi.fn() }));
+const { getProfile, saveProfile, getTargets, energyNeed } = vi.hoisted(() => ({ getProfile: vi.fn(), saveProfile: vi.fn(), getTargets: vi.fn(), energyNeed: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, getProfile, saveProfile, getTargets } };
+  return { ...mod, api: { ...mod.api, getProfile, saveProfile, getTargets, energyNeed } };
 });
 
 const profile = {
@@ -29,6 +29,7 @@ beforeEach(() => {
   getProfile.mockResolvedValue(profile);
   saveProfile.mockResolvedValue(undefined);
   getTargets.mockResolvedValue(targets());
+  energyNeed.mockResolvedValue(need());
 });
 
 describe("ProfileCard", () => {

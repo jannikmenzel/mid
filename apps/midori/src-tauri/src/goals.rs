@@ -52,6 +52,9 @@ pub struct Targets {
     pub age: Option<i64>,
     pub resting_kcal: Option<i64>,
     pub factor_percent: Option<i64>,
+    pub formula_kcal: Option<i64>,
+    pub measured_kcal: Option<i64>,
+    pub measured_on: Option<String>,
     pub everyday_kcal: Option<i64>,
     pub workout_kcal: i64,
     pub workouts_without_kcal: usize,
@@ -61,6 +64,19 @@ pub struct Targets {
     pub fat_g: Option<i64>,
     pub water_ml: Option<i64>,
     pub steps: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Measured {
+    pub kcal: i64,
+    pub date: String,
+}
+
+struct Stored {
+    profile: ProfileInput,
+    measured: Option<Measured>,
+    deleted: bool,
+    updated_at: String,
 }
 
 const ID: &str = "profile";
@@ -137,10 +153,10 @@ impl ProfileInput {
     }
 }
 
-fn stored(conn: &Connection) -> AppResult<Option<(ProfileInput, bool, String)>> {
+fn stored(conn: &Connection) -> AppResult<Option<Stored>> {
     Ok(conn
         .query_row(
-            &format!("SELECT {COLUMNS}, deleted, updated_at FROM profile WHERE id = ?1"),
+            &format!("SELECT {COLUMNS}, deleted, updated_at, measured_kcal, measured_on FROM profile WHERE id = ?1"),
             [ID],
             |r| {
                 let profile = ProfileInput {
@@ -155,30 +171,59 @@ fn stored(conn: &Connection) -> AppResult<Option<(ProfileInput, bool, String)>> 
                     water_ml: r.get(8)?,
                     steps: r.get(9)?,
                 };
-                Ok((profile, r.get(10)?, r.get(11)?))
+                let measured: (Option<i64>, Option<String>) = (r.get(12)?, r.get(13)?);
+                Ok(Stored {
+                    profile,
+                    measured: measured
+                        .0
+                        .zip(measured.1)
+                        .map(|(kcal, date)| Measured { kcal, date }),
+                    deleted: r.get(10)?,
+                    updated_at: r.get(11)?,
+                })
             },
         )
         .optional()?)
 }
 
 pub fn get_profile(conn: &Connection) -> AppResult<Option<ProfileInput>> {
-    Ok(stored(conn)?.and_then(|(profile, deleted, _)| (!deleted).then_some(profile)))
+    Ok(current(conn)?.map(|stored| stored.profile))
+}
+
+fn current(conn: &Connection) -> AppResult<Option<Stored>> {
+    Ok(stored(conn)?.filter(|stored| !stored.deleted))
+}
+
+pub(crate) fn set_measured(conn: &Connection, measured: Option<Measured>) -> AppResult<()> {
+    let Some(stored) = current(conn)? else {
+        return Err(msg(tr!("No profile yet", "Noch kein Profil")));
+    };
+    if stored.measured == measured {
+        return Ok(());
+    }
+    let (kcal, date) = measured.map(|m| (m.kcal, m.date)).unzip();
+    conn.execute(
+        "UPDATE profile SET measured_kcal = ?2, measured_on = ?3, updated_at = ?4 WHERE id = ?1",
+        params![ID, kcal, date, records::stamp(Some(&stored.updated_at))],
+    )?;
+    Ok(())
 }
 
 pub fn save_profile(conn: &Connection, input: ProfileInput) -> AppResult<()> {
     input.check()?;
     let existing = stored(conn)?;
-    if matches!(&existing, Some((old, false, _)) if *old == input) {
+    if matches!(&existing, Some(old) if !old.deleted && old.profile == input) {
         return Ok(());
     }
     let stamp = match &existing {
         None if !input.has_targets() => UNSET_STAMP.to_string(),
-        _ => records::stamp(existing.as_ref().map(|(_, _, previous)| previous.as_str())),
+        _ => records::stamp(existing.as_ref().map(|old| old.updated_at.as_str())),
     };
+    let measured = existing.and_then(|old| old.measured);
     conn.execute(
         &format!(
-            "INSERT OR REPLACE INTO profile (id, {COLUMNS}, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+            "INSERT OR REPLACE INTO profile (id, {COLUMNS}, updated_at, measured_kcal, measured_on)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
         ),
         params![
             ID,
@@ -192,7 +237,9 @@ pub fn save_profile(conn: &Connection, input: ProfileInput) -> AppResult<()> {
             input.fat_g,
             input.water_ml,
             input.steps,
-            stamp
+            stamp,
+            measured.as_ref().map(|m| m.kcal),
+            measured.as_ref().map(|m| &m.date)
         ],
     )?;
     Ok(())
@@ -228,7 +275,10 @@ pub fn get_targets(conn: &Connection, date: String) -> AppResult<Targets> {
         targets.weight_g = Some(weight_g);
         targets.weight_date = Some(weight_date);
     }
-    let Some(profile) = get_profile(conn)? else {
+    let Some(Stored {
+        profile, measured, ..
+    }) = current(conn)?
+    else {
         targets.reason = Some(Reason::NoProfile);
         targets.date = date;
         return Ok(targets);
@@ -250,10 +300,15 @@ pub fn get_targets(conn: &Connection, date: String) -> AppResult<Targets> {
         Ok(resting) if resting <= 0.0 => targets.reason = Some(Reason::NoPositiveTarget),
         Ok(resting) => {
             targets.resting_kcal = Some(resting.round() as i64);
-            match profile.activity_factor_percent {
+            targets.formula_kcal = profile
+                .activity_factor_percent
+                .map(|percent| (resting * percent as f64 / 100.0).round() as i64);
+            let (kcal, date) = measured.map(|m| (m.kcal, m.date)).unzip();
+            targets.measured_kcal = kcal;
+            targets.measured_on = date;
+            match targets.measured_kcal.or(targets.formula_kcal) {
                 None => targets.reason = Some(Reason::NoFactor),
-                Some(percent) => {
-                    let everyday = (resting * percent as f64 / 100.0).round() as i64;
+                Some(everyday) => {
                     targets.everyday_kcal = Some(everyday);
                     let kcal = everyday + targets.workout_kcal + targets.adjust_kcal;
                     if kcal > 0 {
@@ -424,6 +479,36 @@ mod tests {
         assert_eq!(t.workout_kcal, 450);
         assert_eq!(t.workouts_without_kcal, 1);
         assert_eq!(t.kcal, Some(2900));
+    }
+
+    #[test]
+    fn a_measured_need_replaces_the_formula_and_survives_a_new_profile() {
+        let conn = conn();
+        let measured = Measured {
+            kcal: 2300,
+            date: "2026-06-14".into(),
+        };
+        assert!(set_measured(&conn, Some(measured.clone())).is_err());
+        weigh(&conn, "2026-06-01", 80_000);
+        save_profile(&conn, man()).unwrap();
+        set_measured(&conn, Some(measured)).unwrap();
+        workout(&conn, DATE, Some(300));
+        let changed = ProfileInput {
+            adjust_kcal: Some(-200),
+            activity_factor_percent: None,
+            ..man()
+        };
+        save_profile(&conn, changed).unwrap();
+        let t = targets(&conn, DATE);
+        assert_eq!((t.formula_kcal, t.measured_kcal), (None, Some(2300)));
+        assert_eq!(t.measured_on.as_deref(), Some("2026-06-14"));
+        assert_eq!((t.everyday_kcal, t.kcal), (Some(2300), Some(2400)));
+
+        save_profile(&conn, man()).unwrap();
+        set_measured(&conn, None).unwrap();
+        let t = targets(&conn, DATE);
+        assert_eq!((t.formula_kcal, t.measured_kcal), (Some(2450), None));
+        assert_eq!((t.everyday_kcal, t.kcal), (Some(2450), Some(2750)));
     }
 
     #[test]

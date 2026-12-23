@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { kcal } from "../lib/format";
 import { queries } from "../lib/queries";
 import { BasicFields, GoalFields, useProfileForm } from "./ProfileFields";
+import { NeedSection } from "./NeedSection";
 import { REASONS } from "./TargetBreakdown";
 
 export function ProfileCard() {
@@ -48,6 +49,7 @@ export function ProfileCard() {
         <Button variant="primary" className="self-start max-sm:w-full" loading={saving} disabled={!profile.loaded} onClick={save}>
           {t("Save")}
         </Button>
+        {targets.data && <NeedSection targets={targets.data} />}
       </div>
     </Card>
   );

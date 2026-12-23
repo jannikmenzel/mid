@@ -24,12 +24,18 @@ export function TargetBreakdown({ targets }: { targets: Targets }) {
   if (targets.kcal === null) return <p className="px-4 py-3 text-body text-muted">{targets.reason && REASONS[targets.reason]}</p>;
   return (
     <ListGroup>
-      <ListRow
-        title={t("Resting energy")}
-        meta={[targets.weight_g === null ? null : measureText(targets.weight_g, MEASURES[0]), targets.weight_date && date(targets.weight_date)]}
-        value={kcal(targets.resting_kcal)}
-      />
-      <ListRow title={t("With everyday activity")} meta={[`× ${amount((targets.factor_percent ?? 0) / 100, 2)}`]} value={kcal(targets.everyday_kcal)} />
+      {targets.measured_kcal === null ? (
+        <>
+          <ListRow
+            title={t("Resting energy")}
+            meta={[targets.weight_g === null ? null : measureText(targets.weight_g, MEASURES[0]), targets.weight_date && date(targets.weight_date)]}
+            value={kcal(targets.resting_kcal)}
+          />
+          <ListRow title={t("With everyday activity")} meta={[`× ${amount((targets.factor_percent ?? 0) / 100, 2)}`]} value={kcal(targets.everyday_kcal)} />
+        </>
+      ) : (
+        <ListRow title={t("Measured need")} meta={[targets.measured_on && date(targets.measured_on)]} value={kcal(targets.everyday_kcal)} />
+      )}
       <ListRow title={t("Workouts")} meta={[withoutCalories(targets.workouts_without_kcal)]} value={signed(targets.workout_kcal)} />
       <ListRow title={t("Own adjustment")} value={signed(targets.adjust_kcal)} />
       <ListRow title={t("Calorie target")} value={<span className="font-medium">{kcal(targets.kcal)}</span>} />

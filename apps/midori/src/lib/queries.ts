@@ -15,5 +15,6 @@ export const queries = {
   sleep: (from: string, to: string) => ({ key: `sleep:${from}:${to}`, fn: () => api.listSleep(from, to) }),
   profile: () => ({ key: "profile", fn: async () => ({ profile: await api.getProfile() }) }),
   targets: (date: string) => ({ key: `targets:${date}`, fn: () => api.getTargets(date) }),
+  energyNeed: (date: string) => ({ key: `energyNeed:${date}`, fn: () => api.energyNeed(date) }),
   nutrients: (from: string, to: string) => ({ key: `nutrients:${from}:${to}`, fn: async () => ({ from, to, rows: await api.nutrientReport(from, to) }) }),
 } satisfies Record<string, (...args: never[]) => Query<unknown>>;
