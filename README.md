@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/hero.webp" alt="Midas and Midnight side by side: the Midas overview with net worth and cash flow, the Midnight overview with income, expenses and tax forecast" />
+<img src="docs/hero.webp" alt="Midas, Midnight and Midori side by side: Midas with net worth and cash flow, Midnight with income and expenses, Midori with calories, macros and health over time" />
 
-# Midas | Midnight
+# Midas | Midnight | Midori
 
-**Personal finance and freelance bookkeeping. Local, private, on your own devices.**
+**Personal finance, freelance bookkeeping and health. Local, private, on your own devices.**
 
 [![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Midas](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midas-v*&label=Midas)](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) [![Midnight](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midnight-v*&label=Midnight)](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jannikmenzel)
 <br />
@@ -12,7 +12,7 @@
 
 </div>
 
-Two apps for your money, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. Both keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
+Three apps for your money and your health, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. **Midori** is a diary for nutrition, fitness and sleep, still in development. All three keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
 
 ## <img src="apps/midas/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midas
 
@@ -70,7 +70,26 @@ LaTeX setup, the data folder and sync are described in the [Midnight README](app
 
 **Nutrition, fitness and sleep in one local app for phone and desktop.** In development, there is no release yet.
 
-Food diary with the German food database BLS, own foods and recipes, vitamins and minerals, weight and body fat, steps, workouts and sleep from Health Connect on Android. More in the [Midori README](apps/midori/README.md).
+<img src="apps/midori/docs/screenshots/overview.webp" alt="Midori today page with calories and macros against the targets, health over the last month and steps" />
+
+| Area | What it covers |
+| --- | --- |
+| Today | Calories and macros against your targets, water, steps and weight of a day, health over time |
+| Diary | 7140 foods from the German food database BLS, copying the meals of the day before |
+| Own foods | Foods with your own values, recipes with servings, favourites |
+| Barcodes | Scanning packages on Android or typing the number, offline with about 240,000 products from Germany |
+| Nutrients | Vitamins, minerals and more for a day or as an average, against the EU reference intakes |
+| Fitness | Steps and active calories from Health Connect on Android, workouts, weight with trend and body fat from there or by hand |
+| Sleep | Nights and naps with sleep phases, from Health Connect on Android or by hand |
+
+| | |
+| --- | --- |
+| ![Diary](apps/midori/docs/screenshots/diary.webp) | ![Nutrients](apps/midori/docs/screenshots/nutrients.webp) |
+| **Diary** - calories, what is left of the day and the meals | **Nutrients** - vitamins and minerals next to the reference intakes |
+| ![Fitness](apps/midori/docs/screenshots/fitness.webp) | ![Sleep](apps/midori/docs/screenshots/sleep.webp) |
+| **Fitness** - steps, active calories and workouts | **Sleep** - duration, times and sleep phases next to your average |
+
+The calorie target, Health Connect, the product database and the data folder are described in the [Midori README](apps/midori/README.md).
 
 ## In all apps
 
@@ -100,6 +119,7 @@ The apps only go online for:
 - **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
 - **Sync:** the WebDAV folder you choose, off by default.
 - **Midas:** your bank's FinTS server, your own Wealthfolio server, prices from Yahoo Finance and inflation from Eurostat. Each is off until you use it.
+- **Midori:** the product database for barcodes from GitHub Releases, only when you download it.
 
 What each app stores and where is listed in its README.
 
@@ -138,7 +158,7 @@ How the parts fit together is in [docs/architecture.md](docs/architecture.md), h
 
 ## Sponsor
 
-Midas and Midnight are free and open source. If they save you time or money, a coffee helps keep them going.
+Midas, Midnight and Midori are free and open source. If they help you, a coffee helps keep them going.
 
 <p><a href="https://buymeacoffee.com/jannikmenzel"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="48" /></a></p>
 
@@ -154,6 +174,7 @@ Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
 - **Midnight's invoice fonts:** Inter, Poppins and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 - **Postal codes:** Midnight's offline suggestions use data from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Food data:** Midori uses the [Bundeslebensmittelschlüssel 4.0](https://doi.org/10.25826/Data20251217-134202-0) of the Max Rubner-Institut, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with changes.
+- **Product data:** Midori's product database is a changed extract of [Open Food Facts](https://world.openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 - **Prices:** Midas' optional price update uses public Yahoo Finance endpoints. Midas is not affiliated with Yahoo.
 - **Libraries:** the Rust crates and npm packages each app ships are listed with their licenses in `THIRD_PARTY_NOTICES.txt`, bundled with the app.
 
