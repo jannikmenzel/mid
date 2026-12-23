@@ -17,11 +17,12 @@ export function DiaryCard({ day, targets, average, range, onOpen }: { day: Day |
   const kilos = targets?.weight_g ? targets.weight_g / 1000 : null;
   const perKilo = (protein: number | null | undefined) => (protein == null || kilos === null ? null : `${amount(protein / kilos)} g`);
   const energy = eaten && macroEnergy(eaten);
+  const sources = energy && energy.protein + energy.carbs + energy.fat > 0;
   const usual = average && macroEnergy(average);
   const figure = (value: string | null) => (eaten ? <span className="max-sm:text-sm max-sm:tracking-tight">{value ?? "-"}</span> : <Placeholder className="w-[5ch]" />);
   const below = (goal: string | null, usually: string | null) =>
-    [goal !== null && t("of {value}", { value: goal }), usually !== null && avg(usually)].filter((line) => line !== false).map((line) => (
-      <span key={line} className="block truncate">
+    [goal !== null && t("of {value}", { value: goal }), usually !== null && avg(usually)].filter((line) => line !== false).map((line, i) => (
+      <span key={line} className={cx("block truncate", i > 0 && "max-sm:hidden")}>
         {line}
       </span>
     ));
@@ -39,14 +40,18 @@ export function DiaryCard({ day, targets, average, range, onOpen }: { day: Day |
           <Stat label={t("Protein per kg")} value={figure(perKilo(eaten?.protein))} sub={below(perKilo(targets?.protein_g), perKilo(average?.protein))} />
         </StatRow>
       </Block>
-      {energy && energy.protein + energy.carbs + energy.fat > 0 && (
+      {sources && (
         <div role="group" aria-label={t("Energy from")} className="flex flex-col gap-3 border-t border-line p-4">
           <span className="text-xs text-muted">{t("Energy from")}</span>
           <StackBar ordered minWidth={92} color="var(--pos)" format={kcal} parts={MACROS.map(({ key, label }) => ({ key, label, value: energy[key], average: usual?.[key] ?? 0 }))} />
         </div>
       )}
       <WithoutValue totals={day && day.totals} />
-      {average && <Compared range={range} />}
+      {average && (
+        <div className={cx(!sources && target !== null && "max-sm:hidden")}>
+          <Compared range={range} />
+        </div>
+      )}
     </Card>
   );
 }
