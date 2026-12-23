@@ -16,6 +16,7 @@ interface Picked {
   portion_name: string | null;
   portion_mg: number | null;
   favourite: boolean | null;
+  repicked?: boolean;
 }
 
 export function EntrySheet({ target, date, onClose }: { target: EntryTarget; date: string; onClose: () => void }) {
@@ -110,7 +111,7 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
   }, [target]);
 
   const pick = (f: FoodSummary) => {
-    setFood({ food_ref: f.food_ref, name: f.name, per100: f, portion_name: f.portion_name, portion_mg: f.portion_mg, favourite: f.favourite });
+    setFood({ food_ref: f.food_ref, name: f.name, per100: f, portion_name: f.portion_name, portion_mg: f.portion_mg, favourite: f.favourite, repicked: entry !== null });
     if (!text && f.portion_mg) setText(toInput(f.portion_mg));
   };
 
@@ -138,7 +139,7 @@ export function EntrySheet({ target, date, onClose }: { target: EntryTarget; dat
     if (!amount_mg) return toast.error(t("Enter an amount"));
     setSaving(true);
     try {
-      await api.saveEntry({ id: entry?.id ?? null, date: day, meal, food_ref: food.food_ref, amount_mg });
+      await api.saveEntry({ id: entry?.id ?? null, date: day, meal, food_ref: food.food_ref, amount_mg, ...(food.repicked && { refresh: true }) });
       dataChanged();
       toast.success(t("Saved"));
       onClose();

@@ -98,6 +98,7 @@ mod tests {
                 meal: Meal::Lunch,
                 food_ref: format!("own:{food}"),
                 amount_mg,
+                refresh: false,
             },
         )
         .unwrap()

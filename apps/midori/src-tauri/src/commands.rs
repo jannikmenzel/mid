@@ -32,7 +32,7 @@ mid_core::commands! {
     read diary::get_diary(date: String) -> Day, "Returns the food diary of one day (YYYY-MM-DD): entries with meal, amount_mg and the kcal, protein, carbs and fat eaten, and day totals. Each total has the sum of the known values and how many entries lack the value. sum is null if no entry has it.";
     read diary::diary_days(from: String, to: String) -> Vec<DayTotals>, "Returns the diary totals of every day with entries between from and to (YYYY-MM-DD, both included): kcal, protein, carbs and fat as in get_diary and the number of entries. Days without entries are left out.";
     add diary::copy_day(from: String, to: String, meal: Option<Meal>) -> usize, "Copies the diary entries of the day from to the day to (YYYY-MM-DD), only one meal if meal is given, and returns how many were added. Entries keep meal, amount and values. Copying again adds nothing, but brings back a copy that was deleted. from and to must differ.";
-    write diary::save_entry(input: EntryInput) -> Entry, "Logs a food or recipe (without id) or changes a diary entry (with id) and returns it. amount_mg is above 0 and at most 10000000 (10 kg). Name and nutrients are copied from the food when logged and stay as they are when amount, meal or date change. A new food_ref copies them anew. To change an entry, send id, date, meal, food_ref and amount_mg.";
+    write diary::save_entry(input: EntryInput) -> Entry, "Logs a food or recipe (without id) or changes a diary entry (with id) and returns it. amount_mg is above 0 and at most 10000000 (10 kg). Name and nutrients are copied from the food when logged and stay as they are when amount, meal or date change. A new food_ref copies them anew, and so does refresh: true for the same food. To change an entry, send id, date, meal, food_ref and amount_mg.";
     delete diary::delete_entry(id: String) -> (), "Deletes a diary entry.";
     read water::list_water(date: String) -> Vec<Water>, "Lists the water entries of one day (YYYY-MM-DD), oldest first, with their amount in millilitres (ml). The day total is their sum.";
     add water::add_water(date: String, ml: i64) -> String, "Logs water drunk on one day (YYYY-MM-DD) and returns the id. ml is millilitres, 1 to 5000. Every call adds another entry, the daily total is the sum.";
@@ -169,6 +169,9 @@ mod tests {
             serde_json::from_str::<Value>(&day).unwrap()["entries"][0]["amount_mg"],
             50000
         );
+        let full = json!({ "id": id, "date": "2026-03-01", "meal": "lunch", "food_ref": "bls:B101000", "amount_mg": 1 });
+        let (failed, text) = call(&s, "save_entry", json!({ "input": full }));
+        assert!(!failed, "{text}");
     }
 
     #[test]

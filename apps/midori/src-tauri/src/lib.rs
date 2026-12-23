@@ -68,7 +68,7 @@ pub static CONFIG: Config = Config {
         tools: commands::TOOLS,
         dispatch: commands::dispatch,
         full_writes: &[
-            FullWrite::new("save_entry", "input"),
+            FullWrite::new("save_entry", "input").optional(&["refresh"]),
             FullWrite::new("save_food", "input"),
             FullWrite::new("save_recipe", "input"),
             FullWrite::new("save_measurement", "input"),

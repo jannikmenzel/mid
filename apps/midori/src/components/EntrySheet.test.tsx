@@ -186,6 +186,16 @@ describe("EntrySheet", () => {
     expect(saveEntry).toHaveBeenCalledWith({ id: "e1", date: "2026-03-01", meal: "lunch", food_ref: "bls:F110100", amount_mg: 300000 });
   });
 
+  it("takes the current values when the same food is picked again", async () => {
+    searchFoods.mockResolvedValue([{ ...apple, kcal: 80 }]);
+    show(entry);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change food" })));
+    await pickApple();
+    expect(screen.getByText(/120 kcal/)).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect(saveEntry).toHaveBeenCalledWith({ id: "e1", date: "2026-03-01", meal: "lunch", food_ref: "bls:F110100", amount_mg: 150000, refresh: true });
+  });
+
   it("deletes after a second click", async () => {
     show(entry);
     fireEvent.click(screen.getByRole("button", { name: /Delete/ }));

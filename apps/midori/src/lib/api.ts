@@ -88,6 +88,7 @@ export interface EntryInput {
   meal: Meal;
   food_ref: string;
   amount_mg: number;
+  refresh?: boolean;
 }
 
 export interface Entry extends Macros {

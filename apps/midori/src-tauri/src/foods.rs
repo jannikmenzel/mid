@@ -703,6 +703,7 @@ mod tests {
             meal: crate::diary::Meal::Lunch,
             food_ref: format!("own:{id}"),
             amount_mg: 200_000,
+            refresh: false,
         };
         crate::diary::save_entry(&conn, entry).unwrap();
         delete_food(&conn, id).unwrap();

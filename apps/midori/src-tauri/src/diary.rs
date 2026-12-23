@@ -25,6 +25,8 @@ pub struct EntryInput {
     pub meal: Meal,
     pub food_ref: String,
     pub amount_mg: i64,
+    #[serde(default)]
+    pub refresh: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -236,7 +238,7 @@ pub fn save_entry(conn: &Connection, input: EntryInput) -> AppResult<Entry> {
                 )
                 .optional()?
                 .ok_or_else(not_found)?;
-            let (name, nutrients) = if food_ref == input.food_ref {
+            let (name, nutrients) = if food_ref == input.food_ref && !input.refresh {
                 (name, nutrients)
             } else {
                 snapshot(conn, &input.food_ref)?
@@ -420,6 +422,7 @@ mod tests {
             meal: Meal::Lunch,
             food_ref: food_ref.into(),
             amount_mg,
+            refresh: false,
         }
     }
 
@@ -450,6 +453,17 @@ mod tests {
         );
         assert_eq!(edited.eaten.kcal, Some(50.0));
         assert!(day(&conn).entries.is_empty());
+
+        let refreshed = save_entry(
+            &conn,
+            EntryInput {
+                refresh: true,
+                ..edit.clone()
+            },
+        )
+        .unwrap();
+        assert_eq!(refreshed.name, "New");
+        assert_eq!(refreshed.eaten.kcal, Some(250.0));
 
         let changed = save_entry(
             &conn,

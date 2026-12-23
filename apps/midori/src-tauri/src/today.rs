@@ -148,6 +148,7 @@ mod tests {
                 meal: Meal::Lunch,
                 food_ref: "bls:B101000".into(),
                 amount_mg,
+                refresh: false,
             };
             save_entry(&conn, entry).unwrap();
         }

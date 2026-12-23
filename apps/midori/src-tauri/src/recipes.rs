@@ -388,6 +388,7 @@ mod tests {
             meal: Meal::Lunch,
             food_ref: format!("recipe:{id}"),
             amount_mg: 500,
+            refresh: false,
         };
         save_entry(&conn, entry).unwrap();
         let day = get_diary(&conn, "2026-03-01".into()).unwrap();
@@ -485,6 +486,7 @@ mod tests {
             meal: Meal::Dinner,
             food_ref: found[0].food_ref.clone(),
             amount_mg: found[0].portion_mg.unwrap(),
+            refresh: false,
         };
         let saved = save_entry(&conn, entry).unwrap();
         assert_eq!(saved.eaten.kcal, Some(100.0));
