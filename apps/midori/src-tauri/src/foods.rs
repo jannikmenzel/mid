@@ -117,12 +117,13 @@ fn from_catalog(food: &catalog::Food) -> FoodDetail {
     } else {
         &food.name_en
     };
+    let portion_name = |p: catalog::Portion| if is_de() { p.name_de } else { p.name_en };
     FoodDetail {
         food_ref: format!("{CATALOG}{}", food.code),
         name: name.to_string(),
         brand: None,
-        portion_name: None,
-        portion_mg: None,
+        portion_name: food.portion.map(|p| portion_name(p).to_string()),
+        portion_mg: food.portion.map(|p| p.mg),
         favourite: false,
         nutrients: catalog::nutrients()
             .iter()
@@ -328,7 +329,7 @@ pub fn delete_food(conn: &Connection, id: String) -> AppResult<()> {
     }
 }
 
-fn favourite_refs(conn: &Connection) -> AppResult<HashSet<String>> {
+pub(crate) fn favourite_refs(conn: &Connection) -> AppResult<HashSet<String>> {
     let refs = conn
         .prepare("SELECT id FROM favourites WHERE deleted = 0")?
         .query_map([], |r| r.get(0))?
@@ -522,6 +523,8 @@ mod tests {
         assert_eq!(food.portion_mg, Some(150_000));
         let bread = get_food(&conn, "bls:B101000".into()).unwrap();
         assert_eq!(bread.nutrients.get("energy_kcal"), Some(&210.0));
+        assert_eq!(bread.portion_name.as_deref(), Some("Slice"));
+        assert_eq!(bread.portion_mg, Some(50_000));
         for unknown in ["", "own:x", "bls:nope", "recipe:a", "B101000"] {
             assert!(get_food(&conn, unknown.into()).is_err(), "{unknown}");
         }

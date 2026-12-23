@@ -14,8 +14,8 @@ All are CSV with `;` as separator and a header row, built into the app at compil
 
 - `foods.csv`: 7140 foods with values per 100 g, one column per nutrient. Generated, do not edit.
 - `nutrients.csv`: key, group, BLS code, unit, factor from the BLS unit, reference value and names. The reference values are from Regulation (EU) No 1169/2011, Annex XIII. Fibre (25 g) is the adequate intake for adults from the [EFSA opinion on carbohydrates and fibre, 2010](https://www.efsa.europa.eu/en/press/news/nda100326). Omega-3 (2.25 g, the sum of 2 g ALA and 250 mg EPA and DHA) and omega-6 (10 g linoleic acid) follow the [EFSA labelling reference values, 2009](https://www.efsa.europa.eu/en/efsajournal/pub/1176).
-
 - `aliases.csv`: everyday words and the food codes the search lists first, written in lower case without umlauts, checked by `cargo test`.
+- `portions.csv`: one usual portion per food, weight in mg and names in German and English. Rounded guide values of Midori, not from the BLS. Generated, do not edit.
 
 ## Reference values
 
@@ -46,3 +46,9 @@ python3 -I apps/midori/scripts/bls.py <path>/BLS_4_0_Daten_2025_DE.xlsx
 ```
 
 The script checks the SHA-256 of the file. After changing `nutrients.csv`, run it again.
+
+The portions come from the rules in `portions.py`. Change them there, then run:
+
+```sh
+python3 -I apps/midori/scripts/portions.py
+```

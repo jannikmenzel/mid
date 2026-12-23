@@ -7,6 +7,7 @@ use serde::Serialize;
 const NUTRIENTS: &str = include_str!("../data/nutrients.csv");
 const FOODS: &str = include_str!("../data/foods.csv");
 const ALIASES: &str = include_str!("../data/aliases.csv");
+const PORTIONS: &str = include_str!("../data/portions.csv");
 
 #[derive(Debug, Serialize)]
 pub struct Nutrient {
@@ -20,12 +21,20 @@ pub struct Nutrient {
     pub name_de: &'static str,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Portion {
+    pub mg: i64,
+    pub name_de: &'static str,
+    pub name_en: &'static str,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Food {
     pub code: &'static str,
     pub name_de: Cow<'static, str>,
     pub name_en: Cow<'static, str>,
     pub values: Vec<Option<f64>>,
+    pub portion: Option<Portion>,
 }
 
 impl Food {
@@ -72,9 +81,26 @@ pub fn nutrients() -> &'static [Nutrient] {
     })
 }
 
+fn portions() -> HashMap<&'static str, Portion> {
+    PORTIONS
+        .lines()
+        .skip(1)
+        .map(|line| {
+            let cols: Vec<&str> = line.split(';').collect();
+            let portion = Portion {
+                mg: cols[1].parse().expect("portion weight"),
+                name_de: cols[2],
+                name_en: cols[3],
+            };
+            (cols[0], portion)
+        })
+        .collect()
+}
+
 fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
+        let portions = portions();
         let foods: Vec<Food> = FOODS
             .lines()
             .skip(1)
@@ -89,6 +115,7 @@ fn catalog() -> &'static Catalog {
                     name_de: next(),
                     name_en: next(),
                     values: cols.map(|v| v.parse().ok()).collect(),
+                    portion: portions.get(code).copied(),
                 }
             })
             .collect();
@@ -307,6 +334,38 @@ mod tests {
         assert!(codes.iter().all(|c| food(c).is_some_and(|f| f.code == *c)));
         assert!(food("nope").is_none());
         assert!(food("").is_none());
+    }
+
+    #[test]
+    fn every_food_has_a_portion() {
+        assert_eq!(PORTIONS.lines().count(), FOODS.lines().count());
+        assert!(PORTIONS.lines().all(|l| l.split(';').count() == 4));
+        for food in &catalog().foods {
+            let portion = food.portion.unwrap_or_else(|| panic!("{}", food.code));
+            assert!((60..=500_000).contains(&portion.mg), "{}", food.code);
+            assert!(!portion.name_de.is_empty() && !portion.name_en.is_empty());
+        }
+    }
+
+    #[test]
+    fn everyday_portions_are_plausible() {
+        for (code, mg, name) in [
+            ("F110100", 150_000, "Stück"),
+            ("F503100", 120_000, "Stück"),
+            ("B101000", 50_000, "Scheibe"),
+            ("Q120000", 10_000, "EL"),
+            ("E111100", 55_000, "Stück"),
+            ("M111200", 200_000, "Glas"),
+        ] {
+            let food = food(code).unwrap();
+            let portion = food.portion.unwrap();
+            assert_eq!(
+                (portion.mg, portion.name_de),
+                (mg, name),
+                "{}",
+                food.name_de
+            );
+        }
     }
 
     #[test]
