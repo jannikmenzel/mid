@@ -1,0 +1,166 @@
+code;name_de
+B101000;Vollkornbrot
+B106700;Vollkornbrot mit Kürbiskernen
+B121000;Roggenvollkornbrot
+B291000;Mehrkornbrot mit Ölsamen
+B401000;Vollkornbrötchen
+B6A2000;Roggenknäckebrot
+C114000;Weizen Keim
+C118032;Quinoa weiß, gekocht
+C119132;Bulgur (Hartweizen) gekocht
+C119232;Couscous (Hartweizen) gekocht
+C133000;Hafer Flocken
+C138000;Hafer Kleie
+C217000;Weizen Kleie
+C320032;Buchweizen gekocht
+C334032;Hirse gekocht
+C335032;Amaranth gekocht
+C341032;Mais gekocht
+C351032;Reis unpoliert, gekocht
+C512600;Müslimischung Bircher Art (mit Trockenfrüchten und Nüssen) ungesüßt
+C660200;Haferdrink ungesüßt, angereichert mit Vitaminen, Calcium und Jod
+E111132;Hühnerei gekocht
+E500032;Vollkornteigwaren eifrei, gekocht
+F110100;Apfel roh
+F130100;Birne roh
+F201100;Aprikose roh
+F201400;Aprikose getrocknet
+F203100;Pfirsich roh
+F220100;Pflaume roh
+F220400;Pflaume getrocknet
+F301100;Erdbeere roh
+F302100;Himbeere roh
+F303100;Brombeere roh
+F304100;Heidelbeere roh
+F310100;Weintraube roh
+F323100;Johannisbeere schwarz roh
+F501100;Ananas roh
+F502100;Avocado roh
+F503100;Banane roh
+F504400;Dattel getrocknet
+F505400;Feige getrocknet
+F506100;Granatapfel roh
+F514100;Kiwi roh
+F516100;Mango roh
+F517100;Papaya roh
+F533100;Honigmelone roh
+F535100;Wassermelone roh
+F603100;Orange roh
+F603600;Orangensaft
+F604100;Grapefruit roh
+F606100;Mandarine roh
+F840100;Rosine/Sultanine (Weinbeere getrocknet)
+G081100;Schnittlauch roh
+G104100;Feldsalat/Rapunzel, roh
+G105100;Kopfsalat roh
+G130100;Rucola roh
+G210132;Spinat gekocht
+G230132;Mangold gekocht
+G250100;Petersilienblatt roh
+G311132;Blumenkohl gekocht
+G312132;Broccoli gekocht
+G321100;Chinakohl roh
+G322132;Grünkohl gekocht
+G324152;Pak Choi gedünstet
+G331100;Kohlrabi roh
+G332132;Rosenkohl gekocht
+G341132;Rotkohl gekocht
+G342100;Weißkohl roh
+G343132;Wirsing gekocht
+G345100;Sauerkraut abgetropft, roh
+G410132;Artischocke gekocht
+G450132;Spargel gekocht
+G470132;Porree/Lauch, gekocht
+G510152;Aubergine gedünstet
+G520100;Gurke roh
+G543100;Gemüsepaprika rot, roh
+G561100;Tomate roh
+G582132;Zucchini gekocht
+G613132;Rote Rübe/Rote Bete, gekocht
+G620132;Karotte/Möhre, gekocht
+G640132;Pastinake gekocht
+G660132;Knollensellerie gekocht
+G691100;Radieschen roh
+G710132;Bohne grün, gekocht
+G750432;Sojabohne reif, gekocht
+G750902;Sojabohne unreif (Edamame) Konserve, abgetropft
+G760132;Erbse grün, gekocht
+G760432;Erbse reif, gekocht
+G770432;Kichererbse reif, gekocht
+G780432;Limabohne (Butterbohne, Mondbohne) reif, gekocht
+H110600;Erdnuss geröstet
+H110800;Erdnussmus
+H120100;Walnuss
+H130100;Haselnuss
+H160100;Pekannuss
+H170100;Cashewkern
+H190100;Macadamianuss
+H210100;Mandel süß
+H212800;Mandelmus
+H250100;Pistazie
+H310100;Kürbiskern
+H410400;Leinsamen geschrotet
+H420100;Sesam
+H430100;Sonnenblumenkern
+H480100;Chia-Samen
+H730132;Linse reif, gekocht
+H742132;Kidneybohne reif, gekocht
+H760600;Sojabohne reif, geröstet ohne Fett (Sojakerne)
+H800100;Mandeldrink ungesüßt, angereichert mit Vitaminen und Calcium
+H810000;Studentenfutter
+H841400;Sojadrink ungesüßt, angereichert mit Vitaminen und Calcium
+H861000;Tofu
+H960000;Hummus/Kichererbsenmus
+K120134;Kartoffel ungeschält, gekocht
+K420132;Batate/Süßkartoffel, gekocht
+K701152;Champignon gedünstet
+K713152;Pfifferling gedünstet
+K740152;Austernpilz gedünstet
+K762400;Hefe Flocken/Nährhefe
+M012200;Feta mind. 45 % Fett i. Tr.
+M032100;Mozzarella mind. 45 % Fett i. Tr.
+M111200;Milch fettarm, frisch, 1,5 % Fett, pasteurisiert
+M111300;Vollmilch frisch, 3,5 % Fett, pasteurisiert
+M130200;Kefir fettarm, mind. 1,5 % bis max. 1,8 % Fett
+M141300;Joghurt mild, mind. 3,5 % Fett
+M150000;Buttermilch
+M304600;Emmentaler mind. 45 % Fett i. Tr.
+M306400;Parmesan mind. 30 % Fett i. Tr.
+M402600;Gouda 48 % Fett i. Tr.
+M602600;Camembert mind. 45 % Fett i. Tr.
+M710100;Skyr, Frischkäse < 10 % Fett i. Tr.
+M711100;Körniger Frischkäse < 10 % Fett i. Tr.
+M713100;Speisequark Magerstufe, Magerquark < 10 % Fett i. Tr.
+Q120000;Olivenöl
+Q160000;Leinöl
+Q180000;Rapsöl/Rüböl
+Q220000;Weizenkeimöl
+Q310000;Walnussöl
+Q320000;Sonnenblumenöl
+Q901000;Tahin (Sesammus)
+R160000;Tomatenmark
+S570000;Bitterschokolade
+S713000;Kakaopulver stark entölt
+T105702;Sardine in Öl, Konserve, abgetropft
+T107600;Makrele geräuchert
+T121902;Thunfisch im eigenen Saft, Konserve, abgetropft
+T204132;Dorsch/Kabeljau, pochiert
+T207132;Köhler/Seelachs, pochiert
+T213132;Alaska-Pollack/Alaska-Seelachs, pochiert
+T305132;Goldbutt/Scholle, pochiert
+T410072;Lachs gegrillt
+T410600;Lachs geräuchert (Räucherlachs)
+T420152;Forelle gedünstet
+T603132;Zander pochiert
+T615142;Rotbarsch/Goldbarsch, gedämpft
+T753132;Garnele/Granat/Krabbe, gekocht
+U010182;Rind Hackfleisch, gebraten ohne Fett (Pfanne)
+U216182;Rind Filetsteak gebraten ohne Fett (Pfanne)
+U611162;Schwein Filet/Lende, gebraten ohne Fett (Ofen)
+V416172;Hähnchen Brustfilet, gegrillt
+V486162;Pute Brust, ohne Haut, gebraten ohne Fett (Ofen)
+W424000;Schwein Kochschinken, Kochpökelware
+X5A7010;Kürbis gebacken
+Y413032;Lammfilet gebraten
+Y610412;Heringsfilet gegrillt
+Y720143;Rührei gebraten

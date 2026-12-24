@@ -8,6 +8,7 @@ const NUTRIENTS: &str = include_str!("../data/nutrients.csv");
 const FOODS: &str = include_str!("../data/foods.csv");
 const ALIASES: &str = include_str!("../data/aliases.csv");
 const PORTIONS: &str = include_str!("../data/portions.csv");
+const SUGGESTIONS: &str = include_str!("../data/suggestions.csv");
 
 #[derive(Debug, Serialize)]
 pub struct Nutrient {
@@ -135,6 +136,14 @@ fn catalog() -> &'static Catalog {
 pub fn food(code: &str) -> Option<&'static Food> {
     let catalog = catalog();
     catalog.codes.get(code).map(|&i| &catalog.foods[i])
+}
+
+pub fn suggestions() -> impl Iterator<Item = &'static Food> {
+    SUGGESTIONS
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_once(';'))
+        .filter_map(|(code, _)| food(code))
 }
 
 fn fold(text: &str) -> Vec<String> {
@@ -468,6 +477,19 @@ mod tests {
             let unique: HashSet<&&str> = found.iter().collect();
             assert_eq!(found.len(), unique.len(), "{line}");
         }
+    }
+
+    #[test]
+    fn suggestions_are_known_foods_with_a_portion() {
+        let mut seen = HashSet::new();
+        for line in SUGGESTIONS.lines().skip(1) {
+            let (code, name) = line.split_once(';').unwrap();
+            let food = food(code).unwrap_or_else(|| panic!("{line}"));
+            assert_eq!(food.name_de, name, "{line}");
+            assert!(food.portion.is_some(), "{line}");
+            assert!(seen.insert(code), "{line}");
+        }
+        assert_eq!(suggestions().count(), seen.len());
     }
 
     #[test]

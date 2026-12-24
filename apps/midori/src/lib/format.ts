@@ -19,6 +19,8 @@ export function amount(value: number, digits = 1): string {
   return value.toLocaleString(locale(), { maximumFractionDigits: digits });
 }
 
+export const rounded = (value: number) => amount(value, value < 10 ? 2 : value < 100 ? 1 : 0);
+
 export const short = (v: number) => (v >= 1000 ? `${amount(v / 1000)}k` : amount(v));
 
 export const percent = (value: number) => `${amount(value, 0)} %`;

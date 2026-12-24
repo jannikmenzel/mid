@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider, todayIso } from "@mid/ui";
 import { type NutrientRow } from "../lib/api";
@@ -6,11 +6,11 @@ import { AppContext } from "../lib/app";
 import { targets } from "../lib/targets.fixture";
 import Nutrients from "./Nutrients";
 
-const { nutrientReport, getTargets } = vi.hoisted(() => ({ nutrientReport: vi.fn(), getTargets: vi.fn() }));
+const { nutrientReport, nutrientDetail, getTargets, addEntries, getToday } = vi.hoisted(() => ({ nutrientReport: vi.fn(), nutrientDetail: vi.fn(), getTargets: vi.fn(), addEntries: vi.fn(), getToday: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, nutrientReport, getTargets } };
+  return { ...mod, api: { ...mod.api, nutrientReport, nutrientDetail, getTargets, addEntries, getToday } };
 });
 
 const row = (key: string, group: string, name_en: string, patch: Partial<NutrientRow> = {}): NutrientRow => ({
@@ -59,8 +59,15 @@ const choose = (label: string) => {
 beforeEach(() => {
   vi.clearAllMocks();
   nutrientReport.mockResolvedValue(rows);
+  nutrientDetail.mockImplementation(async (key: string, from: string, to: string) => detail(key, from, to));
+  addEntries.mockResolvedValue([]);
+  getToday.mockRejectedValue(new Error("offline"));
   getTargets.mockImplementation(async (date: string) => targets({ date }));
 });
+
+const spinach = { food_ref: "bls:G210132", name: "Spinach", brand: null, portion_name: "Serving", portion_mg: 150000, favourite: false, kcal: 20, protein: 3, carbs: 1, fat: 0, amount_mg: 150000, value: 4.4, eaten_before: false };
+
+const detail = (key: string, from: string, to: string, ideas = [spinach]) => ({ key, unit: "mg", from, to, sources: [{ food_ref: "own:bread", name: "Bread", average: 5.25, share: 0.75 }], ideas });
 
 describe("Nutrients", () => {
   it("groups the nutrients and says plainly what is missing", async () => {
@@ -138,6 +145,31 @@ describe("Nutrients", () => {
     show(todayIso());
     await screen.findByText("Iodine");
     expect(["Iodine", "Sugars"].filter(red)).toEqual(["Sugars"]);
+  });
+
+  it("shows the sources of a nutrient and logs what would help", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Iron" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(await sheet.findByText("Bread")).toBeTruthy();
+    expect(nutrientDetail).toHaveBeenCalledWith("iron", "2026-03-10", "2026-03-10");
+    expect(sheet.getByText("5.25 mg")).toBeTruthy();
+    expect(sheet.getByText("75 %")).toBeTruthy();
+    expect(sheet.getByText("+4.4 mg")).toBeTruthy();
+    expect(sheet.getByText("30 kcal")).toBeTruthy();
+    nutrientDetail.mockImplementation(async (key: string, from: string, to: string) => detail(key, from, to, []));
+    await act(async () => fireEvent.click(sheet.getByRole("button", { name: "Log Spinach" })));
+    expect(sheet.getByRole("button", { name: "Log Spinach" })).toBeTruthy();
+    expect(addEntries).toHaveBeenCalledWith("2026-03-10", expect.any(String), [{ food_ref: "bls:G210132", amount_mg: 150000 }]);
+  });
+
+  it("suggests nothing once the target is reached", async () => {
+    nutrientReport.mockResolvedValue([row("iron", "mineral", "Iron", { average: 14 })]);
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Iron" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(await sheet.findByText("Bread")).toBeTruthy();
+    expect(sheet.queryByText("What would help")).toBeNull();
   });
 
   it("is empty without entries", async () => {

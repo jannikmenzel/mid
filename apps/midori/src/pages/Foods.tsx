@@ -1,18 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { Button, Card, Empty, ErrorNote, IconButton, ListGroup, ListRow, Skeleton, dataChanged, errorMessage, t, todayIso, useDataChanged, useQuery, useToast } from "@mid/ui";
-import { DrawnCheck } from "../components/DrawnCheck";
+import { Button, Card, Empty, ErrorNote, ListGroup, ListRow, Skeleton, t, useDataChanged, useQuery } from "@mid/ui";
 import { FoodSheet, type FoodTarget } from "../components/FoodSheet";
 import { NutritionHeader } from "../components/NutritionHeader";
+import { useQuickLog } from "../components/QuickLog";
 import { RecipeSheet, type RecipeTarget } from "../components/RecipeSheet";
-import { api, type Recipe } from "../lib/api";
-import { useApp } from "../lib/app";
 import { macrosOf } from "../lib/barcode";
-import { MEALS, kcal, macroParts, mealAt, scale, shortDate } from "../lib/format";
-import { useProteinGoal } from "../lib/goals";
+import { kcal, macroParts, scale } from "../lib/format";
 import { queries } from "../lib/queries";
-
-const LOGGED_MS = 1200;
 
 function OwnCard({ title, unit, empty, create, onCreate, count, loading, children }: { title: string; unit: string; empty: string; create: string; onCreate: () => void; count?: number; loading: boolean; children: ReactNode }) {
   return (
@@ -49,11 +44,7 @@ function OwnCard({ title, unit, empty, create, onCreate, count, loading, childre
 }
 
 export default function Foods() {
-  const { day } = useApp();
-  const toast = useToast();
-  const withProteinGoal = useProteinGoal();
-  const [logging, setLogging] = useState<{ id: string; done: boolean } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const { logButton } = useQuickLog();
   const [food, setFood] = useState<FoodTarget>(null);
   const [recipe, setRecipe] = useState<RecipeTarget>(null);
   const foods = useQuery(queries.foods());
@@ -63,25 +54,6 @@ export default function Foods() {
     void foods.reload();
     void recipes.reload();
   });
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  const log = async (r: Recipe) => {
-    const date = day ?? todayIso();
-    const meal = mealAt(new Date().getHours());
-    setLogging({ id: r.id, done: false });
-    try {
-      await withProteinGoal(date, () => api.addEntries(date, meal, [{ food_ref: `recipe:${r.id}`, amount_mg: r.serving_mg }]));
-      dataChanged();
-      const label = MEALS.find((m) => m.key === meal)?.label ?? "";
-      toast.success(t("{meal}: {name} logged", { meal: date === todayIso() ? label : `${label}, ${shortDate(date)}`, name: r.name }));
-      setLogging({ id: r.id, done: true });
-      timer.current = setTimeout(() => setLogging(null), LOGGED_MS);
-    } catch (e) {
-      setLogging(null);
-      toast.error(errorMessage(e));
-    }
-  };
 
   const newFood = () => setFood({ new: true, name: "" });
   const newRecipe = () => setRecipe({ new: true });
@@ -105,9 +77,7 @@ export default function Foods() {
                 value={
                   <span className="flex items-center gap-2">
                     {kcal(serving.kcal)}
-                    <IconButton label={t("Log {name}", { name: r.name })} className="relative z-10 -my-1.5" disabled={logging !== null} onClick={() => void log(r)}>
-                      {logging?.id === r.id && logging.done ? <DrawnCheck className="text-pos touch:size-5" /> : <Plus className="size-4 touch:size-5" />}
-                    </IconButton>
+                    {logButton({ food_ref: `recipe:${r.id}`, name: r.name, amount_mg: r.serving_mg })}
                   </span>
                 }
                 onClick={() => setRecipe(r)}

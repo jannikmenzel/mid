@@ -111,7 +111,7 @@ pub fn parse_nutrients(json: &str) -> Nutrients {
         .collect()
 }
 
-fn from_catalog(food: &catalog::Food) -> FoodDetail {
+pub(crate) fn from_catalog(food: &catalog::Food) -> FoodDetail {
     let name = if is_de() {
         &food.name_de
     } else {

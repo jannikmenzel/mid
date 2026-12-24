@@ -18,4 +18,5 @@ export const queries = {
   energyNeed: (date: string) => ({ key: `energyNeed:${date}`, fn: () => api.energyNeed(date) }),
   weightGoal: (date: string) => ({ key: `weightGoal:${date}`, fn: () => api.weightGoal(date) }),
   nutrients: (from: string, to: string) => ({ key: `nutrients:${from}:${to}`, fn: async () => ({ from, to, rows: await api.nutrientReport(from, to) }) }),
+  nutrientDetail: (key: string, from: string, to: string) => ({ key: `nutrientDetail:${key}:${from}:${to}`, fn: () => api.nutrientDetail(key, from, to) }),
 } satisfies Record<string, (...args: never[]) => Query<unknown>>;

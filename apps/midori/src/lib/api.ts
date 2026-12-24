@@ -334,6 +334,28 @@ export interface NutrientRow {
   entries: number;
 }
 
+export interface NutrientSource {
+  food_ref: string;
+  name: string;
+  average: number;
+  share: number;
+}
+
+export interface NutrientIdea extends FoodSummary {
+  amount_mg: number;
+  value: number;
+  eaten_before: boolean;
+}
+
+export interface NutrientDetail {
+  key: string;
+  unit: string;
+  from: string;
+  to: string;
+  sources: NutrientSource[];
+  ideas: NutrientIdea[];
+}
+
 export interface Activity {
   from: string;
   to: string;
@@ -399,6 +421,7 @@ export const api = {
   addWater: (date: string, ml: number) => invoke<string>("add_water", { date, ml }),
   deleteWater: (id: string) => invoke<void>("delete_water", { id }),
   nutrientReport: (from: string, to: string) => invoke<NutrientRow[]>("nutrient_report", { from, to }),
+  nutrientDetail: (key: string, from: string, to: string) => invoke<NutrientDetail>("nutrient_detail", { key, from, to }),
   listActivity: (from: string, to: string) => invoke<Activity>("list_activity", { from, to }),
   saveWorkout: (input: WorkoutInput) => invoke<string>("save_workout", { input }),
   deleteWorkout: (id: string) => invoke<void>("delete_workout", { id }),

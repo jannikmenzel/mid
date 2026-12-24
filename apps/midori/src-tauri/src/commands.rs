@@ -6,7 +6,7 @@ use crate::diary::{Day, DayTotals, Entry, EntryInput, FoodAmount, Meal, UsualFoo
 use crate::energy::EnergyNeed;
 use crate::foods::{FoodDetail, FoodInput, FoodSummary, OwnFood};
 use crate::goals::{ProfileInput, Targets};
-use crate::nutrients::NutrientRow;
+use crate::nutrients::{NutrientDetail, NutrientRow};
 use crate::products::{BarcodeMatch, ProductDatabase};
 use crate::recipes::{Recipe, RecipeInput};
 use crate::score::HealthScore;
@@ -52,6 +52,7 @@ mid_core::commands! {
     write energy::apply_energy_need(on: bool) -> (), "Uses the current estimate of energy_need for the calorie target (on true) instead of the formula, or goes back to the formula (on false). The value stays fixed until it is applied again. Fails if there is no estimate. Only do this if the user asked for it.";
     read weight_goal::weight_goal(date: String) -> WeightGoal, "Compares the weight with target_weight_g of the profile on one day (YYYY-MM-DD). weight_g is the 7 day average. change_g_per_week is the trend of the last 28 days, null with fewer than 8 days with a weight or less than 14 days between them. reach_date is when the target is reached if the trend goes on, a rough estimate, null if the trend does not clearly lead there within two years. reached is true if the 7 day average got to the target in the last 28 days and is still within 1 kg of it or past it in the direction of adjust_kcal.";
     read nutrients::nutrient_report(from: String, to: String) -> Vec<NutrientRow>, "Returns every nutrient eaten between from and to (YYYY-MM-DD, both included) from the diary. sum adds the known values, average is sum per day that has diary entries. unknown of entries entries have no value, so a sum with unknown above 0 is a lower bound and null means no entry has a value. reference is the EU daily reference intake for adults or, where the EU has none, a guide value (fibre, omega_3, omega_6, monounsaturated_fat, polyunsaturated_fat, cholesterol, alcohol, water), not the user's own target from get_targets. water is the water in food, not what add_water logs. maximum is true for sugar, saturated_fat, cholesterol, salt and alcohol, where the reference is an upper limit and not a goal.";
+    read nutrients::nutrient_detail(key: String, from: String, to: String) -> NutrientDetail, "Shows where one nutrient (key as in nutrient_report) comes from and what has more of it, for the days from from to to (YYYY-MM-DD, both included). sources are the up to 5 foods with the largest share of the known sum, from 1 % on, average is per day that has diary entries, share is 0 to 1. ideas are up to 6 foods with at least a tenth of the reference in amount_mg, one usual portion, which gives value: first up to 3 foods from the diary of the last 90 days (eaten_before true), then everyday foods, never one of the listed sources. ideas is empty for upper limits and for chloride, which mostly comes from salt. Ideas are no medical advice.";
     read activity::list_activity(from: String, to: String) -> Activity, "Returns the activity between from and to (YYYY-MM-DD). days has steps and active_kcal per day with their source (manual or health_connect). A manual value replaces the one from Health Connect, they are never added up. Without a manual value, active_kcal is at least the sum of the workouts of the day, its source is null when that sum is used. manual holds the values entered by hand. Days without any value are left out. workouts has manual and imported workouts with minutes, start_time (HH:MM), active_kcal, kind, note and source. imported is true for a workout from Health Connect, its source turns to manual once it was edited.";
     write activity::save_day_activity(input: DayInput) -> (), "Sets the manual steps (0 to 200000) and active_kcal (0 to 20000) of one day. Both fields are replaced: send both, null removes the manual value so that Health Connect counts again. Values from Health Connect stay untouched.";
     write activity::save_workout(input: WorkoutInput) -> String, "Creates a workout (without id) or replaces one (with id) and returns the id. kind is walking, running, cycling, hiking, swimming, strength, yoga, team_sport or other. minutes (1 to 1440), start_time (HH:MM), active_kcal and note are optional. To change a workout, send all fields. An edited imported workout keeps its id and later imports leave it alone.";
@@ -139,6 +140,7 @@ mod tests {
                 "apply_energy_need",
                 "weight_goal",
                 "nutrient_report",
+                "nutrient_detail",
                 "list_activity",
                 "save_day_activity",
                 "save_workout",

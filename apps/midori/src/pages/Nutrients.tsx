@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { Utensils } from "lucide-react";
-import { Card, Empty, ErrorNote, ListGroup, Meter, Select, Skeleton, addDays, cx, lang, t, todayIso, useDataChanged } from "@mid/ui";
+import { Card, Empty, ErrorNote, ListGroup, Meter, Select, Skeleton, addDays, cx, t, todayIso, useDataChanged } from "@mid/ui";
 import { DaySwitch } from "../components/DaySwitch";
+import { NutrientSheet, nutrientName } from "../components/NutrientSheet";
 import { NutritionHeader } from "../components/NutritionHeader";
 import { type NutrientRow } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useChoice } from "../lib/choice";
-import { amount } from "../lib/format";
+import { rounded } from "../lib/format";
 import { queries } from "../lib/queries";
 import { useShown } from "../lib/shown";
 
@@ -22,8 +24,6 @@ const GROUPS = [
   { title: t("Fats and others"), groups: ["fat", "macro", "other"] },
 ];
 
-const rounded = (value: number) => amount(value, value < 10 ? 2 : value < 100 ? 1 : 0);
-
 const star = (row: NutrientRow) => (row.average !== null && row.unknown > 0 ? "*" : "");
 
 const LOW = 0.7;
@@ -32,12 +32,18 @@ const GAPS = 0.1;
 
 const OWN = { protein: "protein_g", carbs: "carbs_g", fat: "fat_g" } as const;
 
-function Cell({ row, reference, off }: { row: NutrientRow; reference: number; off: boolean }) {
-  const name = lang() === "de" ? row.name_de : row.name_en;
+function Cell({ row, reference, off, onOpen }: { row: NutrientRow; reference: number; off: boolean; onOpen: () => void }) {
+  const name = nutrientName(row);
   const { average } = row;
   return (
-    <li className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-xs break-words text-muted">{name}</span>
+    <li className="relative -m-2 flex min-w-0 flex-col gap-1.5 rounded-md p-2 hover:bg-subtle active:bg-subtle">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="text-left text-xs break-words text-muted after:absolute after:inset-0 after:z-10 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-fg/20"
+      >
+        {name}
+      </button>
       <div className="flex flex-col gap-1.5">
         <span className="tabular text-sm font-medium">
           <span className={cx(off && "text-neg")}>
@@ -59,6 +65,7 @@ export default function Nutrients() {
   const from = addDays(date, 1 - Number(range));
   const report = useShown(queries.nutrients(from, date), (d) => d.from === from && d.to === date);
   const data = report.data?.rows ?? null;
+  const [open, setOpen] = useState<string | null>(null);
   const targets = useShown(queries.targets(date), (d) => d.date === date);
   const averaged = report.data !== null && report.data.from !== report.data.to;
   const own = (row: NutrientRow) => (row.key in OWN ? targets.data?.[OWN[row.key as keyof typeof OWN]] : null) ?? null;
@@ -69,6 +76,9 @@ export default function Nutrients() {
     if (own(row) !== null && row.average > reference * HIGH) return true;
     return complete && row.unknown <= row.entries * GAPS && row.average < reference * LOW;
   };
+
+  const opened = data?.find((row) => row.key === open);
+  const openedReference = opened && (own(opened) ?? opened.reference);
 
   useDataChanged(() => {
     void report.reload();
@@ -107,7 +117,7 @@ export default function Nutrients() {
                       .filter((row) => groups.includes(row.group))
                       .map((row) => {
                         const reference = own(row) ?? row.reference;
-                        return reference === null ? null : <Cell key={row.key} row={row} reference={reference} off={off(row, reference)} />;
+                        return reference === null ? null : <Cell key={row.key} row={row} reference={reference} off={off(row, reference)} onOpen={() => setOpen(row.key)} />;
                       })}
                   </ul>
                 </li>
@@ -117,6 +127,8 @@ export default function Nutrients() {
           </>
         )}
       </Card>
+
+      <NutrientSheet target={opened && openedReference ? { row: opened, reference: openedReference, from, to: date } : null} onClose={() => setOpen(null)} />
     </div>
   );
 }
