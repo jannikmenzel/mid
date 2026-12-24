@@ -24,8 +24,6 @@ const GROUPS = [
   { title: t("Fats and others"), groups: ["fat", "macro", "other"] },
 ];
 
-const star = (row: NutrientRow) => (row.average !== null && row.unknown > 0 ? "*" : "");
-
 const LOW = 0.7;
 const HIGH = 1.3;
 const GAPS = 0.1;
@@ -46,10 +44,7 @@ function Cell({ row, reference, off, onOpen }: { row: NutrientRow; reference: nu
       </button>
       <div className="flex flex-col gap-1.5">
         <span className="tabular text-sm font-medium">
-          <span className={cx(off && "text-neg")}>
-            {average === null ? "-" : rounded(average)}
-            {star(row)}
-          </span>
+          <span className={cx(off && "text-neg")}>{average === null ? "-" : rounded(average)}</span>
           <span className="ml-1.5 text-xs font-normal whitespace-nowrap text-muted">{t(row.maximum ? "max. {value}" : "of {value}", { value: `${rounded(reference)} ${row.unit}` })}</span>
         </span>
         <Meter tone={off ? "neg" : "pos"} label={name} value={average ?? 0} max={reference} />
@@ -108,23 +103,20 @@ export default function Nutrients() {
         ) : !data[0]?.entries ? (
           <Empty icon={<Utensils className="size-6" />} title={t("Nothing logged yet")} />
         ) : (
-          <>
-            {GROUPS.map(({ title, groups }) => (
-              <ListGroup key={title} title={title} aside={averaged && t("Avg. per day with entries")}>
-                <li>
-                  <ul className="grid grid-cols-2 gap-x-5 gap-y-5 p-4 md:gap-x-10">
-                    {data
-                      .filter((row) => groups.includes(row.group))
-                      .map((row) => {
-                        const reference = own(row) ?? row.reference;
-                        return reference === null ? null : <Cell key={row.key} row={row} reference={reference} off={off(row, reference)} onOpen={() => setOpen(row.key)} />;
-                      })}
-                  </ul>
-                </li>
-              </ListGroup>
-            ))}
-            {data.some((row) => row.average !== null && row.unknown > 0) && <p className="border-t border-line px-4 py-2 text-xs text-muted">{t("* Some foods have no value, the real amount can be higher")}</p>}
-          </>
+          GROUPS.map(({ title, groups }) => (
+            <ListGroup key={title} title={title} aside={averaged && t("Avg. per day with entries")}>
+              <li>
+                <ul className="grid grid-cols-2 gap-x-5 gap-y-5 p-4 md:gap-x-10">
+                  {data
+                    .filter((row) => groups.includes(row.group))
+                    .map((row) => {
+                      const reference = own(row) ?? row.reference;
+                      return reference === null ? null : <Cell key={row.key} row={row} reference={reference} off={off(row, reference)} onOpen={() => setOpen(row.key)} />;
+                    })}
+                </ul>
+              </li>
+            </ListGroup>
+          ))
         )}
       </Card>
 

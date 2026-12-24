@@ -244,7 +244,6 @@ export const de: Record<string, string> = {
   "Reads the last 30 days": "Liest die letzten 30 Tage",
   "Not allowed": "Nicht erlaubt",
   "Allow more": "Mehr erlauben",
-  "* Some foods have no value, the real amount can be higher": "* Bei einigen Lebensmitteln fehlt der Wert, die Menge kann höher sein",
   "Avg. per day": "Ø pro Tag",
   "Avg. per day with entries": "Ø pro Tag mit Einträgen",
   "Only sitting": "Nur sitzend",

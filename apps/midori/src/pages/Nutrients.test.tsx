@@ -70,20 +70,18 @@ const spinach = { food_ref: "bls:G210132", name: "Spinach", brand: null, portion
 const detail = (key: string, from: string, to: string, ideas = [spinach]) => ({ key, unit: "mg", from, to, sources: [{ food_ref: "own:bread", name: "Bread", average: 5.25, share: 0.75 }], ideas });
 
 describe("Nutrients", () => {
-  it("groups the nutrients and says plainly what is missing", async () => {
+  it("groups the nutrients and shows unknown ones with a dash", async () => {
     show();
     await screen.findByText("Iron");
     expect(nutrientReport).toHaveBeenCalledWith("2026-03-10", "2026-03-10");
     for (const group of ["Vitamins", "Minerals", "Fats and others"]) expect(screen.getByText(group)).toBeTruthy();
     expect(screen.queryByText("Energy")).toBeNull();
-    expect(item("Iron").textContent).toContain("of 14 mg");
-    expect(item("Iron").textContent).toContain("7*of 14 mg");
+    expect(item("Iron").textContent).toContain("7of 14 mg");
     expect(item("Iron").querySelector('[role="progressbar"]')).toBeTruthy();
     expect(item("Vitamin C").textContent).toContain("-of 14 mg");
     expect(item("Vitamin C").textContent).not.toContain("0 mg");
     expect(item("Vitamin C").querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("0");
-    expect(screen.getByText(/^\* Some foods have no value/)).toBeTruthy();
-    expect(item("Salt").textContent).not.toContain("*");
+    expect(screen.queryByText(/\*/)).toBeNull();
     expect(item("Salt").textContent).toContain("max. 6 g");
   });
 
