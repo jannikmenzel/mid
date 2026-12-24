@@ -11,6 +11,7 @@
 - Own foods and favourites
 - Short animations when you reach your water or protein target, save a dish or log food
 - Barcodes: scan a package on Android or type its number, check the values and log it. Works offline with a product database of Open Food Facts that you download in the settings
+- Diet: choose pescetarian, vegetarian or vegan during setup or in the settings. Suggestions leave out what does not fit, and a scanned product tells you if it does not or if nobody knows
 - Fitness: track weight and body fat with a weight trend, log workouts
 - Sleep: duration, times and sleep phases of each night next to your average, from Health Connect or by hand
 - Daily targets for calories, macros, water and steps from your profile, with the calories of your workouts added

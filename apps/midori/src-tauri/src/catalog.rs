@@ -4,10 +4,13 @@ use std::sync::OnceLock;
 
 use serde::Serialize;
 
+use crate::diet::Diet;
+
 const NUTRIENTS: &str = include_str!("../data/nutrients.csv");
 const FOODS: &str = include_str!("../data/foods.csv");
 const ALIASES: &str = include_str!("../data/aliases.csv");
 const PORTIONS: &str = include_str!("../data/portions.csv");
+const DIETS: &str = include_str!("../data/diets.csv");
 const SUGGESTIONS: &str = include_str!("../data/suggestions.csv");
 
 #[derive(Debug, Serialize)]
@@ -36,6 +39,7 @@ pub struct Food {
     pub name_en: Cow<'static, str>,
     pub values: Vec<Option<f64>>,
     pub portion: Option<Portion>,
+    pub diet: Option<Diet>,
 }
 
 impl Food {
@@ -98,10 +102,20 @@ fn portions() -> HashMap<&'static str, Portion> {
         .collect()
 }
 
+fn diets() -> HashMap<&'static str, Diet> {
+    DIETS
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_once(';'))
+        .filter_map(|(code, diet)| Some((code, Diet::of(diet)?)))
+        .collect()
+}
+
 fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
         let portions = portions();
+        let diets = diets();
         let foods: Vec<Food> = FOODS
             .lines()
             .skip(1)
@@ -117,6 +131,7 @@ fn catalog() -> &'static Catalog {
                     name_en: next(),
                     values: cols.map(|v| v.parse().ok()).collect(),
                     portion: portions.get(code).copied(),
+                    diet: diets.get(code).copied(),
                 }
             })
             .collect();
@@ -476,6 +491,19 @@ mod tests {
             let found = names(word, 100);
             let unique: HashSet<&&str> = found.iter().collect();
             assert_eq!(found.len(), unique.len(), "{line}");
+        }
+    }
+
+    #[test]
+    fn every_food_has_a_diet() {
+        assert!(catalog().foods.iter().all(|f| f.diet.is_some()));
+        for (code, diet) in [
+            ("F110100", Diet::Vegan),
+            ("M111300", Diet::Vegetarian),
+            ("T410072", Diet::Pescetarian),
+            ("U010182", Diet::Omnivore),
+        ] {
+            assert_eq!(food(code).unwrap().diet, Some(diet), "{code}");
         }
     }
 

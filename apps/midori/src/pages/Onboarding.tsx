@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Button, OnboardingScreen, OnboardingWelcome, ThemePicker, errorMessage, t, useSteps, useToast } from "@mid/ui";
 import { Mark } from "../components/Mark";
-import { BasicFields, useProfileForm } from "../components/ProfileFields";
+import { BasicFields, DietField, useProfileForm } from "../components/ProfileFields";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { APP_NAME } from "../lib/i18n";
 
-type Step = "welcome" | "theme" | "profile";
+type Step = "welcome" | "theme" | "diet" | "profile";
 
 export default function Onboarding() {
   const { updateSettings } = useApp();
@@ -41,12 +41,12 @@ export default function Onboarding() {
       <OnboardingScreen
         step={step}
         dir={dir}
-        progress={{ index: 0, total: 2 }}
+        progress={{ index: 0, total: 3 }}
         onBack={back}
         title={t("Light or dark?")}
         text={t("You can change this any time in the settings.")}
         actions={
-          <Button variant="primary" className="w-full" onClick={() => go("profile")}>
+          <Button variant="primary" className="w-full" onClick={() => go("diet")}>
             {t("Continue")}
           </Button>
         }
@@ -55,11 +55,30 @@ export default function Onboarding() {
       </OnboardingScreen>
     );
 
+  if (step === "diet")
+    return (
+      <OnboardingScreen
+        step={step}
+        dir={dir}
+        progress={{ index: 1, total: 3 }}
+        onBack={back}
+        title={t("How do you eat?")}
+        text={t("Midori only suggests what fits.")}
+        actions={
+          <Button variant="primary" className="w-full" onClick={() => go("profile")}>
+            {t("Continue")}
+          </Button>
+        }
+      >
+        <DietField form={profile.form} set={profile.set} />
+      </OnboardingScreen>
+    );
+
   return (
     <OnboardingScreen
       step={step}
       dir={dir}
-      progress={{ index: 1, total: 2 }}
+      progress={{ index: 2, total: 3 }}
       onBack={back}
       title={t("A few details")}
       text={t("Optional, for your calorie target.")}

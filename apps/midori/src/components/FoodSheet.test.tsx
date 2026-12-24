@@ -11,7 +11,7 @@ vi.mock("../lib/api", async (original) => {
   return { ...mod, api: { ...mod.api, saveFood, deleteFood } };
 });
 
-const skyr: OwnFood = { id: "f1", name: "Skyr", brand: "Hofgut", barcode: null, portion_name: "Becher", portion_mg: 150000, nutrients: { energy_kcal: 60, protein: 10.5, iron: 0.1 } };
+const skyr: OwnFood = { id: "f1", name: "Skyr", brand: "Hofgut", barcode: null, portion_name: "Becher", portion_mg: 150000, diet: null, nutrients: { energy_kcal: 60, protein: 10.5, iron: 0.1 } };
 
 function show(target: FoodTarget, onSaved = vi.fn(), onClose = vi.fn()) {
   render(
@@ -41,7 +41,7 @@ describe("FoodSheet", () => {
     type(/^Fat/, "0");
     type(/Salt/, "0.005");
     await save();
-    expect(saveFood).toHaveBeenCalledWith({ id: null, name: "Skyr", brand: null, barcode: null, portion_name: null, portion_mg: null, nutrients: { energy_kcal: 60, protein: 10.5, fat: 0, salt: 0.005 } });
+    expect(saveFood).toHaveBeenCalledWith({ id: null, name: "Skyr", brand: null, barcode: null, portion_name: null, portion_mg: null, diet: null, nutrients: { energy_kcal: 60, protein: 10.5, fat: 0, salt: 0.005 } });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onSaved).toHaveBeenCalledWith("f9");
   });
@@ -51,11 +51,11 @@ describe("FoodSheet", () => {
     expect(field(/^Protein/).value).toBe("10.5");
     type(/^Protein/, "");
     await save();
-    expect(saveFood).toHaveBeenCalledWith({ id: "f1", name: "Skyr", brand: "Hofgut", barcode: null, portion_name: "Becher", portion_mg: 150000, nutrients: { energy_kcal: 60, iron: 0.1 } });
+    expect(saveFood).toHaveBeenCalledWith({ id: "f1", name: "Skyr", brand: "Hofgut", barcode: null, portion_name: "Becher", portion_mg: 150000, diet: null, nutrients: { energy_kcal: 60, iron: 0.1 } });
   });
 
   it("shows a product to check and saves it with its barcode", async () => {
-    const product = { barcode: "4006381333931", name: "Riegel", brand: "Kornhof", portion_mg: 40000, nutrients: { energy_kcal: 400, fat: 10, carbs: 60, protein: 12 } };
+    const product = { barcode: "4006381333931", name: "Riegel", brand: "Kornhof", portion_mg: 40000, diet: null, nutrients: { energy_kcal: 400, fat: 10, carbs: 60, protein: 12 } };
     show({ new: true, name: "", product });
     expect(screen.getByText("per 100 g, from Open Food Facts")).toBeTruthy();
     expect(screen.queryByText(/do not match/)).toBeNull();
@@ -63,7 +63,18 @@ describe("FoodSheet", () => {
     expect(screen.getByText(/do not match/)).toBeTruthy();
     type(/Calories/, "410");
     await save();
-    expect(saveFood).toHaveBeenCalledWith({ id: null, name: "Riegel", brand: "Kornhof", barcode: "4006381333931", portion_name: null, portion_mg: 40000, nutrients: { ...product.nutrients, energy_kcal: 410 } });
+    expect(saveFood).toHaveBeenCalledWith({ id: null, name: "Riegel", brand: "Kornhof", barcode: "4006381333931", portion_name: null, portion_mg: 40000, diet: null, nutrients: { ...product.nutrients, energy_kcal: 410 } });
+  });
+
+  it("says when a product does not fit the diet until it is corrected", async () => {
+    const product = { barcode: "4006381333931", name: "Riegel", brand: null, portion_mg: null, diet: "vegetarian" as const, nutrients: {} };
+    show({ new: true, name: "", product, dietCheck: { diet: "vegan", suits: "maybe" } });
+    expect(screen.getByText("Maybe not vegan")).toBeTruthy();
+    fireEvent.click(screen.getByText("Vegetarian"));
+    fireEvent.click(screen.getByText("Vegan"));
+    expect(screen.queryByText("Maybe not vegan")).toBeNull();
+    await save();
+    expect(saveFood).toHaveBeenCalledWith(expect.objectContaining({ diet: "vegan" }));
   });
 
   it("does not save a value that is no number", async () => {

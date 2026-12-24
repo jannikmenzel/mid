@@ -4,6 +4,7 @@ mod body;
 mod catalog;
 mod commands;
 mod diary;
+mod diet;
 mod energy;
 mod foods;
 mod goals;
@@ -43,6 +44,7 @@ save_* tools create a record without id and update it with id; before changing a
 The profile is a single record: read it with get_profile and send every field to save_profile. \
 energy_need estimates the calorie need from the diary and the weight, apply_energy_need uses it for the target, only if the user wants that. \
 weight_goal shows how the weight develops towards the target weight of the profile. \
+The profile may hold a diet, follow it when you suggest food. nutrient_detail and usual_foods already leave out what does not fit. \
 get_targets gives the targets of a day and why there is no calorie target. Do not invent targets or judge what the user eats or weighs. \
 nutrient_report sums nutrients of the diary, entries without a value make a sum a lower bound. nutrient_detail shows the sources of one nutrient and foods that have more of it. \
 Updates with missing fields are rejected. Settings can only be changed inside the app. \

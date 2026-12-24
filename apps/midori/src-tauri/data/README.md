@@ -16,6 +16,7 @@ All are CSV with `;` as separator and a header row, built into the app at compil
 - `nutrients.csv`: key, group, BLS code, unit, factor from the BLS unit, reference value and names. The reference values are from Regulation (EU) No 1169/2011, Annex XIII. Fibre (25 g) is the adequate intake for adults from the [EFSA opinion on carbohydrates and fibre, 2010](https://www.efsa.europa.eu/en/press/news/nda100326). Omega-3 (2.25 g, the sum of 2 g ALA and 250 mg EPA and DHA) and omega-6 (10 g linoleic acid) follow the [EFSA labelling reference values, 2009](https://www.efsa.europa.eu/en/efsajournal/pub/1176).
 - `aliases.csv`: everyday words and the food codes the search lists first, written in lower case without umlauts, checked by `cargo test`.
 - `portions.csv`: one usual portion per food, weight in mg and names in German and English. Rounded guide values of Midori, not from the BLS. Generated, do not edit.
+- `diets.csv`: the strictest diet each food fits, `vegan`, `vegetarian`, `pescetarian` or `omnivore`. Derived from code, name and cholesterol, not from the BLS. Cheese counts as vegetarian, sauces and soups on a meat stock do not. Generated, do not edit.
 - `suggestions.csv`: everyday foods that Midori suggests for a nutrient, picked by hand. No offal, no raw meat, nothing exotic. The name is only there to read the file, `cargo test` checks both columns.
 
 ## Reference values
@@ -52,4 +53,11 @@ The portions come from the rules in `portions.py`. Change them there, then run:
 
 ```sh
 python3 -I apps/midori/scripts/portions.py
+```
+
+The diets come from the rules in `diets.py`. Change them there, then run:
+
+```sh
+python3 -I apps/midori/scripts/diets.py
+python3 apps/midori/scripts/diets_test.py
 ```

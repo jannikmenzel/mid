@@ -88,6 +88,7 @@ G760132;Erbse grün, gekocht
 G760432;Erbse reif, gekocht
 G770432;Kichererbse reif, gekocht
 G780432;Limabohne (Butterbohne, Mondbohne) reif, gekocht
+G995000;Nori-Blatt geröstet
 H110600;Erdnuss geröstet
 H110800;Erdnussmus
 H120100;Walnuss
@@ -109,6 +110,7 @@ H760600;Sojabohne reif, geröstet ohne Fett (Sojakerne)
 H800100;Mandeldrink ungesüßt, angereichert mit Vitaminen und Calcium
 H810000;Studentenfutter
 H841400;Sojadrink ungesüßt, angereichert mit Vitaminen und Calcium
+H844100;Soja-Joghurtalternative ungesüßt, angereichert mit Vitaminen und Calcium
 H861000;Tofu
 H960000;Hummus/Kichererbsenmus
 K120134;Kartoffel ungeschält, gekocht
@@ -137,6 +139,7 @@ Q180000;Rapsöl/Rüböl
 Q220000;Weizenkeimöl
 Q310000;Walnussöl
 Q320000;Sonnenblumenöl
+Q590100;Käsealternative, Basis Pflanzenfett, vegan, angereichert mit Vitamin B12 und Calcium
 Q901000;Tahin (Sesammus)
 R160000;Tomatenmark
 S570000;Bitterschokolade

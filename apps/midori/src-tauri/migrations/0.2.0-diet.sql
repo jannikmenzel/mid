@@ -1,0 +1,2 @@
+ALTER TABLE profile ADD COLUMN diet TEXT;
+ALTER TABLE foods ADD COLUMN diet TEXT;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Field, Input, PickSelect, date, lang, t, useDataChanged, useQuery } from "@mid/ui";
-import { type Profile, type Sex } from "../lib/api";
+import { cx, Field, Input, PickSelect, date, lang, t, useDataChanged, useQuery } from "@mid/ui";
+import { type Diet, type Profile, type Sex } from "../lib/api";
+import { DIETS } from "../lib/diet";
 import { paces } from "../lib/goals";
 import { MEASURES, amount, fromUnit, numberText, parseCount, parseDay, parseSigned, parseValue, toUnit, typeDay } from "../lib/format";
 import { queries } from "../lib/queries";
@@ -20,11 +21,11 @@ const COUNTS = [
   { key: "steps", label: t("Steps") },
 ] as const;
 
-type Key = "sex" | "birth_date" | "height_mm" | "activity_factor_percent" | "target_weight_g" | "adjust_kcal" | (typeof COUNTS)[number]["key"];
+type Key = "diet" | "sex" | "birth_date" | "height_mm" | "activity_factor_percent" | "target_weight_g" | "adjust_kcal" | (typeof COUNTS)[number]["key"];
 
 type Form = Record<Key, string>;
 
-const EMPTY: Form = { sex: "", birth_date: "", height_mm: "", activity_factor_percent: "", target_weight_g: "", adjust_kcal: "", protein_g: "", carbs_g: "", fat_g: "", water_ml: "", steps: "" };
+const EMPTY: Form = { diet: "", sex: "", birth_date: "", height_mm: "", activity_factor_percent: "", target_weight_g: "", adjust_kcal: "", protein_g: "", carbs_g: "", fat_g: "", water_ml: "", steps: "" };
 
 const WEIGHT = MEASURES[0];
 
@@ -33,6 +34,7 @@ const text = (value: number | null) => (value === null ? "" : String(value));
 function toForm(profile: Profile | null): Form {
   if (!profile) return EMPTY;
   return {
+    diet: profile.diet ?? "",
     sex: profile.sex ?? "",
     birth_date: profile.birth_date ? date(profile.birth_date) : "",
     height_mm: profile.height_mm === null ? "" : numberText(profile.height_mm / 10),
@@ -60,6 +62,7 @@ function fromForm(form: Form): Profile | undefined {
   }
   if (birth_date === undefined || height === undefined || target_weight_g === undefined || adjust_kcal === undefined) return undefined;
   return {
+    diet: (form.diet || null) as Diet | null,
     sex: (form.sex || null) as Sex | null,
     birth_date,
     height_mm: height === null ? null : Math.round(height * 10),
@@ -107,7 +110,15 @@ export function useProfileForm() {
 
 type FieldsProps = Pick<ReturnType<typeof useProfileForm>, "form" | "set">;
 
-export function BasicFields({ form, set }: FieldsProps) {
+export function DietField({ form, set }: FieldsProps) {
+  return (
+    <Field label={t("Diet")}>
+      <PickSelect value={form.diet} onChange={(diet) => set({ diet })} options={[{ value: "", label: t("No restriction") }, ...DIETS]} />
+    </Field>
+  );
+}
+
+export function BasicFields({ form, set, diet = false }: FieldsProps & { diet?: boolean }) {
   const factor = form.activity_factor_percent;
   const own = factor && !FACTORS.some((f) => f.value === factor);
   return (
@@ -131,13 +142,16 @@ export function BasicFields({ form, set }: FieldsProps) {
           <Input inputMode="decimal" className="tabular text-right" value={form.height_mm} onChange={(e) => set({ height_mm: e.target.value })} />
         </Field>
       </div>
-      <Field label={t("Everyday activity without sport")}>
-        <PickSelect
-          value={factor}
-          onChange={(activity_factor_percent) => set({ activity_factor_percent })}
-          options={[{ value: "", label: t("Not set") }, ...FACTORS, ...(own ? [{ value: factor, label: `× ${amount(Number(factor) / 100, 2)}` }] : [])]}
-        />
-      </Field>
+      <div className={cx("grid items-end gap-3", diet && "grid-cols-2")}>
+        <Field label={t("Everyday activity without sport")}>
+          <PickSelect
+            value={factor}
+            onChange={(activity_factor_percent) => set({ activity_factor_percent })}
+            options={[{ value: "", label: t("Not set") }, ...FACTORS, ...(own ? [{ value: factor, label: `× ${amount(Number(factor) / 100, 2)}` }] : [])]}
+          />
+        </Field>
+        {diet && <DietField form={form} set={set} />}
+      </div>
     </>
   );
 }

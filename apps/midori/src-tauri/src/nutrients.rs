@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::catalog;
 use crate::diary::check_date;
 use crate::foods::{from_catalog, get_food, parse_nutrients, FoodDetail, FoodSummary};
+use crate::goals::chosen_diet;
 
 #[derive(Debug, Serialize)]
 pub struct NutrientRow {
@@ -186,22 +187,22 @@ fn ideas(
         )?
         .query_map(params![to, IDEA_DAYS], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
+    let diet = chosen_diet(conn)?;
     let mut seen: HashSet<String> = sources.iter().map(|s| s.food_ref.clone()).collect();
     let own = eaten
         .into_iter()
         .filter(|(food_ref, _)| seen.insert(food_ref.clone()))
         .filter_map(|(food_ref, amount_mg)| {
-            idea(
-                get_food(conn, food_ref).ok()?,
-                key,
-                least,
-                Some(amount_mg),
-                true,
-            )
+            let food = get_food(conn, food_ref).ok()?;
+            if !diet.allows(food.least_diet) {
+                return None;
+            }
+            idea(food, key, least, Some(amount_mg), true)
         })
         .collect();
     let mut ideas = best(own, MAX_EATEN_IDEAS);
     let others = catalog::suggestions()
+        .filter(|food| diet.allows(food.diet))
         .map(from_catalog)
         .filter(|food| !seen.contains(&food.food_ref))
         .filter_map(|food| idea(food, key, least, None, false))
@@ -244,6 +245,8 @@ pub fn nutrient_detail(
 mod tests {
     use super::*;
     use crate::diary::{delete_entry, save_entry, EntryInput, Meal};
+    use crate::diet::Diet;
+    use crate::goals::{save_profile, ProfileInput};
 
     fn conn() -> Connection {
         crate::init();
@@ -281,6 +284,37 @@ mod tests {
             .into_iter()
             .find(|r| r.key == key)
             .unwrap()
+    }
+
+    #[test]
+    fn ideas_follow_the_diet() {
+        let conn = conn();
+        let ideas = |diet, key: &str| {
+            let profile = ProfileInput {
+                diet: Some(diet),
+                ..Default::default()
+            };
+            save_profile(&conn, profile).unwrap();
+            let day = "2026-03-01".to_string();
+            nutrient_detail(&conn, key.into(), day.clone(), day)
+                .unwrap()
+                .ideas
+        };
+        for diet in [Diet::Pescetarian, Diet::Vegetarian, Diet::Vegan] {
+            for (key, least) in [
+                ("vitamin_b12", 6),
+                ("iron", 6),
+                ("calcium", 6),
+                ("iodine", 2),
+            ] {
+                let found = ideas(diet, key);
+                assert!(found.len() >= least, "{diet:?} {key} {}", found.len());
+                for idea in found {
+                    let code = idea.food.food_ref.strip_prefix("bls:").unwrap();
+                    assert!(diet.allows(catalog::food(code).unwrap().diet), "{code}");
+                }
+            }
+        }
     }
 
     #[test]

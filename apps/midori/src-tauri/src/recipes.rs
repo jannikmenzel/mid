@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use mid_core::error::{msg, AppError, AppResult};
 use mid_core::util::new_id;
@@ -7,8 +7,10 @@ use rusqlite::{params, Connection, OptionalExtension};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::catalog;
 use crate::diary::check_amount;
-use crate::foods::{check_name, get_food, FoodDetail, Macros, Nutrients};
+use crate::diet::Diet;
+use crate::foods::{check_name, get_food, FoodDetail, Macros, Nutrients, CATALOG, OWN};
 
 pub const PREFIX: &str = "recipe:";
 const MAX_SERVINGS: i64 = 1000;
@@ -125,7 +127,67 @@ fn parse(json: &str) -> Vec<Snapshot> {
     serde_json::from_str(json).unwrap_or_default()
 }
 
-fn detail(recipe: &Stored) -> FoodDetail {
+struct Diets {
+    own: HashMap<String, Option<Diet>>,
+    recipes: HashMap<String, Vec<String>>,
+}
+
+impl Diets {
+    fn load(conn: &Connection) -> AppResult<Self> {
+        Ok(Self {
+            own: conn
+                .prepare("SELECT id, diet FROM foods")?
+                .query_map([], |r| {
+                    let diet: Option<String> = r.get(1)?;
+                    Ok((r.get(0)?, diet.as_deref().and_then(Diet::of)))
+                })?
+                .collect::<Result<_, _>>()?,
+            recipes: stored(conn, None)?
+                .into_iter()
+                .map(|r| {
+                    let refs = r.ingredients.into_iter().map(|i| i.food_ref).collect();
+                    (r.id, refs)
+                })
+                .collect(),
+        })
+    }
+
+    fn of(&self, recipe: &Stored) -> (Option<Diet>, Option<Diet>) {
+        let mut open: Vec<&str> = recipe
+            .ingredients
+            .iter()
+            .map(|i| i.food_ref.as_str())
+            .collect();
+        let mut seen = HashSet::new();
+        let mut least = None;
+        let mut complete = !open.is_empty();
+        while let Some(food_ref) = open.pop() {
+            if !seen.insert(food_ref) {
+                continue;
+            }
+            let diet = if let Some(id) = food_ref.strip_prefix(PREFIX) {
+                if let Some(refs) = self.recipes.get(id) {
+                    open.extend(refs.iter().map(String::as_str));
+                    continue;
+                }
+                None
+            } else if let Some(code) = food_ref.strip_prefix(CATALOG) {
+                catalog::food(code).and_then(|food| food.diet)
+            } else {
+                food_ref
+                    .strip_prefix(OWN)
+                    .and_then(|id| self.own.get(id).copied().flatten())
+            };
+            complete &= diet.is_some();
+            least = least.max(diet);
+        }
+        let known = complete || least == Some(Diet::Omnivore);
+        (least.filter(|_| known), least)
+    }
+}
+
+fn detail(recipe: &Stored, diets: &Diets) -> FoodDetail {
+    let (diet, least_diet) = diets.of(recipe);
     FoodDetail {
         food_ref: format!("{PREFIX}{}", recipe.id),
         name: recipe.name.clone(),
@@ -133,16 +195,25 @@ fn detail(recipe: &Stored) -> FoodDetail {
         portion_name: Some(tr!("Serving", "Portion")),
         portion_mg: Some(recipe.serving_mg()),
         favourite: false,
+        diet,
+        least_diet,
         nutrients: recipe.per_100g(),
     }
 }
 
 pub fn foods(conn: &Connection) -> AppResult<Vec<FoodDetail>> {
-    Ok(stored(conn, None)?.iter().map(detail).collect())
+    let diets = Diets::load(conn)?;
+    Ok(stored(conn, None)?
+        .iter()
+        .map(|recipe| detail(recipe, &diets))
+        .collect())
 }
 
 pub fn food(conn: &Connection, id: &str) -> AppResult<Option<FoodDetail>> {
-    Ok(stored(conn, Some(id))?.first().map(detail))
+    let diets = Diets::load(conn)?;
+    Ok(stored(conn, Some(id))?
+        .first()
+        .map(|recipe| detail(recipe, &diets)))
 }
 
 pub fn list_recipes(conn: &Connection) -> AppResult<Vec<Recipe>> {
@@ -308,6 +379,7 @@ mod tests {
             barcode: None,
             portion_name: None,
             portion_mg: None,
+            diet: None,
             nutrients: nutrients
                 .iter()
                 .map(|(k, v)| (k.to_string(), Some(*v)))
@@ -339,6 +411,40 @@ mod tests {
             .nutrients
             .get(key)
             .copied()
+    }
+
+    #[test]
+    fn a_dish_has_the_diet_of_its_ingredients() {
+        let conn = conn();
+        conn.execute(
+            "INSERT INTO foods (id, name, updated_at) VALUES ('x', 'Unbekannt', '')",
+            [],
+        )
+        .unwrap();
+        let save = |parts: &[&str]| {
+            let parts = parts.iter().map(|r| part(r, 100_000)).collect();
+            save_recipe(&conn, recipe("Dish", parts)).unwrap()
+        };
+        let diets = |id: &str| {
+            let food = super::food(&conn, id).unwrap().unwrap();
+            (food.diet, food.least_diet)
+        };
+        let vegetarian = Some(Diet::Vegetarian);
+        let inner = save(&["bls:F110100", "bls:M111300"]);
+        assert_eq!(diets(&inner), (vegetarian, vegetarian));
+        let outer = save(&["bls:F110100", &format!("recipe:{inner}")]);
+        assert_eq!(diets(&outer), (vegetarian, vegetarian));
+        assert_eq!(diets(&save(&["bls:M111300", "own:x"])), (None, vegetarian));
+        let meat = Some(Diet::Omnivore);
+        conn.execute(
+            "INSERT INTO foods (id, name, updated_at, diet) VALUES ('y', 'Wurst', '', 'omnivore')",
+            [],
+        )
+        .unwrap();
+        let sausage = save(&["bls:F110100", "own:y"]);
+        delete_food(&conn, "y".into()).unwrap();
+        assert_eq!(diets(&sausage), (meat, meat));
+        assert_eq!(diets(&save(&["bls:U010182", "own:x"])), (meat, meat));
     }
 
     #[test]
@@ -456,6 +562,7 @@ mod tests {
             barcode: None,
             portion_name: None,
             portion_mg: None,
+            diet: None,
             nutrients: [("energy_kcal".to_string(), Some(200.0))].into(),
         };
         save_food(&conn, change).unwrap();

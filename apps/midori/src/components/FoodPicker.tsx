@@ -3,6 +3,7 @@ import { ScanBarcode } from "lucide-react";
 import { Button, Field, IS_ANDROID, IconButton, Input, errorMessage, isTouch, showKeyboard, t, useToast } from "@mid/ui";
 import { api, type BarcodeMatch, type FoodSummary, type Meal, type UsualFood } from "../lib/api";
 import { fromDetail, looksLikeBarcode, macrosOf } from "../lib/barcode";
+import { dietHint } from "../lib/diet";
 import { FoodResults, useFoodSearch } from "./FoodSearch";
 import { FoodSheet, type FoodTarget } from "./FoodSheet";
 
@@ -93,7 +94,7 @@ export function useFoodPicker({ active, target, scanAtOnce = false, usual, taken
     if (found?.barcode && !found.product) {
       toast.warn(found.database ? t("Unknown product. Enter the values from the package.") : t("Load the product database in the settings to recognise products."));
     }
-    setCreating({ new: true, name: found?.barcode ? "" : typed, barcode: found?.barcode, product: found?.product });
+    setCreating({ new: true, name: found?.barcode ? "" : typed, barcode: found?.barcode, product: found?.product, dietCheck: found?.diet_check });
   };
 
   const scan = async () => {
@@ -102,6 +103,8 @@ export function useFoodPicker({ active, target, scanAtOnce = false, usual, taken
       const code = await api.scanBarcode();
       if (!code) return;
       const found = await api.findBarcode(code);
+      const hint = dietHint(found.diet_check);
+      if (found.food && hint) toast.warn(hint);
       if (found.food) pick(fromDetail(found.food));
       else create(found);
     } catch (e) {

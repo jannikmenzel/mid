@@ -38,7 +38,7 @@ export function ProfileCard() {
     <Card title={t("Profile")} className="overflow-hidden">
       <div className="flex flex-col gap-4 border-b border-line p-4">
         {error && <ErrorNote message={error} />}
-        <BasicFields form={profile.form} set={profile.set} />
+        <BasicFields form={profile.form} set={profile.set} diet />
         <Button variant="primary" className="self-start max-sm:w-full" loading={saving} disabled={!profile.loaded} onClick={save}>
           {t("Save")}
         </Button>

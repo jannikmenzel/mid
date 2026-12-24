@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::activity::list_activity;
 use crate::diary::check_date;
+use crate::diet::Diet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -28,6 +29,7 @@ pub struct ProfileInput {
     pub fat_g: Option<i64>,
     pub water_ml: Option<i64>,
     pub steps: Option<i64>,
+    pub diet: Option<Diet>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -85,7 +87,7 @@ const ADULT: i64 = 18;
 const FIRST_BIRTH_DATE: &str = "1900-01-01";
 const LOWEST_BMI: f64 = 18.5;
 const UNSET_STAMP: &str = "2000-01-01T00:00:00.000Z";
-const COLUMNS: &str = "sex, birth_date, height_mm, activity_factor_percent, target_weight_g, adjust_kcal, protein_g, carbs_g, fat_g, water_ml, steps";
+const COLUMNS: &str = "sex, birth_date, height_mm, activity_factor_percent, target_weight_g, adjust_kcal, protein_g, carbs_g, fat_g, water_ml, steps, diet";
 
 impl Sex {
     fn key(self) -> &'static str {
@@ -120,6 +122,14 @@ impl ProfileInput {
             self.steps,
         ];
         self.adjust_kcal.unwrap_or(0) != 0 || targets.iter().any(Option::is_some)
+    }
+
+    fn has_more_than_diet(&self) -> bool {
+        let without = Self {
+            diet: None,
+            ..self.clone()
+        };
+        without != Self::default()
     }
 
     fn check(&self) -> AppResult<()> {
@@ -214,16 +224,17 @@ fn stored(conn: &Connection) -> AppResult<Option<Stored>> {
                     fat_g: r.get(8)?,
                     water_ml: r.get(9)?,
                     steps: r.get(10)?,
+                    diet: r.get::<_, Option<String>>(11)?.as_deref().and_then(Diet::of),
                 };
-                let measured: (Option<i64>, Option<String>) = (r.get(13)?, r.get(14)?);
+                let measured: (Option<i64>, Option<String>) = (r.get(14)?, r.get(15)?);
                 Ok(Stored {
                     profile,
                     measured: measured
                         .0
                         .zip(measured.1)
                         .map(|(kcal, date)| Measured { kcal, date }),
-                    deleted: r.get(11)?,
-                    updated_at: r.get(12)?,
+                    deleted: r.get(12)?,
+                    updated_at: r.get(13)?,
                 })
             },
         )
@@ -232,6 +243,12 @@ fn stored(conn: &Connection) -> AppResult<Option<Stored>> {
 
 pub fn get_profile(conn: &Connection) -> AppResult<Option<ProfileInput>> {
     Ok(current(conn)?.map(|stored| stored.profile))
+}
+
+pub(crate) fn chosen_diet(conn: &Connection) -> AppResult<Diet> {
+    Ok(get_profile(conn)?
+        .and_then(|profile| profile.diet)
+        .unwrap_or(Diet::Omnivore))
 }
 
 fn current(conn: &Connection) -> AppResult<Option<Stored>> {
@@ -253,8 +270,9 @@ pub(crate) fn set_measured(conn: &Connection, measured: Option<Measured>) -> App
     Ok(())
 }
 
-pub fn save_profile(conn: &Connection, input: ProfileInput) -> AppResult<()> {
+pub fn save_profile(conn: &Connection, mut input: ProfileInput) -> AppResult<()> {
     input.check()?;
+    input.diet = input.diet.filter(|diet| *diet != Diet::Omnivore);
     let existing = stored(conn)?;
     if matches!(&existing, Some(old) if !old.deleted && old.profile == input) {
         return Ok(());
@@ -267,7 +285,7 @@ pub fn save_profile(conn: &Connection, input: ProfileInput) -> AppResult<()> {
     conn.execute(
         &format!(
             "INSERT OR REPLACE INTO profile (id, {COLUMNS}, updated_at, measured_kcal, measured_on)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"
         ),
         params![
             ID,
@@ -282,6 +300,7 @@ pub fn save_profile(conn: &Connection, input: ProfileInput) -> AppResult<()> {
             input.fat_g,
             input.water_ml,
             input.steps,
+            input.diet.map(Diet::key),
             stamp,
             measured.as_ref().map(|m| m.kcal),
             measured.as_ref().map(|m| &m.date)
@@ -322,7 +341,7 @@ pub fn get_targets(conn: &Connection, date: String) -> AppResult<Targets> {
     }
     let Some(Stored {
         profile, measured, ..
-    }) = current(conn)?
+    }) = current(conn)?.filter(|stored| stored.profile.has_more_than_diet())
     else {
         targets.reason = Some(Reason::NoProfile);
         targets.date = date;
@@ -405,6 +424,24 @@ mod tests {
             activity_factor_percent: Some(140),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn the_diet_is_kept_and_is_no_target() {
+        let conn = conn();
+        assert_eq!(chosen_diet(&conn).unwrap(), Diet::Omnivore);
+        let only_diet = |diet| ProfileInput {
+            diet: Some(diet),
+            ..Default::default()
+        };
+        save_profile(&conn, only_diet(Diet::Vegan)).unwrap();
+        assert_eq!(chosen_diet(&conn).unwrap(), Diet::Vegan);
+        assert_eq!(stored(&conn).unwrap().unwrap().updated_at, UNSET_STAMP);
+        let targets = get_targets(&conn, DATE.into()).unwrap();
+        assert_eq!(targets.reason, Some(Reason::NoProfile));
+
+        save_profile(&conn, only_diet(Diet::Omnivore)).unwrap();
+        assert_eq!(get_profile(&conn).unwrap().unwrap().diet, None);
     }
 
     fn weigh(conn: &Connection, date: &str, weight_g: i64) {

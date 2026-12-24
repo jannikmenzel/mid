@@ -19,7 +19,15 @@ export interface FoodSummary extends Macros {
   favourite: boolean;
 }
 
+export type Diet = "vegan" | "vegetarian" | "pescetarian" | "omnivore";
+
+export interface DietCheck {
+  diet: Diet;
+  suits: "yes" | "no" | "maybe" | null;
+}
+
 export interface FoodDetail extends Omit<FoodSummary, keyof Macros> {
+  diet: Diet | null;
   nutrients: Record<string, number>;
 }
 
@@ -30,6 +38,7 @@ export interface OwnFood {
   barcode: string | null;
   portion_name: string | null;
   portion_mg: number | null;
+  diet: Diet | null;
   nutrients: Record<string, number>;
 }
 
@@ -42,6 +51,7 @@ export interface Product {
   name: string;
   brand: string | null;
   portion_mg: number | null;
+  diet: Diet | null;
   nutrients: Record<string, number>;
 }
 
@@ -49,6 +59,7 @@ export interface BarcodeMatch {
   barcode: string | null;
   food: FoodDetail | null;
   product: Product | null;
+  diet_check: DietCheck | null;
   database: boolean;
 }
 
@@ -237,6 +248,7 @@ export interface Profile {
   fat_g: number | null;
   water_ml: number | null;
   steps: number | null;
+  diet: Diet | null;
 }
 
 export interface WeightGoal {

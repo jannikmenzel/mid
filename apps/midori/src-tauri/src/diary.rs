@@ -8,6 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::foods::{favourite_refs, get_food, parse_nutrients, FoodSummary, Macros};
+use crate::goals::chosen_diet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -355,10 +356,14 @@ pub fn usual_foods(conn: &Connection, date: String, meal: Meal) -> AppResult<Vec
     }
     usual.sort_by(|a, b| b.2.total_cmp(&a.2));
     let favourites = favourite_refs(conn)?;
+    let diet = chosen_diet(conn)?;
     Ok(usual
         .into_iter()
         .filter_map(|(food_ref, amount_mg, _)| {
             let mut food = get_food(conn, food_ref).ok()?;
+            if !diet.allows(food.least_diet) {
+                return None;
+            }
             food.favourite = favourites.contains(&food.food_ref);
             Some(UsualFood {
                 food: food.into(),
@@ -380,6 +385,7 @@ pub fn delete_entry(conn: &Connection, id: String) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::diet::Diet;
     use mid_core::sync::{Local, Records};
     use mid_core::{AppState, SyncKind};
 
@@ -458,6 +464,26 @@ mod tests {
             .into_iter()
             .map(|u| (u.food.name, u.amount_mg))
             .collect()
+    }
+
+    #[test]
+    fn usual_foods_follow_the_diet() {
+        let conn = conn();
+        own(&conn, "a", "Unbekannt", r#"{"energy_kcal": 60}"#);
+        for food_ref in ["own:a", "bls:F110100", "bls:M111300", "bls:U010182"] {
+            eat(&conn, "2026-03-01", Meal::Lunch, food_ref, 100_000);
+        }
+        let count = |diet| {
+            let profile = crate::goals::ProfileInput {
+                diet,
+                ..Default::default()
+            };
+            crate::goals::save_profile(&conn, profile).unwrap();
+            usual(&conn, "2026-03-02", Meal::Lunch).len()
+        };
+        assert_eq!(count(None), 4);
+        assert_eq!(count(Some(Diet::Vegetarian)), 3);
+        assert_eq!(count(Some(Diet::Vegan)), 2);
     }
 
     #[test]

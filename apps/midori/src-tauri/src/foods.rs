@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::barcode;
 use crate::catalog::{self, Query, Rank};
+use crate::diet::Diet;
 use crate::recipes;
 
 pub type Nutrients = BTreeMap<String, f64>;
@@ -42,6 +43,9 @@ pub struct FoodDetail {
     pub portion_name: Option<String>,
     pub portion_mg: Option<i64>,
     pub favourite: bool,
+    pub diet: Option<Diet>,
+    #[serde(skip)]
+    pub least_diet: Option<Diet>,
     pub nutrients: Nutrients,
 }
 
@@ -53,6 +57,7 @@ pub struct OwnFood {
     pub barcode: Option<String>,
     pub portion_name: Option<String>,
     pub portion_mg: Option<i64>,
+    pub diet: Option<Diet>,
     pub nutrients: Nutrients,
 }
 
@@ -64,13 +69,14 @@ pub struct FoodInput {
     pub barcode: Option<String>,
     pub portion_name: Option<String>,
     pub portion_mg: Option<i64>,
+    pub diet: Option<Diet>,
     pub nutrients: BTreeMap<String, Option<f64>>,
 }
 
 const DEFAULT_LIMIT: usize = 20;
 const MAX_LIMIT: usize = 100;
-const OWN: &str = "own:";
-const CATALOG: &str = "bls:";
+pub(crate) const OWN: &str = "own:";
+pub(crate) const CATALOG: &str = "bls:";
 const KJ_PER_KCAL: f64 = 4.184;
 const MAX_KCAL: f64 = 1000.0;
 const MAX_NAME: usize = 200;
@@ -125,6 +131,8 @@ pub(crate) fn from_catalog(food: &catalog::Food) -> FoodDetail {
         portion_name: food.portion.map(|p| portion_name(p).to_string()),
         portion_mg: food.portion.map(|p| p.mg),
         favourite: false,
+        diet: food.diet,
+        least_diet: food.diet,
         nutrients: catalog::nutrients()
             .iter()
             .zip(&food.values)
@@ -143,7 +151,7 @@ fn with_kj(mut nutrients: Nutrients) -> Nutrients {
 
 fn stored_foods(conn: &Connection, id: Option<&str>) -> AppResult<Vec<OwnFood>> {
     let mut statement = conn.prepare(
-        "SELECT id, name, brand, portion_name, portion_mg, nutrients, barcode FROM foods
+        "SELECT id, name, brand, portion_name, portion_mg, nutrients, barcode, diet FROM foods
          WHERE deleted = 0 AND (?1 IS NULL OR id = ?1) ORDER BY name COLLATE NOCASE, id",
     )?;
     let foods = statement
@@ -156,6 +164,7 @@ fn stored_foods(conn: &Connection, id: Option<&str>) -> AppResult<Vec<OwnFood>> 
                 portion_mg: r.get(4)?,
                 nutrients: parse_nutrients(&r.get::<_, String>(5)?),
                 barcode: r.get(6)?,
+                diet: r.get::<_, Option<String>>(7)?.as_deref().and_then(Diet::of),
             })
         })?
         .collect::<Result<_, _>>()?;
@@ -172,6 +181,8 @@ fn own_foods(conn: &Connection, id: Option<&str>) -> AppResult<Vec<FoodDetail>> 
             portion_name: food.portion_name,
             portion_mg: food.portion_mg,
             favourite: false,
+            diet: food.diet,
+            least_diet: food.diet,
             nutrients: with_kj(food.nutrients),
         })
         .collect())
@@ -299,10 +310,10 @@ pub fn save_food(conn: &Connection, input: FoodInput) -> AppResult<String> {
         None => (new_id(), records::stamp(None)),
     };
     conn.execute(
-        "INSERT INTO foods (id, name, brand, portion_name, portion_mg, nutrients, updated_at, barcode)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+        "INSERT INTO foods (id, name, brand, portion_name, portion_mg, nutrients, updated_at, barcode, diet)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
          ON CONFLICT (id) DO UPDATE SET name = ?2, brand = ?3, portion_name = ?4, portion_mg = ?5,
-         nutrients = ?6, updated_at = ?7, barcode = ?8",
+         nutrients = ?6, updated_at = ?7, barcode = ?8, diet = ?9",
         params![
             id,
             name,
@@ -311,7 +322,8 @@ pub fn save_food(conn: &Connection, input: FoodInput) -> AppResult<String> {
             input.portion_mg,
             nutrients,
             stamp,
-            barcode
+            barcode,
+            input.diet.map(Diet::key)
         ],
     )?;
     Ok(id)
@@ -322,7 +334,7 @@ fn food_not_found() -> mid_core::error::AppError {
 }
 
 pub fn delete_food(conn: &Connection, id: String) -> AppResult<()> {
-    if records::tombstone(conn, "foods", &id, &[])? {
+    if records::tombstone(conn, "foods", &id, &["diet"])? {
         Ok(())
     } else {
         Err(food_not_found())
@@ -555,6 +567,7 @@ mod tests {
             barcode: None,
             portion_name: None,
             portion_mg: None,
+            diet: None,
             nutrients: nutrients.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
         }
     }
@@ -582,6 +595,25 @@ mod tests {
         };
         save_food(&conn, cleared).unwrap();
         assert!(refs(&conn, "4006381333931").is_empty());
+    }
+
+    #[test]
+    fn an_own_food_keeps_its_diet() {
+        let conn = conn();
+        let food = FoodInput {
+            diet: Some(Diet::Vegetarian),
+            ..input("Riegel", &[])
+        };
+        let id = save_food(&conn, food).unwrap();
+        assert_eq!(list_foods(&conn).unwrap()[0].diet, Some(Diet::Vegetarian));
+        let detail = get_food(&conn, format!("own:{id}")).unwrap();
+        assert_eq!(detail.diet, Some(Diet::Vegetarian));
+        let cleared = FoodInput {
+            id: Some(id),
+            ..input("Riegel", &[])
+        };
+        save_food(&conn, cleared).unwrap();
+        assert_eq!(list_foods(&conn).unwrap()[0].diet, None);
     }
 
     #[test]

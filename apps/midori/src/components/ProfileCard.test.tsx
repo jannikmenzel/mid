@@ -23,6 +23,7 @@ const profile = {
   fat_g: null,
   water_ml: 2000,
   steps: 8000,
+  diet: null,
 };
 
 beforeEach(() => {

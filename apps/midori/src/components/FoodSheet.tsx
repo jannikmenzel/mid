@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Button, DeleteButton, Field, Input, Sheet, dataChanged, errorMessage, t, useToast } from "@mid/ui";
-import { api, type OwnFood, type Product } from "../lib/api";
+import { Button, DeleteButton, Field, Input, PickSelect, Sheet, dataChanged, errorMessage, t, useToast } from "@mid/ui";
+import { api, type Diet, type DietCheck, type OwnFood, type Product } from "../lib/api";
 import { energyDiffers } from "../lib/barcode";
+import { DIETS, dietHint } from "../lib/diet";
 import { numberText, parseValue, toInput, toMg } from "../lib/format";
 
-export type FoodTarget = OwnFood | { new: true; name: string; barcode?: string | null; product?: Product | null } | null;
+export type FoodTarget = OwnFood | { new: true; name: string; barcode?: string | null; product?: Product | null; dietCheck?: DietCheck | null } | null;
 
 const FIELDS: { key: string; label: string }[] = [
   { key: "energy_kcal", label: t("Calories (kcal)") },
@@ -17,7 +18,7 @@ const FIELDS: { key: string; label: string }[] = [
   { key: "salt", label: t("Salt (g)") },
 ];
 
-const EMPTY = { name: "", brand: "", barcode: "", portionName: "", portion: "", values: {} as Record<string, string> };
+const EMPTY = { name: "", brand: "", barcode: "", portionName: "", portion: "", diet: "", values: {} as Record<string, string> };
 
 function toForm(target: Exclude<FoodTarget, null>): typeof EMPTY {
   if ("new" in target) {
@@ -30,6 +31,7 @@ function toForm(target: Exclude<FoodTarget, null>): typeof EMPTY {
     barcode: target.barcode ?? "",
     portionName: target.portion_name ?? "",
     portion: target.portion_mg ? toInput(target.portion_mg) : "",
+    diet: target.diet ?? "",
     values: Object.fromEntries(FIELDS.filter((f) => f.key in target.nutrients).map((f) => [f.key, numberText(target.nutrients[f.key])])),
   };
 }
@@ -40,6 +42,7 @@ export function FoodSheet({ target, onClose, onSaved }: { target: FoodTarget; on
   const [saving, setSaving] = useState(false);
   const existing = target && !("new" in target) ? target : null;
   const product = target && "new" in target ? target.product : null;
+  const hint = target && "new" in target && form.diet === (product?.diet ?? "") ? dietHint(target.dietCheck) : null;
   const differs = energyDiffers(Object.fromEntries(FIELDS.map(({ key }) => [key, parseValue(form.values[key] ?? "")])));
 
   useEffect(() => {
@@ -69,6 +72,7 @@ export function FoodSheet({ target, onClose, onSaved }: { target: FoodTarget; on
         barcode: form.barcode.trim() || null,
         portion_name: form.portionName.trim() || null,
         portion_mg,
+        diet: (form.diet || null) as Diet | null,
         nutrients,
       });
       dataChanged();
@@ -111,6 +115,7 @@ export function FoodSheet({ target, onClose, onSaved }: { target: FoodTarget; on
       }
     >
       <div className="flex flex-col gap-4">
+        {hint && <p className="text-body text-warn">{hint}</p>}
         <Field label={t("Name")}>
           <Input autoFocus value={form.name} onChange={(e) => set({ name: e.target.value })} />
         </Field>
@@ -128,6 +133,9 @@ export function FoodSheet({ target, onClose, onSaved }: { target: FoodTarget; on
             <Input inputMode="decimal" className="tabular text-right" value={form.portion} onChange={(e) => set({ portion: e.target.value })} />
           </Field>
         </div>
+        <Field label={t("Diet")}>
+          <PickSelect value={form.diet} onChange={(diet) => set({ diet })} options={[{ value: "", label: t("Not set") }, ...DIETS, { value: "omnivore", label: t("None of these") }]} />
+        </Field>
         <span className="text-xs text-muted">{product ? t("per 100 g, from Open Food Facts") : t("per 100 g")}</span>
         <div className="grid grid-cols-2 items-end gap-3">
           {FIELDS.map((f) => (

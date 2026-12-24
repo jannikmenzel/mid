@@ -11,7 +11,9 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::barcode;
+use crate::diet::{Answer, Diet, DietCheck, Suits};
 use crate::foods::{food_with_barcode, FoodDetail, Nutrients};
+use crate::goals::chosen_diet;
 
 const SOURCE: &str = "https://github.com/jannikmenzel/mid/releases/download/midori-products";
 const MANIFEST: &str = "products.json";
@@ -39,6 +41,9 @@ pub struct Product {
     pub name: String,
     pub brand: Option<String>,
     pub portion_mg: Option<i64>,
+    pub diet: Option<Diet>,
+    #[serde(skip)]
+    pub suits: Suits,
     pub nutrients: Nutrients,
 }
 
@@ -47,6 +52,7 @@ pub struct BarcodeMatch {
     pub barcode: Option<String>,
     pub food: Option<FoodDetail>,
     pub product: Option<Product>,
+    pub diet_check: Option<DietCheck>,
     pub database: bool,
 }
 
@@ -138,22 +144,42 @@ fn find(conn: &Connection, barcode: &str) -> AppResult<Option<Product>> {
     let Ok(code) = barcode.parse::<i64>() else {
         return Ok(None);
     };
+    let has_diets: bool = conn
+        .query_row(
+            "SELECT COUNT(*) = 3 FROM pragma_table_info('products')
+             WHERE name IN ('vegan', 'vegetarian', 'pescetarian')",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(|_| damaged())?;
+    let diets = if has_diets {
+        "vegan, vegetarian, pescetarian"
+    } else {
+        "NULL, NULL, NULL"
+    };
     let sql = format!(
-        "SELECT name, brand, portion_mg, {} FROM products WHERE code = ?1",
+        "SELECT name, brand, portion_mg, {diets}, {} FROM products WHERE code = ?1",
         NUTRIENTS.join(", ")
     );
     conn.query_row(&sql, [code], |r| {
         let mut nutrients = Nutrients::new();
         for (i, key) in NUTRIENTS.iter().enumerate() {
-            if let Some(value) = r.get(i + 3)? {
+            if let Some(value) = r.get(i + 6)? {
                 nutrients.insert(key.to_string(), value);
             }
         }
+        let suits = Suits {
+            vegan: Answer::of(r.get(3)?),
+            vegetarian: Answer::of(r.get(4)?),
+            pescetarian: Answer::of(r.get(5)?),
+        };
         Ok(Product {
             barcode: barcode.to_string(),
             name: r.get(0)?,
             brand: r.get(1)?,
             portion_mg: r.get(2)?,
+            diet: suits.diet(),
+            suits,
             nutrients,
         })
     })
@@ -248,23 +274,38 @@ fn path(state: &AppState) -> PathBuf {
 
 pub async fn find_barcode(state: &AppState, barcode: String) -> AppResult<BarcodeMatch> {
     let barcode = barcode::normalize(&barcode);
-    let food = match &barcode {
-        Some(code) => food_with_barcode(&*state.conn()?, code)?,
-        None => None,
+    let (food, diet) = {
+        let conn = state.conn()?;
+        let food = match &barcode {
+            Some(code) => food_with_barcode(&conn, code)?,
+            None => None,
+        };
+        (food, chosen_diet(&conn)?)
     };
-    let products = if food.is_some() {
-        None
-    } else {
-        open(&path(state))?
-    };
-    let product = match (&barcode, &products) {
-        (Some(code), Some(conn)) => find(conn, code)?,
+    let own_diet = food.as_ref().and_then(|food| food.diet);
+    let found = match &barcode {
+        Some(code) if food.is_none() => match open(&path(state))? {
+            Some(conn) => find(&conn, code)?,
+            None => None,
+        },
+        Some(code) if own_diet.is_none() && diet != Diet::Omnivore => open(&path(state))
+            .ok()
+            .flatten()
+            .and_then(|conn| find(&conn, code).ok().flatten()),
         _ => None,
     };
+    let diet_check = match (own_diet, &found) {
+        (Some(own), _) => diet.check(Some(own)),
+        (None, Some(product)) => diet.answer(product.suits.answer(diet)),
+        (None, None) if food.is_some() => diet.answer(None),
+        (None, None) => None,
+    };
+    let product = found.filter(|_| food.is_none());
     Ok(BarcodeMatch {
         barcode,
         food,
         product,
+        diet_check,
         database: path(state).exists(),
     })
 }
@@ -292,6 +333,7 @@ pub async fn delete_products(state: &AppState) -> AppResult<()> {
 mod tests {
     use super::*;
     use crate::foods::{save_food, FoodInput};
+    use crate::goals::{save_profile, ProfileInput};
     use flate2::write::GzEncoder;
     use flate2::Compression;
     use sha2::{Digest, Sha256};
@@ -490,15 +532,74 @@ mod tests {
             barcode: Some(CODE.into()),
             portion_name: None,
             portion_mg: None,
+            diet: Some(Diet::Vegetarian),
             nutrients: Default::default(),
         };
         save_food(&state.conn().unwrap(), food).unwrap();
         let own = lookup(&state, CODE);
+        assert_eq!(own.diet_check, None);
         assert_eq!(own.food.unwrap().name, "Mein Riegel");
         assert!(own.product.is_none() && own.database);
 
         assert_eq!(lookup(&state, "96385074").product, None);
         assert_eq!(lookup(&state, "123").barcode, None);
+    }
+
+    #[test]
+    fn a_product_is_compared_with_the_diet() {
+        let folder = Folder::new();
+        let state = state(&folder);
+        let database = folder.0.join(DATABASE);
+        put(&folder, "2026-03-01", &packed("2026-03-01", 1)).unwrap();
+        let choose = |diet| {
+            let profile = ProfileInput {
+                diet: Some(diet),
+                ..Default::default()
+            };
+            save_profile(&state.conn().unwrap(), profile).unwrap();
+        };
+        let suits = |diet| {
+            choose(diet);
+            lookup(&state, CODE).diet_check.unwrap().suits
+        };
+        assert_eq!(suits(Diet::Vegan), None);
+        assert_eq!(lookup(&state, "96385074").diet_check, None);
+
+        Connection::open(&database)
+            .unwrap()
+            .execute_batch(
+                "ALTER TABLE products ADD COLUMN vegan INTEGER;
+                 ALTER TABLE products ADD COLUMN vegetarian INTEGER;
+                 ALTER TABLE products ADD COLUMN pescetarian INTEGER;
+                 UPDATE products SET vegan = 0, vegetarian = 2, pescetarian = 1;",
+            )
+            .unwrap();
+        check(&database).unwrap();
+        assert_eq!(suits(Diet::Vegan), Some(Answer::No));
+        assert_eq!(suits(Diet::Vegetarian), Some(Answer::Maybe));
+        assert_eq!(suits(Diet::Pescetarian), Some(Answer::Yes));
+        choose(Diet::Omnivore);
+        let found = lookup(&state, CODE);
+        assert_eq!(found.diet_check, None);
+        assert_eq!(found.product.unwrap().diet, None);
+
+        let food = |id, diet| FoodInput {
+            id,
+            name: "Mein Riegel".into(),
+            brand: None,
+            barcode: Some(CODE.into()),
+            portion_name: None,
+            portion_mg: None,
+            diet,
+            nutrients: Default::default(),
+        };
+        let id = save_food(&state.conn().unwrap(), food(None, None)).unwrap();
+        assert_eq!(suits(Diet::Vegetarian), Some(Answer::Maybe));
+        assert!(lookup(&state, CODE).product.is_none());
+        let known = food(Some(id), Some(Diet::Vegetarian));
+        save_food(&state.conn().unwrap(), known).unwrap();
+        assert_eq!(suits(Diet::Vegan), Some(Answer::No));
+        assert_eq!(suits(Diet::Vegetarian), Some(Answer::Yes));
     }
 
     #[test]

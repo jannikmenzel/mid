@@ -42,9 +42,9 @@ const bls = (code) => {
 for (const suffix of ["", "-wal", "-shm"]) if (existsSync(out + suffix)) rmSync(out + suffix);
 mkdirSync(dirname(out), { recursive: true });
 const db = new DatabaseSync(out);
-for (const name of ["0.1.0", "0.1.0-sleep", "0.2.0", "0.2.0-body", "0.2.0-measurements", "0.2.0-goals"]) db.exec(readFileSync(join(root, `src-tauri/migrations/${name}.sql`), "utf8"));
+for (const name of ["0.1.0", "0.1.0-sleep", "0.2.0", "0.2.0-body", "0.2.0-measurements", "0.2.0-goals", "0.2.0-diet"]) db.exec(readFileSync(join(root, `src-tauri/migrations/${name}.sql`), "utf8"));
 db.exec("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)");
-db.exec("PRAGMA user_version = 6");
+db.exec("PRAGMA user_version = 7");
 db.exec("BEGIN");
 
 const insert = (table, row) => {

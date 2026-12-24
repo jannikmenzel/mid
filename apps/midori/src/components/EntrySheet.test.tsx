@@ -236,6 +236,15 @@ describe("EntrySheet", () => {
     expect(screen.getByText("160 kcal")).toBeTruthy();
   });
 
+  it("warns when a scanned own food does not fit the diet", async () => {
+    scanBarcode.mockResolvedValue(CODE);
+    findBarcode.mockResolvedValue({ barcode: CODE, food: bar, product: null, diet_check: { diet: "vegan", suits: "no" }, database: false });
+    show({ new: true, meal: "breakfast" });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Scan barcode" })));
+    expect(screen.getByText("Not vegan")).toBeTruthy();
+    expect(amount().value).toBe("1");
+  });
+
   it("offers a new food for an unknown scanned barcode", async () => {
     scanBarcode.mockResolvedValue(CODE);
     findBarcode.mockResolvedValue({ barcode: CODE, food: null, product: null, database: true });
