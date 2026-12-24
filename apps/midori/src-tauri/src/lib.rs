@@ -34,7 +34,7 @@ find them with search_foods. \
 find_barcode looks up a packaged product. A product it finds is no food yet, save it with save_food before logging it. \
 Water is millilitres (ml), add_water adds an entry and the day total is the sum. get_today gives the overview of one day, week_review what changed in the last full week. \
 An own food or recipe value that is unknown stays unknown, a recipe lacks every value one of its ingredients lacks. \
-To log one serving of a recipe, use its portion_mg as amount_mg. copy_day repeats the meals of another day. \
+To log one serving of a recipe, use its portion_mg as amount_mg. \
 Body measurements: weight_g is grams, body_fat_permille is tenths of a percent (18.5 % = 185). \
 Activity: active_kcal is kilocalories, workout minutes are whole minutes and start_time is HH:MM. \
 Manual steps and calories replace the Health Connect values of a day, they are never added up. \

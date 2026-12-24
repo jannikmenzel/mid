@@ -21,7 +21,7 @@ Midori is in development. There is no release yet.
 | Area | What it covers |
 | --- | --- |
 | Today | Calories and macros against your targets, water, steps and weight of a day, health over time, what changed most in the last week |
-| Diary | 7140 foods from the German food database BLS, search in German and English, usual portions, often eaten foods first, logging several at once, copying the meals of the day before |
+| Diary | 7140 foods from the German food database BLS, search in German and English, usual portions, often eaten foods first, logging several at once |
 | Dishes | Recurring meals with servings, logged with one tap, own foods with your own values, favourites |
 | Barcodes | Scanning packages on Android or typing the number, offline with about 240,000 products from Germany |
 | Nutrients | Vitamins, minerals and more for a day or as an average over up to a year, against the EU reference intakes, with your main sources and foods that would help |

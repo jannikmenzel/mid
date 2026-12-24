@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use mid_core::error::{msg, AppError, AppResult};
 use mid_core::util::{iso, new_id, parse_date};
@@ -83,7 +83,6 @@ pub struct DayTotals {
 }
 
 const MAX_AMOUNT_MG: i64 = 10_000_000;
-const COPY: &str = "copy:";
 const MAX_FOODS: usize = 100;
 const USUAL_DAYS: i64 = 60;
 const USUAL_HALF_LIFE: f64 = 14.0;
@@ -376,80 +375,6 @@ pub fn delete_entry(conn: &Connection, id: String) -> AppResult<()> {
     } else {
         Err(not_found())
     }
-}
-
-fn copy_id(source: &str, date: &str, repeat: usize) -> String {
-    let root = source
-        .strip_prefix(COPY)
-        .and_then(|rest| rest.split(':').next())
-        .unwrap_or(source);
-    if repeat == 1 {
-        format!("{COPY}{root}:{date}")
-    } else {
-        format!("{COPY}{root}:{date}:{repeat}")
-    }
-}
-
-pub fn copy_day(
-    conn: &Connection,
-    from: String,
-    to: String,
-    meal: Option<Meal>,
-) -> AppResult<usize> {
-    check_date(&from)?;
-    check_date(&to)?;
-    if from == to {
-        return Err(msg(tr!(
-            "A day cannot be copied onto itself",
-            "Ein Tag kann nicht auf sich selbst kopiert werden"
-        )));
-    }
-    let tx = conn.unchecked_transaction()?;
-    let sources: Vec<(String, String)> = tx
-        .prepare("SELECT id, meal FROM diary WHERE deleted = 0 AND date = ?1 ORDER BY rowid")?
-        .query_map([&from], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<Result<_, _>>()?;
-    let mut ids: Vec<&str> = sources.iter().map(|(id, _)| id.as_str()).collect();
-    ids.sort_unstable();
-    let mut taken = HashSet::new();
-    let targets: HashMap<&str, String> = ids
-        .into_iter()
-        .map(|source| {
-            let id = (1..)
-                .map(|repeat| copy_id(source, &to, repeat))
-                .find(|id| !taken.contains(id))
-                .unwrap_or_default();
-            taken.insert(id.clone());
-            (source, id)
-        })
-        .collect();
-    let mut copied = 0;
-    for (source, source_meal) in &sources {
-        if meal.is_some_and(|m| m.key() != source_meal) {
-            continue;
-        }
-        let id = &targets[source.as_str()];
-        let existing: Option<(bool, String)> = tx
-            .query_row(
-                "SELECT deleted, updated_at FROM diary WHERE id = ?1",
-                [id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?;
-        let stamp = match existing {
-            Some((false, _)) => continue,
-            Some((true, previous)) => records::stamp(Some(&previous)),
-            None => records::stamp(None),
-        };
-        tx.execute(
-            "INSERT OR REPLACE INTO diary (id, date, meal, food_ref, name, amount_mg, nutrients, updated_at)
-             SELECT ?2, ?3, meal, food_ref, name, amount_mg, nutrients, ?4 FROM diary WHERE id = ?1",
-            params![source, id, to, stamp],
-        )?;
-        copied += 1;
-    }
-    tx.commit()?;
-    Ok(copied)
 }
 
 #[cfg(test)]
@@ -792,125 +717,5 @@ mod tests {
         assert!(day(&first.conn().unwrap()).entries.is_empty());
         drop((first, second));
         std::fs::remove_dir_all(root).unwrap();
-    }
-
-    fn logged(conn: &Connection, date: &str) -> Vec<Entry> {
-        get_diary(conn, date.into()).unwrap().entries
-    }
-
-    fn copy(conn: &Connection, from: &str, to: &str, meal: Option<Meal>) -> usize {
-        copy_day(conn, from.into(), to.into(), meal).unwrap()
-    }
-
-    fn two_meals(conn: &Connection) -> (String, String) {
-        let lunch = save_entry(conn, input("bls:B101000", 1000)).unwrap();
-        let dinner = save_entry(
-            conn,
-            EntryInput {
-                meal: Meal::Dinner,
-                ..input("bls:F110100", 2000)
-            },
-        )
-        .unwrap();
-        (lunch.id, dinner.id)
-    }
-
-    #[test]
-    fn copying_twice_adds_nothing() {
-        let conn = conn();
-        let (lunch, dinner) = two_meals(&conn);
-        assert_eq!(copy(&conn, "2026-03-01", "2026-03-02", None), 2);
-        assert_eq!(copy(&conn, "2026-03-01", "2026-03-02", None), 0);
-        let ids: Vec<String> = logged(&conn, "2026-03-02")
-            .into_iter()
-            .map(|e| e.id)
-            .collect();
-        assert_eq!(
-            ids,
-            [
-                format!("copy:{lunch}:2026-03-02"),
-                format!("copy:{dinner}:2026-03-02")
-            ]
-        );
-        assert_eq!(logged(&conn, "2026-03-01").len(), 2);
-    }
-
-    #[test]
-    fn a_single_meal_is_copied_with_its_values() {
-        let conn = conn();
-        own(&conn, "a", "A", r#"{"energy_kcal": 100}"#);
-        save_entry(&conn, input("own:a", 200_000)).unwrap();
-        two_meals(&conn);
-        own(&conn, "a", "Changed", r#"{"energy_kcal": 500}"#);
-        assert_eq!(
-            copy(&conn, "2026-03-01", "2026-03-02", Some(Meal::Dinner)),
-            1
-        );
-        assert_eq!(logged(&conn, "2026-03-02")[0].meal, "dinner");
-        assert_eq!(
-            copy(&conn, "2026-03-01", "2026-03-02", Some(Meal::Lunch)),
-            2
-        );
-        let copied = logged(&conn, "2026-03-02");
-        assert_eq!(copied[1].name, "A");
-        assert_eq!(copied[1].eaten.kcal, Some(200.0));
-        assert_eq!(
-            copy(&conn, "2026-03-01", "2026-03-02", Some(Meal::Snack)),
-            0
-        );
-        assert_eq!(copy(&conn, "2026-02-01", "2026-03-02", None), 0);
-    }
-
-    #[test]
-    fn copying_again_brings_back_a_deleted_copy() {
-        let conn = conn();
-        two_meals(&conn);
-        copy(&conn, "2026-03-01", "2026-03-02", None);
-        let id = logged(&conn, "2026-03-02")[0].id.clone();
-        delete_entry(&conn, id.clone()).unwrap();
-        let stamp = |conn: &Connection| -> String {
-            conn.query_row("SELECT updated_at FROM diary WHERE id = ?1", [&id], |r| {
-                r.get(0)
-            })
-            .unwrap()
-        };
-        let deleted = stamp(&conn);
-        assert_eq!(copy(&conn, "2026-03-01", "2026-03-02", None), 1);
-        assert_eq!(logged(&conn, "2026-03-02").len(), 2);
-        assert!(stamp(&conn) > deleted);
-    }
-
-    #[test]
-    fn copies_of_copies_keep_short_ids_and_lose_nothing() {
-        let conn = conn();
-        let saved = save_entry(&conn, input("bls:B101000", 1000)).unwrap();
-        let days = ["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"];
-        for pair in days.windows(2) {
-            assert_eq!(copy(&conn, pair[0], pair[1], None), 1);
-        }
-        assert_eq!(
-            logged(&conn, "2026-03-04")[0].id,
-            format!("copy:{}:2026-03-04", saved.id)
-        );
-        assert_eq!(copy(&conn, "2026-03-02", "2026-03-01", None), 1);
-        assert_eq!(logged(&conn, "2026-03-01").len(), 2);
-        assert_eq!(copy(&conn, "2026-03-01", "2026-03-05", None), 2);
-        assert_eq!(copy(&conn, "2026-03-01", "2026-03-05", None), 0);
-        assert_eq!(copy(&conn, "2026-03-05", "2026-03-06", None), 2);
-        assert!(logged(&conn, "2026-03-06")
-            .iter()
-            .all(|e| e.id.len() <= "copy::2026-03-06:2".len() + saved.id.len()));
-    }
-
-    #[test]
-    fn copying_is_validated() {
-        let conn = conn();
-        for (from, to) in [
-            ("2026-03-01", "2026-03-01"),
-            ("", "2026-03-01"),
-            ("2026-03-01", "2026-02-30"),
-        ] {
-            assert!(copy_day(&conn, from.into(), to.into(), None).is_err());
-        }
     }
 }

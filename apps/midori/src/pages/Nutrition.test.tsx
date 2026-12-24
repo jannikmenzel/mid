@@ -6,11 +6,11 @@ import { targets } from "../lib/targets.fixture";
 import { AppContext } from "../lib/app";
 import Nutrition from "./Nutrition";
 
-const { getFood, getDiary, copyDay, getTargets, diaryDays } = vi.hoisted(() => ({ getFood: vi.fn(), diaryDays: vi.fn(), getDiary: vi.fn(), copyDay: vi.fn(), getTargets: vi.fn() }));
+const { getFood, getDiary, getTargets, diaryDays } = vi.hoisted(() => ({ getFood: vi.fn(), diaryDays: vi.fn(), getDiary: vi.fn(), getTargets: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, getFood, getDiary, copyDay, getTargets, diaryDays } };
+  return { ...mod, api: { ...mod.api, getFood, getDiary, getTargets, diaryDays } };
 });
 
 const day = (date: string): Day => ({
@@ -42,7 +42,6 @@ const total = (label: string) => within(screen.getByRole("group", { name: label 
 beforeEach(() => {
   vi.clearAllMocks();
   getDiary.mockImplementation(async (date: string) => day(date));
-  copyDay.mockResolvedValue(1);
   diaryDays.mockResolvedValue([]);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 360, left: 0 } as DOMRect);
   getTargets.mockImplementation(async (date: string) => targets({ date, kcal: null, reason: "no_profile" }));
@@ -111,19 +110,6 @@ describe("Nutrition", () => {
     getDiary.mockResolvedValue({ date: "2026-03-02", entries: [], totals: { kcal: none, protein: none, carbs: none, fat: none } });
     show("2026-03-02");
     expect(await total("Calories").findByText("0 kcal")).toBeTruthy();
-  });
-
-  it("copies the day before, whole or one meal", async () => {
-    const none = { sum: null, unknown: 0 };
-    getDiary.mockImplementation(async (date: string) => (date === "2026-03-01" ? { date, entries: [], totals: { kcal: none, protein: none, carbs: none, fat: none } } : day(date)));
-    show("2026-03-01");
-    const [all, lunch, ...more] = await screen.findAllByRole("button", { name: "Like the day before" });
-    expect(more).toHaveLength(0);
-    fireEvent.click(all);
-    expect(copyDay).toHaveBeenCalledWith("2026-02-28", "2026-03-01", null);
-    expect(lunch.closest("li")!.textContent).toContain("Apfel roh");
-    fireEvent.click(lunch);
-    expect(copyDay).toHaveBeenLastCalledWith("2026-02-28", "2026-03-01", "lunch");
   });
 
   it("saves a meal with several entries as a dish", async () => {

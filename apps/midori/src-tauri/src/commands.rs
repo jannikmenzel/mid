@@ -34,7 +34,6 @@ mid_core::commands! {
     delete recipes::delete_recipe(id: String) -> (), "Deletes a recipe by its id. Diary entries keep their values.";
     read diary::get_diary(date: String) -> Day, "Returns the food diary of one day (YYYY-MM-DD): entries with meal, amount_mg and the kcal, protein, carbs and fat eaten, and day totals. Each total has the sum of the known values and how many entries lack the value. sum is null if no entry has it.";
     read diary::diary_days(from: String, to: String) -> Vec<DayTotals>, "Returns the diary totals of every day with entries between from and to (YYYY-MM-DD, both included): kcal, protein, carbs and fat as in get_diary and the number of entries. Days without entries are left out.";
-    add diary::copy_day(from: String, to: String, meal: Option<Meal>) -> usize, "Copies the diary entries of the day from to the day to (YYYY-MM-DD), only one meal if meal is given, and returns how many were added. Entries keep meal, amount and values. Copying again adds nothing, but brings back a copy that was deleted. from and to must differ.";
     write diary::save_entry(input: EntryInput) -> Entry, "Logs a food or recipe (without id) or changes a diary entry (with id) and returns it. amount_mg is above 0 and at most 10000000 (10 kg). Name and nutrients are copied from the food when logged and stay as they are when amount, meal or date change. A new food_ref copies them anew, and so does refresh: true for the same food. To change an entry, send id, date, meal, food_ref and amount_mg.";
     add diary::add_entries(date: String, meal: Meal, foods: Vec<FoodAmount>) -> Vec<Entry>, "Logs 1 to 100 foods or recipes for one meal of one day (YYYY-MM-DD) and returns the new entries. Each food is a food_ref and amount_mg as in save_entry. If one of them is not valid, none is logged.";
     read diary::usual_foods(date: String, meal: Meal) -> Vec<UsualFood>, "Returns up to 8 foods or recipes often logged for this meal in the 60 days up to date (YYYY-MM-DD), the frequent and recent ones first. amount_mg is the amount logged last, kcal, protein, carbs and fat are per 100 g.";
@@ -123,7 +122,6 @@ mod tests {
                 "delete_recipe",
                 "get_diary",
                 "diary_days",
-                "copy_day",
                 "save_entry",
                 "add_entries",
                 "usual_foods",
@@ -222,13 +220,6 @@ mod tests {
         let found: Value = serde_json::from_str(&found).unwrap();
         assert_eq!(found[0]["name"], "Bowl");
         assert_eq!(found[0]["portion_mg"], 100000);
-        let (failed, text) = call(
-            &s,
-            "copy_day",
-            json!({ "from": "2026-03-01", "to": "2026-03-02" }),
-        );
-        assert!(!failed, "{text}");
-        assert_eq!(text, "0");
     }
 
     #[test]

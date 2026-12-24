@@ -413,7 +413,6 @@ export const api = {
   listRecipes: () => invoke<Recipe[]>("list_recipes"),
   saveRecipe: (input: RecipeInput) => invoke<string>("save_recipe", { input }),
   deleteRecipe: (id: string) => invoke<void>("delete_recipe", { id }),
-  copyDay: (from: string, to: string, meal: Meal | null) => invoke<number>("copy_day", { from, to, meal }),
   getDiary: (date: string) => invoke<Day>("get_diary", { date }),
   healthScore: (from: string, to: string) => invoke<HealthScore[]>("health_score", { from, to }),
   diaryDays: (from: string, to: string) => invoke<DayTotals[]>("diary_days", { from, to }),

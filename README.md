@@ -75,7 +75,7 @@ LaTeX setup, the data folder and sync are described in the [Midnight README](app
 | Area | What it covers |
 | --- | --- |
 | Today | Calories and macros against your targets, water, steps and weight of a day, health over time |
-| Diary | 7140 foods from the German food database BLS, copying the meals of the day before |
+| Diary | 7140 foods from the German food database BLS, logging several at once |
 | Own foods | Foods with your own values, recipes with servings, favourites |
 | Barcodes | Scanning packages on Android or typing the number, offline with about 240,000 products from Germany |
 | Nutrients | Vitamins, minerals and more for a day or as an average, against the EU reference intakes |
