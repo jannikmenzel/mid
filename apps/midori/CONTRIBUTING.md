@@ -27,7 +27,9 @@ Paths below are relative to `apps/midori`.
 
 `scripts/products.py` turns the CSV export of Open Food Facts into `products-<date>.db.gz` and `products.json`. It keeps products sold in Germany that have a name, calories and macros, and drops impossible values. The workflow `data.yml` runs it once a month and uploads both to the release `midori-products`. The first run has to be started by hand.
 
-A change to the tables needs a higher `FORMAT` in the script and in `products.rs`, and another release tag, so older versions keep working.
+Whether a product is vegan, vegetarian or pescetarian comes from its labels, ingredients and categories, `0` is no, `1` yes, `2` maybe and empty unknown.
+
+A new column is fine if `products.rs` copes without it. Any other change to the tables needs a higher `FORMAT` in the script and in `products.rs`, and another release tag, so older versions keep working.
 
 ```bash
 python3 apps/midori/scripts/products_test.py

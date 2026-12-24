@@ -68,6 +68,27 @@ class Products(unittest.TestCase):
         self.assertIsNone(products.product(row(serving_size="1 Riegel"))["portion_mg"])
         self.assertIsNone(products.product(row(serving_quantity="0"))["portion_mg"])
 
+    def test_the_diet_comes_from_label_and_ingredients(self):
+        for tags, expected in (
+            ({}, (None, None, None)),
+            ({"ingredients_analysis_tags": "en:palm-oil-free,en:vegan,en:vegetarian"}, (1, 1, 1)),
+            ({"ingredients_analysis_tags": "en:non-vegan,en:vegetarian"}, (0, 1, 1)),
+            ({"ingredients_analysis_tags": "en:maybe-vegan,en:maybe-vegetarian"}, (2, 2, 2)),
+            ({"ingredients_analysis_tags": "en:vegan-status-unknown,en:vegetarian-status-unknown"}, (None, None, None)),
+            ({"ingredients_analysis_tags": "en:non-vegan,en:non-vegetarian"}, (0, 0, 2)),
+            ({"ingredients_analysis_tags": "en:non-vegan,en:non-vegetarian", "ingredients_tags": "en:salt,en:fish,en:tuna"}, (0, 0, 1)),
+            ({"ingredients_analysis_tags": "en:non-vegan,en:non-vegetarian", "ingredients_tags": "en:fish,en:gelatine"}, (0, 0, 0)),
+            ({"categories_tags": "en:meats-and-their-products,en:meats"}, (0, 0, 0)),
+            ({"categories_tags": "en:seafood"}, (0, 0, 2)),
+            ({"categories_tags": "en:meats,en:meat-alternatives"}, (None, None, None)),
+            ({"labels_tags": "en:vegetarian,en:vegan", "ingredients_analysis_tags": "en:non-vegan"}, (1, 1, 1)),
+            ({"labels_tags": "en:vegan", "ingredients_tags": "en:sugar,en:gelatin"}, (2, 2, 2)),
+            ({"labels_tags": "en:vegan", "categories_tags": "en:fishes"}, (1, 1, 1)),
+            ({"labels_tags": "en:vegetarian", "ingredients_analysis_tags": "en:maybe-vegan,en:maybe-vegetarian"}, (2, 1, 1)),
+        ):
+            found = products.product(ROW | tags)
+            self.assertEqual((found["vegan"], found["vegetarian"], found["pescetarian"]), expected, tags)
+
     def test_the_file_matches_its_manifest(self):
         lines = ["\t".join(ROW), "\t".join(ROW.values()), "\t".join(row(product_name='5" Pizza', code="96385074").values())]
         with tempfile.TemporaryDirectory() as folder:

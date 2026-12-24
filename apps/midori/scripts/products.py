@@ -29,11 +29,19 @@ CREATE TABLE products (
     saturated_fat REAL,
     sugar REAL,
     fibre REAL,
-    salt REAL
+    salt REAL,
+    vegan INTEGER,
+    vegetarian INTEGER,
+    pescetarian INTEGER
 );
 """
 REQUIRED = [("fat", "fat_100g"), ("carbs", "carbohydrates_100g"), ("protein", "proteins_100g")]
 OPTIONAL = [("saturated_fat", "saturated-fat_100g"), ("sugar", "sugars_100g"), ("fibre", "fiber_100g"), ("salt", "salt_100g")]
+
+NO, YES, MAYBE = 0, 1, 2
+FISH = {"en:fish", "en:seafood", "en:crustacean", "en:mollusc", "en:fishes", "en:fishes-and-their-products", "en:crustaceans", "en:molluscs"}
+MEAT = {"en:meat", "en:meats", "en:meats-and-their-products", "en:poultry", "en:poultries", "en:beef", "en:pork", "en:lard", "en:tallow", "en:gelatin", "en:gelatine", "en:e428"}
+MEATLESS = {"en:meat-alternatives", "en:meat-analogues"}
 
 
 def gtin(code):
@@ -75,6 +83,42 @@ def text(value, limit):
     return " ".join((value or "").split())[:limit].strip()
 
 
+def tags(row, column):
+    return {tag.strip() for tag in (row.get(column) or "").split(",") if tag.strip()}
+
+
+def suits(row):
+    labels = tags(row, "labels_tags")
+    analysis = tags(row, "ingredients_analysis_tags")
+    parts = tags(row, "ingredients_tags") | tags(row, "categories_tags")
+    fish, meat = bool(parts & FISH), bool(parts & MEAT) and not parts & MEATLESS
+
+    def answer(diet):
+        for tag, value in ((diet, YES), (f"non-{diet}", NO), (f"maybe-{diet}", MAYBE)):
+            if f"en:{tag}" in analysis:
+                return value
+        return None
+
+    if labels & {"en:vegan", "en:vegetarian"}:
+        listed = tags(row, "ingredients_tags")
+        vegetarian = MAYBE if listed & (FISH | MEAT) else YES
+        pescetarian = MAYBE if listed & MEAT else YES
+        vegan = vegetarian if "en:vegan" in labels else answer("vegan")
+        return {"vegan": vegan, "vegetarian": vegetarian, "pescetarian": pescetarian}
+    vegan, vegetarian = answer("vegan"), answer("vegetarian")
+    if vegetarian != YES and (fish or meat):
+        vegan = vegetarian = NO
+    if vegetarian == YES:
+        pescetarian = YES
+    elif meat:
+        pescetarian = NO
+    elif vegetarian == NO:
+        pescetarian = YES if fish and "en:non-vegetarian" in analysis else MAYBE
+    else:
+        pescetarian = vegetarian
+    return {"vegan": vegan, "vegetarian": vegetarian, "pescetarian": pescetarian}
+
+
 def product(row):
     if COUNTRY not in (row["countries_tags"] or "").split(","):
         return None
@@ -89,7 +133,7 @@ def product(row):
         if values[part] is not None and values[part] > values[whole] + 0.5:
             values[part] = None
     brand = text((row["brands"] or "").split(",")[0], MAX_BRAND) or None
-    return {"code": code, "name": name, "brand": brand, "portion_mg": portion(row), "energy_kcal": kcal, **values}
+    return {"code": code, "name": name, "brand": brand, "portion_mg": portion(row), "energy_kcal": kcal, **values, **suits(row)}
 
 
 def read(stream):
