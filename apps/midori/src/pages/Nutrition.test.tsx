@@ -89,12 +89,14 @@ describe("Nutrition", () => {
     ]);
     show("2026-03-01");
     expect(await screen.findByText("Compared with Avg. 7 days")).toBeTruthy();
-    expect(total("Calories").getByText("Avg. 2,000 kcal").className).toContain("max-sm:hidden");
-    expect(total("Calories").getByText("of 2,900 kcal").className).not.toContain("max-sm:hidden");
+    expect(total("Calories").getByText("of 2,900 kcal")).toBeTruthy();
+    expect(total("Calories").queryByText(/^Avg/)).toBeNull();
     expect(total("Protein per kg").getByText("1.3 g")).toBeTruthy();
+    expect(total("Protein per kg").queryByText(/^Avg/)).toBeNull();
     expect(total("Energy from").getByText("21 %")).toBeTruthy();
+    expect(total("Energy from").getByText("Avg. 21 %")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "1M" }));
-    expect(total("Calories").getByText("Avg. 1,500 kcal")).toBeTruthy();
+    expect(screen.getByText("Compared with Avg. 30 days")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Calories" })).toBeTruthy();
   });
 
