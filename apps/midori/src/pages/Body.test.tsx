@@ -52,14 +52,22 @@ describe("Body", () => {
     expect(screen.queryByRole("group", { name: "Body fat" })).toBeNull();
   });
 
-  it("draws the weights of the chosen range with the trend", async () => {
+  it("draws the trend over the full width, also when the data is shorter than the range", async () => {
+    weightTrend.mockResolvedValue([
+      { date: addDays(today, -60), weight_g: 84000 },
+      { date: addDays(today, -10), weight_g: 83000 },
+      { date: today, weight_g: 82400 },
+    ]);
     show();
-    const chart = await screen.findByRole("img", { name: "Weight" });
-    expect(chart.querySelectorAll("circle")).toHaveLength(2);
-    expect(weightTrend).toHaveBeenLastCalledWith(addDays(today, -89), today);
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
-    expect((await screen.findByRole("img", { name: "Weight" })).querySelectorAll("circle")).toHaveLength(3);
-    expect(weightTrend).toHaveBeenLastCalledWith(addDays(today, -200), today);
+    const line = async () => (await screen.findByRole("img", { name: "Weight" })).querySelectorAll("path")[1].getAttribute("d")!;
+    expect(weightTrend).toHaveBeenLastCalledWith("2000-01-01", today);
+    fireEvent.click(await screen.findByRole("button", { name: "1Y" }));
+    expect(await line()).toMatch(/^M ?0[ ,]/);
+    expect(await line()).toMatch(/360[ ,][\d.]+$/);
+    expect(screen.getByText("-1.6 kg")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "1M" }));
+    expect(await line()).toMatch(/^M ?0[ ,]/);
+    expect(screen.getByText("-0.6 kg")).toBeTruthy();
   });
 
   it("shows the target weight with the month the trend leads to", async () => {
@@ -67,21 +75,40 @@ describe("Body", () => {
     show();
     expect(await screen.findByText("Target 81 kg")).toBeTruthy();
     expect(screen.getByText("At this trend in April 2027")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Weight" }).querySelector("[data-goal]")).toBeTruthy();
   });
 
-  it("keeps a far target out of the chart and gives no month without a trend", async () => {
+  it("gives no month without a trend", async () => {
     weightGoal.mockResolvedValue({ ...goal, target_weight_g: 60000 });
     show();
     expect(await screen.findByText("Target 60 kg")).toBeTruthy();
     expect(screen.queryByText(/^At this trend/)).toBeNull();
-    expect(screen.getByRole("img", { name: "Weight" }).querySelector("[data-goal]")).toBeNull();
   });
 
   it("opens an entry from the list", async () => {
     show();
     fireEvent.click((await screen.findAllByRole("button", { name: /^\d\d\/\d\d\/\d{4}$/ }))[0]);
     expect((screen.getByRole("textbox", { name: "Weight in kg" }) as HTMLInputElement).value).toBe("82.4");
+  });
+
+  it("splits the list into pages of ten", async () => {
+    listMeasurements.mockResolvedValue(Array.from({ length: 23 }, (_, i) => row(`m${i}`, 22 - i, 80000 + i)));
+    show();
+    const dates = () => screen.getAllByRole("button", { name: /^\d\d\/\d\d\/\d{4}$/ });
+    expect(await screen.findByText("1 / 3")).toBeTruthy();
+    expect(dates()).toHaveLength(10);
+    expect((screen.getByRole("button", { name: "Previous page" }) as HTMLButtonElement).disabled).toBe(true);
+    const next = screen.getByRole("button", { name: "Next page" }) as HTMLButtonElement;
+    fireEvent.click(next);
+    fireEvent.click(next);
+    expect(screen.getByText("3 / 3")).toBeTruthy();
+    expect(dates()).toHaveLength(3);
+    expect(next.disabled).toBe(true);
+  });
+
+  it("needs no pages for a short list", async () => {
+    show();
+    await screen.findByRole("group", { name: "Weight" });
+    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
   });
 
   it("names Health Connect as the source", async () => {

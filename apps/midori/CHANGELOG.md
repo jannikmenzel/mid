@@ -15,6 +15,6 @@
 - Sleep: duration, times and sleep phases of each night next to your average, from Health Connect or by hand
 - Daily targets for calories, macros, water and steps from your profile, with the calories of your workouts added
 - Measured calorie need: Midori estimates from your diary and weight what you really use, and you can use it for the target instead of the formula
-- Target weight: set a weight and a pace, see it in the weight chart and when you get there at your current trend
+- Target weight: set a weight and a pace, see it below the weight chart and when you get there at your current trend
 - Health Connect on Android: steps, active calories, workouts, sleep, weight and body fat of the last 30 days come in on their own, the same steps, workout or night from two apps count once
 - Nutrients: vitamins, minerals and more for a day or as an average over up to a year, against reference values. Tap one to see where it comes from and what would help

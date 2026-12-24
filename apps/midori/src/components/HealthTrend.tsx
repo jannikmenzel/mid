@@ -5,7 +5,16 @@ import { useChoice } from "../lib/choice";
 import { amount, percent } from "../lib/format";
 import { queries } from "../lib/queries";
 import { useShown } from "../lib/shown";
-import { ScoreLine } from "./ScoreLine";
+import { ValueLine } from "./ValueLine";
+
+const LEAST_SPAN = 20;
+
+const PARTS = [
+  { key: "steps", label: t("Steps") },
+  { key: "sleep", label: t("Sleep") },
+  { key: "calories", label: t("Calories") },
+  { key: "water", label: t("Water") },
+] as const;
 
 export function HealthTrend({ date }: { date: string }) {
   const yesterday = addDays(todayIso(), -1);
@@ -42,7 +51,22 @@ export function HealthTrend({ date }: { date: string }) {
             </span>
             <span className={FIGURE_LG}>{current ? percent(current.score) : "-"}</span>
           </div>
-          {current ? <div className="px-2"><ScoreLine days={days} hover={hover} onHover={setHover} /></div> : <Empty title={t("Not enough data in this range")} />}
+          {current ? (
+            <div className="px-2">
+              <ValueLine label={t("Health")} days={days.map((d) => ({ date: d.date, value: d.score }))} least={LEAST_SPAN} hover={hover} onHover={setHover}>
+                <div className="grid grid-cols-2 gap-x-4 text-muted">
+                  {PARTS.map(({ key, label }) => (
+                    <span key={key} className="flex justify-between gap-3">
+                      {label}
+                      <span className="tabular min-w-[5ch] text-right">{current[key] === null ? "-" : percent(current[key])}</span>
+                    </span>
+                  ))}
+                </div>
+              </ValueLine>
+            </div>
+          ) : (
+            <Empty title={t("Not enough data in this range")} />
+          )}
         </>
       )}
       <RangeBar items={RANGES} value={range} onChange={setRange} />

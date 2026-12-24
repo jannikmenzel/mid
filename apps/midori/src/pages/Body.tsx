@@ -1,24 +1,17 @@
 import { useState } from "react";
-import { Scale } from "lucide-react";
-import { Card, Empty, ErrorNote, Kpi, ListGroup, ListRow, RangeBar, Skeleton, addDays, date, t, todayIso, useDataChanged, useQuery } from "@mid/ui";
+import { ChevronLeft, ChevronRight, Scale } from "lucide-react";
+import { Card, Empty, ErrorNote, IconButton, Kpi, ListGroup, ListRow, Skeleton, date, t, todayIso, useDataChanged, useQuery } from "@mid/ui";
 import { FitnessHeader } from "../components/FitnessHeader";
 import { MeasurementSheet, type MeasurementTarget } from "../components/MeasurementSheet";
-import { WeightChart } from "../components/WeightChart";
+import { WeightTrend } from "../components/WeightTrend";
 import { useApp } from "../lib/app";
-import { useChoice } from "../lib/choice";
+import { EARLIEST } from "../lib/bars";
 import { MEASURES, amount, change, latest, measureText, monthYear, shortDate, sourceText, type Measure } from "../lib/format";
 import { queries } from "../lib/queries";
 
 const [WEIGHT, BODY_FAT] = MEASURES;
 
-type Range = "30" | "90" | "365" | "all";
-
-const RANGES: { value: Range; label: string }[] = [
-  { value: "30", label: t("1M") },
-  { value: "90", label: t("3M") },
-  { value: "365", label: t("1Y") },
-  { value: "all", label: t("All") },
-];
+const PAGE = 10;
 
 function since(diff: number, from: string, { factor, unit }: Measure) {
   const rounded = Math.round((diff / factor) * 10) / 10 || 0;
@@ -28,18 +21,16 @@ function since(diff: number, from: string, { factor, unit }: Measure) {
 
 export default function Body() {
   const { params } = useApp();
-  const [range, setRange] = useChoice<Range>("weight-range", RANGES, "90");
   const [sheet, setSheet] = useState<MeasurementTarget>(() => (params.new === "1" ? { new: true } : null));
+  const [page, setPage] = useState(0);
   const measurements = useQuery(queries.measurements());
   const rows = measurements.data ?? [];
   const weighed = rows.filter((m) => m.weight_g !== null);
   const today = todayIso();
   const newest = weighed[weighed.length - 1]?.date;
   const to = newest && newest > today ? newest : today;
-  const from = range === "all" ? (weighed[0]?.date ?? to) : addDays(to, 1 - Number(range));
-  const trend = useQuery(queries.trend(from, to));
+  const trend = useQuery(queries.trend(EARLIEST, to));
   const goal = useQuery(queries.weightGoal(today));
-  const shown = weighed.filter((m) => m.date >= from && m.date <= to);
 
   useDataChanged(() => {
     void measurements.reload();
@@ -58,6 +49,10 @@ export default function Body() {
 
   const target = goal.data?.target_weight_g ?? null;
   const outlook = goal.data?.reached ? t("Target weight reached") : goal.data?.reach_date && t("At this trend in {month}", { month: monthYear(goal.data.reach_date) });
+
+  const pages = Math.ceil(rows.length / PAGE);
+  const shownPage = Math.min(page, Math.max(pages - 1, 0));
+  const listed = [...rows].reverse().slice(shownPage * PAGE, (shownPage + 1) * PAGE);
 
   const create = () => setSheet({ new: true });
   const error = measurements.error ?? trend.error ?? goal.error;
@@ -88,26 +83,36 @@ export default function Body() {
             ))}
           </div>
 
-          {weighed.length > 1 && (
-            <Card className="@container overflow-hidden">
-              {shown.length === 0 ? (
-                <Empty title={t("No weight in this range")} />
-              ) : (
-                <WeightChart values={shown} trend={(trend.data ?? []).filter((p) => p.date >= from && p.date <= to)} target={target} from={from} to={to} />
-              )}
+          {weighed.length > 1 && trend.data && (
+            <WeightTrend trend={trend.data} weighed={weighed} to={to}>
               {target !== null && (
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-3 text-body">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line px-4 py-3 text-body">
                   <span className="font-medium">{t("Target {value}", { value: measureText(target, WEIGHT) })}</span>
                   {outlook && <span className="text-muted">{outlook}</span>}
                 </div>
               )}
-              <RangeBar items={RANGES} value={range} onChange={setRange} />
-            </Card>
+            </WeightTrend>
           )}
 
-          <Card className="overflow-hidden" title={t("Measurements")}>
+          <Card
+            className="overflow-hidden"
+            title={t("Measurements")}
+            actions={
+              pages > 1 && (
+                <div className="-mr-2 flex shrink-0 items-center gap-1">
+                  <IconButton label={t("Previous page")} disabled={shownPage === 0} onClick={() => setPage(shownPage - 1)}>
+                    <ChevronLeft className="size-3.5 touch:size-5" />
+                  </IconButton>
+                  <span className="tabular text-xs text-muted">{`${shownPage + 1} / ${pages}`}</span>
+                  <IconButton label={t("Next page")} disabled={shownPage === pages - 1} onClick={() => setPage(shownPage + 1)}>
+                    <ChevronRight className="size-3.5 touch:size-5" />
+                  </IconButton>
+                </div>
+              )
+            }
+          >
             <ListGroup>
-              {[...rows].reverse().map((row) => (
+              {listed.map((row) => (
                 <ListRow
                   key={row.id}
                   title={[date(row.date), row.time].filter(Boolean).join(" ")}
