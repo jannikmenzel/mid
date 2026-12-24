@@ -17,6 +17,7 @@ export function ValueLine({
   label,
   days,
   least,
+  even = false,
   hover,
   onHover,
   children,
@@ -24,6 +25,7 @@ export function ValueLine({
   label: string;
   days: LinePoint[];
   least: number;
+  even?: boolean;
   hover: string | null;
   onHover: (date: string | null) => void;
   children?: ReactNode;
@@ -39,11 +41,15 @@ export function ValueLine({
   const min = (low + high - span) / 2;
   const first = day(days[0].date);
   const length = day(days[days.length - 1].date) - first;
-  const x = (iso: string) => (length ? ((day(iso) - first) / length) * width : width / 2);
+  const at = (i: number) => {
+    if (!length) return width / 2;
+    return (even ? i / (days.length - 1) : (day(days[i].date) - first) / length) * width;
+  };
   const y = (v: number) => TOP + (1 - (v - min) / span) * (HEIGHT - TOP - BOTTOM);
-  const line = smoothPath(values, (i) => x(days[i].date), y);
-  const active = days.find((d) => d.date === hover);
-  const dot = active ?? (days.length === 1 ? days[0] : null);
+  const line = smoothPath(values, at, y);
+  const index = days.findIndex((d) => d.date === hover);
+  const active = index < 0 ? null : days[index];
+  const dot = active ? index : days.length === 1 ? 0 : null;
 
   useLayoutEffect(() => {
     if (tip.current) setTipWidth(tip.current.offsetWidth);
@@ -60,8 +66,9 @@ export function ValueLine({
           className="block touch-pan-y overflow-visible"
           onPointerDown={(e) => e.currentTarget.releasePointerCapture?.(e.pointerId)}
           onPointerMove={(e) => {
-            const at = e.clientX - e.currentTarget.getBoundingClientRect().left;
-            onHover(days.reduce((best, d) => (Math.abs(x(d.date) - at) < Math.abs(x(best.date) - at) ? d : best)).date);
+            const pointer = e.clientX - e.currentTarget.getBoundingClientRect().left;
+            const nearest = days.reduce((best, _, i) => (Math.abs(at(i) - pointer) < Math.abs(at(best) - pointer) ? i : best), 0);
+            onHover(days[nearest].date);
           }}
           onPointerLeave={() => onHover(null)}
         >
@@ -77,15 +84,15 @@ export function ValueLine({
               <path d={line} fill="none" stroke={COLOR} strokeWidth={1.75} strokeLinejoin="round" />
             </>
           )}
-          {active && <line x1={x(active.date)} x2={x(active.date)} y1={0} y2={HEIGHT} stroke="var(--line)" />}
-          {dot && <circle cx={x(dot.date)} cy={y(dot.value)} r={3.5} fill={COLOR} stroke="var(--panel)" strokeWidth={1.5} />}
+          {active && <line x1={at(index)} x2={at(index)} y1={0} y2={HEIGHT} stroke="var(--line)" />}
+          {dot !== null && <circle cx={at(dot)} cy={y(values[dot])} r={3.5} fill={COLOR} stroke="var(--panel)" strokeWidth={1.5} />}
         </svg>
       )}
       {active && children && (
         <div
           ref={tip}
           className="floating pointer-events-none absolute top-0 w-max rounded-md border border-line bg-panel px-2 py-1 text-xs whitespace-nowrap"
-          style={{ left: Math.min(Math.max(x(active.date) - tipWidth / 2, 0), Math.max(0, width - tipWidth)) }}
+          style={{ left: Math.min(Math.max(at(index) - tipWidth / 2, 0), Math.max(0, width - tipWidth)) }}
         >
           {children}
         </div>

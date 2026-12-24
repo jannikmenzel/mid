@@ -102,6 +102,21 @@ describe("Today", () => {
     vi.restoreAllMocks();
   });
 
+  it("gives every recorded day the same width in the health chart", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 360, left: 0 } as DOMRect);
+    const part = { steps: 50, sleep: 50, calories: null, water: null };
+    healthScore.mockImplementation(async (_: string, to: string) => [
+      { date: addDays(to, -20), score: 10, ...part },
+      { date: addDays(to, -1), score: 60, ...part },
+      { date: to, score: 75, ...part },
+    ]);
+    show(full);
+    const health = await block("Health");
+    fireEvent.pointerMove(screen.getByRole("img", { name: "Health" }), { clientX: 150 });
+    expect(health.getByText("60 %")).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
   it("sums up what changed in the last week", async () => {
     weekReview.mockImplementation(async (date: string) => ({
       date,

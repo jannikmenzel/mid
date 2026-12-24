@@ -53,7 +53,7 @@ export function HealthTrend({ date }: { date: string }) {
           </div>
           {current ? (
             <div className="px-2">
-              <ValueLine label={t("Health")} days={days.map((d) => ({ date: d.date, value: d.score }))} least={LEAST_SPAN} hover={hover} onHover={setHover}>
+              <ValueLine label={t("Health")} days={days.map((d) => ({ date: d.date, value: d.score }))} least={LEAST_SPAN} even hover={hover} onHover={setHover}>
                 <div className="grid grid-cols-2 gap-x-4 text-muted">
                   {PARTS.map(({ key, label }) => (
                     <span key={key} className="flex justify-between gap-3">
