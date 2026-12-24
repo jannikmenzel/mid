@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, DateInput, DeleteButton, Field, Input, Sheet, TimeInput, dataChanged, errorMessage, t, todayIso, useToast } from "@mid/ui";
 import { api, type Measurement, type MeasurementValues } from "../lib/api";
 import { MEASURES, fromUnit, toUnit } from "../lib/format";
+import { useWeightGoal } from "../lib/goals";
 
 export type MeasurementTarget = Measurement | { new: true } | null;
 
@@ -9,6 +10,7 @@ const EMPTY = { date: "", time: "", values: {} as Record<string, string> };
 
 export function MeasurementSheet({ target, onClose }: { target: MeasurementTarget; onClose: () => void }) {
   const toast = useToast();
+  const towardsGoal = useWeightGoal();
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const existing = target && !("new" in target) ? target : null;
@@ -31,9 +33,9 @@ export function MeasurementSheet({ target, onClose }: { target: MeasurementTarge
     if (Object.values(values).every((v) => v === null)) return toast.error(t("Enter at least one value"));
     setSaving(true);
     try {
-      await api.saveMeasurement({ id: existing?.id ?? null, date: form.date, time: form.time || null, ...values });
+      const { reached } = await towardsGoal(() => api.saveMeasurement({ id: existing?.id ?? null, date: form.date, time: form.time || null, ...values }));
       dataChanged();
-      toast.success(t("Saved"));
+      if (!reached) toast.success(t("Saved"));
       onClose();
     } catch (e) {
       toast.error(errorMessage(e));

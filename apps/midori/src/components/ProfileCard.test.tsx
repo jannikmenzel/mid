@@ -16,6 +16,7 @@ const profile = {
   birth_date: "1990-06-15",
   height_mm: 1800,
   activity_factor_percent: 140,
+  target_weight_g: null,
   adjust_kcal: -200,
   protein_g: 120,
   carbs_g: null,
@@ -48,6 +49,22 @@ describe("ProfileCard", () => {
     fireEvent.change(birth, { target: { value: "2/3/1988" } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
     expect(saveProfile).toHaveBeenCalledWith({ ...profile, birth_date: "1988-03-02", height_mm: 1815, steps: 10000 });
+  });
+
+  it("sets the adjustment with the pace towards the target weight", async () => {
+    render(
+      <ToastProvider>
+        <ProfileCard />
+      </ToastProvider>,
+    );
+    await screen.findByDisplayValue("180");
+    fireEvent.change(screen.getByRole("textbox", { name: /^Target weight/ }), { target: { value: "72.5" } });
+    fireEvent.click(screen.getByText("Own value"));
+    expect(screen.queryByText("+0.5 kg/week")).toBeNull();
+    fireEvent.click(screen.getByText("-0.5 kg/week"));
+    expect((screen.getByRole("textbox", { name: /^Adjustment/ }) as HTMLInputElement).value).toBe("-550");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect(saveProfile).toHaveBeenCalledWith({ ...profile, target_weight_g: 72500, adjust_kcal: -550 });
   });
 
   it("does not save a value it cannot read", async () => {

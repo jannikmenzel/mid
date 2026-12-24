@@ -62,6 +62,7 @@ insert("profile", {
   birth_date: "1994-05-17",
   height_mm: 1720,
   activity_factor_percent: 160,
+  target_weight_g: 65_000,
   adjust_kcal: -200,
   protein_g: 110,
   carbs_g: 240,

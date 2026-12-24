@@ -230,12 +230,22 @@ export interface Profile {
   birth_date: string | null;
   height_mm: number | null;
   activity_factor_percent: number | null;
+  target_weight_g: number | null;
   adjust_kcal: number | null;
   protein_g: number | null;
   carbs_g: number | null;
   fat_g: number | null;
   water_ml: number | null;
   steps: number | null;
+}
+
+export interface WeightGoal {
+  date: string;
+  target_weight_g: number | null;
+  weight_g: number | null;
+  change_g_per_week: number | null;
+  reach_date: string | null;
+  reached: boolean;
 }
 
 export type TargetReason = "no_profile" | "no_birth_date" | "underage" | "no_formula" | "no_height" | "no_weight" | "no_factor" | "no_positive_target";
@@ -383,6 +393,7 @@ export const api = {
   getTargets: (date: string) => invoke<Targets>("get_targets", { date }),
   energyNeed: (date: string) => invoke<EnergyNeed>("energy_need", { date }),
   applyEnergyNeed: (on: boolean) => invoke<void>("apply_energy_need", { on }),
+  weightGoal: (date: string) => invoke<WeightGoal>("weight_goal", { date }),
   getToday: (date: string) => invoke<Today>("get_today", { date }),
   listWater: (date: string) => invoke<Water[]>("list_water", { date }),
   addWater: (date: string, ml: number) => invoke<string>("add_water", { date, ml }),

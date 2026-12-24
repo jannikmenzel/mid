@@ -169,4 +169,6 @@ export function sourceText(source: Source | null, imported = false): string | un
   return imported ? t("Health Connect, edited") : t("Manual");
 }
 
+export const monthYear = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(locale(), { month: "long", year: "numeric" });
+
 export const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(locale(), { day: "2-digit", month: "2-digit" });

@@ -26,6 +26,7 @@ serde.workspace = true
 serde_json.workspace = true
 rusqlite.workspace = true
 schemars.workspace = true
+chrono.workspace = true
 ureq.workspace = true
 flate2.workspace = true
 

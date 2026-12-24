@@ -21,6 +21,7 @@ pub struct ProfileInput {
     pub birth_date: Option<String>,
     pub height_mm: Option<i64>,
     pub activity_factor_percent: Option<i64>,
+    pub target_weight_g: Option<i64>,
     pub adjust_kcal: Option<i64>,
     pub protein_g: Option<i64>,
     pub carbs_g: Option<i64>,
@@ -82,8 +83,9 @@ struct Stored {
 const ID: &str = "profile";
 const ADULT: i64 = 18;
 const FIRST_BIRTH_DATE: &str = "1900-01-01";
+const LOWEST_BMI: f64 = 18.5;
 const UNSET_STAMP: &str = "2000-01-01T00:00:00.000Z";
-const COLUMNS: &str = "sex, birth_date, height_mm, activity_factor_percent, adjust_kcal, protein_g, carbs_g, fat_g, water_ml, steps";
+const COLUMNS: &str = "sex, birth_date, height_mm, activity_factor_percent, target_weight_g, adjust_kcal, protein_g, carbs_g, fat_g, water_ml, steps";
 
 impl Sex {
     fn key(self) -> &'static str {
@@ -110,6 +112,7 @@ impl Sex {
 impl ProfileInput {
     fn has_targets(&self) -> bool {
         let targets = [
+            self.target_weight_g,
             self.protein_g,
             self.carbs_g,
             self.fat_g,
@@ -133,6 +136,7 @@ impl ProfileInput {
         let limits = [
             (self.height_mm, 1_000, 2_500),
             (self.activity_factor_percent, 100, 250),
+            (self.target_weight_g, 20_000, 300_000),
             (self.adjust_kcal, -1_000, 1_000),
             (self.protein_g, 0, 1_000),
             (self.carbs_g, 0, 2_000),
@@ -147,6 +151,45 @@ impl ProfileInput {
             return Err(msg(tr!(
                 "A value is out of range",
                 "Ein Wert liegt außerhalb des Bereichs"
+            )));
+        }
+        self.check_target_weight()
+    }
+
+    fn check_target_weight(&self) -> AppResult<()> {
+        let Some(target) = self.target_weight_g else {
+            return Ok(());
+        };
+        let age = self
+            .birth_date
+            .as_deref()
+            .and_then(|birth_date| age_on(birth_date, &iso(today())));
+        let Some(age) = age else {
+            return Err(msg(tr!(
+                "A target weight needs your birth date",
+                "Für ein Zielgewicht fehlt dein Geburtsdatum"
+            )));
+        };
+        if age < ADULT {
+            return Err(msg(tr!(
+                "A target weight is only possible from the age of 18",
+                "Ein Zielgewicht ist erst ab 18 Jahren möglich"
+            )));
+        }
+        let Some(height_mm) = self.height_mm else {
+            return Err(msg(tr!(
+                "A target weight needs your height",
+                "Für ein Zielgewicht fehlt deine Größe"
+            )));
+        };
+        let metres = height_mm as f64 / 1000.0;
+        let lowest_kg = (LOWEST_BMI * metres * metres * 10.0).ceil() / 10.0;
+        if (target as f64) < lowest_kg * 1000.0 {
+            let en = format!("{lowest_kg:.1}");
+            let de = en.replace('.', ",");
+            return Err(msg(tr!(
+                "For your height the target weight has to be at least {en} kg",
+                "Bei deiner Größe sind mindestens {de} kg als Zielgewicht möglich"
             )));
         }
         Ok(())
@@ -164,22 +207,23 @@ fn stored(conn: &Connection) -> AppResult<Option<Stored>> {
                     birth_date: r.get(1)?,
                     height_mm: r.get(2)?,
                     activity_factor_percent: r.get(3)?,
-                    adjust_kcal: r.get(4)?,
-                    protein_g: r.get(5)?,
-                    carbs_g: r.get(6)?,
-                    fat_g: r.get(7)?,
-                    water_ml: r.get(8)?,
-                    steps: r.get(9)?,
+                    target_weight_g: r.get(4)?,
+                    adjust_kcal: r.get(5)?,
+                    protein_g: r.get(6)?,
+                    carbs_g: r.get(7)?,
+                    fat_g: r.get(8)?,
+                    water_ml: r.get(9)?,
+                    steps: r.get(10)?,
                 };
-                let measured: (Option<i64>, Option<String>) = (r.get(12)?, r.get(13)?);
+                let measured: (Option<i64>, Option<String>) = (r.get(13)?, r.get(14)?);
                 Ok(Stored {
                     profile,
                     measured: measured
                         .0
                         .zip(measured.1)
                         .map(|(kcal, date)| Measured { kcal, date }),
-                    deleted: r.get(10)?,
-                    updated_at: r.get(11)?,
+                    deleted: r.get(11)?,
+                    updated_at: r.get(12)?,
                 })
             },
         )
@@ -223,7 +267,7 @@ pub fn save_profile(conn: &Connection, input: ProfileInput) -> AppResult<()> {
     conn.execute(
         &format!(
             "INSERT OR REPLACE INTO profile (id, {COLUMNS}, updated_at, measured_kcal, measured_on)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
         ),
         params![
             ID,
@@ -231,6 +275,7 @@ pub fn save_profile(conn: &Connection, input: ProfileInput) -> AppResult<()> {
             input.birth_date,
             input.height_mm,
             input.activity_factor_percent,
+            input.target_weight_g,
             input.adjust_kcal,
             input.protein_g,
             input.carbs_g,
@@ -509,6 +554,39 @@ mod tests {
         let t = targets(&conn, DATE);
         assert_eq!((t.formula_kcal, t.measured_kcal), (Some(2450), None));
         assert_eq!((t.everyday_kcal, t.kcal), (Some(2450), Some(2750)));
+    }
+
+    #[test]
+    fn a_target_weight_is_kept_and_never_unhealthy() {
+        let conn = setup(man());
+        let aim = |target_weight_g| ProfileInput {
+            target_weight_g: Some(target_weight_g),
+            ..man()
+        };
+        save_profile(&conn, aim(60_000)).unwrap();
+        let measured = Measured {
+            kcal: 2300,
+            date: "2026-06-14".into(),
+        };
+        set_measured(&conn, Some(measured)).unwrap();
+        assert_eq!(get_profile(&conn).unwrap(), Some(aim(60_000)));
+
+        let young = ProfileInput {
+            birth_date: Some(iso(today())),
+            ..aim(75_000)
+        };
+        let no_height = ProfileInput {
+            height_mm: None,
+            ..aim(75_000)
+        };
+        let no_age = ProfileInput {
+            birth_date: None,
+            ..aim(75_000)
+        };
+        for profile in [aim(59_900), aim(300_001), young, no_height, no_age] {
+            assert!(save_profile(&conn, profile.clone()).is_err(), "{profile:?}");
+        }
+        assert_eq!(get_profile(&conn).unwrap(), Some(aim(60_000)));
     }
 
     #[test]
@@ -799,6 +877,10 @@ mod tests {
         let early = "2000-01-01T00:00:00.000Z";
         assert_eq!(stamped(man()), early);
         for profile in [
+            ProfileInput {
+                target_weight_g: Some(75_000),
+                ..man()
+            },
             ProfileInput {
                 adjust_kcal: Some(-1),
                 ..man()

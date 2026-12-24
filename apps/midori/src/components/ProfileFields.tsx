@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Field, Input, PickSelect, date, lang, t, useDataChanged, useQuery } from "@mid/ui";
 import { type Profile, type Sex } from "../lib/api";
-import { amount, numberText, parseCount, parseDay, parseSigned, parseValue, typeDay } from "../lib/format";
+import { paces } from "../lib/goals";
+import { MEASURES, amount, fromUnit, numberText, parseCount, parseDay, parseSigned, parseValue, toUnit, typeDay } from "../lib/format";
 import { queries } from "../lib/queries";
 
 const FACTORS = [
@@ -19,11 +20,13 @@ const COUNTS = [
   { key: "steps", label: t("Steps") },
 ] as const;
 
-type Key = "sex" | "birth_date" | "height_mm" | "activity_factor_percent" | "adjust_kcal" | (typeof COUNTS)[number]["key"];
+type Key = "sex" | "birth_date" | "height_mm" | "activity_factor_percent" | "target_weight_g" | "adjust_kcal" | (typeof COUNTS)[number]["key"];
 
 type Form = Record<Key, string>;
 
-const EMPTY: Form = { sex: "", birth_date: "", height_mm: "", activity_factor_percent: "", adjust_kcal: "", protein_g: "", carbs_g: "", fat_g: "", water_ml: "", steps: "" };
+const EMPTY: Form = { sex: "", birth_date: "", height_mm: "", activity_factor_percent: "", target_weight_g: "", adjust_kcal: "", protein_g: "", carbs_g: "", fat_g: "", water_ml: "", steps: "" };
+
+const WEIGHT = MEASURES[0];
 
 const text = (value: number | null) => (value === null ? "" : String(value));
 
@@ -34,6 +37,7 @@ function toForm(profile: Profile | null): Form {
     birth_date: profile.birth_date ? date(profile.birth_date) : "",
     height_mm: profile.height_mm === null ? "" : numberText(profile.height_mm / 10),
     activity_factor_percent: text(profile.activity_factor_percent),
+    target_weight_g: toUnit(profile.target_weight_g, WEIGHT),
     adjust_kcal: text(profile.adjust_kcal),
     protein_g: text(profile.protein_g),
     carbs_g: text(profile.carbs_g),
@@ -45,6 +49,7 @@ function toForm(profile: Profile | null): Form {
 
 function fromForm(form: Form): Profile | undefined {
   const height = parseValue(form.height_mm);
+  const target_weight_g = fromUnit(form.target_weight_g, WEIGHT);
   const adjust_kcal = parseSigned(form.adjust_kcal);
   const birth_date = parseDay(form.birth_date);
   const counts = {} as Record<(typeof COUNTS)[number]["key"], number | null>;
@@ -53,12 +58,13 @@ function fromForm(form: Form): Profile | undefined {
     if (value === undefined) return undefined;
     counts[key] = value;
   }
-  if (birth_date === undefined || height === undefined || adjust_kcal === undefined) return undefined;
+  if (birth_date === undefined || height === undefined || target_weight_g === undefined || adjust_kcal === undefined) return undefined;
   return {
     sex: (form.sex || null) as Sex | null,
     birth_date,
     height_mm: height === null ? null : Math.round(height * 10),
     activity_factor_percent: form.activity_factor_percent ? Number(form.activity_factor_percent) : null,
+    target_weight_g,
     adjust_kcal,
     ...counts,
   };
@@ -135,9 +141,18 @@ export function BasicFields({ form, set }: FieldsProps) {
   );
 }
 
-export function GoalFields({ form, set }: FieldsProps) {
+export function GoalFields({ form, set, weight }: FieldsProps & { weight: number | null }) {
+  const adjust = parseSigned(form.adjust_kcal);
+  const pace = adjust === undefined ? "own" : String(adjust ?? 0);
+  const options = paces(fromUnit(form.target_weight_g, WEIGHT) ?? null, weight).map((p) => ({ value: String(p.value), label: p.label }));
   return (
     <div className="grid grid-cols-2 items-end gap-3 md:grid-cols-3">
+      <Field label={t("Target weight in kg")}>
+        <Input inputMode="decimal" className="tabular text-right" value={form.target_weight_g} onChange={(e) => set({ target_weight_g: e.target.value })} />
+      </Field>
+      <Field label={t("Pace")}>
+        <PickSelect value={pace} onChange={(adjust_kcal) => adjust_kcal !== "own" && set({ adjust_kcal })} options={options.some((o) => o.value === pace) ? options : [...options, { value: pace, label: t("Own value") }]} />
+      </Field>
       <Field label={t("Adjustment (kcal)")}>
         <Input className="tabular text-right" value={form.adjust_kcal} onChange={(e) => set({ adjust_kcal: e.target.value })} />
       </Field>

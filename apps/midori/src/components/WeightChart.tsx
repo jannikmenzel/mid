@@ -7,15 +7,20 @@ const PAD = { ...COMPACT_PAD, left: 46 };
 const HEIGHT = 220;
 const VALUE = "color-mix(in srgb, var(--pos) 50%, var(--panel))";
 const TREND = "var(--pos)";
+const GOAL = "var(--muted)";
+const MIN_ROOM = 2000;
 
 const day = (iso: string) => Date.parse(iso) / 86_400_000;
 
-export function WeightChart({ values, trend, from, to }: { values: Measurement[]; trend: TrendPoint[]; from: string; to: string }) {
+export function WeightChart({ values, trend, target, from, to }: { values: Measurement[]; trend: TrendPoint[]; target: number | null; from: string; to: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const gradient = useId();
   const [hover, setHover] = useState<string | null>(null);
   const weights = values.flatMap((m) => (m.weight_g === null ? [] : [{ date: m.date, weight: m.weight_g }]));
-  const all = [...weights.map((w) => w.weight), ...trend.map((p) => p.weight_g)];
+  const measured = [...weights.map((w) => w.weight), ...trend.map((p) => p.weight_g)];
+  const room = Math.max(MIN_ROOM, Math.max(...measured) - Math.min(...measured));
+  const goal = target !== null && target >= Math.min(...measured) - room && target <= Math.max(...measured) + room ? target : null;
+  const all = goal === null ? measured : [...measured, goal];
   const low = Math.min(...all);
   const high = Math.max(...all);
   const step = niceStep(Math.max(500, (high - low) / 3));
@@ -48,6 +53,12 @@ export function WeightChart({ values, trend, from, to }: { values: Measurement[]
           <Swatch color={TREND} />
           {t("Trend")}
         </span>
+        {goal !== null && (
+          <span className="inline-flex items-center gap-1.5">
+            <Swatch color={GOAL} />
+            {t("Target")}
+          </span>
+        )}
       </div>
       <div ref={ref} className="relative select-none" style={{ height: HEIGHT }}>
         {width > 0 && (
@@ -72,6 +83,7 @@ export function WeightChart({ values, trend, from, to }: { values: Measurement[]
             </defs>
             {trend.length > 1 && <path d={`${line} L${x(trend[trend.length - 1].date)},${floor} L${x(trend[0].date)},${floor} Z`} fill={`url(#${gradient})`} />}
             <YGrid ticks={ticks} y={y} width={width} pad={PAD} format={(v) => amount(v / weight.factor)} />
+            {goal !== null && <line data-goal x1={PAD.left} x2={width - PAD.right} y1={y(goal)} y2={y(goal)} stroke={GOAL} strokeDasharray="3 4" />}
             {hover && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="var(--line)" />}
             {weights.map((w, i) => (
               <circle key={i} cx={x(w.date)} cy={y(w.weight)} r={2.5} fill={VALUE} />

@@ -6,7 +6,7 @@ import { MeasurementSheet, type MeasurementTarget } from "../components/Measurem
 import { WeightChart } from "../components/WeightChart";
 import { useApp } from "../lib/app";
 import { useChoice } from "../lib/choice";
-import { MEASURES, amount, change, latest, measureText, shortDate, sourceText, type Measure } from "../lib/format";
+import { MEASURES, amount, change, latest, measureText, monthYear, shortDate, sourceText, type Measure } from "../lib/format";
 import { queries } from "../lib/queries";
 
 const [WEIGHT, BODY_FAT] = MEASURES;
@@ -38,11 +38,13 @@ export default function Body() {
   const to = newest && newest > today ? newest : today;
   const from = range === "all" ? (weighed[0]?.date ?? to) : addDays(to, 1 - Number(range));
   const trend = useQuery(queries.trend(from, to));
+  const goal = useQuery(queries.weightGoal(today));
   const shown = weighed.filter((m) => m.date >= from && m.date <= to);
 
   useDataChanged(() => {
     void measurements.reload();
     void trend.reload();
+    void goal.reload();
   });
 
   const current = MEASURES.flatMap((measure) => {
@@ -54,8 +56,11 @@ export default function Body() {
     return delta ? since(delta.diff, delta.date, measure) : date(last);
   };
 
+  const target = goal.data?.target_weight_g ?? null;
+  const outlook = goal.data?.reached ? t("Target weight reached") : goal.data?.reach_date && t("At this trend in {month}", { month: monthYear(goal.data.reach_date) });
+
   const create = () => setSheet({ new: true });
-  const error = measurements.error ?? trend.error;
+  const error = measurements.error ?? trend.error ?? goal.error;
 
   return (
     <div className="flex flex-col gap-4">
@@ -88,7 +93,13 @@ export default function Body() {
               {shown.length === 0 ? (
                 <Empty title={t("No weight in this range")} />
               ) : (
-                <WeightChart values={shown} trend={(trend.data ?? []).filter((p) => p.date >= from && p.date <= to)} from={from} to={to} />
+                <WeightChart values={shown} trend={(trend.data ?? []).filter((p) => p.date >= from && p.date <= to)} target={target} from={from} to={to} />
+              )}
+              {target !== null && (
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pb-3 text-body">
+                  <span className="font-medium">{t("Target {value}", { value: measureText(target, WEIGHT) })}</span>
+                  {outlook && <span className="text-muted">{outlook}</span>}
+                </div>
               )}
               <RangeBar items={RANGES} value={range} onChange={setRange} />
             </Card>

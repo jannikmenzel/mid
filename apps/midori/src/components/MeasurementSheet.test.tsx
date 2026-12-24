@@ -1,24 +1,26 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider } from "@mid/ui";
+import { MomentProvider, ToastProvider } from "@mid/ui";
 import "../lib/i18n";
 import { MeasurementSheet, type MeasurementTarget } from "./MeasurementSheet";
 
-const { saveMeasurement, deleteMeasurement } = vi.hoisted(() => {
+const { saveMeasurement, deleteMeasurement, weightGoal } = vi.hoisted(() => {
   localStorage.setItem("language", "de");
-  return { saveMeasurement: vi.fn(), deleteMeasurement: vi.fn() };
+  return { saveMeasurement: vi.fn(), deleteMeasurement: vi.fn(), weightGoal: vi.fn() };
 });
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, saveMeasurement, deleteMeasurement } };
+  return { ...mod, api: { ...mod.api, saveMeasurement, deleteMeasurement, weightGoal } };
 });
 
 function show(target: MeasurementTarget) {
   render(
-    <ToastProvider>
-      <MeasurementSheet target={target} onClose={() => {}} />
-    </ToastProvider>,
+    <MomentProvider>
+      <ToastProvider>
+        <MeasurementSheet target={target} onClose={() => {}} />
+      </ToastProvider>
+    </MomentProvider>,
   );
 }
 
@@ -28,6 +30,7 @@ const save = () => act(async () => fireEvent.click(screen.getByRole("button", { 
 beforeEach(() => {
   vi.clearAllMocks();
   saveMeasurement.mockResolvedValue("m1");
+  weightGoal.mockResolvedValue({ target_weight_g: 80000, reached: false });
 });
 
 describe("MeasurementSheet", () => {
@@ -37,6 +40,25 @@ describe("MeasurementSheet", () => {
     fireEvent.change(field("Körperfett in %"), { target: { value: "18,5" } });
     await save();
     expect(saveMeasurement).toHaveBeenCalledWith(expect.objectContaining({ id: null, time: null, weight_g: 82400, body_fat_permille: 185 }));
+  });
+
+  it("celebrates only the weight that reaches the target", async () => {
+    show({ new: true });
+    fireEvent.change(field("Gewicht in kg"), { target: { value: "80" } });
+    await save();
+    expect(screen.queryByText("Zielgewicht erreicht")).toBeNull();
+    weightGoal.mockResolvedValueOnce({ target_weight_g: 80000, reached: false }).mockResolvedValue({ target_weight_g: 80000, reached: true });
+    await save();
+    expect(screen.getByText("Zielgewicht erreicht")).toBeTruthy();
+    expect(screen.getByText("80 kg")).toBeTruthy();
+  });
+
+  it("still saves when the target cannot be read", async () => {
+    weightGoal.mockRejectedValue(new Error("no"));
+    show({ new: true });
+    fireEvent.change(field("Gewicht in kg"), { target: { value: "80" } });
+    await save();
+    expect(saveMeasurement).toHaveBeenCalled();
   });
 
   it("asks for at least one valid value", async () => {

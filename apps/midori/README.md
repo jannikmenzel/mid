@@ -38,6 +38,10 @@ The formula can be off by a few hundred kcal. After 3 to 6 weeks Midori estimate
 
 A food without a value for a nutrient counts as unknown, not as zero. Midori shows how many entries lack a value.
 
+## Target weight
+
+A target weight and a pace are optional. The pace only sets your own adjustment, 275 kcal a day for each 0.25 kg a week. The month you get there comes from the weight of the last 28 days and shows up once the trend clearly leads to the target within two years. It is for adults and cannot be below a BMI of 18.5.
+
 ## Health over time
 
 The chart on the Today page rates each finished day from 0 to 100 %. It is the average of what was recorded:

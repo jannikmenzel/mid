@@ -38,7 +38,7 @@ export function ProfileCard() {
         {error && <ErrorNote message={error} />}
         <BasicFields form={profile.form} set={profile.set} />
         <Section title={t("Targets")}>
-          <GoalFields form={profile.form} set={profile.set} />
+          <GoalFields form={profile.form} set={profile.set} weight={targets.data?.weight_g ?? null} />
         </Section>
         {targets.data && targets.data.reason !== "no_profile" && (
           <div className="flex items-center justify-between gap-3 rounded-md bg-subtle px-3 py-2 text-body">

@@ -52,10 +52,10 @@ const LONGEST: usize = 42;
 const SHORTEST: usize = 21;
 const LOGGED_SHARE: f64 = 0.8;
 const COMPLETE_SHARE: f64 = 0.5;
-const WEIGHTS: usize = 8;
+pub(crate) const WEIGHTS: usize = 8;
 const WEIGHT_SPAN: f64 = 0.7;
 const KCAL_PER_G: f64 = 7.7;
-const DEVIATIONS: f64 = 2.0;
+pub(crate) const DEVIATIONS: f64 = 2.0;
 const WIDEST_RANGE: f64 = 400.0;
 const PLAUSIBLE: std::ops::RangeInclusive<f64> = 0.9..=2.5;
 

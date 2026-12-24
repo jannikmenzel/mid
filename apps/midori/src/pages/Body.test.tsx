@@ -5,14 +5,15 @@ import { type Measurement } from "../lib/api";
 import { AppContext } from "../lib/app";
 import Body from "./Body";
 
-const { listMeasurements, weightTrend } = vi.hoisted(() => ({ listMeasurements: vi.fn(), weightTrend: vi.fn() }));
+const { listMeasurements, weightTrend, weightGoal } = vi.hoisted(() => ({ listMeasurements: vi.fn(), weightTrend: vi.fn(), weightGoal: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, listMeasurements, weightTrend } };
+  return { ...mod, api: { ...mod.api, listMeasurements, weightTrend, weightGoal } };
 });
 
 const today = todayIso();
+const goal = { date: today, target_weight_g: null, weight_g: 82400, change_g_per_week: null, reach_date: null, reached: false };
 const row = (id: string, ago: number, weight_g: number): Measurement => ({
   id,
   date: addDays(today, -ago),
@@ -38,6 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 360, left: 0 } as DOMRect);
   listMeasurements.mockResolvedValue([row("a", 200, 90000), row("b", 30, 84000), row("c", 0, 82400)]);
+  weightGoal.mockResolvedValue(goal);
   weightTrend.mockImplementation(async () => [{ date: today, weight_g: 82400 }]);
 });
 
@@ -58,6 +60,22 @@ describe("Body", () => {
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect((await screen.findByRole("img", { name: "Weight" })).querySelectorAll("circle")).toHaveLength(3);
     expect(weightTrend).toHaveBeenLastCalledWith(addDays(today, -200), today);
+  });
+
+  it("shows the target weight with the month the trend leads to", async () => {
+    weightGoal.mockResolvedValue({ ...goal, target_weight_g: 81000, reach_date: "2027-04-12" });
+    show();
+    expect(await screen.findByText("Target 81 kg")).toBeTruthy();
+    expect(screen.getByText("At this trend in April 2027")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Weight" }).querySelector("[data-goal]")).toBeTruthy();
+  });
+
+  it("keeps a far target out of the chart and gives no month without a trend", async () => {
+    weightGoal.mockResolvedValue({ ...goal, target_weight_g: 60000 });
+    show();
+    expect(await screen.findByText("Target 60 kg")).toBeTruthy();
+    expect(screen.queryByText(/^At this trend/)).toBeNull();
+    expect(screen.getByRole("img", { name: "Weight" }).querySelector("[data-goal]")).toBeNull();
   });
 
   it("opens an entry from the list", async () => {
