@@ -7,11 +7,11 @@ import { targets } from "../lib/targets.fixture";
 import { HealthTrend } from "../components/HealthTrend";
 import Today from "./Today";
 
-const { healthScore, syncAll, weightTrend, getToday, addWater, deleteWater } = vi.hoisted(() => ({ healthScore: vi.fn(), syncAll: vi.fn(), weightTrend: vi.fn(), getToday: vi.fn(), addWater: vi.fn(), deleteWater: vi.fn() }));
+const { healthScore, weekReview, syncAll, weightTrend, getToday, addWater, deleteWater } = vi.hoisted(() => ({ healthScore: vi.fn(), weekReview: vi.fn(), syncAll: vi.fn(), weightTrend: vi.fn(), getToday: vi.fn(), addWater: vi.fn(), deleteWater: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, healthScore, weightTrend, getToday, addWater, deleteWater } };
+  return { ...mod, api: { ...mod.api, healthScore, weekReview, weightTrend, getToday, addWater, deleteWater } };
 });
 
 vi.mock("../lib/health", async (original) => ({ ...(await original<typeof import("../lib/health")>()), syncAll }));
@@ -72,6 +72,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   weightTrend.mockResolvedValue([]);
   healthScore.mockResolvedValue([]);
+  weekReview.mockImplementation(async (date: string) => ({ date, from: "2026-03-23", to: "2026-03-29", changes: [] }));
   syncAll.mockResolvedValue("downloaded");
   addWater.mockResolvedValue("w3");
   deleteWater.mockResolvedValue(undefined);
@@ -99,6 +100,35 @@ describe("Today", () => {
     fireEvent.pointerLeave(screen.getByRole("img", { name: "Health" }));
     expect(health.getByText("75 %")).toBeTruthy();
     vi.restoreAllMocks();
+  });
+
+  it("sums up what changed in the last week", async () => {
+    weekReview.mockImplementation(async (date: string) => ({
+      date,
+      from: "2026-03-23",
+      to: "2026-03-29",
+      changes: [
+        { measure: "steps", value: 5000, before: 8000 },
+        { measure: "workouts", value: 3, before: 1 },
+        { measure: "weight", value: 79400, before: 80000 },
+      ],
+    }));
+    show(full);
+    expect(await screen.findByText("Week in review")).toBeTruthy();
+    expect(screen.getByText("23/03 - 29/03")).toBeTruthy();
+    const tile = (name: RegExp) => screen.getByRole("button", { name });
+    expect(tile(/^Steps per day/).textContent).toBe("Steps per day5,000 instead of 8,000-3,000");
+    expect(tile(/^Workouts/).textContent).toBe("Workouts3 instead of 1+2");
+    expect(tile(/^Weight79/).textContent).toBe("Weight79.4 kg instead of 80 kg-0.6 kg");
+    fireEvent.click(tile(/^Steps per day/));
+    expect(go).toHaveBeenLastCalledWith("activity");
+  });
+
+  it("has no week in review without a noticeable change", async () => {
+    show(full);
+    await block("Calories");
+    expect(weekReview).toHaveBeenCalled();
+    expect(screen.queryByText("Week in review")).toBeNull();
   });
 
   it("leaves the running day out of the health chart", async () => {

@@ -13,6 +13,7 @@ use crate::score::HealthScore;
 use crate::sleep::{Sleep, SleepInput};
 use crate::today::Today;
 use crate::water::Water;
+use crate::week::WeekReview;
 use crate::weight_goal::WeightGoal;
 
 mid_core::commands! {
@@ -62,6 +63,7 @@ mid_core::commands! {
     delete sleep::delete_sleep(id: String) -> (), "Deletes a sleep by its id. A deleted imported sleep is not imported again.";
     read score::health_score(from: String, to: String) -> Vec<HealthScore>, "Returns a daily overall value from 0 to 100 between from and to (YYYY-MM-DD, both included). It is the mean of the parts known for the day: steps and water as the share of their target, sleep with 100 for 7 to 9 hours, calories with 100 within 10 % of the target of the day and 0 from 60 % off. A part is null without a record or a target, calories also if an entry lacks them. Days with fewer than two parts are left out. The current day is still incomplete. This is a rating of habits, not a medical value.";
     read today::get_today(date: String) -> Today, "Returns the overview of one day (YYYY-MM-DD). eaten has kcal, protein, carbs and fat of the diary as in get_diary, entries is the number of diary entries. targets is the same as get_targets, its weight_g and weight_date are the latest weight up to the date. water_ml is the water drunk in millilitres, 0 without entries, the water target is targets.water_ml. steps and active_kcal are the values that count with their source, as in list_activity. workouts are the workouts of the day. weight_trend_g is the 7 day average weight in grams or null without a weight in the last 7 days. Otherwise null means unknown or not set.";
+    read week::week_review(date: String) -> WeekReview, "Compares the last full week (Monday to Sunday, from to to) before the week of date (YYYY-MM-DD) with the week before it. changes are the up to 3 biggest noticeable changes, biggest first, value is the last week, before the week before. measure is kcal (per day), protein (g per day), steps (per day), sleep (minutes per night), workouts (number in the week) or weight (average in grams). Averages need at least 4 days with data in both weeks, days with less than half of the resting energy or with unknown calories do not count for kcal and protein, and both are left out if the resting energy is unknown. The workout count needs at least 4 days with any record in both weeks. Noticeable is from 100 kcal, 10 g protein, 1000 steps, 20 minutes, 1 workout and 500 g on. Empty if nothing changed or data is missing. It says nothing about causes.";
 
     #[state] app products::product_database() -> Option<ProductDatabase>, "Returns date and size of the downloaded product database.";
     #[state] app products::load_products() -> ProductDatabase, "Downloads the product database or a newer version of it.";
@@ -149,7 +151,8 @@ mod tests {
                 "save_sleep",
                 "delete_sleep",
                 "health_score",
-                "get_today"
+                "get_today",
+                "week_review"
             ]
         );
     }

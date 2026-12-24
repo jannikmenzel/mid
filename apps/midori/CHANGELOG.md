@@ -4,6 +4,7 @@
 
 - First version, created from the Mid template
 - Today page as the start: calories, macros, water with quick add and undo, steps and weight of a day, and how your health develops from steps, sleep, calories and water
+- Week in review on the Today page: what changed most in the last full week compared to the week before
 - Food diary: search the German food database BLS, log what you eat, see what is left of the day, where the energy comes from and how your calories develop, synced between devices
 - Quick logging: the foods you often eat at a meal come up first with your last amount, several foods are logged at once, and every food has a usual portion like a piece, slice or glass
 - Dishes: save recurring meals and log them with one tap

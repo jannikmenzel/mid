@@ -5,6 +5,7 @@ import { DaySwitch } from "../components/DaySwitch";
 import { EatenCard } from "../components/EatenCard";
 import { HealthTrend } from "../components/HealthTrend";
 import { OfGoal } from "../components/OfGoal";
+import { WeekCard } from "../components/WeekCard";
 import { WeightLine } from "../components/WeightLine";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
@@ -103,6 +104,8 @@ export default function Today() {
           <EatenCard totals={data.eaten} entries={data.entries} targets={targets} onOpen={() => go("nutrition")} />
 
           <HealthTrend date={date} />
+
+          <WeekCard date={date} />
 
           <div className="grid grid-cols-1 gap-4">
             <Card className="overflow-hidden">

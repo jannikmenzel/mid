@@ -320,6 +320,21 @@ export interface Today {
   weight_trend_g: number | null;
 }
 
+export type WeekMeasure = "kcal" | "protein" | "steps" | "sleep" | "workouts" | "weight";
+
+export interface WeekChange {
+  measure: WeekMeasure;
+  value: number;
+  before: number;
+}
+
+export interface WeekReview {
+  date: string;
+  from: string;
+  to: string;
+  changes: WeekChange[];
+}
+
 export interface NutrientRow {
   key: string;
   group: string;
@@ -417,6 +432,7 @@ export const api = {
   applyEnergyNeed: (on: boolean) => invoke<void>("apply_energy_need", { on }),
   weightGoal: (date: string) => invoke<WeightGoal>("weight_goal", { date }),
   getToday: (date: string) => invoke<Today>("get_today", { date }),
+  weekReview: (date: string) => invoke<WeekReview>("week_review", { date }),
   listWater: (date: string) => invoke<Water[]>("list_water", { date }),
   addWater: (date: string, ml: number) => invoke<string>("add_water", { date, ml }),
   deleteWater: (id: string) => invoke<void>("delete_water", { id }),

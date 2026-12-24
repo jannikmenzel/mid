@@ -20,7 +20,7 @@ Midori is in development. There is no release yet.
 
 | Area | What it covers |
 | --- | --- |
-| Today | Calories and macros against your targets, water, steps and weight of a day, health over time |
+| Today | Calories and macros against your targets, water, steps and weight of a day, health over time, what changed most in the last week |
 | Diary | 7140 foods from the German food database BLS, search in German and English, usual portions, often eaten foods first, logging several at once, copying the meals of the day before |
 | Dishes | Recurring meals with servings, logged with one tap, own foods with your own values, favourites |
 | Barcodes | Scanning packages on Android or typing the number, offline with about 240,000 products from Germany |
@@ -53,6 +53,10 @@ The chart on the Today page rates each finished day from 0 to 100 %. It is the a
 A day needs at least two of these values, missing ones do not count. Past days are rated by your current targets.
 
 Midori is a diary, not a medical device, and gives no medical advice.
+
+## Week in review
+
+The Today page compares the last full week, Monday to Sunday, with the one before and names at most three changes in calories, protein, steps, sleep, workouts and weight, the biggest first. Both weeks need at least 4 days with data, and small changes are left out: below 100 kcal, 10 g protein, 1000 steps, 20 minutes of sleep, one workout or 0.5 kg. Calories and protein need a complete profile with a weight, days below half of your resting energy count as not fully logged. Without a noticeable change the card stays hidden.
 
 ## Barcodes
 

@@ -51,7 +51,7 @@ struct DayData {
 const LONGEST: usize = 42;
 const SHORTEST: usize = 21;
 const LOGGED_SHARE: f64 = 0.8;
-const COMPLETE_SHARE: f64 = 0.5;
+pub(crate) const COMPLETE_SHARE: f64 = 0.5;
 pub(crate) const WEIGHTS: usize = 8;
 const WEIGHT_SPAN: f64 = 0.7;
 const KCAL_PER_G: f64 = 7.7;
