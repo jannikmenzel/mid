@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use mid_core::error::{msg, AppError, AppResult};
-use mid_core::util::{new_id, trimmed};
+use mid_core::util::{new_id, today_iso, trimmed};
 use mid_core::{records, tr};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use schemars::JsonSchema;
@@ -148,6 +148,7 @@ impl Kind {
     }
 }
 
+const LEAST_WORN_STEPS: i64 = 500;
 const MAX_STEPS: i64 = 200_000;
 const MAX_KCAL: i64 = 20_000;
 const MAX_MINUTES: i64 = 1_440;
@@ -191,9 +192,14 @@ fn days(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<DayActivity>> 
     for date in trained.keys() {
         found.entry(date.clone()).or_default();
     }
+    let today = today_iso();
     Ok(found
         .into_iter()
-        .filter_map(|(date, [manual, health])| {
+        .filter_map(|(date, [manual, mut health])| {
+            let few = health.steps.is_some_and(|steps| steps < LEAST_WORN_STEPS);
+            if few && date < today && !trained.contains_key(&date) {
+                health = DayValues::default();
+            }
             let (steps, steps_source) = resolve(manual.steps, health.steps);
             let (active_kcal, active_kcal_source) =
                 match (manual.active_kcal, trained.get(&date).copied()) {
@@ -601,6 +607,34 @@ mod tests {
             }
         );
         assert_eq!(list(&conn).days.len(), 1);
+    }
+
+    #[test]
+    fn a_day_without_the_tracker_is_left_out() {
+        let conn = conn();
+        for steps in [0, 499] {
+            import_day(&conn, &health_day(Some(steps), Some(20.0))).unwrap();
+            assert!(list(&conn).days.is_empty(), "{steps}");
+        }
+        save_day_activity(&conn, manual(Some(300), None)).unwrap();
+        assert_eq!(
+            (day(&conn).steps, day(&conn).active_kcal),
+            (Some(300), None)
+        );
+        save_day_activity(&conn, manual(None, None)).unwrap();
+        import_workout(&conn, &run()).unwrap();
+        assert_eq!(day(&conn).steps, Some(499));
+        delete_workout(&conn, "hc:a1".into()).unwrap();
+        import_day(&conn, &health_day(Some(500), None)).unwrap();
+        assert_eq!(day(&conn).steps, Some(500));
+
+        let now = HealthDay {
+            date: today_iso(),
+            ..health_day(Some(11), None)
+        };
+        import_day(&conn, &now).unwrap();
+        let days = list_activity(&conn, today_iso(), today_iso()).unwrap().days;
+        assert_eq!(days[0].steps, Some(11));
     }
 
     #[test]

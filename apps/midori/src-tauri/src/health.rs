@@ -583,13 +583,13 @@ mod tests {
         let conn = conn();
         apply(
             &conn,
-            &data(vec![steps("2026-03-01", Some(10), None)], vec![]),
+            &data(vec![steps("2026-03-01", Some(1_000), None)], vec![]),
         )
         .unwrap();
-        let later = data(vec![steps("2026-03-01", Some(20), None)], vec![]);
+        let later = data(vec![steps("2026-03-01", Some(2_000), None)], vec![]);
         assert_eq!(apply(&conn, &later).unwrap(), changes(1, 0));
         assert_eq!(list(&conn).days.len(), 1);
-        assert_eq!(list(&conn).days[0].steps, Some(20));
+        assert_eq!(list(&conn).days[0].steps, Some(2_000));
     }
 
     #[test]
