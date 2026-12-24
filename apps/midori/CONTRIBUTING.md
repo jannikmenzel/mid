@@ -40,18 +40,19 @@ MIDORI_PRODUCTS_URL=http://127.0.0.1:8000 npm run midori
 
 ## Demo data
 
-`scripts/demo-data.mjs` writes a database with 120 days of fictional data that end today, or on the day given as second argument. It replaces the file at that path, so use a separate folder:
+`scripts/demo-data.mjs` writes a database with 120 days of fictional data that end today, or on the day given as second argument. It replaces the file at that path, so never point it at your own data. The app has no variable for its data folder, a second identifier gives it one of its own. On macOS:
 
 ```bash
-node apps/midori/scripts/demo-data.mjs /path/to/demo/midori.db
-MIDORI_DATA_DIR=/path/to/demo npm run midori
+DEMO="$HOME/Library/Application Support/app.midori.demo"
+node apps/midori/scripts/demo-data.mjs "$DEMO/midori.db"
+npm run midori -- --config '{"identifier":"app.midori.demo"}'
 ```
 
 To run the MCP server from source against the same folder:
 
 ```bash
 cargo build --release --bin midori-mcp
-claude mcp add midori -e MIDORI_DATA_DIR=/path/to/demo -- "$PWD/target/release/midori-mcp"
+claude mcp add midori -e MIDORI_DATA_DIR="$DEMO" -- "$PWD/target/release/midori-mcp"
 ```
 
 ## Releases
