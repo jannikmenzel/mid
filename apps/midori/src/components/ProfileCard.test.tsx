@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider, dataChanged } from "@mid/ui";
 import { need, targets } from "../lib/targets.fixture";
@@ -33,80 +33,100 @@ beforeEach(() => {
   energyNeed.mockResolvedValue(need());
 });
 
+async function show() {
+  render(
+    <ToastProvider>
+      <ProfileCard />
+    </ToastProvider>,
+  );
+  return (await screen.findByDisplayValue("180")) as HTMLInputElement;
+}
+
+async function openTargets() {
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Targets" })));
+  return within(await screen.findByRole("dialog"));
+}
+
+const save = async (within: Pick<typeof screen, "getByRole"> = screen) => act(async () => fireEvent.click(within.getByRole("button", { name: "Save" })));
+
 describe("ProfileCard", () => {
-  it("shows the stored profile and saves every field", async () => {
-    render(
-      <ToastProvider>
-        <ProfileCard />
-      </ToastProvider>,
-    );
-    const height = (await screen.findByDisplayValue("180")) as HTMLInputElement;
-    expect((screen.getByRole("textbox", { name: /^Steps/ }) as HTMLInputElement).value).toBe("8000");
+  it("saves the basics and keeps the targets out of the card", async () => {
+    const height = await show();
+    expect(screen.queryByRole("textbox", { name: /^Steps/ })).toBeNull();
+    expect(screen.getByText("2,900 kcal")).toBeTruthy();
     fireEvent.change(height, { target: { value: "181.5" } });
-    fireEvent.change(screen.getByRole("textbox", { name: /^Steps/ }), { target: { value: "10,000" } });
     const birth = screen.getByRole("textbox", { name: /^Birth date/ }) as HTMLInputElement;
     expect(birth.value).toBe("15/06/1990");
     fireEvent.change(birth, { target: { value: "2/3/1988" } });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
-    expect(saveProfile).toHaveBeenCalledWith({ ...profile, birth_date: "1988-03-02", height_mm: 1815, steps: 10000 });
+    await save();
+    expect(saveProfile).toHaveBeenCalledWith({ ...profile, birth_date: "1988-03-02", height_mm: 1815 });
+  });
+
+  it("saves the targets in their own sheet and closes it", async () => {
+    const height = await show();
+    fireEvent.change(height, { target: { value: "181.5" } });
+    const sheet = await openTargets();
+    const steps = sheet.getByRole("textbox", { name: /^Steps/ }) as HTMLInputElement;
+    expect(steps.value).toBe("8000");
+    expect(sheet.getByText("Measured need")).toBeTruthy();
+    fireEvent.change(steps, { target: { value: "10,000" } });
+    await save(sheet);
+    expect(saveProfile).toHaveBeenCalledWith({ ...profile, steps: 10000 });
+    expect(height.value).toBe("181.5");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("forgets targets that were not saved", async () => {
+    await show();
+    let sheet = await openTargets();
+    fireEvent.change(sheet.getByRole("textbox", { name: /^Steps/ }), { target: { value: "1" } });
+    await act(async () => fireEvent.click(sheet.getByRole("button", { name: "Cancel" })));
+    sheet = await openTargets();
+    expect((sheet.getByRole("textbox", { name: /^Steps/ }) as HTMLInputElement).value).toBe("8000");
   });
 
   it("sets the adjustment with the pace towards the target weight", async () => {
-    render(
-      <ToastProvider>
-        <ProfileCard />
-      </ToastProvider>,
-    );
-    await screen.findByDisplayValue("180");
-    fireEvent.change(screen.getByRole("textbox", { name: /^Target weight/ }), { target: { value: "72.5" } });
+    await show();
+    const sheet = await openTargets();
+    fireEvent.change(sheet.getByRole("textbox", { name: /^Target weight/ }), { target: { value: "72.5" } });
     fireEvent.click(screen.getByText("Own value"));
     expect(screen.queryByText("+0.5 kg/week")).toBeNull();
     fireEvent.click(screen.getByText("-0.5 kg/week"));
-    expect((screen.getByRole("textbox", { name: /^Adjustment/ }) as HTMLInputElement).value).toBe("-550");
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    expect((sheet.getByRole("textbox", { name: /^Adjustment/ }) as HTMLInputElement).value).toBe("-550");
+    await save(sheet);
     expect(saveProfile).toHaveBeenCalledWith({ ...profile, target_weight_g: 72500, adjust_kcal: -550 });
   });
 
   it("does not save a value it cannot read", async () => {
-    render(
-      <ToastProvider>
-        <ProfileCard />
-      </ToastProvider>,
-    );
-    fireEvent.change(await screen.findByDisplayValue("120"), { target: { value: "12.5" } });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+    await show();
+    const sheet = await openTargets();
+    fireEvent.change(sheet.getByDisplayValue("120"), { target: { value: "12.5" } });
+    await save(sheet);
     expect(saveProfile).not.toHaveBeenCalled();
     expect(screen.getByText("Check the date and the numbers")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("keeps unsaved edits when the data is reloaded", async () => {
-    render(
-      <ToastProvider>
-        <ProfileCard />
-      </ToastProvider>,
-    );
-    const height = (await screen.findByDisplayValue("180")) as HTMLInputElement;
-    const steps = screen.getByRole("textbox", { name: /^Steps/ }) as HTMLInputElement;
-    fireEvent.change(height, { target: { value: "181.5" } });
-    getProfile.mockResolvedValue({ ...profile, height_mm: 1700, steps: 9000 });
+    await show();
+    const sheet = await openTargets();
+    const steps = sheet.getByRole("textbox", { name: /^Steps/ }) as HTMLInputElement;
+    const water = sheet.getByRole("textbox", { name: /^Water/ }) as HTMLInputElement;
+    fireEvent.change(steps, { target: { value: "9500" } });
+    getProfile.mockResolvedValue({ ...profile, water_ml: 2500, steps: 9000 });
     await act(async () => dataChanged());
-    expect(height.value).toBe("181.5");
-    expect(steps.value).toBe("9000");
+    expect(steps.value).toBe("9500");
+    expect(water.value).toBe("2500");
   });
 
   it("follows the stored profile again after saving", async () => {
-    render(
-      <ToastProvider>
-        <ProfileCard />
-      </ToastProvider>,
-    );
-    const steps = (await screen.findByDisplayValue("8000")) as HTMLInputElement;
-    fireEvent.change(steps, { target: { value: "10,000" } });
-    getProfile.mockResolvedValue({ ...profile, steps: 10000 });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
-    expect(steps.value).toBe("10000");
-    getProfile.mockResolvedValue({ ...profile, steps: 12000 });
+    const height = await show();
+    fireEvent.change(height, { target: { value: "181" } });
+    getProfile.mockResolvedValue({ ...profile, height_mm: 1810 });
+    await save();
+    expect(height.value).toBe("181");
+    getProfile.mockResolvedValue({ ...profile, height_mm: 1820 });
     await act(async () => dataChanged());
-    expect(steps.value).toBe("12000");
+    expect(height.value).toBe("182");
   });
 });

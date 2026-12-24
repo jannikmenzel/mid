@@ -98,6 +98,7 @@ export function useProfileForm() {
     error: stored.error,
     empty: Object.values(form).every((value) => !value.trim()),
     read: () => fromForm(form),
+    reset: () => setForm(loadedForm.current),
     saved: () => {
       loadedForm.current = form;
     },
@@ -146,7 +147,7 @@ export function GoalFields({ form, set, weight }: FieldsProps & { weight: number
   const pace = adjust === undefined ? "own" : String(adjust ?? 0);
   const options = paces(fromUnit(form.target_weight_g, WEIGHT) ?? null, weight).map((p) => ({ value: String(p.value), label: p.label }));
   return (
-    <div className="grid grid-cols-2 items-end gap-3 md:grid-cols-3">
+    <div className="grid grid-cols-2 items-end gap-3">
       <Field label={t("Target weight in kg")}>
         <Input inputMode="decimal" className="tabular text-right" value={form.target_weight_g} onChange={(e) => set({ target_weight_g: e.target.value })} />
       </Field>
