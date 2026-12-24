@@ -98,7 +98,7 @@ Status: in development, there is no download yet.
 
 - Today: Calories, macros, water, steps and weight of a day.
 - Diary: 7,140 foods from the German food database BLS.
-- Own foods: With your own values, plus recipes with servings and favourites.
+- Own foods: With your own values, plus dishes with servings and favourites.
 - Barcodes: Scan packages on Android, offline with about 240,000 products from Germany.
 - Nutrients: A missing value counts as unknown, not as zero.
 - Fitness: Steps, active calories and workouts.
