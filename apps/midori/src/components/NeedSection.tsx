@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { Button, ErrorNote, Section, dataChanged, date, errorMessage, t, todayIso, useDataChanged, useQuery, useToast } from "@mid/ui";
-import { api, type EnergyNeed, type Targets } from "../lib/api";
-import { amount, kcal } from "../lib/format";
-import { queries } from "../lib/queries";
+import { Section, Segmented, t } from "@mid/ui";
+import { type EnergyNeed, type Targets } from "../lib/api";
+import { kcal } from "../lib/format";
+
+export type NeedSource = "formula" | "measured";
 
 const NOTICEABLE = 100;
 
@@ -23,71 +23,33 @@ function missing(need: EnergyNeed) {
   }
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-muted">{label}</span>
-      <span className="tabular text-right font-medium">{value}</span>
-    </div>
-  );
+export function measuredNeed(targets: Targets, need: EnergyNeed | null) {
+  const used = targets.measured_kcal;
+  const found = need?.everyday_kcal ?? null;
+  const renewed = used !== null && found !== null && Math.abs(found - used) >= NOTICEABLE;
+  return { value: used === null || renewed ? found : used, renewed };
 }
 
-export function NeedSection({ targets }: { targets: Targets }) {
-  const toast = useToast();
-  const { data: need, error, reload } = useQuery(queries.energyNeed(todayIso()));
-  const [busy, setBusy] = useState(false);
-
-  useDataChanged(reload);
-
-  const apply = async (on: boolean) => {
-    setBusy(true);
-    try {
-      await api.applyEnergyNeed(on);
-      dataChanged();
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (error) return <ErrorNote message={error} />;
-  const used = targets.measured_kcal;
-  if (!need || (need.reason === "no_resting" && used === null)) return null;
-  const found = need.everyday_kcal;
-  const estimate = `${amount(found ?? 0, 0)} ± ${kcal(need.range_kcal)}`;
-  const offered = found !== null && (used === null || Math.abs(found - used) >= NOTICEABLE);
-
+export function NeedSection({ targets, need, value, onChange }: { targets: Targets; need: EnergyNeed; value: NeedSource; onChange: (value: NeedSource) => void }) {
+  const { value: measured, renewed } = measuredNeed(targets, need);
+  if (measured === null) {
+    const text = missing(need);
+    return (
+      text && (
+        <Section title={t("Measured need")}>
+          <p className="text-body text-muted">{text}</p>
+        </Section>
+      )
+    );
+  }
+  const items = [
+    { value: "formula" as const, label: [t("Formula"), targets.formula_kcal !== null && kcal(targets.formula_kcal)].filter(Boolean).join(" ") },
+    { value: "measured" as const, label: `${t("Measured")} ${kcal(measured)}` },
+  ];
   return (
-    <Section title={t("Measured need")}>
-      {used === null && found === null ? (
-        <p className="text-body text-muted">{missing(need)}</p>
-      ) : (
-        <>
-          <div className="flex flex-col gap-1.5 rounded-md bg-subtle px-3 py-2 text-body">
-            {used !== null && <Row label={t("Measured")} value={kcal(used)} />}
-            {offered && <Row label={used === null ? t("Measured") : t("New estimate")} value={estimate} />}
-            {targets.formula_kcal !== null && <Row label={t("Formula")} value={kcal(targets.formula_kcal)} />}
-          </div>
-          <p className="text-xs text-muted">
-            {used !== null && targets.measured_on
-              ? t("Without workouts, applied on {date}.", { date: date(targets.measured_on) })
-              : t("Without workouts, from your diary and weight of the last {n} days.", { n: need.days })}
-          </p>
-          <div className="flex gap-2 max-sm:[&>button]:flex-1">
-            {offered && (
-              <Button disabled={busy} onClick={() => void apply(true)}>
-                {t("Apply")}
-              </Button>
-            )}
-            {used !== null && (
-              <Button disabled={busy} onClick={() => void apply(false)}>
-                {t("Back to the formula")}
-              </Button>
-            )}
-          </div>
-        </>
-      )}
+    <Section title={t("Calorie need")}>
+      <Segmented items={items} value={value} onChange={onChange} />
+      {renewed && <p className="text-xs text-muted">{t("New measurement, {value} so far. Saving applies it.", { value: kcal(targets.measured_kcal) })}</p>}
     </Section>
   );
 }

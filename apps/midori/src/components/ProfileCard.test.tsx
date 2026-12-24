@@ -4,11 +4,11 @@ import { ToastProvider, dataChanged } from "@mid/ui";
 import { need, targets } from "../lib/targets.fixture";
 import { ProfileCard } from "./ProfileCard";
 
-const { getProfile, saveProfile, getTargets, energyNeed } = vi.hoisted(() => ({ getProfile: vi.fn(), saveProfile: vi.fn(), getTargets: vi.fn(), energyNeed: vi.fn() }));
+const { getProfile, saveProfile, getTargets, energyNeed, applyEnergyNeed } = vi.hoisted(() => ({ getProfile: vi.fn(), saveProfile: vi.fn(), getTargets: vi.fn(), energyNeed: vi.fn(), applyEnergyNeed: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, getProfile, saveProfile, getTargets, energyNeed } };
+  return { ...mod, api: { ...mod.api, getProfile, saveProfile, getTargets, energyNeed, applyEnergyNeed } };
 });
 
 const profile = {
@@ -31,6 +31,7 @@ beforeEach(() => {
   saveProfile.mockResolvedValue(undefined);
   getTargets.mockResolvedValue(targets());
   energyNeed.mockResolvedValue(need());
+  applyEnergyNeed.mockResolvedValue(undefined);
 });
 
 async function show() {
@@ -68,10 +69,10 @@ describe("ProfileCard", () => {
     const sheet = await openTargets();
     const steps = sheet.getByRole("textbox", { name: /^Steps/ }) as HTMLInputElement;
     expect(steps.value).toBe("8000");
-    expect(sheet.getByText("Measured need")).toBeTruthy();
     fireEvent.change(steps, { target: { value: "10,000" } });
     await save(sheet);
     expect(saveProfile).toHaveBeenCalledWith({ ...profile, steps: 10000 });
+    expect(applyEnergyNeed).not.toHaveBeenCalled();
     expect(height.value).toBe("181.5");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -95,6 +96,29 @@ describe("ProfileCard", () => {
     expect((sheet.getByRole("textbox", { name: /^Adjustment/ }) as HTMLInputElement).value).toBe("-550");
     await save(sheet);
     expect(saveProfile).toHaveBeenCalledWith({ ...profile, target_weight_g: 72500, adjust_kcal: -550 });
+  });
+
+  it("previews the target and switches the need only when saving", async () => {
+    await show();
+    const sheet = await openTargets();
+    expect(sheet.getByText("2,900 kcal")).toBeTruthy();
+    fireEvent.click(sheet.getByRole("button", { name: "Measured 2,310 kcal" }));
+    expect(sheet.getByText("2,760 kcal")).toBeTruthy();
+    fireEvent.change(sheet.getByRole("textbox", { name: /^Adjustment/ }), { target: { value: "-300" } });
+    expect(sheet.getByText("2,660 kcal")).toBeTruthy();
+    expect(applyEnergyNeed).not.toHaveBeenCalled();
+    await save(sheet);
+    expect(applyEnergyNeed).toHaveBeenCalledWith(true);
+  });
+
+  it("goes back to the formula", async () => {
+    getTargets.mockResolvedValue(targets({ measured_kcal: 2300, measured_on: "2026-02-20", everyday_kcal: 2300, kcal: 2750 }));
+    await show();
+    const sheet = await openTargets();
+    fireEvent.click(sheet.getByRole("button", { name: "Formula 2,450 kcal" }));
+    expect(sheet.getByText("2,900 kcal")).toBeTruthy();
+    await save(sheet);
+    expect(applyEnergyNeed).toHaveBeenCalledWith(false);
   });
 
   it("does not save a value it cannot read", async () => {

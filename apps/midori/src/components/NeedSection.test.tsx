@@ -1,60 +1,37 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastProvider } from "@mid/ui";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { type EnergyNeed, type Targets } from "../lib/api";
 import { need, targets } from "../lib/targets.fixture";
 import { NeedSection } from "./NeedSection";
 
-const { energyNeed, applyEnergyNeed } = vi.hoisted(() => ({ energyNeed: vi.fn(), applyEnergyNeed: vi.fn() }));
+const onChange = vi.fn();
 
-vi.mock("../lib/api", async (original) => {
-  const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, energyNeed, applyEnergyNeed } };
-});
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  applyEnergyNeed.mockResolvedValue(undefined);
-});
-
-async function show(estimate: Partial<EnergyNeed> = {}, target: Partial<Targets> = {}) {
-  energyNeed.mockResolvedValue(need(estimate));
-  const view = render(
-    <ToastProvider>
-      <NeedSection targets={targets(target)} />
-    </ToastProvider>,
-  );
-  await act(async () => {});
-  return view;
-}
+const show = (estimate: Partial<EnergyNeed> = {}, target: Partial<Targets> = {}) =>
+  render(<NeedSection targets={targets(target)} need={need(estimate)} value={target.measured_kcal ? "measured" : "formula"} onChange={onChange} />);
 
 const without = { everyday_kcal: null, range_kcal: null };
 
 describe("NeedSection", () => {
-  it("shows the estimate next to the formula and applies it on request", async () => {
-    await show();
-    expect(screen.getByText("2,310 ± 150 kcal")).toBeTruthy();
-    expect(screen.getByText("2,450 kcal")).toBeTruthy();
-    expect(applyEnergyNeed).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Back to the formula" })).toBeNull();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Apply" })));
-    expect(applyEnergyNeed).toHaveBeenCalledWith(true);
+  it("always shows both values to choose from", () => {
+    show();
+    expect(screen.getByRole("button", { name: "Formula 2,450 kcal" })).toBeTruthy();
+    expect(screen.queryByText(/workouts|New measurement/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Measured 2,310 kcal" }));
+    expect(onChange).toHaveBeenCalledWith("measured");
   });
 
-  it("offers a new estimate only when it is clearly different", async () => {
+  it("keeps the used value until a new one is clearly different", () => {
     const used = { measured_kcal: 2300, measured_on: "2026-02-20" };
-    const view = await show({}, used);
-    expect(screen.getByText("2,300 kcal")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Apply" })).toBeNull();
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Back to the formula" })));
-    expect(applyEnergyNeed).toHaveBeenCalledWith(false);
+    const view = show({}, used);
+    expect(screen.getByRole("button", { name: "Measured 2,300 kcal" })).toBeTruthy();
+    expect(screen.queryByText(/workouts|New measurement/)).toBeNull();
     view.unmount();
-    await show({ everyday_kcal: 2150 }, used);
-    expect(screen.getByText("New estimate")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Apply" })).toBeTruthy();
+    show({ everyday_kcal: 2150 }, used);
+    expect(screen.getByRole("button", { name: "Measured 2,150 kcal" })).toBeTruthy();
+    expect(screen.getByText("New measurement, 2,300 kcal so far. Saving applies it.")).toBeTruthy();
   });
 
-  it("says what is missing", async () => {
+  it("says what is missing", () => {
     const cases: [Partial<EnergyNeed>, string][] = [
       [{ reason: "few_days", logged_days: 12, needed_days: 17 }, "12 of 17 days fully logged in the last 3 weeks"],
       [{ reason: "few_weights", weigh_days: 5 }, "5 of 8 days with a weight in the last 3 weeks"],
@@ -63,18 +40,17 @@ describe("NeedSection", () => {
       [{ reason: "implausible" }, "The result is not plausible, entries are probably missing"],
     ];
     for (const [patch, text] of cases) {
-      const view = await show({ ...without, ...patch });
+      const view = show({ ...without, ...patch });
       expect(screen.getByText(text)).toBeTruthy();
       expect(screen.queryByRole("button")).toBeNull();
       view.unmount();
     }
   });
 
-  it("keeps an applied need usable without a new estimate and hides without a profile", async () => {
-    const view = await show({ ...without, reason: "few_days" }, { measured_kcal: 2300, measured_on: "2026-02-20" });
-    expect(screen.getByRole("button", { name: "Back to the formula" })).toBeTruthy();
+  it("keeps a used value without a new estimate and hides without a profile", () => {
+    const view = show({ ...without, reason: "few_days" }, { measured_kcal: 2300, measured_on: "2026-02-20" });
+    expect(screen.getByRole("button", { name: "Measured 2,300 kcal" })).toBeTruthy();
     view.unmount();
-    await show({ ...without, reason: "no_resting" });
-    expect(screen.queryByText("Measured need")).toBeNull();
+    expect(show({ ...without, reason: "no_resting" }).container.textContent).toBe("");
   });
 });
