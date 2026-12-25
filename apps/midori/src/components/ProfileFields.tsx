@@ -143,7 +143,7 @@ export function BasicFields({ form, set, diet = false }: FieldsProps & { diet?: 
         </Field>
       </div>
       <div className={cx("grid items-end gap-3", diet && "grid-cols-2")}>
-        <Field label={t("Everyday activity without sport")}>
+        <Field label={t("Everyday activity")}>
           <PickSelect
             value={factor}
             onChange={(activity_factor_percent) => set({ activity_factor_percent })}

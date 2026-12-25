@@ -127,8 +127,8 @@ export default function Today() {
             </Card>
 
             <Card>
-              <div role="group" aria-label={t("Water")} className="flex h-full flex-col justify-between gap-3 p-4">
-                <div className="flex items-start justify-between gap-3">
+              <div role="group" aria-label={t("Water")} className="flex h-full items-center justify-between gap-3 p-4">
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="text-xs text-muted">{t("Water")}</span>
                     <span className={FIGURE_LG}>
@@ -136,16 +136,16 @@ export default function Today() {
                       <OfGoal value={targets.water_ml === null ? null : millilitres(targets.water_ml)} />
                     </span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-1">
-                    {data.last_water_id && (
-                      <IconButton label={t("Undo")} disabled={data.last_water_id === undone} onClick={() => today.settled && data.last_water_id && void undo(data.last_water_id)}>
-                        <Undo2 className="size-3.5 touch:size-5" />
-                      </IconButton>
-                    )}
-                    <Button size="sm" onClick={() => void add()}>{`+${millilitres(GLASS_ML)}`}</Button>
-                  </span>
+                  {targets.water_ml !== null && <Meter tone="pos" label={t("Water")} value={data.water_ml} max={targets.water_ml} />}
                 </div>
-                {targets.water_ml !== null && <Meter tone="pos" label={t("Water")} value={data.water_ml} max={targets.water_ml} />}
+                <span className="flex shrink-0 items-center gap-1">
+                  {data.last_water_id && (
+                    <IconButton label={t("Undo")} disabled={data.last_water_id === undone} onClick={() => today.settled && data.last_water_id && void undo(data.last_water_id)}>
+                      <Undo2 className="size-3.5 touch:size-5" />
+                    </IconButton>
+                  )}
+                  <Button size="sm" onClick={() => void add()}>{`+${millilitres(GLASS_ML)}`}</Button>
+                </span>
               </div>
             </Card>
 

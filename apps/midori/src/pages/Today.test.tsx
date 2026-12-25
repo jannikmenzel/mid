@@ -196,7 +196,7 @@ describe("Today", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     const calories = await block("Calories");
     expect(calories.getByText("0")).toBeTruthy();
-    expect(calories.getByText("No profile yet")).toBeTruthy();
+    expect(calories.queryByText("No profile yet")).toBeNull();
     expect(calories.queryByRole("progressbar")).toBeNull();
     for (const name of ["Steps", "Weight"]) expect((await block(name)).getByText("-")).toBeTruthy();
     expect(screen.queryByText(/active$|^Workouts$/)).toBeNull();

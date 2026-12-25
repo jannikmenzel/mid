@@ -6,7 +6,6 @@ import { amount, kcal, percent } from "../lib/format";
 import { Compared } from "./Compared";
 import { DaySwitch } from "./DaySwitch";
 import { MACROS, WithoutValue } from "./EatenCard";
-import { REASONS } from "./TargetBreakdown";
 
 const NONE: Macros = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
 
@@ -30,7 +29,7 @@ export function DiaryCard({ day, targets, average, range, onOpen }: { day: Day |
           <Stat
             label={left !== null && left < 0 ? t("Over target") : t("Left")}
             value={figure(left === null ? null : kcal(Math.abs(left)))}
-            sub={target && left !== null ? t("{value} of target", { value: percent((Math.abs(left) / target) * 100) }) : targets?.reason === "no_profile" && REASONS.no_profile}
+            sub={target && left !== null ? t("{value} of target", { value: percent((Math.abs(left) / target) * 100) }) : undefined}
           />
           <Stat label={t("Protein per kg")} value={figure(perKilo(eaten?.protein))} sub={below(perKilo(targets?.protein_g))} />
         </StatRow>

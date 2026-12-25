@@ -4,7 +4,6 @@ import { amount, grams, kcal } from "../lib/format";
 import { DaySwitch } from "./DaySwitch";
 import { OfGoal } from "./OfGoal";
 import { Ring } from "./Ring";
-import { REASONS } from "./TargetBreakdown";
 
 export const MACROS = [
   { key: "protein", target: "protein_g", label: t("Protein") },
@@ -25,8 +24,8 @@ export function EatenCard({ totals, entries, targets, onOpen }: { totals: Record
   const max = targets?.kcal ?? null;
   const Block = onOpen ? "button" : "div";
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
-      <Card className="overflow-hidden" actions={<DaySwitch />}>
+    <Card className="@container overflow-hidden" actions={<DaySwitch />}>
+      <div className="grid grid-cols-1 divide-line @max-[34rem]:divide-y @min-[34rem]:grid-cols-[minmax(15rem,2fr)_minmax(0,3fr)] @min-[34rem]:divide-x">
         <div role="group" aria-label={t("Calories")}>
           <Block {...(onOpen && { type: "button" as const, onClick: onOpen })} className={cx("relative flex w-full flex-col items-center gap-2 p-4", onOpen && "hover:bg-subtle")}>
             <span className="sr-only">{t("Calories")}</span>
@@ -34,12 +33,9 @@ export function EatenCard({ totals, entries, targets, onOpen }: { totals: Record
               <span className="tabular text-4xl leading-11 font-semibold tracking-tight">{!totals ? <Placeholder className="w-[4ch]" /> : calories === null ? "-" : amount(calories, 0)}</span>
               <span className="tabular text-sm text-muted">{max === null ? "kcal" : t("of {value}", { value: kcal(max) })}</span>
             </Ring>
-            {targets?.reason === "no_profile" && <span className="text-center text-xs text-muted">{REASONS[targets.reason]}</span>}
           </Block>
         </div>
-      </Card>
-      <Card className="flex flex-col overflow-hidden" title={t("Macros")}>
-        <div className="flex flex-1 flex-col justify-evenly gap-4 p-4">
+        <div className="flex min-w-0 flex-col justify-evenly gap-4 p-4">
           {MACROS.map(({ key, target, label }) => {
             const goal = targets?.[target] ?? null;
             return (
@@ -56,8 +52,8 @@ export function EatenCard({ totals, entries, targets, onOpen }: { totals: Record
             );
           })}
         </div>
-        <WithoutValue totals={totals} />
-      </Card>
-    </div>
+      </div>
+      <WithoutValue totals={totals} />
+    </Card>
   );
 }

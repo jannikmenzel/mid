@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Dumbbell, Flame, Footprints, Moon, Percent, Scale, type LucideIcon } from "lucide-react";
 import { Badge, Button, Card, ErrorNote, Section, relativeTime, t } from "@mid/ui";
 import { type HealthStatus } from "../lib/api";
 import { complete, connectHealth, connected, importHealth, openHealthSettings, refreshHealth, useHealth } from "../lib/health";
@@ -11,22 +12,23 @@ function badge(status: HealthStatus) {
 
 function data(status: HealthStatus) {
   return [
-    { label: t("Steps"), allowed: status.steps },
-    { label: t("Active calories"), allowed: status.active_calories },
-    { label: t("Workouts"), allowed: status.exercise },
-    { label: t("Sleep"), allowed: status.sleep },
-    { label: t("Weight"), allowed: status.weight },
-    { label: t("Body fat"), allowed: status.body_fat },
+    { label: t("Steps"), icon: Footprints, allowed: status.steps },
+    { label: t("Active calories"), icon: Flame, allowed: status.active_calories },
+    { label: t("Workouts"), icon: Dumbbell, allowed: status.exercise },
+    { label: t("Sleep"), icon: Moon, allowed: status.sleep },
+    { label: t("Weight"), icon: Scale, allowed: status.weight },
+    { label: t("Body fat"), icon: Percent, allowed: status.body_fat },
   ];
 }
 
-function DataSection({ title, items }: { title: string; items: { label: string }[] }) {
+function DataSection({ title, items }: { title: string; items: { label: string; icon: LucideIcon }[] }) {
   return (
     <Section title={title}>
-      <ul className="flex flex-wrap gap-2">
-        {items.map(({ label }) => (
-          <li key={label} className="flex">
-            <Badge>{label}</Badge>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-body">
+        {items.map(({ label, icon: Icon }) => (
+          <li key={label} className="flex min-w-0 items-center gap-2">
+            <Icon aria-hidden className="size-4 shrink-0 text-muted" />
+            <span className="truncate">{label}</span>
           </li>
         ))}
       </ul>

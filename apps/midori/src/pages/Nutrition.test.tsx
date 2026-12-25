@@ -53,7 +53,7 @@ describe("Nutrition", () => {
     await screen.findByText("Apfel roh");
     expect(getDiary).toHaveBeenCalledWith("2026-03-01");
     expect(total("Calories").getByText("1,234 kcal")).toBeTruthy();
-    expect(total("Left").getByText("No profile yet")).toBeTruthy();
+    expect(total("Left").queryByText("No profile yet")).toBeNull();
     expect(screen.queryByRole("group", { name: "Energy from" })).toBeNull();
     expect(screen.getByText("Without value: Carbs (1), Fat (1)")).toBeTruthy();
     expect(screen.getByText("Lunch")).toBeTruthy();
