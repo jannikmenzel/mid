@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
+use chrono::NaiveDate;
 use mid_core::error::{msg, AppError, AppResult};
 use mid_core::util::{iso, new_id, parse_date};
 use mid_core::{records, tr};
@@ -35,6 +36,7 @@ pub struct Measurement {
 pub struct TrendPoint {
     pub date: String,
     pub weight_g: i64,
+    pub fat_mass_g: Option<i64>,
 }
 
 const LIMITS: [(i64, i64); 2] = [(1_000, 500_000), (10, 750)];
@@ -250,6 +252,17 @@ pub fn delete_measurement(conn: &Connection, id: String) -> AppResult<()> {
     }
 }
 
+fn window_average(
+    daily: &BTreeMap<NaiveDate, f64>,
+    start: NaiveDate,
+    day: NaiveDate,
+) -> Option<f64> {
+    let (sum, count) = daily
+        .range(start..=day)
+        .fold((0.0, 0), |(sum, count), (_, v)| (sum + v, count + 1));
+    (count > 0).then(|| sum / f64::from(count))
+}
+
 pub(crate) fn daily_weights(
     conn: &Connection,
     from: &str,
@@ -269,14 +282,20 @@ pub fn weight_trend(conn: &Connection, from: String, to: String) -> AppResult<Ve
     check_date(&from)?;
     check_date(&to)?;
     let mut daily = BTreeMap::new();
+    let mut fat = BTreeMap::new();
     let mut statement = conn.prepare(
-        "SELECT date, AVG(weight_g) FROM measurements
-         WHERE deleted = 0 AND weight_g IS NOT NULL GROUP BY date",
+        "SELECT date, AVG(weight_g), AVG(body_fat_permille) FROM measurements
+         WHERE deleted = 0 GROUP BY date",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
         if let Some(date) = parse_date(&row.get::<_, String>(0)?) {
-            daily.insert(date, row.get::<_, f64>(1)?);
+            if let Some(weight_g) = row.get::<_, Option<f64>>(1)? {
+                daily.insert(date, weight_g);
+            }
+            if let Some(permille) = row.get::<_, Option<f64>>(2)? {
+                fat.insert(date, permille);
+            }
         }
     }
     let (Some(from), Some(to)) = (parse_date(&from), parse_date(&to)) else {
@@ -296,12 +315,12 @@ pub fn weight_trend(conn: &Connection, from: String, to: String) -> AppResult<Ve
             let start = std::iter::successors(Some(day), |d| d.pred_opt())
                 .take(WINDOW_DAYS)
                 .last()?;
-            let (sum, count) = daily
-                .range(start..=day)
-                .fold((0.0, 0), |(sum, count), (_, v)| (sum + v, count + 1));
-            (count > 0).then(|| TrendPoint {
+            let weight_g = window_average(&daily, start, day)?;
+            Some(TrendPoint {
                 date: iso(day),
-                weight_g: (sum / f64::from(count)).round() as i64,
+                weight_g: weight_g.round() as i64,
+                fat_mass_g: window_average(&fat, start, day)
+                    .map(|permille| (weight_g * permille / 1000.0).round() as i64),
             })
         })
         .collect();
@@ -394,6 +413,32 @@ mod tests {
         );
         assert!(trend(&conn, "2026-03-02", "2026-03-01").is_empty());
         assert_eq!(trend(&conn, "0001-01-01", "9999-12-31").len(), 10);
+    }
+
+    #[test]
+    fn the_fat_mass_moves_with_body_fat_at_the_same_weight() {
+        let conn = conn();
+        for (date, weight_g, body_fat_permille) in [
+            ("2026-03-01", Some(80_000), None),
+            ("2026-03-10", Some(80_000), Some(250)),
+            ("2026-03-11", None, Some(230)),
+            ("2026-03-20", Some(80_000), Some(200)),
+        ] {
+            let input = MeasurementInput {
+                date: date.into(),
+                weight_g,
+                body_fat_permille,
+                ..Default::default()
+            };
+            save_measurement(&conn, input).unwrap();
+        }
+        let points = weight_trend(&conn, "2026-03-01".into(), "2026-03-31".into()).unwrap();
+        let fat = |date: &str| points.iter().find(|p| p.date == date).unwrap().fat_mass_g;
+        assert_eq!(fat("2026-03-01"), None);
+        assert_eq!(fat("2026-03-10"), Some(20_000));
+        assert_eq!(fat("2026-03-11"), Some(19_200));
+        assert_eq!(fat("2026-03-20"), Some(16_000));
+        assert!(points.iter().all(|p| p.weight_g == 80_000));
     }
 
     #[test]

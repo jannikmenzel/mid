@@ -170,6 +170,7 @@ export interface MeasurementInput extends Omit<Measurement, "id" | "source" | "i
 export interface TrendPoint {
   date: string;
   weight_g: number;
+  fat_mass_g: number | null;
 }
 
 export interface DayValues {

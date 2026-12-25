@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Card, Empty, ErrorNote, FIGURE_LG, RangeBar, Skeleton, addDays, cx, date as day, t, todayIso, useDataChanged } from "@mid/ui";
 import { EARLIEST, RANGES, rangeStart, type Range } from "../lib/bars";
 import { useChoice } from "../lib/choice";
+import { scoreCurve } from "../lib/curve";
 import { amount, percent } from "../lib/format";
 import { queries } from "../lib/queries";
 import { useShown } from "../lib/shown";
@@ -27,6 +28,7 @@ export function HealthTrend({ date }: { date: string }) {
 
   const all = health.data?.days ?? [];
   const from = rangeStart(all.map((d) => ({ date: d.date, value: d.score })), range, health.data?.to ?? to);
+  const curve = useMemo(() => scoreCurve(health.data?.days ?? [], from), [health.data, from]);
   const days = all.filter((d) => d.date >= from);
   const current = days.find((d) => d.date === hover) ?? days[days.length - 1];
   const points = current ? Math.round(current.score) - Math.round(days[0].score) : 0;
@@ -53,7 +55,7 @@ export function HealthTrend({ date }: { date: string }) {
           </div>
           {current ? (
             <div className="px-2">
-              <ValueLine label={t("Health")} days={days.map((d) => ({ date: d.date, value: d.score }))} least={LEAST_SPAN} even hover={hover} onHover={setHover}>
+              <ValueLine label={t("Health")} days={curve} least={LEAST_SPAN} even hover={hover} onHover={setHover}>
                 <div className="grid grid-cols-2 gap-x-4 text-muted">
                   {PARTS.map(({ key, label }) => (
                     <span key={key} className="flex justify-between gap-3">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, DateInput, DeleteButton, Field, Input, Sheet, TimeInput, dataChanged, errorMessage, t, todayIso, useToast } from "@mid/ui";
+import { Button, DateInput, DeleteButton, Field, Input, Sheet, TimeInput, dataChanged, errorMessage, t, useToast } from "@mid/ui";
 import { api, type Measurement, type MeasurementValues } from "../lib/api";
 import { MEASURES, fromUnit, toUnit } from "../lib/format";
 import { useWeightGoal } from "../lib/goals";
@@ -8,7 +8,7 @@ export type MeasurementTarget = Measurement | { new: true } | null;
 
 const EMPTY = { date: "", time: "", values: {} as Record<string, string> };
 
-export function MeasurementSheet({ target, onClose }: { target: MeasurementTarget; onClose: () => void }) {
+export function MeasurementSheet({ target, date, onClose }: { target: MeasurementTarget; date: string; onClose: () => void }) {
   const toast = useToast();
   const towardsGoal = useWeightGoal();
   const [form, setForm] = useState(EMPTY);
@@ -17,7 +17,7 @@ export function MeasurementSheet({ target, onClose }: { target: MeasurementTarge
 
   useEffect(() => {
     if (!target) return;
-    if ("new" in target) return setForm({ ...EMPTY, date: todayIso() });
+    if ("new" in target) return setForm({ ...EMPTY, date });
     setForm({ date: target.date, time: target.time ?? "", values: Object.fromEntries(MEASURES.map((m) => [m.key, toUnit(target[m.key], m)])) });
   }, [target]);
 

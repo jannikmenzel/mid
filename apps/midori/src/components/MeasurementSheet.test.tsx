@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MomentProvider, ToastProvider } from "@mid/ui";
+import { MomentProvider, ToastProvider, todayIso } from "@mid/ui";
 import "../lib/i18n";
 import { MeasurementSheet, type MeasurementTarget } from "./MeasurementSheet";
 
@@ -18,7 +18,7 @@ function show(target: MeasurementTarget) {
   render(
     <MomentProvider>
       <ToastProvider>
-        <MeasurementSheet target={target} onClose={() => {}} />
+        <MeasurementSheet target={target} date={todayIso()} onClose={() => {}} />
       </ToastProvider>
     </MomentProvider>,
   );
