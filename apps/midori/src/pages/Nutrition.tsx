@@ -12,7 +12,7 @@ import { useApp } from "../lib/app";
 import { EARLIEST, RANGES, dayBars, rangeStart, type Range } from "../lib/bars";
 import { useChoice } from "../lib/choice";
 import { eatenAverage } from "../lib/eaten";
-import { MEALS, grams, kcal, macroParts, mealAt, short } from "../lib/format";
+import { MEALS, grams, kcal, macroParts, mainMealAt, mealAt, short } from "../lib/format";
 import { fromDetail } from "../lib/barcode";
 import { queries } from "../lib/queries";
 import { useShown } from "../lib/shown";
@@ -38,8 +38,11 @@ export default function Nutrition() {
   const values = days.map((d) => ({ date: d.date, value: d.totals.kcal.sum }));
   const from = rangeStart(values, range, shown);
   const bars = dayBars(values, from, shown, phone);
-  const fresh = () => ({ new: true as const, meal: mealAt(new Date().getHours()) });
-  const [sheet, setSheet] = useState<EntryTarget>(() => (params.new === "1" ? { ...fresh(), scan: params.scan === "1" } : null));
+  const [sheet, setSheet] = useState<EntryTarget>(() => {
+    if (params.new !== "1") return null;
+    const scan = params.scan === "1";
+    return { new: true, meal: (scan ? mainMealAt : mealAt)(new Date().getHours()), scan };
+  });
 
   useDataChanged(() => {
     void diary.reload();

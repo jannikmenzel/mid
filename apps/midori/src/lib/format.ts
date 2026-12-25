@@ -15,6 +15,11 @@ export function mealAt(hour: number): Meal {
   return "snack";
 }
 
+export function mainMealAt(hour: number): Meal {
+  if (hour >= 4 && hour < 11) return "breakfast";
+  return hour >= 11 && hour < 16 ? "lunch" : "dinner";
+}
+
 export function amount(value: number, digits = 1): string {
   return value.toLocaleString(locale(), { maximumFractionDigits: digits });
 }

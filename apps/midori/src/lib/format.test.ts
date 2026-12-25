@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import "./i18n";
-import { MEASURES, change, fromUnit, hours, latest, measureText, parseCount, parseDay, parseSigned, sourceText, toUnit, typeDay } from "./format";
+import { MEASURES, change, fromUnit, hours, latest, mainMealAt, measureText, parseCount, parseDay, parseSigned, sourceText, toUnit, typeDay } from "./format";
 
 vi.hoisted(() => localStorage.setItem("language", "de"));
 
 const measure = (key: string) => MEASURES.find((m) => m.key === key)!;
+
+describe("mainMealAt", () => {
+  it("names a main meal at every hour", () => {
+    const meals = [3, 4, 10, 11, 15, 16, 23].map(mainMealAt);
+    expect(meals).toEqual(["dinner", "breakfast", "breakfast", "lunch", "lunch", "dinner", "dinner"]);
+  });
+});
 
 describe("units", () => {
   it("reads kg and percent with a decimal comma", () => {
