@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
 
-- First version, created from the Mid template
+## [Unreleased]
+
+## [0.1.0] - 2026-12-25
+
+The first release of Midori, for macOS, Windows, Linux and Android.
+
+### Added
+
 - Today page as the start: calories, macros, water with quick add and undo, steps and weight of a day, and how your health develops from steps, sleep, calories and water
 - Week in review on the Today page: what changed most in the last full week compared to the week before
 - Food diary: search the German food database BLS, log what you eat, see what is left of the day, where the energy comes from and how your calories develop, synced between devices
@@ -20,3 +27,4 @@
 - Target weight: set a weight and a pace, see it below the weight chart and when you get there at your current trend
 - Health Connect on Android: steps, active calories, workouts, sleep, weight and body fat of the last 30 days come in on their own, the same steps, workout or night from two apps count once, and days without your watch or ring are left out
 - Nutrients: vitamins, minerals and more for a day or as an average over up to a year, against reference values. Tap one to see where it comes from and what would help
+- App lock with PIN, sync over WebDAV, search, an MCP server for AI assistants on desktop, light and dark theme, English and German, updates offered by the app
