@@ -1,0 +1,56 @@
+{
+  "version": "0.1.0",
+  "notes": "The first release of Midori, for macOS, Windows, Linux and Android.\n\n### Added\n\n- Today page as the start: calories, macros, water with quick add and undo, steps and weight of a day, and how your health develops from steps, sleep, calories and water\n- Week in review on the Today page: what changed most in the last full week compared to the week before\n- Food diary: search the German food database BLS, log what you eat, see what is left of the day, where the energy comes from and how your calories develop, synced between devices\n- Quick logging: the foods you often eat at a meal come up first with your last amount, several foods are logged at once, and every food has a usual portion like a piece, slice or glass\n- Dishes: save recurring meals and log them with one tap\n- Own foods and favourites\n- A look at the day at the top of Nutrition, Fitness and Sleep: how close you are to your calories, how much you moved and how well you slept\n- Short animations when you reach your water or protein target, save a dish or log food\n- Barcodes: scan a package on Android or type its number, check the values and log it. Works offline with a product database of Open Food Facts that you download in the settings\n- Diet: choose pescetarian, vegetarian or vegan during setup or in the settings. Suggestions leave out what does not fit, and a scanned product tells you if it does not or if nobody knows\n- Fitness: track weight and body fat day by day with a weight trend whose line also follows your body fat, log workouts\n- Sleep: duration, times and sleep phases of each night next to your average, from Health Connect or by hand\n- Daily targets for calories, macros, water and steps from your profile, with the calories of your workouts added\n- Measured calorie need: Midori estimates from your diary and weight what you really use, and you can use it for the target instead of the formula\n- Target weight: set a weight and a pace, see it below the weight chart and when you get there at your current trend\n- Health Connect on Android: steps, active calories, workouts, sleep, weight and body fat of the last 30 days come in on their own, the same steps, workout or night from two apps count once, and days without your watch or ring are left out\n- Nutrients: vitamins, minerals and more for a day or as an average over up to a year, against reference values. Tap one to see where it comes from and what would help\n- App lock with PIN, sync over WebDAV, search, an MCP server for AI assistants on desktop, light and dark theme, English and German, updates offered by the app",
+  "pub_date": "2026-12-25T01:56:53.467Z",
+  "platforms": {
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFhZZWw0blhEeHVrZE1VQ3BCSGxKa294MUo2OTUrVGZUS1c0c05iOC9uM0pBc2hHSUxFSXdUK0x2OHRDVEgxbVQ0R1VvQjhYR0JGU09yaUgyUXRaSHdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNjk5CWZpbGU6TWlkb3JpXzAuMS4wX2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC4xLjAKWUxLeVJDR2tqaEdFQTdjZGZGc1RoMjQ3b29sdlVVZVQ1ZnZJSER1eEZHbFFzaHdIY3o4YkxUblNhZ0J2dlRYSHNxd2Vld3l4WlhwTlJ0RG9xckYrQUE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_0.1.0_amd64.AppImage"
+    },
+    "linux-x86_64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFhZZWw0blhEeHVrZE1VQ3BCSGxKa294MUo2OTUrVGZUS1c0c05iOC9uM0pBc2hHSUxFSXdUK0x2OHRDVEgxbVQ0R1VvQjhYR0JGU09yaUgyUXRaSHdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNjk5CWZpbGU6TWlkb3JpXzAuMS4wX2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC4xLjAKWUxLeVJDR2tqaEdFQTdjZGZGc1RoMjQ3b29sdlVVZVQ1ZnZJSER1eEZHbFFzaHdIY3o4YkxUblNhZ0J2dlRYSHNxd2Vld3l4WlhwTlJ0RG9xckYrQUE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_0.1.0_amd64.AppImage"
+    },
+    "linux-x86_64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFpYckFRbUZyVGhscXRKck5Welk0Zmo1RlZ5dldTNkNXVGt2R2pSSWYzbWpCOXR0UzVwc09EdUpob3E0Zk95NmxEYzIvS2hYTEp3MnBEZXAxZTBtcndVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNjk5CWZpbGU6TWlkb3JpXzAuMS4wX2FtZDY0LmRlYgl2ZXJzaW9uOjAuMS4wClIrTCtHU0JNa1hRVFFJZCt6QTEwTGNDMlB3R2lQaGE2eXBpSXBjOXYxK0dSenA1dWtDa1JhZDhkT3JKc2VQM2tyenJ5T3VRY3pDUkdhQml1QUcwV0R3PT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_0.1.0_amd64.deb"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNGJQb1hHQ0tMUThlSGJCNWkvcVAyNFlmbW40T0xDUStFV2ZtWmQ3clBqZWZoMXV4RmwvclJMTUlBVCtIQnpiT2U0MXFIaUlQUWwxaG5nelppL2t2UncwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNjk5CWZpbGU6TWlkb3JpLTAuMS4wLTEueDg2XzY0LnJwbQl2ZXJzaW9uOjAuMS4wCmVIM3pDcVRLL2pXdjlsQjRpS2lqNmpVZjF1YVFzaUw2SnRTZ2pnQTFWMGJwVG1XOHZVK0xnZUpvak1ObHlkSzdqM0lkenZYSWZVR3hkZjVSUlp0UURBPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori-0.1.0-1.x86_64.rpm"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFEyeXdNSXRTZzhXZHljdldLditvNEdyZzRLV1F0Mk9qMDd6OXVIcWdZdkdOY0R6Y1BXMS9oRkJuU3lLTSsrNkJQL3hPZFVoS0t5V2p5SDBuMWNmNHdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNzU1CWZpbGU6TWlkb3JpLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMAozVUVpRk9nYXMrQlF0c2Z2dU5ZYzV5elNDR1k1TXh3RWxnZ0NXR3R0ZGNPSFpnMmRkbGV6WjBqMkZETXR0VHFUN0JUb0gzWEVOZ0hqZzRQSFQybW9Ddz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_x64.app.tar.gz"
+    },
+    "darwin-x86_64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFEyeXdNSXRTZzhXZHljdldLditvNEdyZzRLV1F0Mk9qMDd6OXVIcWdZdkdOY0R6Y1BXMS9oRkJuU3lLTSsrNkJQL3hPZFVoS0t5V2p5SDBuMWNmNHdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNzU1CWZpbGU6TWlkb3JpLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMAozVUVpRk9nYXMrQlF0c2Z2dU5ZYzV5elNDR1k1TXh3RWxnZ0NXR3R0ZGNPSFpnMmRkbGV6WjBqMkZETXR0VHFUN0JUb0gzWEVOZ0hqZzRQSFQybW9Ddz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_x64.app.tar.gz"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFF0QTkxRkxiTlF1RmxBU2lNSkdkL0RCeEgzTlJRQkJ0Tk40ZXpkOTJGdnRHWGhESmE3bEpua2ZtN1lSVlNSQ3drQ3pWNG44VXhsU05MRWkwejM3c2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNzg2CWZpbGU6TWlkb3JpXzAuMS4wX3g2NF9lbi1VUy5tc2kJdmVyc2lvbjowLjEuMApsem5BT056Uk1FeWZ4T01XOW9tR01acWozQnVKRVFna1Y5V0hKdnF0bWlFSUZoMllmYUdBUWZFZTJQUFBseFZLQktTZFV1M3pzdUZoVXVxZlhGOVpEdz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_0.1.0_x64_en-US.msi"
+    },
+    "windows-x86_64-msi": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFF0QTkxRkxiTlF1RmxBU2lNSkdkL0RCeEgzTlJRQkJ0Tk40ZXpkOTJGdnRHWGhESmE3bEpua2ZtN1lSVlNSQ3drQ3pWNG44VXhsU05MRWkwejM3c2dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNzg2CWZpbGU6TWlkb3JpXzAuMS4wX3g2NF9lbi1VUy5tc2kJdmVyc2lvbjowLjEuMApsem5BT056Uk1FeWZ4T01XOW9tR01acWozQnVKRVFna1Y5V0hKdnF0bWlFSUZoMllmYUdBUWZFZTJQUFBseFZLQktTZFV1M3pzdUZoVXVxZlhGOVpEdz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_0.1.0_x64_en-US.msi"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFhwSjZ3WUoyRlZ0YXBCWnl1T0R3NC8raitkbmI3SnQrelF3aCtucVBhUlZFRVJMdm9LNmdLMUt5RnA2aHZTNlZhajBzNFllSVl5TVMrTzV2ZlgzNkFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNzg2CWZpbGU6TWlkb3JpXzAuMS4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjEuMApEOEIrd2twdjNDdTNlbDJOMjlDcnkvbTcxczRKZWtYeDFnbHU0aWdIOCtHb2d1U3pnR2VUQmNvODdqTk93dnlDWmE2aURZbFJNejB3QktaUXBaVjFDQT09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_0.1.0_x64-setup.exe"
+    },
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFIrM09vZm1PdEJPSGZCdEZwcTBRUStQWmxlUFY3RENRN040dHRYNVg2MTY0aVFrbSt0bnNXRGloaEE3N285U3lNMHQrTU9Rd2NrbW1Iam1nM0NhY0FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNzk0CWZpbGU6TWlkb3JpLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMAp6eUVqYlpnTloxalVVM2dyM0ZnNkdibVdWdmVxS0dKSndCNzRCQUZERmdRNWFXNEFiRVRzUExHV2RRTDlqaUJ0NFpvandmMHk0RWdCMnlXWDlzcXNBdz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_aarch64.app.tar.gz"
+    },
+    "darwin-aarch64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTTWl2UjBDSXVUNFIrM09vZm1PdEJPSGZCdEZwcTBRUStQWmxlUFY3RENRN040dHRYNVg2MTY0aVFrbSt0bnNXRGloaEE3N285U3lNMHQrTU9Rd2NrbW1Iam1nM0NhY0FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTYzNzk0CWZpbGU6TWlkb3JpLmFwcC50YXIuZ3oJdmVyc2lvbjowLjEuMAp6eUVqYlpnTloxalVVM2dyM0ZnNkdibVdWdmVxS0dKSndCNzRCQUZERmdRNWFXNEFiRVRzUExHV2RRTDlqaUJ0NFpvandmMHk0RWdCMnlXWDlzcXNBdz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_aarch64.app.tar.gz"
+    },
+    "android-aarch64": {
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midori-v0.1.0/Midori_0.1.0_android_aarch64.apk",
+      "signature": "",
+      "sha256": "43beae6533fc0e7bbdee36d39045bab1b41d656447c540f827c404d83173a074"
+    }
+  }
+}
