@@ -6,13 +6,13 @@
 
 **Personal finance, freelance bookkeeping and health. Local, private, on your own devices.**
 
-[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Midas](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midas-v*&label=Midas)](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) [![Midnight](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midnight-v*&label=Midnight)](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jannikmenzel)
+[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Midas](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midas-v*&label=Midas)](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) [![Midnight](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midnight-v*&label=Midnight)](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) [![Midori](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midori-v*&label=Midori)](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jannikmenzel)
 <br />
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg?logo=tauri&logoColor=white)](https://tauri.app) [![Rust](https://img.shields.io/badge/Rust-1.95-000000.svg?logo=rust)](https://www.rust-lang.org) [![React 18](https://img.shields.io/badge/React-18-61DAFB.svg?logo=react&logoColor=black)](https://react.dev) [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4.svg?logo=tailwindcss&logoColor=white)](https://tailwindcss.com) [![SQLite](https://img.shields.io/badge/SQLite-local-003B57.svg?logo=sqlite&logoColor=white)](https://www.sqlite.org) [![MCP](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](#mcp-servers)
 
 </div>
 
-Three apps for your money and your health, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. **Midori** is a diary for nutrition, fitness and sleep, still in development. All three keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
+Three apps for your money and your health, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. **Midori** is a diary for nutrition, fitness and sleep. All three keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
 
 ## <img src="apps/midas/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midas
 
@@ -68,7 +68,7 @@ LaTeX setup, the data folder and sync are described in the [Midnight README](app
 
 ## <img src="apps/midori/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midori
 
-**Nutrition, fitness and sleep in one local app for phone and desktop.** In development, there is no release yet.
+**Nutrition, fitness and sleep in one local app for phone and desktop.**
 
 <img src="apps/midori/docs/screenshots/overview.webp" alt="Midori today page with calories and macros against the targets, health over the last month and the week in review" />
 
@@ -103,12 +103,12 @@ All screenshots show fictional demo data.
 
 ## Installation
 
-Downloads are on [Releases](https://github.com/jannikmenzel/mid/releases), filtered for [Midas](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) or [Midnight](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true). Older versions are in the former repositories of [Midas](https://github.com/jannikmenzel/midas/releases) and [Midnight](https://github.com/jannikmenzel/midnight/releases).
+Downloads are on [Releases](https://github.com/jannikmenzel/mid/releases), filtered for [Midas](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true), [Midnight](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) or [Midori](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true). Older versions are in the former repositories of [Midas](https://github.com/jannikmenzel/midas/releases) and [Midnight](https://github.com/jannikmenzel/midnight/releases).
 
 - **macOS:** open the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag the app into **Applications**. The apps are not notarized, so allow them once under **System Settings / Privacy & Security / Open Anyway**.
 - **Windows:** run the `x64-setup.exe`. The installer is not signed, so click **More info / Run anyway** if SmartScreen warns.
 - **Linux:** make the `.AppImage` executable with `chmod +x`, or install the `.deb` with `sudo apt install ./<App>_*_amd64.deb`.
-- **Android (Midas):** open the `android_aarch64.apk` on the phone and allow installs from your browser or file manager once.
+- **Android (Midas, Midori):** open the `android_aarch64.apk` on the phone and allow installs from your browser or file manager once.
 
 ## Privacy
 

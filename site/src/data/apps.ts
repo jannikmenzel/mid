@@ -132,7 +132,7 @@ export const apps: Record<Slug, App> = {
     slug: "midori",
     name: "Midori",
     category: "HealthApplication",
-    released: false,
+    released: true,
     icon: midoriIcon,
     sky: { light: midoriSkyLight, dark: midoriSkyDark },
     overview: screenshot("midori", "overview"),

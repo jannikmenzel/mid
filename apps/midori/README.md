@@ -14,8 +14,6 @@
 
 Midori keeps a food diary and shows it next to your weight, steps, workouts and sleep, without a cloud account. It is the health sibling of [Midas](../midas) and [Midnight](../midnight).
 
-Midori is in development. There is no release yet.
-
 <img src="docs/screenshots/overview.webp" alt="Midori today page with calories and macros against the targets, health over the last month and the week in review" />
 
 ## Features
@@ -43,6 +41,17 @@ Midori is in development. There is no release yet.
 | **Fitness** - steps, active calories and workouts | **Sleep** - duration, times and sleep phases next to your average |
 
 All screenshots show fictional demo data.
+
+## Installation
+
+All downloads are on [Releases](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true).
+
+- **macOS:** open the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag Midori into **Applications**. The app is not notarized, so allow it once under **System Settings / Privacy & Security / Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/Midori.app`.
+- **Windows:** run the `x64-setup.exe` or the `.msi`. The installer is not signed, so click **More info / Run anyway** if SmartScreen warns.
+- **Linux:** make the `.AppImage` executable with `chmod +x`, or install the `.deb` with `sudo apt install ./Midori_*_amd64.deb`.
+- **Android:** open the `android_aarch64.apk` on the phone and allow installs from your browser or file manager once. Midori needs Android 8 or newer.
+
+Midori offers new versions by itself. This can be turned off in **Settings / General / Updates**.
 
 ## Calorie target
 
