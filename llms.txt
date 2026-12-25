@@ -90,11 +90,10 @@ Midori keeps your food diary and shows it next to weight, steps, workouts and sl
 
 Platforms: macOS, Windows, Linux and Android
 
-Status: in development, there is no download yet.
-
-- [Midori](https://mid.jannikmenzel.me/en/midori/): features
+- [Midori](https://mid.jannikmenzel.me/en/midori/): features and download
 - [Midori auf Deutsch](https://mid.jannikmenzel.me/midori/)
 - [Source code and README](https://github.com/jannikmenzel/mid/tree/main/apps/midori)
+- [Releases](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true)
 
 - Today: Calories, macros, water, steps and weight of a day.
 - Diary: 7,140 foods from the German food database BLS.
