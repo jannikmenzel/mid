@@ -16,6 +16,8 @@ Midori keeps a food diary and shows it next to your weight, steps, workouts and 
 
 Midori is in development. There is no release yet.
 
+<img src="docs/screenshots/overview.webp" alt="Midori today page with calories and macros against the targets, health over the last month and the week in review" />
+
 ## Features
 
 | Area | What it covers |
@@ -30,6 +32,17 @@ Midori is in development. There is no release yet.
 | Sleep | Nights and naps with sleep phases from Health Connect or by hand |
 | Targets | Calories from your profile, own targets for macros, water and steps |
 | Other | App lock, sync over WebDAV, MCP server, search, hidden values, light and dark theme, English and German, Android |
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Diary](docs/screenshots/diary.webp) | ![Nutrients](docs/screenshots/nutrients.webp) |
+| **Diary** - calories, what is left of the day and the meals | **Nutrients** - vitamins and minerals next to the reference intakes |
+| ![Fitness](docs/screenshots/fitness.webp) | ![Sleep](docs/screenshots/sleep.webp) |
+| **Fitness** - steps, active calories and workouts | **Sleep** - duration, times and sleep phases next to your average |
+
+All screenshots show fictional demo data.
 
 ## Calorie target
 

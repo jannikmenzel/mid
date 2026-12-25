@@ -70,7 +70,7 @@ LaTeX setup, the data folder and sync are described in the [Midnight README](app
 
 **Nutrition, fitness and sleep in one local app for phone and desktop.** In development, there is no release yet.
 
-<img src="apps/midori/docs/screenshots/overview.webp" alt="Midori today page with calories and macros against the targets, health over the last month and steps" />
+<img src="apps/midori/docs/screenshots/overview.webp" alt="Midori today page with calories and macros against the targets, health over the last month and the week in review" />
 
 | Area | What it covers |
 | --- | --- |
