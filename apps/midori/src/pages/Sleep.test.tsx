@@ -69,6 +69,15 @@ describe("Sleep", () => {
     expect(screen.getByRole("img", { name: "Asleep" }).querySelectorAll('path[fill="var(--pos)"]')).toHaveLength(1);
   });
 
+  it("rates the night at the top", async () => {
+    show();
+    expect(await screen.findByText("Slept well")).toBeTruthy();
+    cleanup();
+    listSleep.mockImplementation(async (from: string, to: string) => data(from, to, []));
+    show();
+    expect(await screen.findByText("No sleep recorded")).toBeTruthy();
+  });
+
   it("labels the axis in whole hours", async () => {
     listSleep.mockImplementation(async (from: string, to: string) => data(from, to, [night]));
     show();

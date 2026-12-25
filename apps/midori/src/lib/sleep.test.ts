@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type SleepDay, type SleepSession } from "./api";
-import { nightOf, sleepAverage } from "./sleep";
+import { nightOf, rateNight, sleepAverage } from "./sleep";
 
 const none = { deep_minutes: null, light_minutes: null, rem_minutes: null, awake_minutes: null };
 const session = (date: string, start_time: string, end_time: string, minutes: number): SleepSession => ({ id: `${date}${start_time}`, date, start_time, end_time, minutes, asleep_minutes: minutes, ...none, source: "manual", imported: false });
@@ -27,5 +27,17 @@ describe("sleep average", () => {
   it("only looks at the range", () => {
     expect(sleepAverage([day("2026-02-01", 480)], [], "2026-03-01", "2026-03-07")).toBeNull();
     expect(nightOf([], "2026-03-01")).toBeUndefined();
+  });
+});
+
+describe("night rating", () => {
+  it("follows the hours slept", () => {
+    const rate = (minutes: number) => rateNight(day("2026-03-01", minutes));
+    expect([359, 360, 419, 420, 540, 541].map(rate)).toEqual(["bad", "short", "short", "good", "good", "long"]);
+  });
+
+  it("calls a night with much time awake restless", () => {
+    const rate = (awake_minutes: number) => rateNight({ ...day("2026-03-01", 450), awake_minutes });
+    expect([20, 60, 90].map(rate)).toEqual(["good", "good", "restless"]);
   });
 });

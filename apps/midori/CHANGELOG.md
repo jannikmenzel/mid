@@ -9,6 +9,7 @@
 - Quick logging: the foods you often eat at a meal come up first with your last amount, several foods are logged at once, and every food has a usual portion like a piece, slice or glass
 - Dishes: save recurring meals and log them with one tap
 - Own foods and favourites
+- A look at the day at the top of Nutrition, Fitness and Sleep: how close you are to your calories, how much you moved and how well you slept
 - Short animations when you reach your water or protein target, save a dish or log food
 - Barcodes: scan a package on Android or type its number, check the values and log it. Works offline with a product database of Open Food Facts that you download in the settings
 - Diet: choose pescetarian, vegetarian or vegan during setup or in the settings. Suggestions leave out what does not fit, and a scanned product tells you if it does not or if nobody knows

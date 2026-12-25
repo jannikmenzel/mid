@@ -43,3 +43,17 @@ export function sleepAverage(days: SleepDay[], sessions: SleepSession[], from: s
     awake_minutes: phase("awake_minutes"),
   };
 }
+
+export type NightRating = "good" | "restless" | "long" | "short" | "bad";
+
+const ENOUGH = 420;
+const PLENTY = 540;
+const TOO_SHORT = 360;
+const RESTLESS_SHARE = 0.15;
+
+export function rateNight({ asleep_minutes, awake_minutes }: SleepDay): NightRating {
+  if (asleep_minutes < TOO_SHORT) return "bad";
+  if (asleep_minutes < ENOUGH) return "short";
+  if (awake_minutes !== null && awake_minutes / (asleep_minutes + awake_minutes) >= RESTLESS_SHARE) return "restless";
+  return asleep_minutes > PLENTY ? "long" : "good";
+}

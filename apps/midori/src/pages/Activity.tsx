@@ -4,6 +4,7 @@ import { Button, Card, Empty, ErrorNote, ListGroup, ListRow, Placeholder, RangeB
 import { DayBars } from "../components/DayBars";
 import { DaySwitch } from "../components/DaySwitch";
 import { FitnessHeader } from "../components/FitnessHeader";
+import { MovesCard } from "../components/MovesCard";
 import { OfGoal } from "../components/OfGoal";
 import { WorkoutSheet, type WorkoutTarget } from "../components/WorkoutSheet";
 import { useApp } from "../lib/app";
@@ -44,6 +45,8 @@ export default function Activity() {
       <FitnessHeader tab="activity" add={{ label: t("Add workout"), onClick: create }} />
 
       {(activity.error ?? targets.error) && <ErrorNote message={(activity.error ?? targets.error)!} />}
+
+      {data && targets.data && <MovesCard date={shown} steps={current?.steps ?? null} active={current?.active_kcal ?? null} workouts={workouts.length} targets={{ steps: target, active: activeTarget }} />}
 
       <Card className="overflow-hidden" actions={<DaySwitch />}>
         <StatRow>

@@ -4,6 +4,7 @@ import { Card, Empty, ErrorNote, IconButton, ListGroup, ListRow, RangeBar, Sheet
 import { DayBars } from "../components/DayBars";
 import { DiaryCard } from "../components/DiaryCard";
 import { EntrySheet, type EntryTarget } from "../components/EntrySheet";
+import { MealsCard } from "../components/MealsCard";
 import { NutritionHeader } from "../components/NutritionHeader";
 import { RecipeSheet, type RecipeTarget } from "../components/RecipeSheet";
 import { TargetBreakdown } from "../components/TargetBreakdown";
@@ -68,6 +69,8 @@ export default function Nutrition() {
       <NutritionHeader tab="nutrition" />
 
       {diary.error && <ErrorNote message={diary.error} />}
+
+      {data && goals && <MealsCard date={data.date} entries={data.entries.length} kcal={data.totals.kcal.sum} target={goals.kcal} />}
 
       <DiaryCard day={data} targets={goals} average={eatenAverage(days, from, shown, todayIso())} range={range} onOpen={explainable ? () => setExplain(true) : undefined} />
 

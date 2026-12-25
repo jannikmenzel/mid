@@ -4,6 +4,7 @@ import { Card, Empty, ErrorNote, PageHeader, Placeholder, RangeBar, Skeleton, St
 import { Compared, avg } from "../components/Compared";
 import { DayBars } from "../components/DayBars";
 import { DaySwitch } from "../components/DaySwitch";
+import { NightCard } from "../components/NightCard";
 import { SleepSheet, type SleepTarget } from "../components/SleepSheet";
 import { type SleepPhases } from "../lib/api";
 import { useApp } from "../lib/app";
@@ -56,6 +57,8 @@ export default function Sleep() {
       <PageHeader title={t("Sleep")} subtitle={t("Nights and naps.")} primary={{ label: t("Add sleep"), icon: <Plus className="size-3.5" />, onClick: create }} />
 
       {sleep.error && <ErrorNote message={sleep.error} />}
+
+      {data && <NightCard night={current} date={shown} />}
 
       <Card className="overflow-hidden" actions={<DaySwitch />}>
         <button type="button" className="block w-full text-left hover:bg-subtle" onClick={() => sleep.settled && setSheet(night ?? { new: true })}>
