@@ -55,7 +55,7 @@ export function createBackend() {
       });
 
   const add = (title: string, markdown = "", rest: Partial<Row> = {}) => {
-    const row: Row = { id: id(), title, markdown, icon: null, type_id: null, space_id: "main", created_at: time(), changed_at: time(), trashed_at: null, version: 1, values: {}, ...rest };
+    const row: Row = { id: id(), title, markdown, icon: null, type_id: null, space_id: "main", created_at: time(), changed_at: time(), trashed_at: null, unlisted: false, version: 1, values: {}, ...rest };
     pages.set(row.id, row);
     return row.id;
   };
@@ -111,10 +111,10 @@ export function createBackend() {
       const row = get(version.page);
       Object.assign(row, { markdown: version.markdown, version: row.version + 1, changed_at: time() });
     },
-    backlinks: ({ id: key }: { id: string }) => list().filter((p) => p.markdown.includes(`midashi://page/${key}`)).map(summary),
+    backlinks: ({ id: key }: { id: string }) => list().filter((p) => !p.unlisted && p.markdown.includes(`midashi://page/${key}`)).map(summary),
     search_pages: ({ query }: { query: string }) =>
       list()
-        .filter((p) => `${p.title} ${p.markdown}`.toLowerCase().includes(query.toLowerCase()))
+        .filter((p) => !p.unlisted && `${p.title} ${p.markdown}`.toLowerCase().includes(query.toLowerCase()))
         .map((p) => ({ ...summary(p), snippet: snippet(p.markdown, query) })),
     query_pages: ({ typeId, filters, pageId }: { typeId: string | null; filters: Filter[]; pageId: string | null }) => list().filter((p) => !p.trashed_at && (!typeId || p.type_id === typeId) && (filters ?? []).every((f) => f.op !== "is" || f.value === null || [f.value].flat().some((wanted) => [p.values[f.property]].flat().includes(wanted === "this" ? pageId : (wanted as string))))).map((p) => ({ ...summary(p), values: p.values })),
     list_types: () => types.map((type) => ({ ...type, pages: list().filter((p) => p.type_id === type.id && !p.trashed_at).length })),

@@ -199,6 +199,55 @@ describe("Midashi", () => {
     expect(screen.queryByRole("button", { name: "Project" })).toBeNull();
   });
 
+  it("keeps a hidden page out of the list and lists it on its own tab", async () => {
+    const id = backend.add("Free hour");
+    backend.add("Garden");
+    show();
+    await nav("All pages");
+    await press("Free hour");
+    await editor();
+    await press("Properties");
+    await act(async () => fireEvent.click(await screen.findByRole("checkbox", { name: "Hidden" })));
+    await waitFor(() => expect(backend.get(id).unlisted).toBe(true));
+    await press("Close");
+    await nav("All pages");
+    await screen.findByRole("button", { name: /Garden/ });
+    expect(screen.queryByRole("button", { name: /Free hour/ })).toBeNull();
+    await press(/^Hidden/);
+    expect(await screen.findByRole("button", { name: /Free hour/ })).toBeTruthy();
+  });
+
+  it("shows databases in a template as plain lines without entries", async () => {
+    backend.add("Dig", "", { type_id: "task" });
+    backend.types.find((type) => type.id === "project")!.template = "[Task](midashi://database/plan)\n\n[](midashi://database/fresh)\n";
+    backend.views.push({ ...backend.views[1], id: "plan-1", block_id: "plan" });
+    show();
+    await openTypes();
+    await press("Project");
+    await press("Edit type");
+    await press(/^TemplateTask$/);
+    const sheet = within(screen.getByRole("dialog"));
+    expect(await sheet.findByText("Task")).toBeTruthy();
+    expect(await sheet.findByRole("textbox", { name: "Name of the database" })).toBeTruthy();
+    expect(sheet.queryByText("Dig")).toBeNull();
+    expect(sheet.queryByRole("table")).toBeNull();
+  });
+
+  it("shows ten cards per board column and more on request", async () => {
+    for (let n = 1; n <= 23; n++) backend.add(`Dig ${n}`, "", { type_id: "task", values: { status: "todo" } });
+    show();
+    await openTypes();
+    await press("Task");
+    const column = within(await screen.findByRole("region", { name: "To do" }));
+    expect(column.getAllByRole("article")).toHaveLength(10);
+    expect(column.getByText("23")).toBeTruthy();
+    await press("Load more");
+    expect(column.getAllByRole("article")).toHaveLength(20);
+    await press("Load more");
+    expect(column.getAllByRole("article")).toHaveLength(23);
+    expect(column.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
   it("unfolds one property of a type at a time", async () => {
     show();
     await openTypes();
@@ -395,6 +444,17 @@ describe("Midashi", () => {
     expect(await screen.findByText("Beans")).toBeTruthy();
     const row = [...backend.pages.values()].find((page) => page.title === "North")!;
     expect([row.type_id, Object.values(row.values)]).toEqual([beds.id, ["Beans"]]);
+  });
+
+  it("keeps clicks in a database away from the focus of the editor", async () => {
+    backend.add("Garden", "[Task](midashi://database/plan)\n");
+    backend.views.push({ ...backend.views[1], id: "plan-1", block_id: "plan" });
+    show();
+    await nav("All pages");
+    await press("Garden");
+    const button = await screen.findByRole("button", { name: "New view" });
+    expect(button.closest("[tabindex]")!.contains(await editor())).toBe(false);
+    expect((await editor()).contains(button.closest("[tabindex='-1']"))).toBe(true);
   });
 
   it("shows a page once its databases are loaded and ends it with a paragraph", async () => {

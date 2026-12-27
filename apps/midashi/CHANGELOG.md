@@ -7,7 +7,7 @@
 - Databases inside pages, shown as table, board, list, calendar or gallery with filters, sorting and groups. Cells are edited in the table, and Tidy up fits the columns of a table to their content
 - Types with properties, relations, files and templates. The properties of a page are in a side panel, empty ones folded away
 - Icons in eight colors for pages, types and spaces
-- Links between pages with backlinks, search in titles and texts
+- Links between pages with backlinks, search in titles and texts. Hidden pages stay out of both and only show up in databases
 - History of earlier texts and a trash
 - A right click on pages, navigation entries, types and rows, cards or columns of a database opens their menu
 - Encrypted sync over WebDAV, files included. If a page changed elsewhere, Midashi asks which text to keep

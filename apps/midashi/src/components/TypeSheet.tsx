@@ -15,6 +15,13 @@ let count = 0;
 const nextKey = () => `new-${++count}`;
 const withKey = (property: PropertyInput): Draft => ({ ...property, options: property.options.map((o) => ({ ...o })), key: property.id ?? nextKey() });
 
+const firstLine = (markdown: string) =>
+  markdown
+    .trim()
+    .split("\n")[0]
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^#+ |[*`~]/g, "");
+
 function Form({ type, onClose, onSaved, onDeleted }: { type: PageType | null; onClose: () => void; onSaved: (id: string) => void; onDeleted: () => void }) {
   const toast = useToast();
   const { space } = useApp();
@@ -138,7 +145,7 @@ function Form({ type, onClose, onSaved, onDeleted }: { type: PageType | null; on
             )}
           </div>
         </Section>
-        <Disclosure title={t("Template")} parts={[template.trim().split("\n")[0] || t("Empty")]} open={open === "template"} onToggle={() => toggle("template")}>
+        <Disclosure title={t("Template")} parts={[firstLine(template) || t("Empty")]} open={open === "template"} onToggle={() => toggle("template")}>
           <div className="field rounded-md border border-line p-3">
             <Editor initial={template} onChange={setTemplate} compact />
           </div>

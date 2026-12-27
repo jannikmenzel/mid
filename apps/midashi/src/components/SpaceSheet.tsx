@@ -61,7 +61,7 @@ export function SpaceSheet({ space, onClose }: { space: Space | null; onClose: (
         </div>
         {space && (
           <Field label={t("Home page")}>
-            <PickSelect value={home} options={[{ value: "", label: t("All pages") }, ...(pages ?? []).map((page) => ({ value: page.id, label: titleOf(page), icon: <IconOf page={page} /> }))]} onChange={setHome} />
+            <PickSelect value={home} options={[{ value: "", label: t("All pages") }, ...(pages ?? []).filter((page) => !page.unlisted || page.id === home).map((page) => ({ value: page.id, label: titleOf(page), icon: <IconOf page={page} /> }))]} onChange={setHome} />
           </Field>
         )}
       </section>

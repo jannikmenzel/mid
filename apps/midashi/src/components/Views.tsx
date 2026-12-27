@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { cx, Empty, IconButton, isTouch, PickSelect, relativeTime, t } from "@mid/ui";
+import { Button, cx, Empty, IconButton, isTouch, PickSelect, relativeTime, t } from "@mid/ui";
 import { api, type Filter, type Kind, type PageRow, type PageType, type Property, type Size, type Value, type View, type ViewConfig } from "../lib/api";
 import { useApp } from "../lib/app";
 import { titleOf } from "../lib/labels";
@@ -84,10 +84,13 @@ export function ListView({ type, view, rows, pages, onNew }: ViewProps) {
   );
 }
 
+const STEP = 10;
+
 export function BoardView({ type, view, rows, pages, onSet, onNew }: ViewProps) {
   const { openPage } = useApp();
   const menu = usePageMenu();
   const [over, setOver] = useState<string | null>(null);
+  const [limits, setLimits] = useState<Record<string, number>>({});
   const group = groupProperty(type.properties, view);
   if (!group) return <Empty title={t("A board needs a property to group by.")} />;
   const properties = visible(type.properties, view).filter((p) => p.id !== group.id);
@@ -122,7 +125,7 @@ export function BoardView({ type, view, rows, pages, onSet, onNew }: ViewProps) 
               <Plus className="size-3.5" />
             </IconButton>
           </header>
-          {column.rows.map((row) => (
+          {column.rows.slice(0, limits[column.id] ?? STEP).map((row) => (
             <article
               key={row.id}
               onContextMenu={(e) => menu(e, row)}
@@ -157,6 +160,11 @@ export function BoardView({ type, view, rows, pages, onSet, onNew }: ViewProps) 
               </div>
             </article>
           ))}
+          {column.rows.length > (limits[column.id] ?? STEP) && (
+            <Button size="sm" variant="ghost" className="self-center text-muted" onClick={() => setLimits((now) => ({ ...now, [column.id]: (now[column.id] ?? STEP) + STEP }))}>
+              {t("Load more")}
+            </Button>
+          )}
         </section>
       ))}
     </div>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, Plus } from "lucide-react";
-import { Button, cx, Disclosure, PickSelect, t, useDataChanged, useQuery } from "@mid/ui";
+import { Button, Checkbox, cx, Disclosure, PickSelect, t, useDataChanged, useQuery } from "@mid/ui";
 import type { Page, PageChange, Value } from "../lib/api";
 import { useApp, useTypes } from "../lib/app";
 import { queries } from "../lib/queries";
@@ -24,7 +24,7 @@ function Row({ label, quiet, inset, children }: { label: string; quiet: boolean;
   );
 }
 
-export function PagePanel({ page, onChange, onValue, children }: { page: Page; onChange: (patch: Omit<PageChange, "id">) => void; onValue: (property: string, value: Value) => unknown; children: ReactNode }) {
+export function PagePanel({ page, onChange, onValue }: { page: Page; onChange: (patch: Omit<PageChange, "id">) => void; onValue: (property: string, value: Value) => unknown }) {
   const { spaces } = useApp();
   const { types } = useTypes();
   const links = useQuery(queries.backlinks(page.id));
@@ -43,7 +43,7 @@ export function PagePanel({ page, onChange, onValue, children }: { page: Page; o
   );
   return (
     <div className="flex flex-col gap-4">
-      {page.values.length > 0 && (
+      {(type || page.values.length > 0) && (
         <div className="flex flex-col gap-1.5">
           {page.values.filter((entry) => !rest.includes(entry)).map(row)}
           {empty > 0 && (
@@ -52,6 +52,11 @@ export function PagePanel({ page, onChange, onValue, children }: { page: Page; o
             </Button>
           )}
           {unfolded && rest.map(row)}
+          {type && (
+            <Button size="sm" variant="ghost" className="-ml-2.5 self-start text-muted" icon={<Plus className="size-3.5" />} onClick={() => setAdding(true)}>
+              {t("New property")}
+            </Button>
+          )}
         </div>
       )}
       {links.data && links.data.length > 0 && (
@@ -65,7 +70,7 @@ export function PagePanel({ page, onChange, onValue, children }: { page: Page; o
           </Disclosure>
         </div>
       )}
-      <div className={cx("flex flex-col gap-1.5", (page.values.length > 0 || Boolean(links.data?.length)) && "border-t border-line pt-3")}>
+      <div className={cx("flex flex-col gap-1.5", (Boolean(type) || page.values.length > 0 || Boolean(links.data?.length)) && "border-t border-line pt-3")}>
         <Row label={t("Type")} quiet>
           <PickSelect
             aria-label={t("Type")}
@@ -79,16 +84,11 @@ export function PagePanel({ page, onChange, onValue, children }: { page: Page; o
             <PickSelect aria-label={t("Space")} value={page.space_id} options={spaces.map((space) => ({ value: space.id, label: space.name, icon: <PageIcon icon={space.icon} /> }))} onChange={(space_id) => onChange({ space_id })} />
           </Row>
         )}
-      </div>
-      <div className="border-t border-line pt-3">
-        <div className="-ml-2.5 flex flex-col items-start gap-1">
-          {type && (
-            <Button size="sm" variant="ghost" icon={<Plus className="size-3.5" />} onClick={() => setAdding(true)}>
-              {t("New property")}
-            </Button>
-          )}
-          {children}
-        </div>
+        <Row label={t("Hidden")} quiet inset>
+          <span className="flex h-8 items-center touch:h-11">
+            <Checkbox label={t("Hidden")} checked={page.unlisted} onChange={(unlisted) => onChange({ unlisted })} />
+          </span>
+        </Row>
       </div>
       {adding && type && <PropertySheet property={null} type={type} onClose={() => setAdding(false)} />}
     </div>

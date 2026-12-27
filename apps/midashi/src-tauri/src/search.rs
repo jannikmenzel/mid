@@ -161,7 +161,7 @@ pub fn search_pages(
             "SELECT i.page_id, snippet(search, 1, '', '', '...', 14)
              FROM search JOIN indexed i ON i.id = search.rowid
              JOIN pages p ON p.id = i.page_id
-             WHERE search MATCH ?1 AND (?3 IS NULL OR p.space_id = ?3)
+             WHERE search MATCH ?1 AND p.unlisted = 0 AND (?3 IS NULL OR p.space_id = ?3)
              ORDER BY bm25(search, 10.0, 1.0), i.page_id LIMIT ?2",
         )?
         .query_map(params![terms, LIMIT, space_id], |r| {
@@ -181,7 +181,7 @@ pub fn backlinks(conn: &Connection, id: String) -> AppResult<Vec<PageSummary>> {
     refresh(conn)?;
     Ok(conn
         .prepare(&format!(
-            "{SUMMARY} AND p.trashed_at IS NULL AND p.id <> ?1 AND p.id IN (
+            "{SUMMARY} AND p.trashed_at IS NULL AND p.unlisted = 0 AND p.id <> ?1 AND p.id IN (
                 SELECT source FROM links WHERE target = ?1
                 UNION
                 SELECT v.page_id FROM page_values v
@@ -269,6 +269,47 @@ mod tests {
         )
         .unwrap();
         trash_page(&conn, note).unwrap();
+        assert_eq!(backlinks(&conn, garden).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn unlisted_pages_stay_out_of_search_and_backlinks_but_in_databases() {
+        let conn = conn();
+        let garden = page(&conn, "Garden", "Beds");
+        let hour = typed(&conn, "Free hour", "task");
+        let body = crate::pages::get_page(&conn, hour.clone()).unwrap().version;
+        save_body(&conn, hour.clone(), format!("[a]({PAGE}{garden})"), body).unwrap();
+        let hide = |unlisted| {
+            update_page(
+                &conn,
+                PageChange {
+                    id: hour.clone(),
+                    unlisted: Some(unlisted),
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+        };
+        hide(true);
+        update_page(
+            &conn,
+            PageChange {
+                id: hour.clone(),
+                title: Some("Free time".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(found(&conn, "free").is_empty());
+        assert!(backlinks(&conn, garden.clone()).unwrap().is_empty());
+        let rows =
+            crate::views::query_pages(&conn, Some("task".into()), None, None, None, None, None)
+                .unwrap();
+        assert!(rows
+            .iter()
+            .any(|row| row.page.id == hour && row.page.unlisted));
+        hide(false);
+        assert_eq!(found(&conn, "free"), ["Free time"]);
         assert_eq!(backlinks(&conn, garden).unwrap().len(), 1);
     }
 

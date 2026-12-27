@@ -12,6 +12,7 @@ export interface PageSummary {
   created_at: string;
   changed_at: string;
   trashed_at: string | null;
+  unlisted: boolean;
 }
 
 export type Kind = "text" | "number" | "date" | "checkbox" | "select" | "multi_select" | "url" | "relation" | "files";
@@ -61,6 +62,7 @@ export interface PageChange {
   icon?: string;
   type_id?: string;
   space_id?: string;
+  unlisted?: boolean;
 }
 
 export interface Saved {

@@ -126,7 +126,7 @@ function AddEntry({ types, onAdd, onGroup }: { types: PageType[]; onAdd: (kind: 
       const type = own(view);
       return type ? [{ id: `v-${view.id}`, group: t("Views"), label: view.name, hint: type.name, icon: <PageIcon icon={type.icon} plain={Table2} />, run: hide(() => onAdd("view", view.id)) }] : [];
     }),
-    ...(pages ?? []).map((page) => ({ id: `p-${page.id}`, group: t("Pages"), label: titleOf(page), icon: <IconOf page={page} />, run: hide(() => onAdd("page", page.id)) })),
+    ...(pages ?? []).filter((page) => !page.unlisted).map((page) => ({ id: `p-${page.id}`, group: t("Pages"), label: titleOf(page), icon: <IconOf page={page} />, run: hide(() => onAdd("page", page.id)) })),
   ];
   return (
     <div ref={popover.anchor}>

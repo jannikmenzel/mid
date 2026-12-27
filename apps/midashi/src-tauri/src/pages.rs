@@ -48,6 +48,7 @@ pub struct PageSummary {
     pub created_at: String,
     pub changed_at: String,
     pub trashed_at: Option<String>,
+    pub unlisted: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -76,6 +77,7 @@ pub struct PageChange {
     pub icon: Option<String>,
     pub type_id: Option<String>,
     pub space_id: Option<String>,
+    pub unlisted: Option<bool>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -95,7 +97,8 @@ pub struct Version {
 
 pub const SUMMARY: &str = "SELECT p.id, p.title, p.icon,
         (SELECT t.id FROM types t WHERE t.id = p.type_id AND t.deleted = 0),
-        p.space_id, p.created_at, MAX(p.updated_at, COALESCE(b.updated_at, '')) AS changed_at, p.trashed_at
+        p.space_id, p.created_at, MAX(p.updated_at, COALESCE(b.updated_at, '')) AS changed_at, p.trashed_at,
+        p.unlisted
     FROM pages p LEFT JOIN bodies b ON b.id = p.id AND b.deleted = 0
     WHERE p.deleted = 0";
 
@@ -109,6 +112,7 @@ pub fn summary(row: &Row) -> rusqlite::Result<PageSummary> {
         created_at: row.get(5)?,
         changed_at: row.get(6)?,
         trashed_at: row.get(7)?,
+        unlisted: row.get(8)?,
     })
 }
 
@@ -292,6 +296,7 @@ pub fn update_page(conn: &Connection, input: PageChange) -> AppResult<()> {
             ("type_id", &type_id),
             ("space_id", &space_id),
             ("created_at", &current.created_at),
+            ("unlisted", &input.unlisted.unwrap_or(current.unlisted)),
         ],
     )?;
     tx.commit()?;

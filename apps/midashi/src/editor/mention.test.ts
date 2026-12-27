@@ -3,7 +3,7 @@ import { targetOf } from "./files";
 import { choices } from "./mention";
 import { FILE_LINK, PAGE_LINK } from "./schema";
 
-const page = (id: string, title: string) => ({ id, title, icon: null, type_id: null, space_id: "main", created_at: "", changed_at: "", trashed_at: null });
+const page = (id: string, title: string) => ({ id, title, icon: null, type_id: null, space_id: "main", created_at: "", changed_at: "", trashed_at: null, unlisted: false });
 
 describe("page links", () => {
   const pages = [page("1", "My garden"), page("2", "Garden"), page("3", "Notes")];

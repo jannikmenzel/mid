@@ -8,7 +8,7 @@ import { useApp, usePages, useTypes } from "../lib/app";
 import { titleOf } from "../lib/labels";
 import { queries } from "../lib/queries";
 
-type Tab = "all" | "trash";
+type Tab = "all" | "hidden" | "trash";
 
 export default function PagesPage() {
   const { newPage, space, go } = useApp();
@@ -23,12 +23,15 @@ export default function PagesPage() {
     void pages.reload();
     void trash.reload();
   });
-  const list = tab === "trash" ? trash.data : pages.pages;
+  const listed = pages.pages?.filter((page) => !page.unlisted);
+  const hidden = pages.pages?.filter((page) => page.unlisted);
+  const list = { all: listed, hidden, trash: trash.data }[tab];
   const failed = tab === "trash" ? trash.error : pages.error;
   const words = query.trim().toLowerCase();
   const shown = list?.filter((page) => titleOf(page).toLowerCase().includes(words));
   const empty = {
     all: <Empty icon={<FileText className="size-5" />} title={t("No pages yet")} action={<div className="flex flex-wrap justify-center gap-2"><Button variant="primary" onClick={() => void newPage()}>{t("New page")}</Button><Button onClick={() => setCreating(true)}>{t("New database")}</Button></div>} />,
+    hidden: <Empty title={t("No results")} />,
     trash: <Empty icon={<Trash2 className="size-5" />} title={t("The trash is empty")} />,
   }[tab];
   const clear = async () => {
@@ -41,12 +44,13 @@ export default function PagesPage() {
   };
   return (
     <>
-      <PageHeader title={t("All pages")} subtitle={t("{n} pages", { n: pages.pages?.length ?? 0 })} primary={{ label: t("New page"), icon: <Plus className="size-3.5" />, onClick: () => void newPage() }} />
+      <PageHeader title={t("All pages")} subtitle={t("{n} pages", { n: listed?.length ?? 0 })} primary={{ label: t("New page"), icon: <Plus className="size-3.5" />, onClick: () => void newPage() }} />
       <Tabs<Tab>
         value={tab}
         onChange={setTab}
         items={[
           { value: "all", label: t("All") },
+          ...(hidden?.length || tab === "hidden" ? [{ value: "hidden" as const, label: t("Hidden"), count: hidden?.length }] : []),
           { value: "trash", label: t("Trash"), count: trash.data?.length },
         ]}
         actions={tab === "trash" && Boolean(trash.data?.length) && <DeleteButton size="sm" label={t("Empty trash")} onConfirm={clear} />}

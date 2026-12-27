@@ -128,7 +128,7 @@ function RelationValue({ property, value, onChange, self, mode, onDone }: FieldP
   const byId = useMemo(() => new Map((pages ?? []).map((page) => [page.id, page])), [pages]);
   const set = (ids: string[]) => void pick(ids, ids.length ? ids : null);
   const toggle = (id: string) => set(picked.current.includes(id) ? picked.current.filter((other) => other !== id) : [...picked.current.filter((other) => other !== THIS), id]);
-  const fits = (pages ?? []).filter((page) => chosen.includes(page.id) || (page.id !== self && page.title && (!property.target || page.type_id === property.target)));
+  const fits = (pages ?? []).filter((page) => chosen.includes(page.id) || (page.id !== self && page.title && !page.unlisted && (!property.target || page.type_id === property.target)));
   const items: PopItem[] = [
     ...(mode === "filter" ? [{ id: THIS, label: t("This page"), icon: <ArrowUpRight className="size-3.5" />, checked: chosen.includes(THIS), run: () => set(chosen.includes(THIS) ? [] : [THIS]) }] : []),
     ...[...fits.filter((page) => chosen.includes(page.id)), ...fits.filter((page) => !chosen.includes(page.id))].map((page) => ({

@@ -127,7 +127,7 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
           </Button>
         </div>
       )}
-      <div className="flex items-start gap-1">
+      <div className="-ml-1.5 flex items-start gap-1">
         <IconPicker size="lg" icon={page.icon} fallback={types?.find((type) => type.id === page.type_id)?.icon} onChange={(icon) => change({ icon })} />
         <Title page={page} focus={focusTitle} onSave={(title) => change({ title })} onEnter={focusText} />
         <div className="flex items-center gap-1">
@@ -154,22 +154,29 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
           <Editor key={editorKey} initial={initial} onChange={edit} pageId={id} />
         )}
       </div>
-      <Sheet open={details} onClose={() => setDetails(false)} title={t("Properties")}>
-        <PagePanel page={page} onChange={change} onValue={setValue}>
-          {!trashed && (
-            <Button size="sm" variant="ghost" icon={pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />} onClick={() => void pin()}>
-              {pinned ? t("Remove from navigation") : t("Add to navigation")}
+      <Sheet
+        open={details}
+        onClose={() => setDetails(false)}
+        title={t("Properties")}
+        footer={
+          <>
+            {!trashed && (
+              <Button className="mr-auto text-neg!" icon={<Trash2 className="size-3.5" />} onClick={leaveFor(() => void run(() => api.trashPage(id), () => toast.success(t("Moved to the trash"))))}>
+                {t("Move to trash")}
+              </Button>
+            )}
+            <Button icon={<History className="size-3.5" />} onClick={leaveFor(() => void flush().then(() => setHistory(true)))}>
+              {t("History")}
             </Button>
-          )}
-          <Button size="sm" variant="ghost" icon={<History className="size-3.5" />} onClick={leaveFor(() => void flush().then(() => setHistory(true)))}>
-            {t("History")}
-          </Button>
-          {!trashed && (
-            <Button size="sm" variant="ghost" className="text-neg!" icon={<Trash2 className="size-3.5" />} onClick={leaveFor(() => void run(() => api.trashPage(id), () => toast.success(t("Moved to the trash"))))}>
-              {t("Move to trash")}
-            </Button>
-          )}
-        </PagePanel>
+            {!trashed && (
+              <Button icon={pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />} aria-label={pinned ? t("Remove from navigation") : t("Add to navigation")} title={pinned ? t("Remove from navigation") : t("Add to navigation")} onClick={() => void pin()}>
+                {pinned ? t("Unpin") : t("Pin")}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <PagePanel page={page} onChange={change} onValue={setValue} />
       </Sheet>
       <HistorySheet id={id} open={history} onClose={() => setHistory(false)} />
     </div>
