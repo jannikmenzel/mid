@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
-import { Selection } from "@tiptap/pm/state";
+import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { ArrowDown, ArrowUp, Bold, Code, IndentDecrease, IndentIncrease, Italic, Plus, Strikethrough, Undo2 } from "lucide-react";
@@ -51,7 +51,7 @@ export function FormatBar({ editor }: { editor: Editor }) {
   );
   if (!touch)
     return (
-      <BubbleMenu editor={editor} shouldShow={({ editor: e, from, to }) => from !== to && !e.isActive("codeBlock") && !e.isActive("raw") && !e.isActive("image")} className="floating flex gap-0.5 rounded-lg border border-line bg-panel p-1">
+      <BubbleMenu editor={editor} shouldShow={({ editor: e, from, to }) => !(e.state.selection instanceof NodeSelection) && e.state.doc.textBetween(from, to).trim() !== "" && !e.isActive("codeBlock") && !e.isActive("raw")} className="floating flex gap-0.5 rounded-lg border border-line bg-panel p-1">
         {marks}
       </BubbleMenu>
     );

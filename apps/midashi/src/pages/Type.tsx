@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
-import { afterBack, Button, Card, ErrorNote, PageHeader, Skeleton, t, useDataChanged, useQuery } from "@mid/ui";
+import { afterBack, Button, ErrorNote, PageHeader, Skeleton, t, useDataChanged, useQuery } from "@mid/ui";
 import { DataView } from "../components/DataView";
 import { TypeSheet } from "../components/TypeSheet";
 import { useApp } from "../lib/app";
@@ -34,9 +34,9 @@ export default function TypePage() {
         }
         primary={{ label: t("New page"), icon: <Plus className="size-3.5" />, onClick: () => void newPage({ type_id: type.id, space_id: type.space_id }) }}
       />
-      <Card className="p-3">
+      <div className="databases">
         <DataView typeId={type.id} first={params.view} />
-      </Card>
+      </div>
       <TypeSheet open={editing} type={type} onClose={() => setEditing(false)} onSaved={() => {}} onDeleted={() => {}} />
     </>
   );

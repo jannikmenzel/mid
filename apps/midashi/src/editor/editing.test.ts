@@ -1,8 +1,9 @@
 import { Editor } from "@tiptap/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BLOCKS, findBlocks } from "./blocks";
 import { fromMd, toMd } from "./markdown";
-import { hasWidths, currentBlock, moveBlock, removeBlock, tidyTable } from "./move";
+import { hasWidths, currentBlock, moveBlock, moveTo, removeBlock, tidyTable } from "./move";
+import { nearest, slotsFor } from "./drag";
 import { schemaExtensions } from "./schema";
 import { canInsert, insertable } from "./slash";
 import { turnInto, turnsAt } from "./turn";
@@ -68,6 +69,34 @@ describe("moving blocks", () => {
     open("a\n\nb");
     removeBlock(editor, 0);
     expect(markdown()).toBe("b\n");
+  });
+});
+
+describe("dragging a block", () => {
+  it("moves it to another place, also into a callout, and leaves it where it was otherwise", () => {
+    open("a\n\nb\n\nc\n");
+    expect(moveTo(editor, 0, 3)).toBe(false);
+    expect(moveTo(editor, 0, 6)).toBe(true);
+    expect(markdown()).toMatch(/^b\n\na\n\nc\n/);
+    open("a\n\n> [!NOTE]\n> b\n");
+    expect(moveTo(editor, 0, 4)).toBe(true);
+    editor.state.doc.check();
+    expect(markdown()).toMatch(/> a\n>\n> b\n/);
+  });
+
+  it("finds places between blocks and only inside others when the pointer is there", () => {
+    open("a\n\n> [!NOTE]\n> b\n");
+    const boxes = [[0, 20, 100], [30, 60, 100], [35, 55, 120]];
+    let n = 0;
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => {
+      const [top, bottom, left] = boxes[n++] ?? [70, 90, 100];
+      return new DOMRect(left, top, 400, bottom - top);
+    });
+    const slots = slotsFor(editor, 0);
+    spy.mockRestore();
+    expect(slots.filter((slot) => slot.nested).map((slot) => slot.pos)).toEqual([4, 7]);
+    expect(nearest(slots, 200, 33)?.nested).toBe(true);
+    expect(nearest(slots, 90, 33)?.nested).toBe(false);
   });
 });
 

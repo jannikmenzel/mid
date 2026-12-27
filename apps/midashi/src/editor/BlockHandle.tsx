@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection } from "@tiptap/pm/state";
 import { ArrowDown, ArrowUp, GripVertical, Trash2, WandSparkles } from "lucide-react";
 import { cx, IconButton, isTouch, t, useEscape } from "@mid/ui";
 import { visibleArea } from "../lib/viewport";
+import { dragBlock } from "./drag";
 import { hasWidths, moveBlock, removeBlock, tidyTable } from "./move";
 import { kindOf, turnInto, turnsAt } from "./turn";
 
@@ -33,6 +33,8 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
   const [open, setOpen] = useState(false);
   const opened = useRef(false);
   opened.current = open;
+  const moving = useRef(false);
+  const dragged = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   useEscape(open, () => setOpen(false));
 
@@ -40,14 +42,14 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
     const box = area.current;
     if (!box || isTouch()) return;
     const onMove = (e: MouseEvent) => {
-      if (opened.current) return;
+      if (opened.current || moving.current) return;
       const found = blockAt(editor, e.clientY);
       if (!found) return;
       const frame = box.getBoundingClientRect();
       const block = found.element.getBoundingClientRect();
       setSpot({ pos: found.pos, top: block.top - frame.top, right: found.element.matches(".tableWrapper") ? Math.min(block.right - frame.left + 4, frame.width - 28) : null });
     };
-    const onLeave = () => !opened.current && setSpot(null);
+    const onLeave = () => !opened.current && !moving.current && setSpot(null);
     const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
     const onEdit = () => {
       setOpen(false);
@@ -67,19 +69,22 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
 
   if (!spot) return null;
 
-  const onDragStart = (e: DragEvent) => {
-    const { view } = editor;
-    const selection = NodeSelection.create(view.state.doc, spot.pos);
-    view.dispatch(view.state.tr.setSelection(selection));
-    const slice = selection.content();
-    const { dom, text } = view.serializeForClipboard(slice);
-    e.dataTransfer.clearData();
-    e.dataTransfer.setData("text/html", dom.innerHTML);
-    e.dataTransfer.setData("text/plain", text);
-    e.dataTransfer.effectAllowed = "copyMove";
-    const element = view.nodeDOM(spot.pos);
-    if (element instanceof HTMLElement) e.dataTransfer.setDragImage(element, 0, 0);
-    view.dragging = { slice, move: true };
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    dragged.current = false;
+    dragBlock(
+      editor,
+      spot.pos,
+      e,
+      () => {
+        dragged.current = moving.current = true;
+        setOpen(false);
+      },
+      () => {
+        moving.current = false;
+        setSpot(null);
+      },
+    );
   };
   const node = open ? editor.state.doc.nodeAt(spot.pos)?.toJSON() : null;
   const kind = node && kindOf(node);
@@ -106,13 +111,11 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
       <div ref={root} className="absolute left-0 z-20" style={{ top: spot.top }}>
         <IconButton
           size="sm"
-          draggable
           label={t("Move block")}
           aria-haspopup="menu"
           aria-expanded={open}
-          onDragStart={onDragStart}
-          onDragEnd={() => (editor.view.dragging = null)}
-          onClick={() => setOpen(!open)}
+          onPointerDown={onPointerDown}
+          onClick={() => !dragged.current && setOpen(!open)}
           onContextMenu={(e) => {
             e.preventDefault();
             setOpen(true);

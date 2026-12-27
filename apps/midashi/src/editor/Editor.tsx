@@ -73,7 +73,7 @@ export function Editor({ initial, onChange, pageId, compact = false, autoFocus =
       Placeholder.configure({ placeholder: t("Write or press / for blocks") }),
       Slash.configure({ onChange: setSlash }),
       Mention.configure({
-        pages: async () => (await api.listPages(false, latest.current.space.id)).filter((page) => page.id !== pageId),
+        pages: async () => (await api.listPages(false, latest.current.space.id)).filter((page) => page.id !== pageId && !page.unlisted),
         create: async (title) => {
           const id = await api.createPage({ title, space_id: latest.current.space.id });
           dataChanged();
@@ -148,7 +148,7 @@ export function Editor({ initial, onChange, pageId, compact = false, autoFocus =
     return () => viewport.removeEventListener("resize", reveal);
   }, [editor]);
   return (
-    <div ref={area} className="relative md:pl-6">
+    <div ref={area} className={cx("relative md:pl-6", !compact && "-ml-4 pl-4 md:-ml-6")}>
       {editor && <BlockHandle editor={editor} area={area} />}
       <PageContext.Provider value={pageId ?? null}>
         <EditorContent editor={editor} />

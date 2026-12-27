@@ -24,6 +24,16 @@ export function moveBlock(editor: Editor, pos: number, step: -1 | 1): boolean {
   return true;
 }
 
+export function moveTo(editor: Editor, from: number, to: number): boolean {
+  const { doc, tr } = editor.state;
+  const node = doc.nodeAt(from);
+  if (!node || (to >= from && to <= from + node.nodeSize)) return false;
+  tr.delete(from, from + node.nodeSize);
+  tr.insert(tr.mapping.map(to), node);
+  editor.view.dispatch(tr);
+  return true;
+}
+
 export const hasWidths = (editor: Editor, pos: number) => {
   let found = false;
   const node = editor.state.doc.nodeAt(pos);
