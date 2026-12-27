@@ -550,17 +550,16 @@ export default function Transactions() {
             onChange={setAccountIds}
           />
         )}
-        <button
-          type="button"
-          aria-label={t("Reset filters")}
-          title={t("Reset filters")}
+        <IconButton
+          size="lg"
+          label={t("Reset filters")}
           onClick={reset}
           aria-hidden={!active}
           tabIndex={active ? undefined : -1}
-          className={cx("inline-flex size-8 shrink-0 items-center justify-center rounded-md text-fg/70 hover:bg-hover hover:text-fg max-md:ml-auto touch:size-11 touch:rounded-lg", !active && "invisible max-md:hidden")}
+          className={cx("max-md:ml-auto", !active && "invisible max-md:hidden")}
         >
           <X className="size-4" />
-        </button>
+        </IconButton>
       </div>
 
       {selected.size > 0 && (

@@ -105,7 +105,7 @@ export function useAppShortcuts(togglePalette: () => void, { mask = true }: { ma
   }, [mask]);
 }
 
-export function useRoutes<R extends string>(home: R, oneShot: readonly string[] = []) {
+export function useRoutes<R extends string>(home: R, oneShot: readonly string[] = [], deep = false) {
   const [state, setState] = useState<{ route: R; params: RouteParams; visit: number }>({ route: home, params: {}, visit: 0 });
   const once = useRef(new Set(oneShot));
 
@@ -114,10 +114,10 @@ export function useRoutes<R extends string>(home: R, oneShot: readonly string[] 
 
   const go = useCallback(
     (route: R, params: RouteParams = {}) => {
-      navigateTo(route, lasting(params));
+      navigateTo(route, lasting(params), deep);
       show(route, params);
     },
-    [show, lasting],
+    [show, lasting, deep],
   );
 
   useEffect(() => startHistory(home, (route, params) => show(route as R, lasting(params))), [home, show, lasting]);

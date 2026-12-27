@@ -73,6 +73,7 @@ export const de: Record<string, string> = {
   "Folder address": "Ordneradresse",
   "User": "Benutzer",
   "Password": "Passwort",
+  "Passphrase": "Passphrase",
   "Save": "Speichern",
   "Sync now": "Jetzt synchronisieren",
   "Sync failed": "Synchronisation fehlgeschlagen",

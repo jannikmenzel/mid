@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { Meta } from "./display";
 import { cx } from "./ui-base";
 
@@ -25,6 +25,7 @@ export function ListRow({
   value,
   tint,
   onClick,
+  onContextMenu,
   children,
 }: {
   lead?: ReactNode;
@@ -35,10 +36,12 @@ export function ListRow({
   value?: ReactNode;
   tint?: string | null;
   onClick?: () => void;
+  onContextMenu?: (event: MouseEvent) => void;
   children?: ReactNode;
 }) {
   return (
     <li
+      onContextMenu={onContextMenu}
       style={tint ? ({ "--tint": tint } as CSSProperties) : undefined}
       className={cx(
         "relative flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-0 touch:py-3.5",

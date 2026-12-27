@@ -32,6 +32,7 @@ function NavButton({ active, onClick, icon, label, tour }: { active: boolean; on
 export function AppShell({
   route,
   onNavigate,
+  nav,
   rail,
   tabs = [],
   settings,
@@ -48,6 +49,7 @@ export function AppShell({
 }: {
   route: string;
   onNavigate: (route: string) => void;
+  nav?: ReactNode;
   rail: NavItem[];
   tabs?: NavItem[];
   settings?: NavItem;
@@ -107,7 +109,8 @@ export function AppShell({
       </header>
       <div className="flex min-h-0 flex-1">
         <aside className="rail mb-2 ml-2 hidden w-[224px] shrink-0 flex-col overflow-hidden rounded-[10px] border md:flex">
-          <nav className="flex flex-1 flex-col gap-0.5 px-2 pt-2" aria-label={t("Main navigation")}>
+          <nav className={cx("flex flex-1 flex-col gap-0.5 px-2 pt-2", nav !== undefined && "min-h-0 pb-2")} aria-label={t("Main navigation")}>
+            {nav}
             {rail.map((n) => (
               <NavButton key={n.route} tour={n.route} active={railActive(n.route)} onClick={() => onNavigate(n.route)} icon={<n.icon className="size-4" />} label={n.label} />
             ))}

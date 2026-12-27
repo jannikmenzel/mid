@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { AppWindow, Play, Power, Search, Square } from "lucide-react";
-import { errorMessage, clock, duration, todayIso, useTick, t, cx, maskName, useDarkMode, usePrivacy } from "@mid/ui";
+import { errorMessage, clock, duration, todayIso, useTick, t, cx, IconButton, maskName, useDarkMode, usePrivacy } from "@mid/ui";
 import { api, type Entry, type Project, type WeeklyHours } from "../lib/api";
 import { PastWeeksBanner, WeeklyLimitBar } from "./WeeklyLimit";
 
@@ -191,19 +191,13 @@ export default function MenuBarPanel() {
 
       <div className="flex items-center gap-1 border-t border-line px-3 py-2 text-xs">
         <span className="flex-1 text-muted">{t("Today {time}", { time: duration(todaySeconds) })}</span>
-        <button type="button" onClick={() => api.openMainWindow()} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 hover:bg-subtle">
+        <button type="button" onClick={() => api.openMainWindow()} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 hover:bg-hover">
           <AppWindow className="size-3.5" />
           {t("Open Midnight")}
         </button>
-        <button
-          type="button"
-          onClick={() => api.quitApp()}
-          title={t("Quit Midnight")}
-          aria-label={t("Quit Midnight")}
-          className="inline-flex size-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-fg"
-        >
+        <IconButton label={t("Quit Midnight")} onClick={() => api.quitApp()}>
           <Power className="size-3.5" />
-        </button>
+        </IconButton>
       </div>
     </div>
   );

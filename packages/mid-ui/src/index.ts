@@ -66,7 +66,7 @@ export { ThemePicker } from "./components/ThemePicker";
 
 export * from "./components/chart";
 export { CashflowChart, type MonthRow } from "./components/Cashflow";
-export { Fact, Facts, Meta, Meter, Sep, Trend } from "./components/display";
+export { Disclosure, Fact, Facts, Meta, Meter, Sep, Trend } from "./components/display";
 export { ListGroup, ListRow } from "./components/list";
 export { StackBar } from "./components/StackBar";
 export { RangeBar, Stat, StatRow } from "./components/Stats";
@@ -82,7 +82,7 @@ export * from "./lib/api";
 export { appName, setAppName } from "./lib/app";
 export { dataChanged, notifyUpdateChecked, UPDATE_EVENT, useDataChanged } from "./lib/events";
 export * from "./lib/format";
-export { afterBack, closeOverlay, openOverlay, type RouteParams } from "./lib/history";
+export { afterBack, closeOverlay, keepInEntry, keptInEntry, openOverlay, type RouteParams } from "./lib/history";
 export { prefetch, useAsync, useDebounced, useFileDrop, useQuery, useRetained, useTick, type Query } from "./lib/hooks";
 export { isLang, lang, LANGUAGES, locale, registerMessages, setLang, t, type Lang, type Messages } from "./lib/i18n";
 export { trackInsets, trackKeyboard } from "./lib/keyboard";

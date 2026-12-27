@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Archive, CalendarClock, ChevronDown, Plus, Star, Users, X } from "lucide-react";
-import { errorMessage, date, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, DeleteButton, Fact, Meta, cx, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
+import { useEffect, useRef, useState } from "react";
+import { Archive, CalendarClock, Plus, Star, Users, X } from "lucide-react";
+import { errorMessage, date, duration, money, useQuery, dataChanged, useDataChanged, useDebounced, Badge, Button, Card, CurrencySelect, DeleteButton, Disclosure, Fact, cx, Empty, Field, IconButton, Input, PageHeader, Placeholder, Section, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, t, locale, maskName, periodRange, ListGroup, ListRow, CardSearch } from "@mid/ui";
 import { api, type Customer, type CustomerContact } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -55,41 +55,6 @@ function ContactList({ contacts, onChange }: { contacts: CustomerContact[]; onCh
         </div>
       ))}
     </div>
-  );
-}
-
-function Disclosure({
-  title,
-  parts,
-  action,
-  open,
-  onToggle,
-  children,
-}: {
-  title: string;
-  parts: ReactNode[];
-  action?: ReactNode;
-  open: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <section className="rounded-lg border border-line">
-      <div className="relative flex items-center gap-3 rounded-lg px-3.5 py-3 hover:bg-subtle">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className="flex min-w-0 flex-1 flex-col gap-0.5 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-fg/20"
-        >
-          <span className="text-body font-medium">{title}</span>
-          {!open && <Meta className="overflow-hidden text-xs whitespace-nowrap text-muted" parts={parts} />}
-        </button>
-        {open && action && <span className="relative -my-1">{action}</span>}
-        <ChevronDown className={cx("pointer-events-none size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
-      </div>
-      {open && <div className="flex flex-col gap-3 px-3.5 pt-1 pb-3.5">{children}</div>}
-    </section>
   );
 }
 

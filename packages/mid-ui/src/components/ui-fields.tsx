@@ -19,7 +19,7 @@ import { lang, locale, t } from "../lib/i18n";
 import { isTouch, useCompact } from "../lib/platform";
 
 import { BottomSheet } from "./overlay";
-import { CategoryDot, cx, fieldWidth, FIELD } from "./ui-base";
+import { CategoryDot, cx, fieldWidth, FIELD, IconButton } from "./ui-base";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -40,7 +40,14 @@ export function useFloatingPanel(height: number, width: number, title?: string) 
   const [heading, setHeading] = useState(title);
   const open = pos !== null;
 
-  const show = () => {
+  const show = (at?: { x: number; y: number; height?: number; title?: string }) => {
+    if (at) {
+      setHeading(at.title ?? title);
+      if (compact) return setPos({ left: 0, width: 0 });
+      const left = Math.max(8, at.x + width + 8 > window.innerWidth ? at.x - width : at.x);
+      const above = at.y + (at.height ?? height) + 8 > window.innerHeight && at.y > window.innerHeight / 2;
+      return setPos(above ? { bottom: window.innerHeight - at.y, left, width } : { top: at.y, left, width });
+    }
     if (!anchor.current) return;
     if (compact) {
       setHeading(title ?? anchor.current.closest("label")?.querySelector("span")?.textContent ?? undefined);
@@ -107,10 +114,12 @@ export function DateInput({
   autoFocus,
   className,
   label,
+  onClose,
   "aria-label": ariaLabel,
 }: {
   value: string;
   onChange: (iso: string) => void;
+  onClose?: () => void;
   min?: string;
   disabled?: boolean;
   autoFocus?: boolean;
@@ -125,6 +134,12 @@ export function DateInput({
   const swipe = useRef<number | null>(null);
 
   useEffect(() => setText(value ? formatDate(value) : ""), [value]);
+
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !popover.open) onClose?.();
+    wasOpen.current = popover.open;
+  }, [popover.open]);
 
   const show = () => {
     if (disabled) return;
@@ -193,13 +208,13 @@ export function DateInput({
       {popover.panel(
         <>
             <div className="mb-2 flex items-center justify-between">
-              <button type="button" onClick={() => shift(-1)} aria-label={t("Previous month")} className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-fg touch:p-3">
+              <IconButton label={t("Previous month")} onClick={() => shift(-1)} className="touch:size-11">
                 <ChevronLeft className="size-4 touch:size-5" />
-              </button>
+              </IconButton>
               <span className="text-sm font-medium">{month.toLocaleDateString(locale(), { month: "long", year: "numeric" })}</span>
-              <button type="button" onClick={() => shift(1)} aria-label={t("Next month")} className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-fg touch:p-3">
+              <IconButton label={t("Next month")} onClick={() => shift(1)} className="touch:size-11">
                 <ChevronRight className="size-4 touch:size-5" />
-              </button>
+              </IconButton>
             </div>
             <div
               className="grid touch-pan-y grid-cols-7 gap-0.5 text-center"
@@ -239,11 +254,11 @@ export function DateInput({
               })}
             </div>
             <div className="mt-2 flex justify-between border-t border-line pt-2">
-              <button type="button" onClick={() => pick(today)} disabled={!!min && today < min} className="rounded-md px-2 py-1 text-xs hover:bg-subtle disabled:opacity-40 touch:px-4 touch:py-3 touch:font-medium">
+              <button type="button" onClick={() => pick(today)} disabled={!!min && today < min} className="rounded-md px-2 py-1 text-xs hover:bg-hover disabled:opacity-40 touch:px-4 touch:py-3 touch:font-medium">
                 {t("Today")}
               </button>
               {value && (
-                <button type="button" onClick={() => pick("")} className="rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-fg touch:px-4 touch:py-3">
+                <button type="button" onClick={() => pick("")} className="rounded-md px-2 py-1 text-xs text-muted hover:bg-hover hover:text-fg touch:px-4 touch:py-3">
                   {t("Clear")}
                 </button>
               )}
@@ -326,22 +341,19 @@ export function PickSelect({
   return (
     <div ref={popover.anchor} className={cx("relative", !icon && fieldWidth(outer), outer)}>
       {icon ? (
-        <button
-          type="button"
+        <IconButton
+          size="lg"
+          active={popover.open}
           disabled={disabled}
-          aria-label={ariaLabel ?? placeholder}
+          label={ariaLabel ?? placeholder ?? ""}
           title={selected ? `${ariaLabel ?? placeholder}: ${selected.label}` : (ariaLabel ?? placeholder)}
           aria-haspopup="listbox"
           aria-expanded={popover.open}
           onClick={() => (popover.open ? popover.hide() : open())}
           onKeyDown={onKey}
-          className={cx(
-            "inline-flex size-8 items-center justify-center rounded-md hover:bg-hover hover:text-fg touch:size-11 touch:rounded-lg",
-            popover.open ? "bg-hover text-fg" : "text-fg/70",
-          )}
         >
           {icon}
-        </button>
+        </IconButton>
       ) : (
         <button
           type="button"

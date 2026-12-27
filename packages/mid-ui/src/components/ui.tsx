@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  useMemo,
 } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Check, CheckCircle2, Eye, EyeOff, Info, MoreHorizontal, X } from "lucide-react";
@@ -187,21 +188,19 @@ export function MultiSelect({
 
   return (
     <div ref={popover.anchor} className="relative">
-      <button
-        type="button"
+      <IconButton
+        size="lg"
+        active={value.length > 0 || popover.open}
         aria-haspopup="listbox"
         aria-expanded={popover.open}
-        aria-label={label}
+        label={label}
         title={value.length ? `${label} (${value.length})` : label}
         onClick={() => (popover.open ? popover.hide() : popover.show())}
-        className={cx(
-          "relative inline-flex size-8 items-center justify-center rounded-md hover:bg-hover hover:text-fg touch:size-11 touch:rounded-lg",
-          value.length > 0 || popover.open ? "bg-hover text-fg" : "text-fg/70",
-        )}
+        className="relative"
       >
         {icon}
         {value.length > 0 && <span aria-hidden className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-fg touch:top-2 touch:right-2" />}
-      </button>
+      </IconButton>
       {popover.panel(
         <>
           {!popover.compact && <div className="px-3 pt-2 pb-1 text-2xs font-medium tracking-wide text-muted uppercase">{label}</div>}
@@ -693,7 +692,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     window.addEventListener("unhandledrejection", onRejection);
     return () => window.removeEventListener("unhandledrejection", onRejection);
   }, [push]);
-  const value = { success: (t: string) => push("success", t), warn: (t: string) => push("warn", t), error: (t: string) => push("error", t) };
+  const value = useMemo(() => ({ success: (t: string) => push("success", t), warn: (t: string) => push("warn", t), error: (t: string) => push("error", t) }), [push]);
   return (
     <ToastContext.Provider value={value}>
       {children}

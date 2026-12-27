@@ -1,8 +1,17 @@
 # Changelog
 
+## 2026-12-27
+
+- `@mid/ui`: `AppShell` takes `nav` for an own navigation above the fixed entries. `DateInput` takes `onClose`. `text` of `OnboardingScreen` is optional
+- `@mid/ui`: `keepInEntry` and `keptInEntry` store values with a history step. With `deep`, opening the page that is already open adds no step
+- `@mid/ui`: `Disclosure` moved here from Midnight, with `row` for lists
+- `@mid/ui`: `ListRow` takes `onContextMenu`, `show` of `useFloatingPanel` takes a point to open at
+- `@mid/ui`: `IconButton` takes `size` and `active` and has a translucent background on hover, like all icon buttons in the kit. A test rejects icons with a solid one
+
 ## 2026-12-26
 
 - `mid-core`: `SyncKind::Records` has `files` for files next to the database and `encrypted` for a snapshot and files the server cannot read. `SyncKind::records(TABLES)` is the form without both. `SyncKind` no longer implements `PartialEq`, compare it with `matches!`
+- `@mid/ui`: `SyncCard` asks for the passphrase of an encrypted sync. `useRoutes` takes `deep` for apps whose pages link to each other
 
 ## 2026-12-23
 

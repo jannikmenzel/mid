@@ -105,7 +105,7 @@ export function OnboardingScreen({
   progress?: { index: number; total: number };
   onBack: () => void;
   title: string;
-  text: string;
+  text?: string;
   aside?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
@@ -129,7 +129,7 @@ export function OnboardingScreen({
             </div>
             <div key={step} className="anim-page flex flex-col gap-2">
               <h1 className="font-serif text-[30px] leading-[1.1] font-normal tracking-tight text-balance touch:text-[32px] md:text-[38px]">{title}</h1>
-              <p className="max-w-[60ch] text-body text-pretty text-muted">{text}</p>
+              {text && <p className="max-w-[60ch] text-body text-pretty text-muted">{text}</p>}
             </div>
           </header>
           <section key={step} data-dir={dir} className="onb-step flex min-w-0 flex-col gap-4">

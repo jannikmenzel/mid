@@ -12,6 +12,7 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
   const [url, setUrl] = useState("");
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
+  const [passphrase, setPassphrase] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -32,13 +33,14 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
         </div>
       </Card>
     ) : null;
-  const dirty = url.trim().replace(/\/+$/, "") !== info.url || user.trim() !== info.user || password !== "";
+  const dirty = url.trim().replace(/\/+$/, "") !== info.url || user.trim() !== info.user || password !== "" || passphrase !== "";
 
   const save = async () => {
     setSaving(true);
     try {
-      setSyncInfo(await api.saveSyncSettings({ url, user, password: password || null }));
+      setSyncInfo(await api.saveSyncSettings({ url, user, password: password || null, ...(info.encrypted && { passphrase: passphrase || null }) }));
       setPassword("");
+      setPassphrase("");
       toast.success(t("Saved"));
     } catch (e) {
       toast.error(errorMessage(e));
@@ -83,6 +85,11 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
           <Field label={t("Password")}>
             <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={info.has_password ? t("Saved") : ""} />
           </Field>
+          {info.encrypted && (
+            <Field label={t("Passphrase")} className="md:col-span-2">
+              <Input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} placeholder={info.has_passphrase ? t("Saved") : ""} autoComplete="new-password" />
+            </Field>
+          )}
         </div>
         {error && <ErrorNote message={error} />}
         {dirty ? (

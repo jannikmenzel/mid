@@ -39,22 +39,23 @@ export const Button = forwardRef<
   );
 });
 
-const TOOL_BUTTON = "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-fg/70 hover:bg-hover hover:text-fg touch:size-11 touch:rounded-lg";
+type IconButtonSize = "sm" | "md" | "lg";
+
+const ICON_BUTTON = "inline-flex shrink-0 items-center justify-center hover:bg-hover hover:text-fg disabled:hover:bg-transparent";
+const ICON_SIZES: Record<IconButtonSize, string> = {
+  sm: "size-6 rounded-md touch:size-10",
+  md: "size-7 rounded-md touch:size-10",
+  lg: "size-8 rounded-md touch:size-11 touch:rounded-lg",
+};
+
+const iconButton = (size: IconButtonSize, active: boolean | undefined, className?: string) => cx(ICON_BUTTON, ICON_SIZES[size], active ? "bg-hover text-fg" : size === "lg" ? "text-fg/70" : "text-muted", className);
 
 export function ToolButton({ className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={cx(TOOL_BUTTON, className)} {...rest} />;
+  return <button type="button" className={iconButton("lg", false, className)} {...rest} />;
 }
 
-export function IconButton({ label, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className={cx("inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-fg touch:size-10 touch:active:bg-subtle", className)}
-      {...rest}
-    />
-  );
+export function IconButton({ label, size = "md", active, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; size?: IconButtonSize; active?: boolean }) {
+  return <button type="button" aria-label={label} title={label} className={iconButton(size, active, className)} {...rest} />;
 }
 
 export function fieldWidth(className?: string) {

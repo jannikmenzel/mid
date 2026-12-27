@@ -635,14 +635,13 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
                         {lines.map((l, i) => (
                           <div key={l.key} data-row className={cx("group relative items-center rounded-md py-0.5", LINE_GRID, reorder.dragging === i && "bg-subtle")} style={{ gridTemplateColumns: lineColumns }}>
                             {!locked && lines.length > 1 && (
-                              <button
-                                type="button"
-                                aria-label={t("Move line item")}
-                                className="absolute top-1/2 -left-9 flex size-7 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-md text-muted opacity-0 outline-none group-hover:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 active:cursor-grabbing"
+                              <IconButton
+                                label={t("Move line item")}
+                                className="absolute top-1/2 -left-9 -translate-y-1/2 cursor-grab touch-none opacity-0 outline-none group-hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
                                 {...reorder.handle(i)}
                               >
                                 <GripVertical className="size-3.5" />
-                              </button>
+                              </IconButton>
                             )}
                             <Textarea
                               value={l.name}
