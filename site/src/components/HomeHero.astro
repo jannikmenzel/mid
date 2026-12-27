@@ -13,7 +13,7 @@ const active = slugs.map((slug) => `.home-hero:has([value="${slug}"]:checked) [d
 
 <style is:inline set:html={`${active}{visibility:visible;opacity:1}`}></style>
 
-<section class="home-hero relative isolate overflow-hidden">
+<section class="home-hero relative isolate">
   <div class="sky sky-app" style={skyStyle({ sky: homeSky })} aria-hidden="true"></div>
   <div class="reveal mx-auto grid max-w-6xl gap-10 px-4 pt-24 sm:px-6 md:grid-cols-[1fr_auto] md:items-end md:gap-16 md:pt-32">
     <div>

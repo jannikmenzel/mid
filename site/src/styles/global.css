@@ -47,9 +47,24 @@ button:focus-visible {
   --sky: var(--sky-dark);
 }
 
+section > .sky {
+  -webkit-mask-image: linear-gradient(#000 40%, transparent);
+  mask-image: linear-gradient(#000 40%, transparent);
+}
+
+.home-hero {
+  --grain-opacity: 0.04;
+}
+
 .home-hero > .sky::before {
-  -webkit-mask-image: linear-gradient(#000 75%, transparent);
-  mask-image: linear-gradient(#000 75%, transparent);
+  background-size: cover;
+  -webkit-mask-image: linear-gradient(#000 45%, transparent);
+  mask-image: linear-gradient(#000 45%, transparent);
+}
+
+:root:not(.dark) .home-hero {
+  --tile: rgb(17 17 17 / 0.06);
+  --tile-hover: rgb(17 17 17 / 0.1);
 }
 
 .sky-glow {
@@ -75,7 +90,7 @@ button:focus-visible {
   gap: 0.5rem;
   padding: 0.75rem 0;
   border-radius: 1.25rem;
-  background: color-mix(in srgb, var(--fg) 9%, transparent);
+  background: var(--tile, rgb(242 242 240 / 0.09));
   font-size: 0.875rem;
   line-height: 1.2;
   cursor: pointer;
@@ -83,7 +98,7 @@ button:focus-visible {
 }
 
 .hero-tile:hover {
-  background: color-mix(in srgb, var(--fg) 16%, transparent);
+  background: var(--tile-hover, rgb(242 242 240 / 0.16));
 }
 
 .hero-tile:has(:checked) {

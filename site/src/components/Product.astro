@@ -29,7 +29,7 @@ const structuredData = appData(app, lang, site, new URL(screenshot.src, site).hr
   description={t(lang, `apps.${app.slug}.description`)}
   structuredData={structuredData}
 >
-  <section class="relative isolate overflow-hidden">
+  <section class="relative isolate">
     <div class="sky sky-app" style={skyStyle(app)} aria-hidden="true"></div>
     <Hero title={app.name} lead={tagline}>
       <Fragment slot="icon">

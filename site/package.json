@@ -11,7 +11,7 @@
     "preview": "astro preview",
     "typecheck": "astro check",
     "test": "vitest run",
-    "sky:render": "mid-render-sky sky.json src/assets"
+    "sky:render": "node scripts/render-sky.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
