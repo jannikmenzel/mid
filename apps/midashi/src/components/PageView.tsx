@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from "react";
+import { History, PanelRight, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
+import { Button, dataChanged, DeleteButton, errorMessage, ErrorNote, IconButton, Sheet, Skeleton, t, Textarea, useDataChanged, useQuery, useToast } from "@mid/ui";
+import { Editor } from "../editor/Editor";
+import { api, type Page, type PageChange, type Value } from "../lib/api";
+import { useApp } from "../lib/app";
+import { useDocument } from "../lib/document";
+import { useBeforeLeave } from "../lib/leave";
+import { queries } from "../lib/queries";
+import { HistorySheet } from "./HistorySheet";
+import { IconPicker } from "./IconPicker";
+import { PagePanel } from "./PagePanel";
+
+const LONG = 400_000;
+const TITLE_DELAY = 600;
+
+const plainTitle = (title: string) => title.trim().replace(/\s+/g, " ");
+
+function Title({ page, onSave, onEnter, focus }: { page: Page; onSave: (title: string) => unknown; onEnter: () => void; focus: boolean }) {
+  const [draft, setDraft] = useState(page.title);
+  const saved = useRef(page.title);
+  const latest = useRef({ draft, onSave });
+  latest.current = { draft, onSave };
+  const area = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const { draft: title } = latest.current;
+    if (title === saved.current && plainTitle(title) !== page.title) setDraft(page.title);
+    saved.current = page.title;
+  }, [page.title]);
+  const commit = () => {
+    const { draft: title, onSave: save } = latest.current;
+    if (plainTitle(title) === plainTitle(saved.current)) return;
+    saved.current = title;
+    return save(title);
+  };
+  useEffect(() => {
+    const timer = setTimeout(commit, TITLE_DELAY);
+    return () => clearTimeout(timer);
+  }, [draft]);
+  useEffect(() => {
+    if (focus) area.current?.querySelector("textarea")?.focus();
+    return () => void commit();
+  }, []);
+  useBeforeLeave(commit);
+  return (
+    <div ref={area} className="min-w-0 flex-1">
+      <Textarea
+        rows={1}
+        value={draft}
+        aria-label={t("Title")}
+        placeholder={t("Untitled")}
+        onChange={(e) => setDraft(e.target.value.replace(/\n/g, " "))}
+        onBlur={() => void commit()}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          void commit();
+          onEnter();
+        }}
+        className="border-transparent! bg-transparent! px-0! py-0! font-serif text-[28px] leading-tight! tracking-tight shadow-none! max-md:text-[32px]"
+      />
+    </div>
+  );
+}
+
+export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: boolean }) {
+  const { go, space, followSpace } = useApp();
+  const toast = useToast();
+  const { page, error, conflict, resolve, edit, flush, initial, editorKey } = useDocument(id);
+  const { data: types } = useQuery(queries.types());
+  const nav = useQuery(queries.nav(space.id));
+  useDataChanged(nav.reload);
+  const [details, setDetails] = useState(false);
+  const [history, setHistory] = useState(false);
+  const [plain, setPlain] = useState<{ key: string; text: string } | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+
+  const home = page?.space_id;
+  useEffect(() => {
+    if (home) followSpace(home);
+  }, [home]);
+
+  if (error && !page) return <ErrorNote message={error} />;
+  if (!page) return <Skeleton />;
+
+  const trashed = page.trashed_at !== null;
+  const run = async (action: () => Promise<unknown>, then?: () => void) => {
+    try {
+      await flush();
+      await action();
+      dataChanged();
+      then?.();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  const change = (patch: Omit<PageChange, "id">) => run(() => api.updatePage({ id, ...patch }));
+  const setValue = (property: string, value: Value) => run(() => api.setValue(id, property, value));
+  const focusText = () => body.current?.querySelector<HTMLElement>(".ProseMirror")?.focus();
+  const pinned = nav.data?.find((entry) => entry.kind === "page" && entry.target === id);
+  const pin = () => run(() => (pinned ? api.deleteNav(pinned.id) : api.saveNav({ id: null, space_id: page.space_id, parent: null, kind: "page", target: id, name: null })));
+  const leaveFor = (action: () => void) => () => {
+    setDetails(false);
+    action();
+  };
+  const long = initial.length > LONG;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      {trashed && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-body">
+          <span className="min-w-0 flex-1">{t("This page is in the trash.")}</span>
+          <Button size="sm" icon={<Undo2 className="size-3.5" />} onClick={() => run(() => api.restorePage(id))}>
+            {t("Restore")}
+          </Button>
+          <DeleteButton size="sm" label={t("Delete for good")} onConfirm={() => run(() => api.deletePage(id), () => go("pages"))} />
+        </div>
+      )}
+      {conflict && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-warn/40 bg-warn/8 px-3 py-2 text-body">
+          <span className="min-w-0 flex-1">{t("This page was changed somewhere else. The other text goes to the history.")}</span>
+          <Button size="sm" onClick={() => resolve("theirs")}>
+            {t("Load the change")}
+          </Button>
+          <Button size="sm" onClick={() => resolve("mine")}>
+            {t("Keep my text")}
+          </Button>
+        </div>
+      )}
+      <div className="flex items-start gap-1">
+        <IconPicker size="lg" icon={page.icon} fallback={types?.find((type) => type.id === page.type_id)?.icon} onChange={(icon) => change({ icon })} />
+        <Title page={page} focus={focusTitle} onSave={(title) => change({ title })} onEnter={focusText} />
+        <div className="flex items-center gap-1">
+          <IconButton label={t("Properties")} onClick={() => setDetails(true)}>
+            <PanelRight className="size-4 touch:size-5" />
+          </IconButton>
+        </div>
+      </div>
+      <div ref={body}>
+        {long ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-muted">{t("This page is very long and is shown as Markdown.")}</p>
+            <Textarea
+              className="font-mono text-xs"
+              aria-label={t("Page content")}
+              value={plain?.key === editorKey ? plain.text : initial}
+              onChange={(e) => {
+                setPlain({ key: editorKey, text: e.target.value });
+                edit(e.target.value);
+              }}
+            />
+          </div>
+        ) : (
+          <Editor key={editorKey} initial={initial} onChange={edit} pageId={id} />
+        )}
+      </div>
+      <Sheet open={details} onClose={() => setDetails(false)} title={t("Properties")}>
+        <PagePanel page={page} onChange={change} onValue={setValue}>
+          {!trashed && (
+            <Button size="sm" variant="ghost" icon={pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />} onClick={() => void pin()}>
+              {pinned ? t("Remove from navigation") : t("Add to navigation")}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" icon={<History className="size-3.5" />} onClick={leaveFor(() => void flush().then(() => setHistory(true)))}>
+            {t("History")}
+          </Button>
+          {!trashed && (
+            <Button size="sm" variant="ghost" className="text-neg!" icon={<Trash2 className="size-3.5" />} onClick={leaveFor(() => void run(() => api.trashPage(id), () => toast.success(t("Moved to the trash"))))}>
+              {t("Move to trash")}
+            </Button>
+          )}
+        </PagePanel>
+      </Sheet>
+      <HistorySheet id={id} open={history} onClose={() => setHistory(false)} />
+    </div>
+  );
+}

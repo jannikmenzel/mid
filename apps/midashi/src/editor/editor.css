@@ -1,0 +1,120 @@
+.ProseMirror {
+  position: relative;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+}
+.ProseMirror [contenteditable="false"] { white-space: normal; }
+.ProseMirror [contenteditable="false"] [contenteditable="true"] { white-space: break-spaces; }
+img.ProseMirror-separator { display: inline !important; width: 0 !important; height: 0 !important; margin: 0 !important; border: none !important; }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.ProseMirror-hideselection * { caret-color: transparent; }
+.ProseMirror-gapcursor { display: none; position: absolute; pointer-events: none; }
+.ProseMirror-gapcursor::after { content: ""; position: absolute; top: -2px; width: 20px; border-top: 1px solid var(--fg); }
+.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+
+.page {
+  --block: color-mix(in srgb, var(--glass) 50%, transparent);
+  --block-line: color-mix(in srgb, var(--glass-line) 75%, transparent);
+  outline: none;
+  min-height: 50vh;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.page-small { min-height: 6rem; }
+.page > :not(.database) { max-width: 46rem; }
+.page > * + *,
+.page :is(li, blockquote, [data-callout], [data-type="detailsContent"]) > * + *:not(:where(.database *)) {
+  margin-top: 0.5em;
+}
+.page :is(h1, h2, h3, h4, h5, h6):not(:where(.database *)) {
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.page > :is(h1, h2, h3) + * {
+  margin-top: 0.35em;
+}
+.page > * + :is(.tableWrapper, blockquote, pre, [data-callout]), .page > :is(.tableWrapper, blockquote, pre, [data-callout]) + :not(hr, h1, h2, h3) { margin-top: 14px; }
+.page > * + h1 { margin-top: 1.4em; }
+.page > * + :is(h2, h3) { margin-top: 1.2em; }
+.page :is(h1, h2):not(:where(.database *)) { font-family: var(--font-serif); font-weight: 400; line-height: 1.2; }
+.page h1:not(:where(.database *)) { font-size: 1.7em; }
+.page h2:not(:where(.database *)) { font-size: 1.4em; }
+.page h3:not(:where(.database *)) { font-size: 1.12em; }
+.page :is(ul, ol):not([data-type="taskList"]):not(:where(.database *)) { padding-left: 1.5em; }
+.page ul:not([data-type="taskList"]):not(:where(.database *)) { list-style: disc; }
+.page ol:not(:where(.database *)) { list-style: decimal; }
+.page li::marker { color: var(--muted); }
+.page :is(ul, ol) > li + li:not(:where(.database *)) { margin-top: 0.15em; }
+.page [data-type="taskList"] li {
+  display: flex;
+  gap: 0.55em;
+}
+.page [data-type="taskList"] li > label {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 1.65em;
+}
+.page [data-type="taskList"] li > div { flex: 1; min-width: 0; margin-top: 0; }
+.page [data-type="taskList"] input { position: relative; width: 1.05em; height: 1.05em; margin: 0; appearance: none; cursor: pointer; border: 1px solid color-mix(in srgb, var(--fg) 30%, transparent); border-radius: 4px; background: var(--panel); }
+.page [data-type="taskList"] input:checked { border-color: var(--accent); background: var(--accent); }
+.page [data-type="taskList"] input:checked::after { content: ""; position: absolute; top: 12%; left: 33%; width: 28%; height: 54%; border: solid var(--accent-fg); border-width: 0 2px 2px 0; rotate: 45deg; }
+.page [data-type="taskList"] input:focus-visible { outline: 3px solid color-mix(in srgb, var(--fg) 10%, transparent); }
+.page [data-type="taskList"] li[data-checked="true"] > div > p { color: var(--muted); text-decoration: line-through; }
+.page a:not(:where(.database *)) { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+.page :where(.tableWrapper, blockquote, pre, [data-callout], .pane, .database .surface) { --line: var(--block-line); --subtle: color-mix(in srgb, var(--fg) 9%, transparent); border: 1px solid var(--line); border-radius: 10px; background: var(--block); box-shadow: none; }
+.page :is(.tableWrapper, blockquote, pre, [data-callout], .pane) { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.page .database .surface:hover { background: linear-gradient(var(--hover), var(--hover)), var(--block); }
+.page .pane { margin-top: 10px; overflow: auto hidden; }
+.page .pane thead tr { border-top: 0; }
+.page blockquote { border-left: 3px solid color-mix(in srgb, var(--fg) 35%, transparent); padding: 0.6em 1em; font-family: var(--font-serif); font-size: 1.12em; line-height: 1.5; }
+.page [data-callout] { --tone: var(--muted); border-color: color-mix(in srgb, var(--tone) 24%, var(--block-line)); background: color-mix(in srgb, var(--tone) 9%, var(--block)); padding: 0.75em 1em; }
+.page [data-callout="tip"] { --tone: var(--pos); }
+.page [data-callout="important"] { --tone: var(--info); }
+.page [data-callout="warning"] { --tone: var(--warn); }
+.page [data-callout="caution"] { --tone: var(--neg); }
+.page code { font-family: var(--font-mono); font-size: 0.86em; border: 1px solid var(--block-line); background: var(--block); border-radius: 5px; padding: 0.1em 0.35em; }
+.page pre { padding: 0.85em 1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.86em; }
+.page pre code { border: 0; background: none; padding: 0; font-size: 1em; }
+.page pre[data-raw] { border-style: dashed; color: var(--muted); white-space: pre-wrap; }
+.page hr { border-color: var(--line); margin: 1.6em 0; }
+.page .picture { border: 1px dashed var(--line); border-radius: 6px; padding: 0.1em 0.45em; color: var(--muted); }
+.page .picture-shown { display: inline-block; max-width: 100%; vertical-align: top; }
+.page .picture-shown img { max-width: 100%; max-height: 40rem; border: 1px solid var(--line); border-radius: 10px; }
+.page .picture-shown[style] img { width: 100%; height: 100%; }
+.page .tableWrapper { width: fit-content; max-width: min(100%, 46rem); overflow: auto hidden; }
+.page table:not(:where(.database *)) { border-collapse: separate; border-spacing: 0; font-size: 0.93em; }
+.page :is(th, td):not(:where(.database *)) { position: relative; min-width: 60px; padding: 7px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.page :is(th, td):not([colwidth], .column-resize-dragging):not(:where(.database *)) { min-width: 7em; }
+.page > .tableWrapper:has([colwidth], .column-resize-dragging) { max-width: 100%; }
+.page .column-resize-handle { position: absolute; inset: 0 -1px -1px auto; z-index: 2; width: 2px; background: color-mix(in srgb, var(--fg) 30%, transparent); pointer-events: none; }
+.page tr:last-child .column-resize-handle { bottom: 0; }
+.page tr > :last-child > .column-resize-handle { right: 0; }
+.page .column-resize-dragging > .column-resize-handle { background: color-mix(in srgb, var(--fg) 70%, transparent); }
+.drop-line { border-radius: 2px; background: color-mix(in srgb, var(--fg) 60%, transparent); }
+.page.resize-cursor { cursor: col-resize; }
+.page tr:last-child > :is(th, td):not(:where(.database *)) { border-bottom: 0; }
+.page th:not(:where(.database *)) { color: var(--muted); font-size: 0.87em; font-weight: 500; }
+.page .selectedCell { background: var(--hover); }
+.page [data-type="details"] { display: flex; gap: 0.3em; }
+.page [data-type="details"] > button { flex: none; width: 1.4em; height: 1.65em; border-radius: 6px; color: var(--muted); }
+.page [data-type="details"] > button::before { content: ""; display: inline-block; border: 0.3em solid transparent; border-left: 0.42em solid currentColor; border-right: 0; transition: rotate 120ms; }
+.page [data-type="details"].is-open > button::before { rotate: 90deg; }
+.page [data-type="details"] > div { flex: 1; min-width: 0; }
+.page summary { list-style: none; font-weight: 500; }
+.page .database { font-size: 0.8125rem; line-height: 1.5; overflow-wrap: normal; }
+.page > * + .database, .page > .database + *, .page > .database + .ProseMirror-gapcursor + * { margin-top: 1em; }
+.page > .ProseMirror-gapcursor:first-child + * { margin-top: 0; }
+.page.ProseMirror-focused .ProseMirror-selectednode { background: var(--hover); border-radius: 6px; }
+.page p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--muted); pointer-events: none; }
+
+html[data-keyboard] #root {
+  position: fixed;
+  inset: var(--view-top, 0px) 0 auto;
+  height: var(--view-height, 100%);
+  padding-top: var(--safe-top);
+}
+html:not([data-keyboard]) .page-bar { display: none; }
+html[data-keyboard]:has(.page-bar) main { margin-bottom: 2.75rem; }

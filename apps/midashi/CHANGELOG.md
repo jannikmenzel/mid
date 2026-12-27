@@ -1,0 +1,15 @@
+# Changelog
+
+## Unreleased
+
+- Spaces with their own pages, types, home page and a navigation you arrange yourself
+- Pages with a block editor: slash menu, checklists, tables, callouts, toggles, images and files. The handle beside a block moves it or changes its kind. Texts are stored as Markdown
+- Databases inside pages, shown as table, board, list, calendar or gallery with filters, sorting and groups. Cells are edited in the table, and Tidy up fits the columns of a table to their content
+- Types with properties, relations, files and templates. The properties of a page are in a side panel, empty ones folded away
+- Icons in eight colors for pages, types and spaces
+- Links between pages with backlinks, search in titles and texts
+- History of earlier texts and a trash
+- A right click on pages, navigation entries, types and rows, cards or columns of a database opens their menu
+- Encrypted sync over WebDAV, files included. If a page changed elsewhere, Midashi asks which text to keep
+- Import and export of Markdown, alone or as a ZIP with files
+- MCP server for AI assistants, app lock, light and dark theme, English and German, desktop and Android

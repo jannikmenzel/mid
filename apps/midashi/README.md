@@ -1,0 +1,89 @@
+<div align="center">
+
+<img src="src-tauri/icons/icon.png" alt="Midashi" width="112" />
+
+# Midashi
+
+**Pages, types and links in one local app for phone and desktop.**
+
+[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../../LICENSE)
+
+</div>
+
+Midashi keeps notes, tasks and projects as linked pages in a database on your device. It is part of [Mid](../../README.md) and still in development, there is no download yet.
+
+<img src="docs/screenshots/overview.webp" alt="Midashi home page of a space with its navigation, a text and a database" />
+
+## Features
+
+| Area | What it covers |
+| --- | --- |
+| Spaces | Separate areas with their own pages, types, home page and navigation. You sort the navigation yourself, with groups |
+| Editor | Headings, lists, checklists, tables, callouts, toggles, code, images and files. `/` inserts a block |
+| Databases | Inside any page, each with its own views. Rows are pages, cells are edited in place |
+| Links | `@` or `[[` links a page or creates one. Every page shows what links to it |
+| Types | Own types with properties and a template: text, number, date with time, checkbox, select, web address, files and relations to other pages |
+| Views | Table, list, board, calendar or gallery, with saved filters, sorting, groups and visible properties. The filter "This page" shows only what belongs to the open page |
+| Icons | All Lucide icons in eight colors |
+| Search | Titles and texts of all pages with ⌘K / Ctrl+K |
+| History | Up to 50 earlier texts per page, kept on the device, and a trash |
+| Import and export | Markdown files, ZIPs from other apps and Midashi's own ZIP |
+| Other | App lock, encrypted sync over WebDAV, MCP server, light and dark theme, English and German, Android |
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Page](docs/screenshots/page.webp) | ![Board](docs/screenshots/board.webp) |
+| **Page** - text with a database inside | **Board** - tasks by status |
+| ![Table](docs/screenshots/table.webp) | ![Search](docs/screenshots/search.webp) |
+| **Table** - an own type with its properties | **Search** - titles and texts |
+
+All screenshots show fictional demo data.
+
+## Data
+
+Everything is in the database `midashi.db` and the folder `files` next to it:
+
+| System | Folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/app.midashi/` |
+| Windows | `%APPDATA%\app.midashi\` |
+| Linux | `~/.local/share/app.midashi/` |
+
+Texts are plain Markdown. Links to pages are `[Title](midashi://page/<id>)`, files are `![Name](midashi://file/<id>)`. A database in a page is a line with `[Name](midashi://database/<id>)`. The text of a link does not follow when a page is renamed. Images from the web are not loaded, their address is shown instead.
+
+## Sync
+
+Sync is off until you enter a WebDAV folder and a passphrase in **Settings / General / Sync**. Pages and files are encrypted on the device before the upload. The server sees when something changed, how many files there are and how large they are, but no content.
+
+The same passphrase is needed on every device. It cannot be recovered. If you lose it, your pages stay on your devices, and you start again with an empty folder and a new passphrase.
+
+If a page changed on two devices, the newer text wins and the other one is in the history. If it changes while you are writing, Midashi asks which text to keep.
+
+## Import and export
+
+The export is a ZIP with one Markdown file per page, the attached files and `midashi.json` with spaces, types, properties and views. Pages in the trash and the history are not part of it. Reading it back brings all the rest. Pages that already exist are skipped.
+
+Other ZIPs and single `.md` files work too. Links between the files, `[[Wiki links]]` and attached files are taken over, folders are not. The pages land in the open space.
+
+## MCP server
+
+`midashi-mcp` lets Claude and other AI assistants search, read, create and change pages. They can move pages to the trash but not delete them for good. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
+
+```bash
+claude mcp add midashi -- /Applications/Midashi.app/Contents/MacOS/midashi-mcp
+```
+
+## Development
+
+```bash
+npm install
+npm run midashi
+```
+
+More in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Copyright (c) 2026 Jannik Menzel. Licensed under [AGPL-3.0](../../LICENSE).

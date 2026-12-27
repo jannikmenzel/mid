@@ -1,7 +1,7 @@
 {
   "name": "mid",
   "private": true,
-  "description": "Midas, Midnight and Midori, local-first apps for personal finance, freelance bookkeeping and health, with their shared kit",
+  "description": "Midas, Midnight, Midori and Midashi, local-first apps for personal finance, freelance bookkeeping, health and notes, with their shared kit",
   "author": "Jannik Menzel",
   "type": "module",
   "license": "AGPL-3.0-only",
@@ -20,6 +20,7 @@
     "midas": "npm run tauri -w apps/midas -- dev",
     "midnight": "npm run tauri -w apps/midnight -- dev",
     "midori": "npm run tauri -w apps/midori -- dev",
+    "midashi": "npm run tauri -w apps/midashi -- dev",
     "site": "npm run dev -w site",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces",

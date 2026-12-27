@@ -1,0 +1,181 @@
+import { useMemo, useRef, useState } from "react";
+import { Plus, SlidersHorizontal, WandSparkles } from "lucide-react";
+import { Button, dataChanged, ErrorNote, IconButton, Input, keepInEntry, keptInEntry, PickSelect, Skeleton, t, Tabs, useDataChanged, useQuery } from "@mid/ui";
+import { api, type Filter, type PageType, type Value, type View, type ViewConfig } from "../lib/api";
+import { useApp, useTypes } from "../lib/app";
+import { useAttempt } from "../lib/attempt";
+import { EMPTY_CONFIG } from "../lib/labels";
+import { queries } from "../lib/queries";
+import { defaultsOf } from "../lib/rows";
+import { CalendarView } from "./CalendarView";
+import { PageIcon } from "./PageIcon";
+import { TableView, tidyWidths } from "./TableView";
+import { BoardView, GalleryView, ListView } from "./Views";
+import { ViewSheet } from "./ViewSheet";
+
+const SHOWN = { table: TableView, list: ListView, board: BoardView, calendar: CalendarView, gallery: GalleryView };
+
+function Rows({ type, view, pageId, onConfig, onFilter }: { type: PageType; view: View; pageId: string | null; onConfig: (patch: Partial<ViewConfig>) => unknown; onFilter: (filter: Filter) => void }) {
+  const { openPage } = useApp();
+  const attempt = useAttempt();
+  const rows = useQuery(queries.rows(view, pageId));
+  const pages = useQuery(queries.pages());
+  const [fresh, setFresh] = useState<string | null>(null);
+  useDataChanged(() => {
+    void rows.reload();
+    void pages.reload();
+  });
+  const byId = useMemo(() => new Map((pages.data ?? []).map((page) => [page.id, page])), [pages.data]);
+  const create = async (values: Record<string, Value> = {}) => {
+    const all = Object.entries({ ...defaultsOf(view, type.properties, pageId), ...values }).filter(([, value]) => value !== null);
+    const id = await attempt(() => api.createPage({ title: "", type_id: type.id, space_id: type.space_id, values: Object.fromEntries(all) }));
+    if (!id) return;
+    const shown = view.layout === "table" ? await attempt(() => api.queryPages(type.id, view.config, pageId)) : null;
+    if (shown?.some((row) => row.id === id)) setFresh(id);
+    else openPage(id);
+  };
+  if (rows.error) return <ErrorNote message={rows.error} />;
+  if (!rows.data) return <Skeleton rows={3} />;
+  const Shown = SHOWN[view.layout] ?? TableView;
+  return (
+    <Shown
+      type={type}
+      view={view}
+      rows={rows.data}
+      pages={byId}
+      fresh={fresh}
+      onNamed={setFresh}
+      onNew={(values) => void create(values)}
+      onSet={(page, property, value) => attempt(() => api.setValue(page, property, value))}
+      onConfig={onConfig}
+      onFilter={onFilter}
+    />
+  );
+}
+
+function Start({ onType }: { onType: (id: string, name: string) => void }) {
+  const { space } = useApp();
+  const { types } = useTypes();
+  const attempt = useAttempt();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    const id = await attempt(() => api.saveType({ id: null, space_id: space.id, name, icon: null, template: "", properties: [] }));
+    setBusy(false);
+    if (id) onType(id, name.trim());
+  };
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (name.trim() && !busy) void create();
+      }}
+    >
+      <Input value={name} aria-label={t("Name of the database")} placeholder={t("Name")} onChange={(e) => setName(e.target.value)} className="min-w-40 flex-1" />
+      <Button type="submit" variant="primary" loading={busy} disabled={!name.trim()}>
+        {t("New database")}
+      </Button>
+      {types && types.length > 0 && (
+        <PickSelect
+          className="w-52"
+          value=""
+          placeholder={t("Show an existing one")}
+          aria-label={t("Show an existing one")}
+          options={types.map((type) => ({ value: type.id, label: type.name, icon: <PageIcon icon={type.icon} /> }))}
+          onChange={(id) => onType(id, types.find((type) => type.id === id)?.name ?? "")}
+        />
+      )}
+    </form>
+  );
+}
+
+export function DataView({ typeId = null, blockId = null, pageId = null, first, onName }: { typeId?: string | null; blockId?: string | null; pageId?: string | null; first?: string; onName?: (name: string) => void }) {
+  const { go } = useApp();
+  const attempt = useAttempt();
+  const types = useQuery(queries.types());
+  const views = useQuery(queries.views(typeId, blockId));
+  const slot = `view:${blockId ?? typeId}`;
+  const [chosen, setChosen] = useState<string | null>(() => keptInEntry(slot) ?? first ?? null);
+  const choose = (id: string | null) => {
+    setChosen(id);
+    keepInEntry(slot, id ?? "");
+  };
+  const [editing, setEditing] = useState<{ view: View | null } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const latest = useRef<View[]>([]);
+  if (views.data) latest.current = views.data;
+  useDataChanged(() => {
+    void types.reload();
+    void views.reload();
+  });
+  if (types.error || views.error) return <ErrorNote message={(types.error ?? views.error)!} />;
+  if (!types.data || !views.data) return <Skeleton rows={3} />;
+
+  const show = (id: string, name: string) =>
+    void attempt(() => api.saveView({ id: null, type_id: id, block_id: blockId, name: t("Table"), layout: "table", config: EMPTY_CONFIG })).then((saved) => saved && onName?.(name));
+  const typeOf = (view: View) => types.data?.find((kind) => kind.id === view.type_id);
+  const known = views.data.filter(typeOf);
+  const view = known.find((v) => v.id === chosen) ?? known[0];
+  const type = view && typeOf(view);
+  if (!type) return blockId ? <Start onType={show} /> : null;
+
+  const config = (patch: Partial<ViewConfig>) => {
+    const now = latest.current.find((v) => v.id === view.id) ?? view;
+    const next = { ...now, config: { ...now.config, ...patch } };
+    latest.current = latest.current.map((v) => (v.id === view.id ? next : v));
+    views.setData(latest.current);
+    saving.current = saving.current.then(() => api.saveView(next).then(dataChanged)).catch(() => attempt(() => api.saveView(next)));
+    return saving.current;
+  };
+  const filter = (added: Filter) => setEditing({ view: { ...view, config: { ...view.config, filters: [...view.config.filters, added] } } });
+  const inBlock = blockId !== null;
+  const tidy = () => {
+    const table = root.current?.querySelector("table");
+    if (table) void config({ widths: tidyWidths(table, type, view) });
+  };
+  return (
+    <div ref={root} className="flex min-w-0 flex-col">
+      {inBlock && (
+        <button type="button" onClick={() => go("type", { id: type.id })} className="flex h-7 max-w-full items-center gap-2 self-start rounded-md px-1.5 text-body font-medium hover:bg-hover touch:h-10">
+          <PageIcon icon={type.icon} />
+          <span className="truncate">{type.name}</span>
+        </button>
+      )}
+      <Tabs
+        value={view.id}
+        onChange={choose}
+        items={known.map((v) => ({ value: v.id, label: v.name }))}
+        actions={
+          <>
+            {view.layout === "table" && (
+              <IconButton label={t("Tidy up")} onClick={tidy}>
+                <WandSparkles className="size-3.5" />
+              </IconButton>
+            )}
+            <IconButton label={t("Edit view")} active={view.config.filters.length > 0} onClick={() => setEditing({ view })}>
+              <SlidersHorizontal className="size-3.5" />
+            </IconButton>
+            <IconButton label={t("New view")} onClick={() => setEditing({ view: null })}>
+              <Plus className="size-3.5" />
+            </IconButton>
+          </>
+        }
+      />
+      <Rows key={view.id} type={type} view={view} pageId={pageId} onConfig={config} onFilter={filter} />
+      {editing && (
+        <ViewSheet
+          type={type}
+          types={inBlock ? types.data.filter((kind) => kind.space_id === type.space_id) : [type]}
+          blockId={blockId}
+          view={editing.view}
+          views={known}
+          onClose={() => setEditing(null)}
+          onSaved={choose}
+        />
+      )}
+    </div>
+  );
+}

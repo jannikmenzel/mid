@@ -1,0 +1,50 @@
+@import "@mid/ui/styles.css";
+
+:root {
+  --violet: #7450a8;
+  --teal: #21788a;
+  --pink: #a8456f;
+}
+.dark {
+  --violet: #b99ae6;
+  --teal: #6bbccd;
+  --pink: #e58db0;
+}
+
+.cell-edit input {
+  position: relative;
+  top: -1px;
+  height: 1.5rem;
+  padding-left: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.cell-figures input {
+  top: 0;
+  font-family: var(--font-figures);
+  letter-spacing: -0.02em;
+}
+
+.quiet .field {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.quiet .field:is(:hover, :focus, [aria-expanded="true"]) {
+  background: var(--hover);
+}
+.quiet .field:focus {
+  border-color: var(--muted);
+}
+.quiet .field ~ svg {
+  opacity: 0;
+}
+.quiet :hover > .field ~ svg {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .quiet:not(:hover, :focus-within) ::placeholder {
+    color: transparent;
+  }
+}
