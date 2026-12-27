@@ -7,6 +7,7 @@
 - `@mid/ui`: `Disclosure` moved here from Midnight, with `row` for lists
 - `@mid/ui`: `ListRow` takes `onContextMenu`, `show` of `useFloatingPanel` takes a point to open at
 - `@mid/ui`: `IconButton` takes `size` and `active` and has a translucent background on hover, like all icon buttons in the kit. A test rejects icons with a solid one
+- `@mid/ui`: Small menus stay above blurred surfaces in WebKit, and the question of `DeleteButton` is left aligned
 
 ## 2026-12-26
 

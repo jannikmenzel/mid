@@ -60,7 +60,7 @@ export function DeleteButton({
       className={cx(className, armed && armedClassName)}
       onClick={press}
     >
-      <span className="grid">
+      <span className="grid text-left">
         <span className={cx("[grid-area:1/1]", armed && "invisible")}>{label}</span>
         <span className={cx("[grid-area:1/1]", !armed && "invisible")} aria-hidden={!armed}>
           {t("Sure?")}
