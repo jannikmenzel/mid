@@ -91,6 +91,23 @@ LaTeX setup, the data folder and sync are described in the [Midnight README](app
 
 The calorie target, Health Connect, the product database and the data folder are described in the [Midori README](apps/midori/README.md).
 
+## <img src="apps/midashi/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midashi
+
+**Pages, types and links in one local app for phone and desktop.** Still in development, there is no download yet.
+
+<img src="apps/midashi/docs/screenshots/overview.webp" alt="Midashi home page of a space with its navigation, a text and a database" />
+
+| Area | What it covers |
+| --- | --- |
+| Spaces | Separate areas with an own navigation you arrange yourself |
+| Pages | Block editor with databases, checklists, tables, callouts, toggles, images and files, stored as Markdown |
+| Links | Links between pages with backlinks, search in all texts |
+| Types | Own types with properties, relations, files and templates |
+| Views | Table, list, board, calendar or gallery with saved filters, sorting and groups |
+| Data | Encrypted sync, history and trash, import and export of Markdown |
+
+Sync, the export and the data folder are described in the [Midashi README](apps/midashi/README.md).
+
 ## In all apps
 
 - **App lock** with a PIN, plus Touch ID or the fingerprint on the phone
@@ -142,12 +159,13 @@ npm install
 npm run midas
 npm run midnight
 npm run midori
+npm run midashi
 npm run site
 ```
 
 | Folder | What it holds |
 | --- | --- |
-| `apps/midas`, `apps/midnight`, `apps/midori` | The apps with their own changelog, migrations and pages |
+| `apps/midas`, `apps/midnight`, `apps/midori`, `apps/midashi` | The apps with their own changelog, migrations and pages |
 | `crates/mid-core` | Rust core: SQLite with migrations and backups, Tauri commands and MCP tools from one list, secrets, app lock, WebDAV sync, updater, i18n |
 | `packages/mid-ui` | React kit: design tokens, light and dark theme, app shell, fields, dialogs, charts, command palette, lock screen, onboarding |
 | `app` | Template for a new app |

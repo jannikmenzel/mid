@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Midas, Midnight and Midori: Finance, bookkeeping and health, local and open source",
-    "description": "Personal finance, freelance bookkeeping and a diary for nutrition, fitness and sleep. Local on your own devices, open source under the AGPL.",
+    "title": "Midas, Midnight, Midori and Midashi: Finance, bookkeeping, health and notes, all local",
+    "description": "Personal finance, freelance bookkeeping, a diary for nutrition, fitness and sleep, and linked notes. Local on your own devices, open source under the AGPL.",
     "imageAlt": "Midas, Midnight and Midori side by side: Midas with net worth and cash flow, Midnight with income and expenses, Midori with calories, macros and health over time"
   },
   "nav": {
@@ -122,6 +122,35 @@
         "foods": { "q": "Where do the nutrition facts come from?", "a": "From the German food database BLS by the Max Rubner-Institut. Products with a barcode come from Open Food Facts, and you download that database once. After that, search and scan run on your device." },
         "watch": { "q": "Can Midori use data from my watch?", "a": "Yes, on Android through Health Connect, if your watch's app shares its data there. Midori reads steps, active calories, workouts, sleep, weight and body fat and writes nothing back." },
         "medical": { "q": "Does Midori replace medical advice?", "a": "No. Midori is a diary, not a medical device." }
+      }
+    },
+    "midashi": {
+      "tagline": "Notes, tasks and projects as linked pages, local on phone and desktop.",
+      "title": "Midashi: Pages, types and links, local and open source",
+      "description": "Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows, Linux and Android.",
+      "highlights": {
+        "page": { "title": "Databases in every page", "text": "Text, checklists and databases in one editor. Press / to insert blocks and @ to link other pages." },
+        "board": { "title": "Tasks on a board", "text": "Drag a task to the next column and its status changes with it." },
+        "table": { "title": "Your own types", "text": "Books, recipes or contacts: you decide which properties a page has and how the list looks." },
+        "search": { "title": "Find it again", "text": "Search goes through the titles and texts of all pages." }
+      },
+      "areas": {
+        "spaces": { "title": "Spaces", "text": "Separate areas with their own pages, types and a navigation you arrange yourself." },
+        "editor": { "title": "Editor", "text": "Blocks on the screen, Markdown in the database." },
+        "links": { "title": "Links", "text": "Every page shows where it is linked from." },
+        "types": { "title": "Types", "text": "With properties, files, relations and a template." },
+        "views": { "title": "Views", "text": "Table, board, list, calendar or gallery with filters, sorting and groups." },
+        "history": { "title": "History", "text": "Earlier texts of a page and a trash." },
+        "sync": { "title": "Encrypted sync", "text": "The server sees neither texts nor images." },
+        "transfer": { "title": "Import and export", "text": "Markdown files, alone or as a ZIP with attachments." }
+      },
+      "platforms": "macOS, Windows, Linux and Android",
+      "faq": {
+        "free": { "q": "What does Midashi cost?", "a": "Nothing. Midashi is open source under the AGPL-3.0. You need no account, and there is no subscription and no advertising." },
+        "data": { "q": "Where are my pages?", "a": "In a database on your device. For sync you choose a WebDAV folder yourself. Texts and files are encrypted before the upload." },
+        "passphrase": { "q": "What happens if I forget the passphrase?", "a": "Your pages stay on your devices, but nobody can read the data in the WebDAV folder anymore. You then set up sync with an empty folder and a new passphrase." },
+        "import": { "q": "Can I move from Notion or Anytype?", "a": "Yes, with an export as Markdown. Texts, links between pages and attached files are taken over. Databases and their properties are not." },
+        "together": { "q": "Can several people write together?", "a": "No. Midashi is made for one person with several devices." }
       }
     }
   },

@@ -3,10 +3,10 @@ import { REPO, releasesUrl } from "./downloads";
 
 export const SITE = new URL("https://mid.jannikmenzel.me");
 
-export const SITE_NAME = "Midas | Midnight | Midori";
+export const SITE_NAME = "Midas | Midnight | Midori | Midashi";
 
 export type AppSeo = {
-  slug: "midas" | "midnight" | "midori";
+  slug: "midas" | "midnight" | "midori" | "midashi";
   name: string;
   category: string;
   released: boolean;
@@ -28,7 +28,7 @@ const AUTHOR = {
 };
 
 const SUMMARY =
-  "Three local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany, Midori is a diary for nutrition, fitness and sleep.";
+  "Four local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany, Midori is a diary for nutrition, fitness and sleep, Midashi is for notes, tasks and projects as linked pages.";
 
 const PRIVACY =
   "None of the apps has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose, bank sync and prices in Midas and the product database in Midori. All are licensed under AGPL-3.0.";
@@ -145,5 +145,5 @@ export function llmsTxt(site: URL, apps: AppSeo[]): string {
       ...app.faq.map((id) => `### ${key(`faq.${id}.q`)}\n\n${key(`faq.${id}.a`)}`),
     ].join("\n\n");
   });
-  return ["# Midas, Midnight and Midori", `> ${SUMMARY}`, PRIVACY, ...sections, ""].join("\n\n");
+  return ["# Midas, Midnight, Midori and Midashi", `> ${SUMMARY}`, PRIVACY, ...sections, ""].join("\n\n");
 }

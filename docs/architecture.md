@@ -17,7 +17,7 @@ The Rust crate holds everything the apps build the same way:
 - Tauri setup: plugins, window reveal after load, macOS app menu, sync before quitting
 - Shared domain helpers: recurring schedules in `schedule`, date and number parsers in `util`
 
-Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database`, `Archive` with skipped folders or `Records` with a list of tables), MCP instructions, tools and hooks, updater URLs and hooks after open and restore. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.
+Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database`, `Archive` with skipped folders or `Records` with a list of tables and optionally files and encryption), MCP instructions, tools and hooks, updater URLs and hooks after open and restore. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.
 
 `commands!` takes one line per command with an access level (`read`, `add`, `write`, `delete`, `app`). Without a flag the function gets `&Connection`, `#[state]` passes `&AppState` to an async function and `#[stateless]` passes nothing. The macro writes the Tauri commands, `TOOLS` for MCP, `dispatch` and `handler()`, which also registers the kit's own commands.
 
@@ -35,7 +35,7 @@ Tools that read-only access or the app's `hidden` hook block do not show up in t
 
 `useAutoSync` syncs on start, when the app goes to the background or comes back and 10 seconds after the last change. A change uploads the whole snapshot each time, with `Archive` including all files. An app with large files passes a longer delay, Midnight waits 2 minutes.
 
-`Records` merges row by row and never reports a conflict. It is made for apps used on several devices at once. Only the listed tables are synced. Other tables, settings included, stay on the device and are emptied in the upload. Files are not synced and `after_restore` does not run. Whenever the data differs from the server, the server snapshot is merged before uploading.
+`Records` merges row by row and never reports a conflict. It is made for apps used on several devices at once. Only the listed tables are synced. Other tables, settings included, stay on the device and are emptied in the upload. `after_restore` does not run. Whenever the data differs from the server, the server snapshot is merged before uploading.
 
 Every listed table needs these columns:
 
@@ -49,8 +49,8 @@ The app follows these rules:
 
 - Set `updated_at` with `records::stamp(previous)` on every change. Other formats do not sort correctly
 - Delete with `records::tombstone`, never with `DELETE`. It blanks every column that is not listed to be kept
-- Use random ids, `util::new_id`. Rows seeded by a migration need fixed ids and a fixed `updated_at`
-- No unique constraints besides `id`, and no triggers that change synced rows
+- Use random ids, `util::new_id`. Rows seeded by a migration need fixed ids and a fixed `updated_at`. An id made of its content is right where two devices mean the same thing, like a property of a page in Midashi
+- No unique constraints besides `id`, and no triggers that change synced rows. A trigger may write to tables that are not synced, Midashi fills its history that way
 - Migrations must not depend on rows in tables that are not synced
 - Rows that must lose against any edit, like imported data or defaults, start with a fixed early `updated_at`
 
@@ -58,11 +58,16 @@ The newer `updated_at` wins. On a tie the deletion wins. Before a merge changes 
 
 A snapshot is rejected as a whole if a value does not fit the column type or `NOT NULL` of the local table, if `updated_at` has another format or lies more than a day in the future, or if `deleted` is not 0 or 1. A damaged snapshot on the server blocks the sync. Removing `manifest.json` there fixes it, the next sync uploads again.
 
+`SyncKind::records(TABLES)` is the plain form. Two fields add more:
+
+- `files` returns the id and SHA-256 of every file the database refers to. Each is stored once as `file-<id>` and never changes. Uploads send files before the snapshot, downloads check the SHA-256. A file that is missing on the server or damaged is left out and fetched by a later sync. A file the server refuses does not hold back the rest, the sync reports it at the end. A file that is no longer listed is deleted on the server and the device, so an app should keep listing it for a while, Midashi does for 30 days
+- `encrypted` asks for a passphrase of at least 10 characters. Argon2id derives the key, XChaCha20-Poly1305 encrypts the snapshot and every file, bound to its name. Only `manifest.json` stays readable, with the salt and a check value. The key is in the system keyring. A wrong passphrase or an altered snapshot stops the sync before anything is changed. The server can still withhold data or offer an older snapshot. Newer rows on a device win against it, a new device cannot tell. There is no way to recover a lost passphrase or change it in place, a new one needs an empty folder
+
 ## mid-ui
 
 The React package holds the design tokens (colors, surfaces, type scale, dark mode) and the building blocks: base elements, fields, overlays, charts, toasts, command palette, lock screen, splash and onboarding.
 
-`App.tsx` of each app starts with the same hooks: `useAppSettings` loads the settings, saves changes one after another with `update` and switches the language, `useAppLock` handles the PIN lock, `useAppShortcuts` adds ⌘K and ⌘⇧H, `useRoutes` keeps route and history and `useSplash` hides the splash once the app is ready. `AppShell` draws the header, rail and tab bar around the page. Apps pass `updateSettings` on in their context, settings pages use it for every change.
+`App.tsx` of each app starts with the same hooks: `useAppSettings` loads the settings, saves changes one after another with `update` and switches the language, `useAppLock` handles the PIN lock, `useAppShortcuts` adds ⌘K and ⌘⇧H, `useRoutes` keeps route and history, with `deep` as third argument every page is a step of its own and `useSplash` hides the splash once the app is ready. `AppShell` draws the header, rail and tab bar around the page. Apps pass `updateSettings` on in their context, settings pages use it for every change.
 
 The first start is built from `OnboardingWelcome`, `OnboardingScreen` for each step and `OnboardingDone`, with `useSteps` for the order. Settings pages start with `AppearanceCard` and add cards of their own. Large numbers use the classes `FIGURE` and `FIGURE_LG`.
 

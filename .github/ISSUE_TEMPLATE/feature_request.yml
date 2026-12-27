@@ -10,6 +10,7 @@ body:
         - Midas
         - Midnight
         - Midori
+        - Midashi
         - Template or kit
     validations:
       required: true

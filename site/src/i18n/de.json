@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Midas, Midnight und Midori: Finanzen, Buchhaltung und Gesundheit, lokal und Open Source",
-    "description": "Private Finanzen, Buchhaltung für Selbstständige und ein Tagebuch für Ernährung, Fitness und Schlaf. Lokal auf deinen eigenen Geräten, Open Source unter der AGPL.",
+    "title": "Midas, Midnight, Midori und Midashi: Finanzen, Buchhaltung, Gesundheit und Notizen, lokal",
+    "description": "Private Finanzen, Buchhaltung für Selbstständige, ein Tagebuch für Ernährung, Fitness und Schlaf und verknüpfte Notizen. Lokal auf deinen eigenen Geräten, Open Source unter der AGPL.",
     "imageAlt": "Midas, Midnight und Midori nebeneinander: Midas mit Vermögen und Cashflow, Midnight mit Einnahmen und Ausgaben, Midori mit Kalorien, Makros und Gesundheitsverlauf"
   },
   "nav": {
@@ -122,6 +122,35 @@
         "foods": { "q": "Woher kommen die Nährwerte?", "a": "Aus dem Bundeslebensmittelschlüssel (BLS) des Max Rubner-Instituts. Produkte mit Barcode stammen von Open Food Facts, die Datenbank dafür lädst du einmal herunter. Suche und Scan laufen danach auf deinem Gerät." },
         "watch": { "q": "Kann Midori Daten von meiner Uhr übernehmen?", "a": "Ja, auf Android über Health Connect, wenn die App deiner Uhr ihre Daten dort freigibt. Midori liest Schritte, aktive Kalorien, Trainings, Schlaf, Gewicht und Körperfett und schreibt nichts zurück." },
         "medical": { "q": "Ersetzt Midori ärztlichen Rat?", "a": "Nein. Midori ist ein Tagebuch und kein Medizinprodukt." }
+      }
+    },
+    "midashi": {
+      "tagline": "Notizen, Aufgaben und Projekte als verknüpfte Seiten, lokal auf Handy und Desktop.",
+      "title": "Midashi: Seiten, Typen und Links, lokal und Open Source",
+      "description": "Midashi verbindet Notizen, Aufgaben und Projekte als Seiten mit Eigenschaften und Links. Ohne Cloud-Konto, mit verschlüsseltem Sync, für macOS, Windows, Linux und Android.",
+      "highlights": {
+        "page": { "title": "Datenbanken in jeder Seite", "text": "Text, Checklisten und Datenbanken in einem Editor. Mit / fügst du Blöcke ein, mit @ verlinkst du andere Seiten." },
+        "board": { "title": "Aufgaben als Board", "text": "Zieh eine Aufgabe in die nächste Spalte, und ihr Status ändert sich mit." },
+        "table": { "title": "Eigene Typen", "text": "Bücher, Rezepte oder Kontakte: Du legst fest, welche Eigenschaften eine Seite hat und wie die Liste aussieht." },
+        "search": { "title": "Alles wiederfinden", "text": "Die Suche geht durch Titel und Texte aller Seiten." }
+      },
+      "areas": {
+        "spaces": { "title": "Spaces", "text": "Getrennte Bereiche mit eigenen Seiten, Typen und einer Navigation, die du selbst anordnest." },
+        "editor": { "title": "Editor", "text": "Blöcke auf dem Bildschirm, Markdown in der Datenbank." },
+        "links": { "title": "Links", "text": "Jede Seite zeigt, von wo sie verlinkt ist." },
+        "types": { "title": "Typen", "text": "Mit Eigenschaften, Dateien, Verknüpfungen und Vorlage." },
+        "views": { "title": "Ansichten", "text": "Tabelle, Board, Liste, Kalender oder Galerie mit Filter, Sortierung und Gruppen." },
+        "history": { "title": "Verlauf", "text": "Frühere Texte einer Seite und ein Papierkorb." },
+        "sync": { "title": "Verschlüsselter Sync", "text": "Der Server sieht weder Texte noch Bilder." },
+        "transfer": { "title": "Import und Export", "text": "Markdown-Dateien, einzeln oder als ZIP mit Anhängen." }
+      },
+      "platforms": "macOS, Windows, Linux und Android",
+      "faq": {
+        "free": { "q": "Was kostet Midashi?", "a": "Nichts. Midashi ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
+        "data": { "q": "Wo liegen meine Seiten?", "a": "In einer Datenbank auf deinem Gerät. Für den Sync wählst du selbst einen WebDAV-Ordner. Texte und Dateien werden vor dem Hochladen verschlüsselt." },
+        "passphrase": { "q": "Was passiert, wenn ich die Passphrase vergesse?", "a": "Deine Seiten bleiben auf deinen Geräten. Die Daten im WebDAV-Ordner kann aber niemand mehr lesen. Du richtest den Sync dann mit einem leeren Ordner und einer neuen Passphrase ein." },
+        "import": { "q": "Kann ich aus Notion oder Anytype umziehen?", "a": "Ja, mit einem Export als Markdown. Texte, Links zwischen den Seiten und angehängte Dateien werden übernommen. Datenbanken und ihre Eigenschaften nicht." },
+        "together": { "q": "Können mehrere Personen zusammen schreiben?", "a": "Nein. Midashi ist für eine Person mit mehreren Geräten gedacht." }
       }
     }
   },

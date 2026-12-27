@@ -17,6 +17,7 @@ npm install
 npm run midas
 npm run midnight
 npm run midori
+npm run midashi
 npm run tauri dev
 ```
 
@@ -36,7 +37,7 @@ In development, `MID_FAKE_UPDATE=0.2.0 npm run midas` offers a fake version at s
 
 | Scope | For changes to | Example |
 | --- | --- | --- |
-| `midas`, `midnight`, `midori` | One app, optionally with its area | `fix(midas/import): keep the column order of Sparkasse files` |
+| `midas`, `midnight`, `midori`, `midashi` | One app, optionally with its area | `fix(midas/import): keep the column order of Sparkasse files` |
 | `core` | `crates/mid-core` | `feat(core/sync): retry after a lost connection` |
 | `ui` | `packages/mid-ui` | `fix(ui/charts): round the last bar` |
 | `template` | `app/` | `feat(template): show the sync card` |
@@ -50,7 +51,7 @@ Types are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `
 
 ## Checks
 
-Please make sure these pass before opening a pull request. CI runs the same checks, plus the e-invoice validation for Midnight and an Android build of Midas, Midori and the template.
+Please make sure these pass before opening a pull request. CI runs the same checks, plus the e-invoice validation for Midnight and an Android build of Midas, Midori, Midashi and the template.
 
 ```bash
 npm run typecheck
@@ -69,7 +70,7 @@ scripts/third_party_notices.sh THIRD_PARTY_NOTICES.txt apps/midas
 
 ## Code layout
 
-- `apps/` holds Midas, Midnight and Midori. Each has its own migrations, commands, pages, `CHANGELOG.md` and `README.md`.
+- `apps/` holds Midas, Midnight, Midori and Midashi. Each has its own migrations, commands, pages, `CHANGELOG.md` and `README.md`.
 - `crates/mid-core` is the Rust base. Each app passes its `Config` once through `mid_core::init`, the kit reads name, migrations, sync kind, MCP tools and updater URLs from it.
 - `packages/mid-ui` is the React kit: tokens, styles, components and the Vite plugin `midUi()` that serves the splash, fonts and theme script.
 - `app/` is the template with onboarding, settings and an empty home page. Keep it working, it is what new apps start from.

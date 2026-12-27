@@ -1,5 +1,6 @@
 import type { ImageMetadata } from "astro";
 import {
+  ArrowDownUp,
   ArrowLeftRight,
   BookOpen,
   Calculator,
@@ -8,13 +9,19 @@ import {
   FileText,
   FileUp,
   FolderLock,
+  History,
+  KeyRound,
   Landmark,
   LayoutDashboard,
+  LayoutGrid,
+  Link,
   ListChecks,
   Moon,
   Repeat,
   Scale,
   ScanBarcode,
+  Shapes,
+  SquareKanban,
   Sun,
   Tags,
   Timer,
@@ -32,11 +39,14 @@ import midasSkyLight from "../../../apps/midas/public/sky-light.webp";
 import midnightIcon from "../../../apps/midnight/src-tauri/icons/128x128@2x.png";
 import midnightSkyDark from "../../../apps/midnight/public/sky-dark.webp";
 import midnightSkyLight from "../../../apps/midnight/public/sky-light.webp";
+import midashiIcon from "../../../apps/midashi/src-tauri/icons/128x128@2x.png";
+import midashiSkyDark from "../../../apps/midashi/public/sky-dark.webp";
+import midashiSkyLight from "../../../apps/midashi/public/sky-light.webp";
 import midoriIcon from "../../../apps/midori/src-tauri/icons/128x128@2x.png";
 import midoriSkyDark from "../../../apps/midori/public/sky-dark.webp";
 import midoriSkyLight from "../../../apps/midori/public/sky-light.webp";
 
-export type Slug = "midas" | "midnight" | "midori";
+export type Slug = "midas" | "midnight" | "midori" | "midashi";
 
 type Icon = typeof LayoutDashboard;
 
@@ -148,6 +158,33 @@ export const apps: Record<Slug, App> = {
       { id: "sleep", icon: Moon },
     ],
     faq: ["free", "data", "foods", "watch", "medical"],
+    downloads: [
+      ["macos", ["apple", "intel"]],
+      ["windows", ["setup", "msi"]],
+      ["linux", ["appimage", "deb", "rpm"]],
+      ["android", ["apk"]],
+    ],
+  },
+  midashi: {
+    slug: "midashi",
+    name: "Midashi",
+    category: "ProductivityApplication",
+    released: false,
+    icon: midashiIcon,
+    sky: { light: midashiSkyLight, dark: midashiSkyDark },
+    overview: screenshot("midashi", "overview"),
+    highlights: highlights("midashi", ["page", "board", "table", "search"]),
+    areas: [
+      { id: "spaces", icon: LayoutGrid },
+      { id: "editor", icon: FileText },
+      { id: "links", icon: Link },
+      { id: "types", icon: Shapes },
+      { id: "views", icon: SquareKanban },
+      { id: "history", icon: History },
+      { id: "sync", icon: KeyRound },
+      { id: "transfer", icon: ArrowDownUp },
+    ],
+    faq: ["free", "data", "passphrase", "import", "together"],
     downloads: [
       ["macos", ["apple", "intel"]],
       ["windows", ["setup", "msi"]],

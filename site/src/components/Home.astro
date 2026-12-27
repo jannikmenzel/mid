@@ -26,7 +26,7 @@ const structuredData = homeData(lang, Astro.site ?? SITE, slugs.map((slug) => ap
   <HomeHero lang={lang} />
 
   <section id="apps" class="mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 md:pt-10 md:pb-28">
-    <div class="grid gap-5 md:grid-cols-3">
+    <div class="grid gap-5 md:grid-cols-2">
       {slugs.map((slug) => <AppCard app={apps[slug]} lang={lang} />)}
     </div>
   </section>
