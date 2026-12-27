@@ -5,6 +5,7 @@
     "imageAlt": "Midas, Midnight and Midori side by side: Midas with net worth and cash flow, Midnight with income and expenses, Midori with calories, macros and health over time"
   },
   "nav": {
+    "apps": "Apps",
     "download": "Download",
     "source": "Source code",
     "languageLabel": "Auf Deutsch lesen",
@@ -12,9 +13,9 @@
     "skip": "Skip to content"
   },
   "home": {
-    "title": "Money and health, on your devices.",
-    "lead": "Personal finance, freelance bookkeeping and a diary for nutrition, fitness and sleep. No cloud account.",
-    "heroAlt": "Three windows on top of each other: Midas with net worth and cash flow, Midnight with income and expenses, Midori with calories, macros and health over time",
+    "title": "Tools for daily life, on your own devices.",
+    "lead": "Free, open source and no account needed. Everything runs locally on your phone or computer, even offline.",
+    "preview": "App in the preview",
     "more": "Learn more",
     "apps": "See the apps",
     "sharedTitle": "In all apps",

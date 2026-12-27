@@ -5,6 +5,7 @@
     "imageAlt": "Midas, Midnight und Midori nebeneinander: Midas mit Vermögen und Cashflow, Midnight mit Einnahmen und Ausgaben, Midori mit Kalorien, Makros und Gesundheitsverlauf"
   },
   "nav": {
+    "apps": "Apps",
     "download": "Download",
     "source": "Quellcode",
     "languageLabel": "Read in English",
@@ -12,9 +13,9 @@
     "skip": "Zum Inhalt springen"
   },
   "home": {
-    "title": "Geld und Gesundheit, auf deinen Geräten.",
-    "lead": "Private Finanzen, Buchhaltung für Selbstständige und ein Tagebuch für Ernährung, Fitness und Schlaf. Ohne Cloud-Konto.",
-    "heroAlt": "Drei Fenster übereinander: Midas mit Vermögen und Cashflow, Midnight mit Einnahmen und Ausgaben, Midori mit Kalorien, Makros und Gesundheitsverlauf",
+    "title": "Tools für deinen Alltag, auf deinen Geräten.",
+    "lead": "Kostenlos, Open Source und ohne Konto. Alles läuft lokal auf deinem Handy oder Computer, auch ohne Internet.",
+    "preview": "App in der Vorschau",
     "more": "Mehr erfahren",
     "apps": "Zu den Apps",
     "sharedTitle": "In allen Apps",

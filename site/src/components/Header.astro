@@ -1,5 +1,6 @@
 ---
-import { Moon, Sun } from "@lucide/astro";
+import { Image } from "astro:assets";
+import { ChevronDown, Moon, Sun } from "@lucide/astro";
 import icon from "../../../app/src-tauri/app-icon.svg?url";
 import { apps, slugs } from "../data/apps";
 import { getLocalizedPath, type Lang, t } from "../i18n/ui";
@@ -8,6 +9,7 @@ type Props = { lang: Lang };
 const { lang } = Astro.props;
 const other: Lang = lang === "de" ? "en" : "de";
 const path = Astro.url.pathname;
+const menu = `apps-${lang}`;
 const item = "inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-sm sm:px-3 text-fg/80 hover:bg-hover hover:text-fg";
 ---
 
@@ -21,18 +23,35 @@ const item = "inline-flex h-9 items-center gap-2 rounded-md px-2.5 text-sm sm:px
   <nav class="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4 sm:px-6">
     <a href={getLocalizedPath(lang, "/")} class="mr-auto flex items-center gap-2.5 rounded-md pr-2">
       <img src={icon} alt="" width="26" height="26" class="size-[26px]" />
-      <span class="font-serif text-[22px] leading-none tracking-tight max-sm:sr-only">Mid</span>
+      <span class="font-serif text-[22px] leading-none tracking-tight">Mid</span>
     </a>
     {
       slugs.map((slug) => {
         const href = getLocalizedPath(lang, `/${slug}/`);
         return (
-          <a href={href} class={item} aria-current={path === href ? "page" : undefined}>
+          <a href={href} class={`${item} max-sm:hidden`} aria-current={path === href ? "page" : undefined}>
             {apps[slug].name}
           </a>
         );
       })
     }
+    <button type="button" popovertarget={menu} class={`${item} sm:hidden`}>
+      {t(lang, "nav.apps")}
+      <ChevronDown class="size-4 text-muted" aria-hidden="true" />
+    </button>
+    <div id={menu} popover class="floating fixed inset-auto top-14 right-4 min-w-44 rounded-xl border border-line bg-panel p-1.5 text-fg sm:hidden">
+      {
+        slugs.map((slug) => {
+          const href = getLocalizedPath(lang, `/${slug}/`);
+          return (
+            <a href={href} class="flex h-11 items-center gap-3 rounded-lg px-2.5 hover:bg-hover" aria-current={path === href ? "page" : undefined}>
+              <Image src={apps[slug].icon} alt="" width={28} height={28} class="size-7" />
+              {apps[slug].name}
+            </a>
+          );
+        })
+      }
+    </div>
     <a
       href={getLocalizedPath(other, path)}
       hreflang={other}

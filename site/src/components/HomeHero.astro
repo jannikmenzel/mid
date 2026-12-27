@@ -1,0 +1,57 @@
+---
+import { Image } from "astro:assets";
+import { ArrowDown } from "@lucide/astro";
+import { REPO, apps, homeSky, skyStyle, slugs } from "../data/apps";
+import { type Lang, t } from "../i18n/ui";
+import GitHubIcon from "./GitHubIcon.astro";
+import Screenshot from "./Screenshot.astro";
+
+type Props = { lang: Lang };
+const { lang } = Astro.props;
+const active = slugs.map((slug) => `.home-hero:has([value="${slug}"]:checked) [data-shot="${slug}"]`).join(",");
+---
+
+<style is:inline set:html={`${active}{visibility:visible;opacity:1}`}></style>
+
+<section class="home-hero relative isolate overflow-hidden">
+  <div class="sky sky-app" style={skyStyle({ sky: homeSky })} aria-hidden="true"></div>
+  <div class="reveal mx-auto grid max-w-6xl gap-10 px-4 pt-24 sm:px-6 md:grid-cols-[1fr_auto] md:items-end md:gap-16 md:pt-32">
+    <div>
+      <h1 class="max-w-3xl font-serif text-5xl leading-[1.1] font-normal tracking-[-0.02em] text-balance md:text-7xl">{t(lang, "home.title")}</h1>
+      <p class="mt-6 max-w-xl text-lg text-pretty text-fg/75">{t(lang, "home.lead")}</p>
+      <div class="mt-9 flex flex-wrap gap-3">
+        <a href="#apps" class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
+          <ArrowDown class="size-4" aria-hidden="true" />
+          {t(lang, "home.apps")}
+        </a>
+        <a href={REPO} class="raised inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-panel px-5 hover:bg-subtle hover:bg-none">
+          <GitHubIcon class="size-4" />
+          {t(lang, "nav.source")}
+        </a>
+      </div>
+    </div>
+    <fieldset class="hero-tiles grid grid-cols-4 gap-2 sm:gap-3 md:grid-cols-2">
+      <legend class="sr-only">{t(lang, "home.preview")}</legend>
+      {
+        slugs.map((slug, index) => (
+          <label class="hero-tile">
+            <input type="radio" name="preview" value={slug} checked={index === 0} class="sr-only" />
+            <Image src={apps[slug].icon} alt="" width={56} height={56} loading="eager" class="size-10 md:size-14" />
+            <span>{apps[slug].name}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+  </div>
+  <div class="reveal mx-auto max-w-6xl px-4 pt-10 pb-8 sm:px-6 md:pt-14 md:pb-12" style="animation-delay: 120ms">
+    <div class="hero-shots grid">
+      {
+        slugs.map((slug, index) => (
+          <div data-shot={slug}>
+            <Screenshot image={apps[slug].overview} alt={`${apps[slug].name}: ${t(lang, `apps.${slug}.tagline`)}`} eager={index === 0} />
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>

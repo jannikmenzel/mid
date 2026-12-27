@@ -1,13 +1,12 @@
 ---
-import { ArrowDown, Bot, Lock, RefreshCw, Search, ShieldCheck, SunMoon, Download as UpdateIcon } from "@lucide/astro";
+import { Bot, Lock, RefreshCw, Search, ShieldCheck, SunMoon, Download as UpdateIcon } from "@lucide/astro";
 import Layout from "../layouts/Layout.astro";
-import { REPO, apps, homeSky, skyStyle, slugs } from "../data/apps";
+import { REPO, apps, slugs } from "../data/apps";
 import { type Lang, t } from "../i18n/ui";
 import { SITE, homeData } from "../lib/seo";
 import AppCard from "./AppCard.astro";
 import GitHubIcon from "./GitHubIcon.astro";
-import Hero from "./Hero.astro";
-import Screenshot from "./Screenshot.astro";
+import HomeHero from "./HomeHero.astro";
 import SectionTitle from "./SectionTitle.astro";
 
 type Props = { lang: Lang };
@@ -24,30 +23,7 @@ const structuredData = homeData(lang, Astro.site ?? SITE, slugs.map((slug) => ap
 ---
 
 <Layout lang={lang} structuredData={structuredData}>
-  <section class="relative isolate overflow-hidden">
-    <div class="sky sky-app" style={skyStyle({ sky: homeSky })} aria-hidden="true"></div>
-    <Hero title={t(lang, "home.title")} lead={t(lang, "home.lead")}>
-      <a href="#apps" class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
-        <ArrowDown class="size-4" aria-hidden="true" />
-        {t(lang, "home.apps")}
-      </a>
-      <a href={REPO} class="raised inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-panel px-5 hover:bg-subtle hover:bg-none">
-        <GitHubIcon class="size-4" />
-        {t(lang, "nav.source")}
-      </a>
-    </Hero>
-    <div class="reveal relative mx-auto max-w-6xl px-4 pt-16 pb-8 sm:px-6 md:pt-20 md:pb-12" style="animation-delay: 120ms">
-      <div class="md:w-[62%]">
-        <Screenshot image={apps.midas.overview} alt={t(lang, "home.heroAlt")} eager sizes="(min-width: 72rem) 685px, 100vw" />
-      </div>
-      <div class="relative -mt-[34%] md:-mt-[27%] md:ml-[19%] md:w-[62%]">
-        <Screenshot image={apps.midnight.overview} alt="" eager sizes="(min-width: 72rem) 685px, 100vw" />
-      </div>
-      <div class="relative -mt-[34%] md:-mt-[27%] md:ml-[38%] md:w-[62%]">
-        <Screenshot image={apps.midori.overview} alt="" eager sizes="(min-width: 72rem) 685px, 100vw" />
-      </div>
-    </div>
-  </section>
+  <HomeHero lang={lang} />
 
   <section id="apps" class="mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-6 md:pt-10 md:pb-28">
     <div class="grid gap-5 md:grid-cols-3">
