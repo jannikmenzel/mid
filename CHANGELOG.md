@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26
+
+- `mid-core`: `SyncKind::Records` has `files` for files next to the database and `encrypted` for a snapshot and files the server cannot read. `SyncKind::records(TABLES)` is the form without both. `SyncKind` no longer implements `PartialEq`, compare it with `matches!`
+
 ## 2026-12-23
 
 - `mid-core`: `SyncKind::Database` and `SyncKind::Archive` take `untracked`, data that is synced but does not cause a conflict. A change made in the app during a download is kept. `@mid/ui`: `useAutoSync` also syncs after changes, with an adjustable delay, and when the app comes back

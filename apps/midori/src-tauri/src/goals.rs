@@ -788,7 +788,7 @@ mod tests {
     #[test]
     fn two_devices_keep_one_profile_after_a_merge() {
         crate::init();
-        let SyncKind::Records { tables } = crate::CONFIG.sync else {
+        let SyncKind::Records { tables, .. } = crate::CONFIG.sync else {
             panic!("Midori syncs records");
         };
         let root = std::env::temp_dir().join(format!("midori-{}", mid_core::util::new_id()));
@@ -875,7 +875,7 @@ mod tests {
     #[test]
     fn onboarding_on_a_second_device_does_not_beat_a_synced_profile() {
         crate::init();
-        let SyncKind::Records { tables } = crate::CONFIG.sync else {
+        let SyncKind::Records { tables, .. } = crate::CONFIG.sync else {
             panic!("Midori syncs records");
         };
         let root = std::env::temp_dir().join(format!("midori-{}", mid_core::util::new_id()));

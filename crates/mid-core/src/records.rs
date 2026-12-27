@@ -199,6 +199,19 @@ impl Layout {
     }
 }
 
+pub fn check_row(conn: &Connection, table: &str, id: &str) -> AppResult<()> {
+    let layout = Layout::of(conn, table)?;
+    let row = conn.query_row(
+        &format!(
+            "SELECT {} FROM {table} WHERE id = ?1",
+            layout.columns.join(", ")
+        ),
+        [id],
+        |r| (0..layout.columns.len()).map(|i| r.get(i)).collect(),
+    );
+    layout.check(&row.map(|cells: Vec<Value>| cells)?)
+}
+
 fn back_up(conn: &Connection) -> AppResult<()> {
     let Some(path) = conn.path().filter(|p| !p.is_empty()) else {
         return Ok(());

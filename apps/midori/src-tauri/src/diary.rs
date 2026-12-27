@@ -722,7 +722,7 @@ mod tests {
     #[test]
     fn an_entry_reaches_a_second_data_folder() {
         crate::init();
-        let SyncKind::Records { tables } = crate::CONFIG.sync else {
+        let SyncKind::Records { tables, .. } = crate::CONFIG.sync else {
             panic!("Midori syncs records");
         };
         let root = std::env::temp_dir().join(format!("midori-{}", mid_core::util::new_id()));

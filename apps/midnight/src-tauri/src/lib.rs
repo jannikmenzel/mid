@@ -193,13 +193,13 @@ mod tests {
             }
         );
         assert_eq!(config.data_dir_env(), "MIDNIGHT_DATA_DIR");
-        assert_eq!(
+        assert!(matches!(
             config.sync,
             SyncKind::Archive {
-                skip: &["previews"],
+                skip: ["previews"],
                 untracked: super::UNTRACKED,
             }
-        );
+        ));
     }
 
     #[test]

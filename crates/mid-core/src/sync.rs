@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
@@ -11,16 +12,20 @@ use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::config::{config, SyncKind, Untracked};
+pub use crate::config::SyncFile;
+use crate::config::{config, FileList, SyncKind, Untracked};
 use crate::db::AppState;
 use crate::error::{msg, AppError, AppResult};
 use crate::records;
+use crate::seal::{Seal, SealKey};
 use crate::tr;
 use crate::util::now_ts;
 
 const MANIFEST: &str = "manifest.json";
+const FILE_PREFIX: &str = "file-";
 const CONFIG_FILE: &str = "sync.json";
 const MAX_DOWNLOAD: u64 = 1 << 30;
+const MAX_MANIFEST: u64 = 1 << 20;
 const MERGE_ATTEMPTS: usize = 3;
 
 type Prints = (String, Option<String>);
@@ -42,6 +47,12 @@ pub trait Local {
     fn merge(&self, _bytes: &[u8]) -> AppResult<bool> {
         Ok(false)
     }
+    fn files(&self) -> AppResult<Vec<SyncFile>> {
+        Ok(Vec::new())
+    }
+    fn file(&self, _id: &str) -> Option<PathBuf> {
+        None
+    }
 }
 
 pub trait Remote {
@@ -49,6 +60,12 @@ pub trait Remote {
     fn get(&self, name: &str) -> AppResult<Option<Fetched>>;
     fn put(&self, name: &str, body: &[u8], if_match: Option<&str>) -> AppResult<bool>;
     fn delete(&self, name: &str) -> AppResult<()>;
+    fn seal(&self) -> Option<Seal> {
+        None
+    }
+    fn accepts(&self, _manifest: &Manifest) -> AppResult<()> {
+        Ok(())
+    }
 }
 
 pub struct Fetched {
@@ -67,6 +84,10 @@ pub struct Manifest {
     pub fingerprint: String,
     #[serde(default)]
     pub content: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seal: Option<Seal>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
     pub updated_at: String,
 }
 
@@ -77,6 +98,10 @@ pub struct State {
     pub fingerprint: Option<String>,
     pub content: Option<String>,
     pub synced_at: Option<String>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub files: BTreeSet<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -147,6 +172,7 @@ fn read_manifest(remote: &dyn Remote) -> AppResult<(Option<Manifest>, Option<Str
                 ))
             })?;
             check_names(&manifest)?;
+            remote.accepts(&manifest)?;
             Ok((Some(manifest), f.etag))
         }
     }
@@ -225,7 +251,12 @@ fn without_untracked(
 
 fn sync_records(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> AppResult<Outcome> {
     let mut merged = false;
-    let done = |merged, otherwise| {
+    let mut unsent = None;
+    let done = |merged: bool, state: &mut State, unsent: Option<AppError>, otherwise| {
+        let merged = merged | pull_files(local, remote, state)?;
+        if let Some(error) = unsent {
+            return Err(error);
+        }
         Ok(if merged {
             Outcome::Downloaded
         } else {
@@ -234,6 +265,11 @@ fn sync_records(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> Ap
     };
     for _ in 0..MERGE_ATTEMPTS {
         let (manifest, etag) = read_manifest(remote)?;
+        let folder = manifest.as_ref().and_then(|m| m.folder.clone());
+        if folder.is_none() || folder != state.folder {
+            state.files.clear();
+            state.folder = folder;
+        }
         if let Some(m) = &manifest {
             if local.fingerprint()? != m.fingerprint {
                 merged |= local.merge(&fetch(local, remote, m)?)?;
@@ -241,10 +277,11 @@ fn sync_records(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> Ap
                 state.fingerprint = Some(m.fingerprint.clone());
             }
         }
+        unsent = push_files(local, remote, state)?.or(unsent);
         let fingerprint = local.fingerprint()?;
         if let Some(m) = manifest.as_ref().filter(|m| m.fingerprint == fingerprint) {
             adopt(state, m.version, fingerprint, None);
-            return done(merged, Outcome::UpToDate);
+            return done(merged, state, unsent, Outcome::UpToDate);
         }
         let outcome = upload(
             local,
@@ -255,7 +292,7 @@ fn sync_records(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> Ap
             etag,
         )?;
         if outcome == Outcome::Uploaded {
-            return done(merged, outcome);
+            return done(merged, state, unsent, outcome);
         }
     }
     if merged {
@@ -266,6 +303,91 @@ fn sync_records(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> Ap
         "The sync folder keeps changing. Please try again.",
         "Der Sync-Ordner ändert sich laufend. Bitte erneut versuchen."
     )))
+}
+
+fn remote_file(id: &str) -> Option<String> {
+    let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+    (!id.is_empty() && id.len() <= 64 && id.chars().all(plain))
+        .then(|| format!("{FILE_PREFIX}{id}"))
+}
+
+fn push_files(
+    local: &dyn Local,
+    remote: &dyn Remote,
+    state: &mut State,
+) -> AppResult<Option<AppError>> {
+    let mut prepared = false;
+    let mut failed = None;
+    let files = local.files()?;
+    if !files.is_empty() && state.folder.is_none() {
+        state.folder = Some(uuid::Uuid::new_v4().simple().to_string());
+    }
+    for file in files {
+        let (Some(name), Some(path)) = (remote_file(&file.id), local.file(&file.id)) else {
+            continue;
+        };
+        if state.files.contains(&file.id) || !path.is_file() {
+            continue;
+        }
+        let body = std::fs::read(path)?;
+        if sha256_hex(&body) != file.sha256 {
+            continue;
+        }
+        if !prepared {
+            remote.prepare();
+            prepared = true;
+        }
+        match remote.put(&name, &body, None) {
+            Ok(_) => {
+                state.files.insert(file.id);
+            }
+            Err(error) => failed = Some(error),
+        }
+    }
+    Ok(failed)
+}
+
+fn pull_files(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> AppResult<bool> {
+    let wanted = local.files()?;
+    let mut arrived = false;
+    for file in &wanted {
+        let (Some(name), Some(path)) = (remote_file(&file.id), local.file(&file.id)) else {
+            continue;
+        };
+        if path.is_file() {
+            continue;
+        }
+        let Some(found) = remote.get(&name)? else {
+            continue;
+        };
+        if sha256_hex(&found.body) != file.sha256 {
+            continue;
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let part = path.with_extension("part");
+        std::fs::write(&part, &found.body)?;
+        std::fs::rename(&part, &path)?;
+        state.files.insert(file.id.clone());
+        arrived = true;
+    }
+    let stale: Vec<String> = state
+        .files
+        .iter()
+        .filter(|id| !wanted.iter().any(|f| &f.id == *id))
+        .cloned()
+        .collect();
+    for id in stale {
+        if let Some(name) = remote_file(&id) {
+            remote.delete(&name)?;
+        }
+        if let Some(path) = local.file(&id) {
+            let _ = std::fs::remove_file(path);
+        }
+        state.files.remove(&id);
+    }
+    Ok(arrived)
 }
 
 fn upload(
@@ -295,6 +417,8 @@ fn upload(
         sha256: sha256_hex(&body),
         fingerprint: fingerprint.clone(),
         content: content.clone(),
+        seal: remote.seal(),
+        folder: state.folder.clone(),
         updated_at: now_ts(),
     };
     if !remote.put(MANIFEST, &serde_json::to_vec(&manifest)?, etag.as_deref())? {
@@ -562,10 +686,19 @@ impl Remote for WebDav {
                     .header("ETag")
                     .filter(|e| !e.starts_with("W/"))
                     .map(String::from);
+                let limit = if name == MANIFEST {
+                    MAX_MANIFEST
+                } else {
+                    MAX_DOWNLOAD
+                };
                 let mut body = Vec::new();
-                resp.into_reader()
-                    .take(MAX_DOWNLOAD)
-                    .read_to_end(&mut body)?;
+                resp.into_reader().take(limit + 1).read_to_end(&mut body)?;
+                if body.len() as u64 > limit {
+                    return Err(msg(tr!(
+                        "The file {name} in the sync folder is too large",
+                        "Die Datei {name} im Sync-Ordner ist zu groß"
+                    )));
+                }
                 Ok(Some(Fetched { body, etag }))
             }
             Err(ureq::Error::Status(404, _)) => Ok(None),
@@ -603,6 +736,95 @@ impl Remote for WebDav {
     }
 }
 
+struct Sealed<R> {
+    remote: R,
+    key: SealKey,
+}
+
+fn other_passphrase() -> AppError {
+    msg(tr!(
+        "The sync folder uses another passphrase. Enter it in the sync settings.",
+        "Der Sync-Ordner nutzt eine andere Passphrase. Gib sie in den Sync-Einstellungen ein."
+    ))
+}
+
+fn unsealed() -> AppError {
+    msg(tr!(
+        "The sync folder contains unencrypted data. Choose an empty folder.",
+        "Der Sync-Ordner enthält unverschlüsselte Daten. Wähle einen leeren Ordner."
+    ))
+}
+
+impl<R: Remote> Remote for Sealed<R> {
+    fn prepare(&self) {
+        self.remote.prepare();
+    }
+
+    fn get(&self, name: &str) -> AppResult<Option<Fetched>> {
+        let Some(found) = self.remote.get(name)? else {
+            return Ok(None);
+        };
+        if name == MANIFEST {
+            return Ok(Some(found));
+        }
+        if name.starts_with(FILE_PREFIX) {
+            return Ok(self.key.open(name, &found.body).ok().map(|body| Fetched {
+                body,
+                etag: found.etag,
+            }));
+        }
+        Ok(Some(Fetched {
+            body: self.key.open(name, &found.body)?,
+            etag: found.etag,
+        }))
+    }
+
+    fn put(&self, name: &str, body: &[u8], if_match: Option<&str>) -> AppResult<bool> {
+        if name == MANIFEST {
+            return self.remote.put(name, body, if_match);
+        }
+        self.remote.put(name, &self.key.seal(name, body)?, if_match)
+    }
+
+    fn delete(&self, name: &str) -> AppResult<()> {
+        self.remote.delete(name)
+    }
+
+    fn seal(&self) -> Option<Seal> {
+        Some(self.key.public())
+    }
+
+    fn accepts(&self, manifest: &Manifest) -> AppResult<()> {
+        let seal = manifest.seal.as_ref().ok_or_else(unsealed)?;
+        if self.key.fits(seal) {
+            Ok(())
+        } else {
+            Err(other_passphrase())
+        }
+    }
+}
+
+fn unlock(
+    remote: &dyn Remote,
+    current: Option<&SealKey>,
+    passphrase: &str,
+) -> AppResult<(SealKey, bool)> {
+    let (manifest, _) = read_manifest(remote)?;
+    let Some(manifest) = manifest else {
+        return Ok((SealKey::new(passphrase)?, true));
+    };
+    let seal = manifest.seal.ok_or_else(unsealed)?;
+    let key = SealKey::derive(passphrase, &seal.salt)?;
+    if !key.fits(&seal) {
+        return Err(msg(tr!(
+            "This is not the passphrase of the sync folder",
+            "Das ist nicht die Passphrase des Sync-Ordners"
+        )));
+    }
+    let moved = current.is_none_or(|k| k.public().salt != seal.salt);
+    Ok((key, moved))
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -611,12 +833,16 @@ pub struct Config {
     pub user: String,
     #[serde(skip_serializing)]
     pub password: String,
+    #[serde(skip)]
+    key: Option<SealKey>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
 struct Credentials {
     user: String,
     password: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    key: Option<SealKey>,
 }
 
 fn secret_key(dir: &Path) -> String {
@@ -627,13 +853,27 @@ fn keep_credentials(dir: &Path, config: &Config) -> AppResult<()> {
     let credentials = Credentials {
         user: config.user.clone(),
         password: config.password.clone(),
+        key: config.key.clone(),
     };
     crate::secrets::write(&secret_key(dir), &serde_json::to_string(&credentials)?)
 }
 
 impl Config {
     fn ready(&self) -> bool {
-        !self.url.trim().is_empty() && !self.user.trim().is_empty()
+        !self.url.trim().is_empty()
+            && !self.user.trim().is_empty()
+            && (self.key.is_some() || !config().sync.encrypted())
+    }
+
+    fn open(&self) -> AppResult<Box<dyn Remote>> {
+        let remote = WebDav::new(self)?;
+        match &self.key {
+            Some(key) if config().sync.encrypted() => Ok(Box::new(Sealed {
+                remote,
+                key: key.clone(),
+            })),
+            _ => Ok(Box::new(remote)),
+        }
     }
 }
 
@@ -656,6 +896,7 @@ fn load(dir: &Path) -> AppResult<Stored> {
         let credentials: Credentials = serde_json::from_str(&json).unwrap_or_default();
         stored.config.user = credentials.user;
         stored.config.password = credentials.password;
+        stored.config.key = credentials.key;
     }
     Ok(stored)
 }
@@ -673,6 +914,8 @@ pub struct SyncInfo {
     pub user: String,
     pub has_password: bool,
     pub configured: bool,
+    pub encrypted: bool,
+    pub has_passphrase: bool,
     pub synced_at: Option<String>,
 }
 
@@ -681,6 +924,8 @@ pub struct SyncInput {
     pub url: String,
     pub user: String,
     pub password: Option<String>,
+    #[serde(default)]
+    pub passphrase: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -695,11 +940,14 @@ fn info(stored: &Stored) -> SyncInfo {
         user: stored.config.user.clone(),
         has_password: !stored.config.password.is_empty(),
         configured: stored.config.ready(),
+        encrypted: config().sync.encrypted(),
+        has_passphrase: stored.config.key.is_some(),
         synced_at: stored.state.synced_at.clone(),
     }
 }
 
 fn save(dir: &Path, input: SyncInput) -> AppResult<SyncInfo> {
+    let _running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
     let mut stored = load(dir)?;
     let url = input.url.trim().trim_end_matches('/').to_string();
     if !url.is_empty() {
@@ -715,6 +963,14 @@ fn save(dir: &Path, input: SyncInput) -> AppResult<SyncInfo> {
     stored.config.user = input.user.trim().to_string();
     if let Some(password) = input.password {
         stored.config.password = password;
+    }
+    if let Some(passphrase) = input.passphrase.filter(|_| config().sync.encrypted()) {
+        let remote = WebDav::new(&stored.config)?;
+        let (key, moved) = unlock(&remote, stored.config.key.as_ref(), &passphrase)?;
+        if moved {
+            stored.state = State::default();
+        }
+        stored.config.key = Some(key);
     }
     keep_credentials(dir, &stored.config)?;
     store(dir, &stored)?;
@@ -992,6 +1248,49 @@ pub struct Records<'a> {
     pub tables: &'a [&'a str],
 }
 
+struct RecordsWithFiles<'a> {
+    records: Records<'a>,
+    list: FileList,
+}
+
+impl Local for RecordsWithFiles<'_> {
+    fn snapshot_name(&self, version: u64, id: &str) -> String {
+        self.records.snapshot_name(version, id)
+    }
+
+    fn fingerprint(&self) -> AppResult<String> {
+        self.records.fingerprint()
+    }
+
+    fn export(&self) -> AppResult<Vec<u8>> {
+        self.records.export()
+    }
+
+    fn snapshot(&self, fingerprint: String) -> AppResult<(Vec<u8>, String)> {
+        self.records.snapshot(fingerprint)
+    }
+
+    fn import(&self, bytes: &[u8], expected: Option<&str>) -> AppResult<Option<Prints>> {
+        self.records.import(bytes, expected)
+    }
+
+    fn merges(&self) -> bool {
+        true
+    }
+
+    fn merge(&self, bytes: &[u8]) -> AppResult<bool> {
+        self.records.merge(bytes)
+    }
+
+    fn files(&self) -> AppResult<Vec<SyncFile>> {
+        (self.list)(&*self.records.state.conn()?)
+    }
+
+    fn file(&self, id: &str) -> Option<PathBuf> {
+        remote_file(id).map(|_| self.records.state.files_dir().join(id))
+    }
+}
+
 impl Records<'_> {
     fn hash(&self, conn: &Connection) -> AppResult<String> {
         let mut tables: Vec<String> = self.tables.iter().map(|t| t.to_string()).collect();
@@ -1064,7 +1363,13 @@ pub fn local(state: &AppState) -> Box<dyn Local + '_> {
             skip,
             untracked,
         }),
-        SyncKind::Records { tables } => Box::new(Records { state, tables }),
+        SyncKind::Records { tables, files, .. } => {
+            let records = Records { state, tables };
+            match files {
+                Some(list) => Box::new(RecordsWithFiles { records, list }),
+                None => Box::new(records),
+            }
+        }
     }
 }
 
@@ -1125,9 +1430,10 @@ pub fn run(state: &AppState, mode: Mode) -> AppResult<SyncReport> {
                 "Richte zuerst die Synchronisation ein"
             )));
         }
-        let remote = WebDav::new(&stored.config)?;
-        let outcome = sync(&*local(state), &remote, &mut stored.state, mode)?;
+        let remote = stored.config.open()?;
+        let outcome = sync(&*local(state), &*remote, &mut stored.state, mode);
         store(dir, &stored)?;
+        let outcome = outcome?;
         Ok(SyncReport {
             outcome,
             info: info(&stored),
@@ -1159,8 +1465,11 @@ pub fn sync_settings(app: tauri::AppHandle) -> AppResult<SyncInfo> {
 }
 
 #[tauri::command]
-pub fn save_sync_settings(app: tauri::AppHandle, input: SyncInput) -> AppResult<SyncInfo> {
-    save(&state_dir(&app), input)
+pub async fn save_sync_settings(app: tauri::AppHandle, input: SyncInput) -> AppResult<SyncInfo> {
+    let dir = state_dir(&app);
+    tauri::async_runtime::spawn_blocking(move || save(&dir, input))
+        .await
+        .map_err(|e| AppError::Msg(e.to_string()))?
 }
 
 #[tauri::command]
@@ -1735,6 +2044,7 @@ mod tests {
                 url: "http://nas:5005/sync/app".into(),
                 user: "sync".into(),
                 password: Some("secret".into()),
+                passphrase: None,
             },
         )
         .unwrap();
@@ -1755,6 +2065,7 @@ mod tests {
             url: url.into(),
             user: "sync".into(),
             password: password.map(String::from),
+            passphrase: None,
         };
         assert!(save(dir.path(), input("http://dav.example.com/app", Some("pw"))).is_err());
         save(dir.path(), input("https://dav.example.com/app", Some("pw"))).unwrap();
@@ -1770,6 +2081,7 @@ mod tests {
     fn webdav_against_a_real_server() {
         let env = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} is not set"));
         let nas = WebDav::new(&Config {
+            key: None,
             url: env("MID_SYNC_URL"),
             user: env("MID_SYNC_USER"),
             password: env("MID_SYNC_PASSWORD"),
@@ -1831,6 +2143,7 @@ mod tests {
             url: url.into(),
             user: "sync".into(),
             password: password.map(String::from),
+            passphrase: None,
         };
         save(
             &dir,
@@ -1986,6 +2299,8 @@ mod tests {
 
     fn publish(nas: &Nas, body: &[u8]) {
         let manifest = Manifest {
+            seal: None,
+            folder: None,
             version: 1,
             file: "snapshot.db".into(),
             previous: None,
@@ -2566,6 +2881,8 @@ mod tests {
             for (file, previous) in [(name, None), ("ok.db", Some(name))] {
                 let nas = Nas::default();
                 let manifest = Manifest {
+                    seal: None,
+                    folder: None,
                     version: 1,
                     file: file.into(),
                     previous: previous.map(String::from),
@@ -2641,9 +2958,246 @@ mod tests {
             },
         );
         assert_eq!(left(), names.len());
-        remove_leftovers(dir.path(), &SyncKind::Records { tables: TABLES });
+        remove_leftovers(dir.path(), &SyncKind::records(TABLES));
         assert_eq!(left(), 0);
         assert!(!dir.path().join("sync-merge").exists());
         assert!(dir.path().join("test-app.db").exists());
+    }
+
+    fn listed_files(conn: &Connection) -> AppResult<Vec<SyncFile>> {
+        Ok(conn
+            .prepare("SELECT id, title FROM notes WHERE deleted = 0 AND id LIKE 'f%'")?
+            .query_map([], |r| {
+                Ok(SyncFile {
+                    id: r.get(0)?,
+                    sha256: r.get(1)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?)
+    }
+
+    fn with_files(app: &AppState) -> RecordsWithFiles<'_> {
+        RecordsWithFiles {
+            records: Records {
+                state: app,
+                tables: TABLES,
+            },
+            list: listed_files,
+        }
+    }
+
+    impl Device {
+        fn attach(&self, id: &str, content: &[u8], stamp: &str) {
+            self.write(id, &sha256_hex(content), stamp);
+            std::fs::create_dir_all(self.app.files_dir()).unwrap();
+            std::fs::write(self.app.files_dir().join(id), content).unwrap();
+        }
+
+        fn exchange(&mut self, remote: &dyn Remote) -> AppResult<Outcome> {
+            let app = self.app.clone();
+            sync(&with_files(&app), remote, &mut self.state, Mode::Auto)
+        }
+
+        fn file(&self, id: &str) -> Option<Vec<u8>> {
+            std::fs::read(self.app.files_dir().join(id)).ok()
+        }
+    }
+
+    #[test]
+    fn files_travel_once_and_leave_with_their_record() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.attach("f1", b"pixels", T1);
+        assert_eq!(mac.exchange(&nas).unwrap(), Outcome::Uploaded);
+        let revision = |nas: &Nas| nas.files.borrow()["file-f1"].1;
+        let first = revision(&nas);
+        assert_eq!(phone.exchange(&nas).unwrap(), Outcome::Downloaded);
+        assert_eq!(phone.file("f1").unwrap(), b"pixels");
+        phone.write("a", "Phone", T1);
+        phone.exchange(&nas).unwrap();
+        mac.exchange(&nas).unwrap();
+        assert_eq!(revision(&nas), first);
+
+        records::tombstone(&mac.app.conn().unwrap(), "notes", "f1", &[]).unwrap();
+        mac.exchange(&nas).unwrap();
+        assert!(!nas.files.borrow().contains_key("file-f1"));
+        assert_eq!(mac.file("f1"), None);
+        phone.exchange(&nas).unwrap();
+        assert_eq!(phone.file("f1"), None);
+    }
+
+    #[test]
+    fn a_file_that_is_missing_or_altered_is_left_out() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.attach("f1", b"pixels", T1);
+        mac.attach("f2", b"more", T1);
+        mac.write("f/../x", "odd", T1);
+        mac.exchange(&nas).unwrap();
+        nas.files.borrow_mut().remove("file-f2");
+        nas.put("file-f1", b"other", None).unwrap();
+        phone.exchange(&nas).unwrap();
+        assert_eq!(phone.file("f1"), None);
+        assert_eq!(phone.file("f2"), None);
+        nas.put("file-f1", b"pixels", None).unwrap();
+        assert_eq!(phone.exchange(&nas).unwrap(), Outcome::Downloaded);
+        assert_eq!(phone.file("f1").unwrap(), b"pixels");
+    }
+
+    #[test]
+    fn files_are_sent_again_when_the_folder_was_emptied() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        mac.attach("f1", b"pixels", T1);
+        mac.exchange(&nas).unwrap();
+        nas.files.borrow_mut().clear();
+        mac.exchange(&nas).unwrap();
+        assert!(nas.files.borrow().contains_key("file-f1"));
+    }
+
+    #[test]
+    fn a_device_sends_its_files_again_after_another_one_filled_an_empty_folder() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.attach("f1", b"pixels", T1);
+        mac.exchange(&nas).unwrap();
+        phone.exchange(&nas).unwrap();
+        std::fs::remove_file(phone.app.files_dir().join("f1")).unwrap();
+        nas.files.borrow_mut().clear();
+        phone.exchange(&nas).unwrap();
+        assert!(!nas.files.borrow().contains_key("file-f1"));
+        mac.exchange(&nas).unwrap();
+        assert!(nas.files.borrow().contains_key("file-f1"));
+    }
+
+    struct Picky(Nas);
+
+    impl Remote for Picky {
+        fn get(&self, name: &str) -> AppResult<Option<Fetched>> {
+            self.0.get(name)
+        }
+
+        fn put(&self, name: &str, body: &[u8], if_match: Option<&str>) -> AppResult<bool> {
+            if name == "file-f1" {
+                return Err(msg("too large"));
+            }
+            self.0.put(name, body, if_match)
+        }
+
+        fn delete(&self, name: &str) -> AppResult<()> {
+            self.0.delete(name)
+        }
+    }
+
+    #[test]
+    fn a_file_the_server_refuses_does_not_hold_back_the_rest() {
+        let nas = Picky(Nas::default());
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        mac.write("a", "Words", T1);
+        mac.attach("f1", b"pixels", T1);
+        mac.attach("f2", b"more", T2);
+        assert!(mac.exchange(&nas).is_err());
+        phone.exchange(&nas).unwrap();
+        assert!(phone.notes().contains(&"Words".to_string()));
+        assert_eq!(phone.file("f2").unwrap(), b"more");
+    }
+
+    #[test]
+    fn a_damaged_encrypted_file_is_left_out() {
+        let mut mac = Device::new("mac");
+        let folder = sealed(&Nas::default(), &SealKey::new("three green pears").unwrap());
+        mac.attach("f1", b"pixels", T1);
+        mac.attach("f2", b"more", T2);
+        mac.exchange(&folder).unwrap();
+        folder.remote.put("file-f1", b"junk", None).unwrap();
+        let mut phone = Device::new("phone");
+        assert_eq!(phone.exchange(&folder).unwrap(), Outcome::Downloaded);
+        assert_eq!(phone.file("f1"), None);
+        assert_eq!(phone.file("f2").unwrap(), b"more");
+    }
+
+    fn sealed(nas: &Nas, key: &SealKey) -> Sealed<Nas> {
+        Sealed {
+            remote: Nas {
+                files: RefCell::new(nas.files.borrow().clone()),
+                revision: RefCell::new(*nas.revision.borrow()),
+            },
+            key: key.clone(),
+        }
+    }
+
+    #[test]
+    fn an_encrypted_folder_shows_nothing_but_the_manifest() {
+        let mut mac = Device::new("mac");
+        let mut phone = Device::new("phone");
+        let (key, moved) = unlock(&Nas::default(), None, "three green pears").unwrap();
+        assert!(moved);
+        let folder = sealed(&Nas::default(), &key);
+        mac.write("a", "Private words", T1);
+        mac.attach("f1", b"private pixels", T1);
+        mac.exchange(&folder).unwrap();
+        for (name, (body, _)) in folder.remote.files.borrow().iter() {
+            let text = String::from_utf8_lossy(body);
+            assert!(!text.contains("rivate"), "{name}");
+            assert!(!text.contains("SQLite"), "{name}");
+        }
+        let (second, moved) = unlock(&folder.remote, None, "three green pears").unwrap();
+        assert!(moved);
+        let on_phone = Sealed {
+            remote: folder.remote,
+            key: second,
+        };
+        phone.exchange(&on_phone).unwrap();
+        assert!(phone.notes().contains(&"Private words".to_string()));
+        assert_eq!(phone.file("f1").unwrap(), b"private pixels");
+    }
+
+    #[test]
+    fn a_wrong_passphrase_and_altered_data_change_nothing() {
+        let mut mac = Device::new("mac");
+        let key = SealKey::new("three green pears").unwrap();
+        let folder = sealed(&Nas::default(), &key);
+        mac.write("a", "Mac", T1);
+        mac.exchange(&folder).unwrap();
+        assert!(unlock(&folder.remote, None, "three green apples").is_err());
+
+        let mut phone = Device::new("phone");
+        phone.write("b", "Phone", T1);
+        let stranger = SealKey::new("three green apples").unwrap();
+        let before = folder.remote.files.borrow().clone();
+        let other = Sealed {
+            remote: folder.remote,
+            key: stranger,
+        };
+        assert!(phone.exchange(&other).is_err());
+        assert_eq!(*other.remote.files.borrow(), before);
+
+        let folder = Sealed {
+            remote: other.remote,
+            key,
+        };
+        for (name, (body, _)) in folder.remote.files.borrow_mut().iter_mut() {
+            if name != MANIFEST {
+                let last = body.len() - 1;
+                body[last] ^= 1;
+            }
+        }
+        assert!(phone.exchange(&folder).is_err());
+        assert_eq!(phone.notes(), vec!["Phone"]);
+    }
+
+    #[test]
+    fn unencrypted_data_is_refused_when_a_passphrase_is_set() {
+        let nas = Nas::default();
+        let mut mac = Device::new("mac");
+        mac.write("a", "Mac", T1);
+        mac.exchange(&nas).unwrap();
+        assert!(unlock(&nas, None, "three green pears").is_err());
+        let folder = sealed(&nas, &SealKey::new("three green pears").unwrap());
+        assert!(Device::new("phone").exchange(&folder).is_err());
     }
 }

@@ -789,7 +789,7 @@ mod tests {
     #[test]
     fn a_later_import_on_the_phone_does_not_beat_an_edit_or_delete_elsewhere() {
         crate::init();
-        let SyncKind::Records { tables } = crate::CONFIG.sync else {
+        let SyncKind::Records { tables, .. } = crate::CONFIG.sync else {
             panic!("Midori syncs records");
         };
         let root = std::env::temp_dir().join(format!("midori-{}", mid_core::util::new_id()));
@@ -945,7 +945,7 @@ mod tests {
     #[test]
     fn a_reinstalled_phone_does_not_beat_an_edit_or_delete_elsewhere() {
         crate::init();
-        let SyncKind::Records { tables } = crate::CONFIG.sync else {
+        let SyncKind::Records { tables, .. } = crate::CONFIG.sync else {
             panic!("Midori syncs records");
         };
         let root = std::env::temp_dir().join(format!("midori-{}", mid_core::util::new_id()));

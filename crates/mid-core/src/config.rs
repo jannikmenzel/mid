@@ -26,7 +26,7 @@ pub enum Untracked {
     Columns(&'static str, &'static [&'static str]),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum SyncKind {
     Database {
         untracked: &'static [Untracked],
@@ -37,7 +37,37 @@ pub enum SyncKind {
     },
     Records {
         tables: &'static [&'static str],
+        files: Option<FileList>,
+        encrypted: bool,
     },
+}
+
+pub type FileList = fn(&Connection) -> AppResult<Vec<SyncFile>>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyncFile {
+    pub id: String,
+    pub sha256: String,
+}
+
+impl SyncKind {
+    pub const fn records(tables: &'static [&'static str]) -> Self {
+        SyncKind::Records {
+            tables,
+            files: None,
+            encrypted: false,
+        }
+    }
+
+    pub fn encrypted(&self) -> bool {
+        matches!(
+            self,
+            SyncKind::Records {
+                encrypted: true,
+                ..
+            }
+        )
+    }
 }
 
 pub struct McpConfig {

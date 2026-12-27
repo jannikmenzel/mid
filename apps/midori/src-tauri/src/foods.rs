@@ -806,7 +806,7 @@ mod tests {
         use mid_core::sync::{Local, Records};
         use mid_core::{AppState, SyncKind};
         crate::init();
-        let SyncKind::Records { tables } = crate::CONFIG.sync else {
+        let SyncKind::Records { tables, .. } = crate::CONFIG.sync else {
             panic!("Midori syncs records");
         };
         let root = std::env::temp_dir().join(format!("midori-{}", mid_core::util::new_id()));

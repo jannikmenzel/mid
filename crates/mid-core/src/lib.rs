@@ -16,6 +16,7 @@ pub mod mcp_setup;
 pub mod records;
 pub mod runtime;
 pub mod schedule;
+pub mod seal;
 pub mod secrets;
 pub mod settings;
 pub mod sync;

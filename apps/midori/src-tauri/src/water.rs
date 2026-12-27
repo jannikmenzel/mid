@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn water_from_two_devices_adds_up_after_a_merge() {
         crate::init();
-        let SyncKind::Records { tables } = crate::CONFIG.sync else {
+        let SyncKind::Records { tables, .. } = crate::CONFIG.sync else {
             panic!("Midori syncs records");
         };
         let root = std::env::temp_dir().join(format!("midori-{}", mid_core::util::new_id()));

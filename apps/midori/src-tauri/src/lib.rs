@@ -69,7 +69,7 @@ pub static CONFIG: Config = Config {
     identifier: "app.midori",
     version: env!("CARGO_PKG_VERSION"),
     migrations: migrations::ALL,
-    sync: SyncKind::Records { tables: SYNCED },
+    sync: SyncKind::records(SYNCED),
     mcp: McpConfig {
         instructions: MCP_INSTRUCTIONS,
         tools: commands::TOOLS,
