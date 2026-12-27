@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileText, House, LayoutGrid, Plus, Settings as SettingsIcon, Shapes } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FileText, House, LayoutGrid, Plus, Settings as SettingsIcon, Shapes, TextSearch } from "lucide-react";
 import {
   AppShell,
   CommandPalette,
   dataChanged,
   errorMessage,
+  IS_MAC,
+  isTouch,
   LoadError,
   LockScreen,
   SyncConflict,
@@ -35,7 +37,8 @@ import { SpaceNav } from "./components/SpaceNav";
 import { ContextMenuProvider } from "./components/ContextMenu";
 import { PageView } from "./components/PageView";
 import { api, type NewPage } from "./lib/api";
-import { AppContext, type Route } from "./lib/app";
+import { goTo, placesOf } from "./editor/find";
+import { AppContext, type OpenEditor, type Route } from "./lib/app";
 import { useExternalChanges } from "./lib/external";
 import { titleOf } from "./lib/labels";
 import { queries } from "./lib/queries";
@@ -79,6 +82,15 @@ export default function App() {
   useInstalledNotice(update.current, splashGone && locked === false);
   useDarkMode();
   useAppShortcuts(() => setPaletteOpen((o) => !o), { mask: false });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "f" || e.shiftKey || e.altKey || !(IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey)) return;
+      e.preventDefault();
+      if (!document.querySelector('[aria-modal="true"]')) setPaletteOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useAutoSync(reloadSettings, SYNC_DELAY);
   useExternalChanges();
 
@@ -112,11 +124,23 @@ export default function App() {
     [go, toast, current],
   );
   const names = spaces.data;
+  const open = useRef<OpenEditor | null>(null);
+  const showEditor = useCallback((next: OpenEditor | null) => void (open.current = next), []);
   const search = useCallback(
     async (query: string): Promise<PaletteItem[]> => {
-      const hits = await api.searchPages(query);
+      const shown = open.current?.editor.isDestroyed ? null : open.current;
+      const places = shown ? placesOf(shown.editor, query) : [];
+      const hits = (await api.searchPages(query)).filter((hit) => !places.length || hit.id !== shown?.page);
       const own = hits.filter((hit) => hit.space_id === current);
-      return [...own, ...hits.filter((hit) => hit.space_id !== current)].map((hit) => ({
+      const here = places.map((place) => ({
+        id: `h-${place.from}`,
+        group: t("On this page"),
+        title: place.text,
+        subtitle: place.heading,
+        icon: <TextSearch className="size-4" />,
+        run: () => goTo(shown!.editor, place, !isTouch()),
+      }));
+      const found = [...own, ...hits.filter((hit) => hit.space_id !== current)].map((hit) => ({
         id: `s-${hit.id}`,
         group: hit.space_id === current ? t("Found") : (names?.find((item) => item.id === hit.space_id)?.name ?? t("Found")),
         title: titleOf(hit),
@@ -124,6 +148,7 @@ export default function App() {
         icon: <IconOf page={hit} />,
         run: () => openPage(hit.id),
       }));
+      return [...here, ...found];
     },
     [openPage, current, names],
   );
@@ -138,7 +163,7 @@ export default function App() {
   if (!settings || locked === null || !space) return null;
   if (locked) return <LockScreen ready={splashGone} onUnlock={unlock} />;
 
-  const context = { route, params, go, openPage, newPage, space, spaces: spaces.data ?? [], enterSpace, followSpace: setSpaceId, icons, settings, updateSettings };
+  const context = { route, params, go, openPage, newPage, space, spaces: spaces.data ?? [], enterSpace, followSpace: setSpaceId, showEditor, icons, settings, updateSettings };
   if (!settings.onboarded)
     return (
       <AppContext.Provider value={context}>

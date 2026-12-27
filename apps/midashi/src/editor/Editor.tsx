@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { Extension, type Node, type NodeViewRenderer } from "@tiptap/core";
+import { Extension, type Editor as TiptapEditor, type Node, type NodeViewRenderer } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { cx, dataChanged, errorMessage, t, useDataChanged, useToast } from "@mid/ui";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { BlockHandle } from "./BlockHandle";
+import { CodeColors, codeView } from "./code";
+import { CodeLanguage } from "./CodeLanguage";
+import { ColumnKeys, columnView } from "./columns";
 import { databaseView, PageContext } from "./DatabaseBlock";
 import { addFiles, filesChanged, pickers, pictureView, targetOf } from "./files";
+import { Find } from "./find";
 import { FormatBar } from "./FormatBar";
 import { fromMd, toMd } from "./markdown";
 import { Mention, type PageChoice } from "./mention";
@@ -16,6 +20,8 @@ import { Slash, type SlashState } from "./slash";
 import { ACTIVE_ITEM, SlashMenu } from "./SlashMenu";
 import { currentBlock, moveBlock } from "./move";
 import type { MenuState } from "./suggest";
+import { TableTotals } from "./TableTotals";
+import { TexKeys, texView } from "./tex";
 import "./editor.css";
 
 interface EditorProps {
@@ -24,6 +30,7 @@ interface EditorProps {
   pageId?: string;
   compact?: boolean;
   autoFocus?: boolean;
+  onReady?: (editor: TiptapEditor) => void;
 }
 
 const Move = Extension.create({
@@ -37,10 +44,10 @@ const Move = Extension.create({
   },
 });
 
-const VIEWS: Record<string, () => NodeViewRenderer> = { image: () => pictureView, database: () => databaseView };
+const VIEWS: Record<string, () => NodeViewRenderer> = { image: () => pictureView, database: () => databaseView, tex: () => texView, texBlock: () => texView, codeBlock: () => codeView, column: () => columnView };
 const shown = schemaExtensions.map((extension) => (extension.name in VIEWS ? (extension as Node).extend({ addNodeView: VIEWS[extension.name] }) : extension));
 
-export function Editor({ initial, onChange, pageId, compact = false, autoFocus = false }: EditorProps) {
+export function Editor({ initial, onChange, pageId, compact = false, autoFocus = false, onReady }: EditorProps) {
   const { openPage, space } = useApp();
   const toast = useToast();
   const [slash, setSlash] = useState<SlashState | null>(null);
@@ -70,6 +77,10 @@ export function Editor({ initial, onChange, pageId, compact = false, autoFocus =
     () => [
       ...shown,
       Move,
+      ColumnKeys,
+      TexKeys,
+      CodeColors,
+      Find,
       Placeholder.configure({ placeholder: t("Write or press / for blocks") }),
       Slash.configure({ onChange: setSlash }),
       Mention.configure({
@@ -138,7 +149,9 @@ export function Editor({ initial, onChange, pageId, compact = false, autoFocus =
     else dom?.removeAttribute("aria-activedescendant");
   }, [editor, menuOpen]);
   useEffect(() => {
-    if (editor) pickers.set(editor, () => input.current?.click());
+    if (!editor) return;
+    pickers.set(editor, () => input.current?.click());
+    onReady?.(editor);
   }, [editor]);
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -153,6 +166,8 @@ export function Editor({ initial, onChange, pageId, compact = false, autoFocus =
       <PageContext.Provider value={pageId ?? null}>
         <EditorContent editor={editor} />
       </PageContext.Provider>
+      {editor && <TableTotals editor={editor} />}
+      {editor && <CodeLanguage editor={editor} />}
       {editor && <FormatBar editor={editor} />}
       <SlashMenu state={slash} />
       <SlashMenu state={mention} label={t("Link a page")} />

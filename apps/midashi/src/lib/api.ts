@@ -99,7 +99,7 @@ export interface TypeInput {
   properties: PropertyInput[];
 }
 
-export type Layout = "table" | "list" | "board" | "calendar" | "gallery";
+export type Layout = "table" | "list" | "board" | "calendar" | "gallery" | "timeline" | "chart";
 export type Op = "is" | "is_not" | "contains" | "less" | "greater" | "empty" | "not_empty";
 
 export interface Filter {
@@ -125,6 +125,10 @@ export interface ViewConfig {
   order: string[];
   widths: Record<string, number>;
   size: Size;
+  totals: Record<string, string>;
+  end: string | null;
+  chart: string;
+  measure: string;
 }
 
 export interface View {
@@ -210,6 +214,7 @@ export const api = {
   queryPages: (typeId: string, { filters, any, sorts }: Pick<ViewConfig, "filters" | "any" | "sorts">, pageId: string | null = null) =>
     invoke<PageRow[]>("query_pages", { typeId, filters, any, sorts, pageId, spaceId: null }),
   createPage: (input: NewPage) => invoke<string>("create_page", { input }),
+  duplicatePage: (id: string) => invoke<string>("duplicate_page", { id }),
   updatePage: (input: PageChange) => invoke<void>("update_page", { input }),
   saveBody: (id: string, markdown: string, base: string | null) => invoke<Saved>("save_body", { id, markdown, base }),
   setValue: (pageId: string, propertyId: string, value: Value) => invoke<void>("set_value", { pageId, propertyId, value }),

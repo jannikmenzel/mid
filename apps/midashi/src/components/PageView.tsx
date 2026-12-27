@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { History, PanelRight, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
+import { Copy, History, PanelRight, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
 import { Button, dataChanged, DeleteButton, errorMessage, ErrorNote, IconButton, Sheet, Skeleton, t, Textarea, useDataChanged, useQuery, useToast } from "@mid/ui";
+import type { Editor as LiveEditor } from "@tiptap/core";
 import { Editor } from "../editor/Editor";
 import { api, type Page, type PageChange, type Value } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useDocument } from "../lib/document";
 import { useBeforeLeave } from "../lib/leave";
 import { queries } from "../lib/queries";
+import { Contents } from "./Contents";
 import { HistorySheet } from "./HistorySheet";
 import { IconPicker } from "./IconPicker";
 import { PagePanel } from "./PagePanel";
@@ -64,7 +66,7 @@ function Title({ page, onSave, onEnter, focus }: { page: Page; onSave: (title: s
 }
 
 export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: boolean }) {
-  const { go, space, followSpace } = useApp();
+  const { go, openPage, space, followSpace, showEditor } = useApp();
   const toast = useToast();
   const { page, error, conflict, resolve, edit, flush, initial, editorKey } = useDocument(id);
   const { data: types } = useQuery(queries.types());
@@ -74,6 +76,13 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
   const [history, setHistory] = useState(false);
   const [plain, setPlain] = useState<{ key: string; text: string } | null>(null);
   const body = useRef<HTMLDivElement>(null);
+  const [editor, setEditor] = useState<LiveEditor | null>(null);
+  const long = initial.length > LONG;
+  const live = !long && editor && !editor.isDestroyed ? editor : null;
+  useEffect(() => {
+    showEditor(live && { page: id, editor: live });
+    return () => showEditor(null);
+  }, [id, live]);
 
   const home = page?.space_id;
   useEffect(() => {
@@ -103,7 +112,6 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
     setDetails(false);
     action();
   };
-  const long = initial.length > LONG;
 
   return (
     <div data-narrow={page.narrow || undefined} className="flex min-w-0 flex-col gap-4">
@@ -131,6 +139,7 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
         <IconPicker size="lg" icon={page.icon} fallback={types?.find((type) => type.id === page.type_id)?.icon} onChange={(icon) => change({ icon })} />
         <Title page={page} focus={focusTitle} onSave={(title) => change({ title })} onEnter={focusText} />
         <div className="flex items-center gap-1">
+          {live && <Contents key={editorKey} editor={live} />}
           <IconButton label={t("Properties")} onClick={() => setDetails(true)}>
             <PanelRight className="size-4 touch:size-5" />
           </IconButton>
@@ -151,7 +160,7 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
             />
           </div>
         ) : (
-          <Editor key={editorKey} initial={initial} onChange={edit} pageId={id} />
+          <Editor key={editorKey} initial={initial} onChange={edit} pageId={id} onReady={setEditor} />
         )}
       </div>
       <Sheet
@@ -163,6 +172,11 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
             {!trashed && (
               <Button className="mr-auto text-neg!" icon={<Trash2 className="size-3.5" />} onClick={leaveFor(() => void run(() => api.trashPage(id), () => toast.success(t("Moved to the trash"))))}>
                 {t("Move to trash")}
+              </Button>
+            )}
+            {!trashed && (
+              <Button icon={<Copy className="size-3.5" />} onClick={leaveFor(() => void run(async () => openPage(await api.duplicatePage(id))))}>
+                {t("Duplicate")}
               </Button>
             )}
             <Button icon={<History className="size-3.5" />} onClick={leaveFor(() => void flush().then(() => setHistory(true)))}>

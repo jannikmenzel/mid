@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { FileText, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
+import { Copy, FileText, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
 import { t, useDataChanged, useFloatingPanel, useQuery, useToast } from "@mid/ui";
 import { api, type PageSummary } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useAttempt } from "../lib/attempt";
+import { saveAll } from "../lib/leave";
 import { titleOf } from "../lib/labels";
 import { queries } from "../lib/queries";
 import { PopList, type PopItem } from "./PopList";
@@ -71,6 +72,7 @@ export function usePageMenu() {
             pinned
               ? { id: "unpin", label: t("Remove from navigation"), icon: <PinOff className="size-3.5" />, run: () => void attempt(() => api.deleteNav(pinned.id)) }
               : { id: "pin", label: t("Add to navigation"), icon: <Pin className="size-3.5" />, run: () => void attempt(() => api.saveNav({ id: null, space_id: page.space_id, parent: null, kind: "page", target: page.id, name: null })) },
+            { id: "duplicate", label: t("Duplicate"), icon: <Copy className="size-3.5" />, run: () => void saveAll().then(() => attempt(() => api.duplicatePage(page.id))).then((id) => id && openPage(id)) },
             { id: "trash", label: t("Move to trash"), icon: <Trash2 className="size-3.5" />, danger: true, run: () => void attempt(() => api.trashPage(page.id).then(() => toast.success(t("Moved to the trash")))) },
           ],
     );

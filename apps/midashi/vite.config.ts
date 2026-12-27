@@ -19,5 +19,6 @@ export default defineConfig({
   build: {
     target: "safari15",
     sourcemap: false,
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
   },
 });

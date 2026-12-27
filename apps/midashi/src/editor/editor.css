@@ -31,7 +31,7 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pan
 }
 .page-small { min-height: 6rem; }
 .anim-page:has([data-narrow]) { max-width: 800px; }
-.page > * + *,
+:is(.page, .column-body) > * + *,
 .page :is(li, blockquote, [data-callout], [data-type="detailsContent"]) > * + *:not(:where(.database *)) {
   margin-top: 0.5em;
 }
@@ -40,12 +40,12 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pan
   line-height: 1.3;
   letter-spacing: -0.01em;
 }
-.page > :is(h1, h2, h3) + * {
+:is(.page, .column-body) > :is(h1, h2, h3) + * {
   margin-top: 0.35em;
 }
-.page > * + :is(.tableWrapper, blockquote, pre, [data-callout]), .page > :is(.tableWrapper, blockquote, pre, [data-callout]) + :not(hr, h1, h2, h3) { margin-top: 14px; }
-.page > * + h1 { margin-top: 1.4em; }
-.page > * + :is(h2, h3) { margin-top: 1.2em; }
+:is(.page, .column-body) > * + :is(.tableWrapper, blockquote, pre, [data-callout]), :is(.page, .column-body) > :is(.tableWrapper, blockquote, pre, [data-callout]) + :not(hr, h1, h2, h3) { margin-top: 14px; }
+:is(.page, .column-body) > * + h1 { margin-top: 1.4em; }
+:is(.page, .column-body) > * + :is(h2, h3) { margin-top: 1.2em; }
 .page :is(h1, h2):not(:where(.database *)) { font-family: var(--font-serif); font-weight: 400; line-height: 1.2; }
 .page h1:not(:where(.database *)) { font-size: 1.7em; }
 .page h2:not(:where(.database *)) { font-size: 1.4em; }
@@ -90,9 +90,60 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pan
 .page pre[data-raw] { border-style: dashed; color: var(--muted); white-space: pre-wrap; }
 .page hr { border-color: var(--line); margin: 1.6em 0; }
 .page .picture { border: 1px dashed var(--line); border-radius: 6px; padding: 0.1em 0.45em; color: var(--muted); }
-.page .picture-shown { display: inline-block; max-width: 100%; vertical-align: top; }
+.page .picture-shown { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
 .page .picture-shown img { max-width: 100%; max-height: 40rem; border: 1px solid var(--line); border-radius: 10px; }
 .page .picture-shown[style] img { width: 100%; height: 100%; }
+.page .picture-grip { position: absolute; top: 50%; right: 6px; width: 6px; height: min(48px, 60%); translate: 0 -50%; border: 1px solid rgb(255 255 255 / 0.7); border-radius: 4px; background: rgb(0 0 0 / 0.5); cursor: ew-resize; opacity: 0; transition: opacity 120ms; touch-action: none; }
+.page .picture-grip::after { content: ""; position: absolute; inset: -8px; }
+.page .picture-shown:hover > .picture-grip, .page .picture-grip:active { opacity: 1; }
+@media (hover: none) { .page .picture-grip { opacity: 1; } }
+.page [data-columns] { display: flex; align-items: flex-start; gap: 40px; }
+.page .column { position: relative; flex: 25 1 0; min-width: 0; }
+.page .column-grip { position: absolute; inset: 0 -14px 0 auto; width: 9px; cursor: col-resize; touch-action: none; }
+.page .column-grip::after { content: ""; position: absolute; inset: 0 4px; border-radius: 1px; background: color-mix(in srgb, var(--fg) 30%, transparent); opacity: 0; transition: opacity 120ms; }
+.page .column-grip:is(:hover, .is-dragged)::after { opacity: 1; }
+.page .column:last-child > .column-grip { display: none; }
+@media (max-width: 767px) { .page [data-columns] { flex-direction: column; align-items: stretch; gap: 0.5em; } .page .column { flex: none; } .page .column-grip { display: none; } }
+.page .tex-shown { cursor: pointer; border-radius: 5px; }
+.page .tex-shown:hover { background: var(--hover); }
+.page .tex-shown.is-empty { padding: 0.1em 0.45em; color: var(--muted); background: var(--hover); }
+.page .tex-block { padding: 0.4em 0; text-align: center; overflow: auto hidden; }
+.page .tex-block .tex-shown { display: inline-block; min-width: 4em; max-width: 100%; padding: 0.2em 0.6em; }
+.page .tex-block .katex-display { margin: 0; }
+.page .tex { position: relative; }
+.page .tex-input { display: block; width: 100%; padding: 0.45em 0.7em; resize: none; border: 1px solid var(--block-line); border-radius: 8px; background: var(--block); font-family: var(--font-mono); font-size: 0.86em; line-height: 1.6; text-align: left; outline: none; }
+.page .tex-input:focus { border-color: color-mix(in srgb, var(--fg) 35%, transparent); }
+.page .tex-block .tex-input { margin-top: 0.4em; }
+.page .tex .tex-input { position: absolute; top: calc(100% + 4px); left: 0; z-index: 25; width: 18rem; max-width: 70vw; background: var(--panel); }
+.page pre:not([data-raw]) { position: relative; overflow: hidden; }
+.page pre > code { display: block; overflow-x: auto; }
+.page .code-language { position: absolute; top: 5px; right: 6px; padding: 2px 7px; border-radius: 6px; color: var(--muted); font-family: var(--font-sans); font-size: 11.5px; line-height: 1.5; opacity: 0; transition: opacity 120ms; }
+.page .code-language:hover { background: var(--hover); color: var(--fg); }
+.page pre:is(:hover, .is-inside) > .code-language { opacity: 1; }
+@media (hover: none) { .page .code-language { opacity: 1; } }
+.page pre figure { margin: 0; cursor: pointer; text-align: center; }
+.page pre figure img { display: inline-block; max-width: 100%; height: auto; }
+.page pre figcaption { padding-bottom: 0.7em; color: var(--neg); font-family: var(--font-sans); text-align: left; white-space: normal; }
+.page pre.is-drawn > code { display: none; }
+.page.ProseMirror-focused pre.is-drawn.is-inside > code, .page pre.is-drawn:has(.hit) > code { display: block; margin-top: 1em; }
+.page :is(.hljs-comment, .hljs-quote, .hljs-meta) { color: var(--muted); }
+.page :is(.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-name, .hljs-tag, .hljs-doctag) { color: var(--violet); }
+.page :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-symbol, .hljs-link) { color: var(--pos); }
+.page :is(.hljs-number, .hljs-literal, .hljs-attr, .hljs-attribute, .hljs-selector-attr, .hljs-template-variable) { color: var(--warn); }
+.page :is(.hljs-title, .hljs-section, .hljs-type, .hljs-selector-id, .hljs-selector-class) { color: var(--info); }
+.page .hljs-deletion { color: var(--neg); }
+.page .hljs-emphasis { font-style: italic; }
+.page .hljs-strong { font-weight: 600; }
+.page .hit { border-radius: 2px; background: color-mix(in srgb, var(--warn) 55%, transparent); }
+.page tfoot td:not(:where(.database *)) { padding: 3px 6px; border-top: 1px solid var(--line); border-bottom: 0; }
+.page tfoot button:not(:where(.database *)) { max-width: 100%; padding: 3px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+.page tfoot button:not(:where(.database *)):hover { background: var(--hover); }
+.page tfoot :is(small, span):not(:where(.database *)) { color: var(--muted); font-size: 0.85em; }
+.page tfoot span:not(:where(.database *)) { opacity: 0; }
+.page tfoot:hover span:not(:where(.database *)) { opacity: 1; }
+@media (hover: none) { .page tfoot span:not(:where(.database *)) { opacity: 1; } }
+.page tfoot b:not(:where(.database *)) { font-weight: 500; }
+.page tfoot .is-wrong { color: var(--neg); }
 .page .tableWrapper { width: fit-content; max-width: 100%; overflow: auto hidden; }
 .page .tableWrapper[data-full] { width: 100%; }
 .page .tableWrapper[data-full] > table { width: 100%; min-width: 100%; }
@@ -100,7 +151,7 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pan
 .page table:not(:where(.database *)) { border-collapse: separate; border-spacing: 0; font-size: 0.93em; }
 .page :is(th, td):not(:where(.database *)) { position: relative; min-width: 60px; padding: 7px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .page :is(th, td):not([colwidth], .column-resize-dragging):not(:where(.database *)) { min-width: 7em; }
-.page > .tableWrapper:has([colwidth], .column-resize-dragging) { max-width: 100%; }
+:is(.page, .column-body) > .tableWrapper:has([colwidth], .column-resize-dragging) { max-width: 100%; }
 .page .column-resize-handle { position: absolute; inset: 0 -1px -1px auto; z-index: 2; width: 2px; background: color-mix(in srgb, var(--fg) 30%, transparent); pointer-events: none; }
 .page tr:last-child .column-resize-handle { bottom: 0; }
 .page tr > :last-child > .column-resize-handle { right: 0; }
@@ -117,8 +168,8 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pan
 .page [data-type="details"] > div { flex: 1; min-width: 0; }
 .page summary { list-style: none; font-weight: 500; }
 .page .database { font-size: 0.8125rem; line-height: 1.5; overflow-wrap: normal; }
-.page > * + .database, .page > .database + *, .page > .database + .ProseMirror-gapcursor + * { margin-top: 1em; }
-.page > .ProseMirror-gapcursor:first-child + * { margin-top: 0; }
+:is(.page, .column-body) > * + .database, :is(.page, .column-body) > .database + *, :is(.page, .column-body) > .database + .ProseMirror-gapcursor + * { margin-top: 1em; }
+:is(.page, .column-body) > .ProseMirror-gapcursor:first-child + * { margin-top: 0; }
 .page.ProseMirror-focused .ProseMirror-selectednode { background: var(--hover); border-radius: 6px; }
 .page p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--muted); pointer-events: none; }
 

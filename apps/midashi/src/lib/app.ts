@@ -1,9 +1,15 @@
 import { createContext, useContext, useMemo } from "react";
 import { useQuery, type CoreSettings, type RouteParams } from "@mid/ui";
+import type { Editor } from "@tiptap/core";
 import type { NewPage, PageSummary, PageType, Space } from "./api";
 import { queries } from "./queries";
 
 export type Route = "start" | "pages" | "page" | "types" | "type" | "nav" | "settings";
+
+export interface OpenEditor {
+  page: string;
+  editor: Editor;
+}
 
 export interface AppContextValue {
   route: Route;
@@ -15,6 +21,7 @@ export interface AppContextValue {
   spaces: Space[];
   enterSpace: (id: string) => void;
   followSpace: (id: string) => void;
+  showEditor: (open: OpenEditor | null) => void;
   icons: ReadonlyMap<string, string | null>;
   settings: CoreSettings;
   updateSettings: (patch: Partial<CoreSettings>) => Promise<boolean>;

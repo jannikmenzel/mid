@@ -20,6 +20,7 @@ mid_core::commands! {
     read types::list_types(space_id: Option<String>) -> Vec<Type>, "Lists the types of pages with their properties (id, name, kind, options), template and number of pages.";
     read types::list_properties(space_id: Option<String>) -> Vec<Property>, "Lists all properties with kind and options.";
     add pages::create_page(input: NewPage) -> String, "Creates a page and returns its id. title may be empty, markdown is the text. Without markdown the page starts with the template of its type. values sets properties by id, in the form set_value takes. A page with a type goes into the space of the type, otherwise into space_id or the first space.";
+    add pages::duplicate_page(id: String) -> String, "Copies a page with text, properties and the views of its databases and returns the id of the copy. The pages listed in the databases are not copied.";
     add pages::append_page(id: String, markdown: String) -> Saved, "Adds Markdown to the end of a page.";
     write pages::update_page(input: PageChange) -> (), "Changes title, icon, type or space of a page. unlisted = true keeps it out of search, backlinks and lists, databases still show it. narrow = true shows the page in a narrower column instead of the full width. Moving to another space removes the type. Fields that are left out stay. An empty string removes the icon or the type.";
     write pages::save_body(id: String, markdown: String, base: Option<String>) -> Saved, "Replaces the whole text of a page. base is the version get_page returned. If the page changed since then nothing is saved: saved is false and the answer has the current text and version. Keep blocks you do not understand word for word.";
@@ -116,6 +117,7 @@ mod tests {
                 "list_types",
                 "list_properties",
                 "create_page",
+                "duplicate_page",
                 "append_page",
                 "update_page",
                 "save_body",

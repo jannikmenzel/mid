@@ -56,13 +56,20 @@ fn without_targets(markdown: &str) -> String {
     out
 }
 
+const HIDDEN: [&str; 5] = [
+    "<!-- widths:",
+    "<!-- totals:",
+    "<!-- columns",
+    "<!-- column -->",
+    "<!-- /columns -->",
+];
+
 pub fn plain(markdown: &str) -> String {
     without_targets(markdown)
         .lines()
         .filter(|line| {
-            !line
-                .trim_start_matches(['>', ' '])
-                .starts_with("<!-- widths:")
+            let line = line.trim_start_matches(['>', ' ']);
+            !HIDDEN.iter().any(|mark| line.starts_with(mark))
         })
         .map(|line| {
             let line = line
@@ -320,5 +327,9 @@ mod tests {
         assert_eq!(plain("# A [b](midashi://page/x) **c**\n- d"), "A b c d");
         assert_eq!(plain("[b](https://a.b)"), "b https://a.b)");
         assert_eq!(plain("<!-- widths: 120 auto -->\n\n| a |"), "a");
+        assert_eq!(
+            plain("<!-- totals: [\"SUM([a])\"] -->\n\n| a |\n\n<!-- columns: 60 40 -->\n\nb\n\n<!-- column -->\n\nc\n\n<!-- /columns -->"),
+            "a b c"
+        );
     }
 }

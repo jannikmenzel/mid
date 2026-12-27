@@ -203,7 +203,7 @@ describe("the slash menu", () => {
       editor.commands.setTextSelection(3);
       block.insert(editor.chain()).run();
       editor.state.doc.check();
-      if (!["text", "file"].includes(block.id)) expect(markdown(), block.id).not.toBe("- a\n");
+      if (!["text", "file", "inline-formula"].includes(block.id)) expect(markdown(), block.id).not.toBe("- a\n");
     }
   });
 });

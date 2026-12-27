@@ -15,9 +15,12 @@ export interface Group {
 const listOf = (value: Value | undefined): string[] => (Array.isArray(value) ? value : typeof value === "string" && value ? [value] : []);
 
 export function groupProperty(properties: Property[], view: View): Property | null {
-  const fits = properties.filter((p) => GROUPS.includes(p.kind));
-  return fits.find((p) => p.id === view.config.group) ?? (view.layout === "board" ? (fits.find((p) => p.kind === "select") ?? fits[0] ?? null) : null);
+  const chart = view.layout === "chart";
+  const fits = properties.filter((p) => GROUPS.includes(p.kind) || (chart && p.kind === "date"));
+  return fits.find((p) => p.id === view.config.group) ?? (view.layout === "board" || chart ? (fits.find((p) => p.kind === "select") ?? fits[0] ?? null) : null);
 }
+
+export const endProperty = (properties: Property[], view: View): Property | null => properties.find((p) => p.kind === "date" && p.id === view.config.end && p.id !== dateProperty(properties, view)?.id) ?? null;
 
 export function dateProperty(properties: Property[], view: View): Property | null {
   const dates = properties.filter((p) => p.kind === "date");

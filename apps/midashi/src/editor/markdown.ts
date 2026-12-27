@@ -3,16 +3,26 @@ import type { BlockContent, Definition, Link, List, ListItem, PhrasingContent, R
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown, gfmToMarkdown } from "mdast-util-gfm";
 import { defaultHandlers, toMarkdown as write, type Handle, type Options, type State } from "mdast-util-to-markdown";
+import { mathFromMarkdown, mathToMarkdown } from "mdast-util-math";
 import { gfm } from "micromark-extension-gfm";
-import { CALLOUTS, calloutKind, DATABASE_LINK } from "./schema";
+import { math } from "micromark-extension-math";
+import type { Construct, Extension, State as Step, TokenizeContext } from "micromark-util-types";
+import { CALLOUTS, calloutKind, DATABASE_LINK, MAX_COLUMNS, MIN_SHARE, widthOf } from "./schema";
 
 const BLANK = "\u00a0";
 const CALLOUT = new RegExp(`^\\[!(${CALLOUTS.join("|")})\\][ \\t]*(?:\\n|$)`, "i");
 const DETAILS = /^<details( open(?:="")?)?>\s*<summary>([^<\n]*)<\/summary>$/;
 const DATABASE = new RegExp(`^${DATABASE_LINK}([A-Za-z0-9:_-]{1,64})$`);
 const WIDTHS = /^<!-- widths:(?=.*\w)( full)?((?: (?:auto|[1-9]\d{0,3}))*) -->$/;
+const TOTALS = /^<!-- totals: (\[.*\]) -->$/;
+const SIZED = /^([^]*)\|(\d{2,4})$/;
+const COLUMNS = /^<!-- columns(?:: ([1-9]\d?(?: [1-9]\d?){1,3}))? -->$/;
+const COLUMN = "<!-- column -->";
+const COLUMNS_END = "<!-- /columns -->";
 const DETAILS_START = /^<details[\s>]/i;
 const DETAILS_END = /^<\/details>$/i;
+const CONTROLS = /[\u0000-\u0008\u000b\u000e-\u001f\u007f-\u009f]/g;
+const MAIL_START = /(?<!\\)((?:\\\\)*)(<[\w.!#$%&'*+/=?^`{|}~-]*)$/;
 const FRONT_MATTER = /^---[ \t]*\n(?=[^\n]*:)[^]*?\n---[ \t]*(?=\n|$)/;
 const MAX_DEPTH = 40;
 const MAX_CELLS = 20_000;
@@ -22,7 +32,7 @@ type Mark = { type: string; attrs?: Record<string, unknown> };
 
 class Unsupported extends Error {}
 
-type Reader = { source: string; definitions: Map<string, Definition>; depth: number };
+type Reader = { source: string; definitions: Map<string, Definition>; depth: number; table?: boolean; column?: boolean };
 
 const last = <T>(items: T[]): T | undefined => items[items.length - 1];
 const paragraph = (content: JSONContent[] = []): JSONContent => (content.length ? { type: "paragraph", content } : { type: "paragraph" });
@@ -62,8 +72,15 @@ function readInline(nodes: PhrasingContent[], reader: Reader, marks: Mark[] = []
         return link(target.url, target.title, node.children);
       }
       case "image": {
-        const image: JSONContent = { type: "image", attrs: { src: node.url, alt: node.alt ?? null, title: node.title ?? null } };
+        const sized = SIZED.exec(node.alt ?? "");
+        const width = sized && widthOf(sized[2]);
+        const image: JSONContent = { type: "image", attrs: { src: node.url, alt: (width ? sized[1] : node.alt) ?? null, title: node.title ?? null, ...(width && { width }) } };
         return [marks.length ? { ...image, marks } : image];
+      }
+      case "inlineMath": {
+        const source = (reader.table ? node.value.replace(/\\([^])/g, (pair, sign) => (sign === "|" ? sign : pair)) : node.value).replace(/\s+/g, " ").trim();
+        if (!source) throw new Unsupported();
+        return [{ type: "tex", attrs: { source }, ...(marks.length && { marks }) }];
       }
       default:
         throw new Unsupported();
@@ -86,19 +103,43 @@ function readList(list: List, reader: Reader): JSONContent[] {
   return lists;
 }
 
-function readTable(table: Table, reader: Reader, widths: (number | null)[] = [], full = false): JSONContent {
+type Extras = { widths?: (number | null)[]; full?: boolean; totals?: string[] };
+
+function readExtras(nodes: RootContent[], from: number): { extras: Extras; table: Table; end: number } | null {
+  const extras: Extras = {};
+  for (let i = from; i < nodes.length && i < from + 3; i++) {
+    const node = nodes[i];
+    if (node.type === "table" && i > from) return { extras, table: node, end: i };
+    const widths = node.type === "html" && !extras.widths && WIDTHS.exec(node.value);
+    const totals = node.type === "html" && !extras.totals && TOTALS.exec(node.value);
+    if (widths) Object.assign(extras, { full: Boolean(widths[1]), widths: widths[2].split(" ").slice(1).map((width) => Number(width) || null) });
+    else if (totals) extras.totals = readTotals(totals[1]);
+    else return null;
+  }
+  return null;
+}
+
+function readTotals(json: string): string[] {
+  try {
+    const list: unknown = JSON.parse(json);
+    if (Array.isArray(list) && list.every((text) => typeof text === "string")) return list;
+  } catch {}
+  throw new Unsupported();
+}
+
+function readTable(table: Table, reader: Reader, { widths = [], full = false, totals }: Extras = {}): JSONContent {
   const width = table.children[0].children.length;
-  if (widths.length && widths.length !== width) throw new Unsupported();
+  if ((widths.length && widths.length !== width) || (totals && totals.length !== width)) throw new Unsupported();
   if (width * table.children.length > MAX_CELLS || table.children.some((row) => row.children.length > width)) throw new Unsupported();
   return {
     type: "table",
-    ...(full && { attrs: { full } }),
+    ...((full || totals) && { attrs: { full, foot: Boolean(totals) } }),
     content: table.children.map((row, index) => ({
       type: "tableRow",
       content: Array.from({ length: width }, (_, column) => ({
         type: index ? "tableCell" : "tableHeader",
-        attrs: { align: table.align?.[column] ?? null, ...(widths[column] && { colwidth: [widths[column]] }) },
-        content: [paragraph(readInline(row.children[column]?.children ?? [], reader))],
+        attrs: { align: table.align?.[column] ?? null, ...(widths[column] && { colwidth: [widths[column]] }), ...(!index && totals?.[column] && { total: totals[column] }) },
+        content: [paragraph(readInline(row.children[column]?.children ?? [], { ...reader, table: true }))],
       })),
     })),
   };
@@ -115,6 +156,8 @@ function readBlock(node: RootContent, reader: Reader): JSONContent[] {
     case "paragraph": {
       const database = readDatabase(node.children);
       if (database) return [database];
+      const [only] = node.children;
+      if (node.children.length === 1 && only.type === "inlineMath" && only.value.trim() && !only.value.includes("$") && reader.source.startsWith("$$", only.position!.start.offset)) return [{ type: "texBlock", attrs: { source: only.value.trim() } }];
       const content = readInline(node.children, reader);
       return [isBlank(content) ? paragraph() : paragraph(content)];
     }
@@ -124,6 +167,9 @@ function readBlock(node: RootContent, reader: Reader): JSONContent[] {
     }
     case "thematicBreak":
       return [{ type: "horizontalRule" }];
+    case "math":
+      if (node.meta || !/\n[^]*\$\$[ \t]*$/.test(reader.source.slice(node.position!.start.offset, node.position!.end.offset))) throw new Unsupported();
+      return [{ type: "texBlock", attrs: { source: node.value } }];
     case "code": {
       const language = [node.lang, node.meta].filter(Boolean).join(" ") || null;
       return [{ type: "codeBlock", attrs: { language }, ...(node.value && { content: [text(node.value, [])] }) }];
@@ -167,6 +213,20 @@ function detailsEnd(nodes: RootContent[], start: number): number {
   return -1;
 }
 
+function readColumns(nodes: RootContent[], start: number, reader: Reader): { block: JSONContent; end: number } {
+  const marker = (node: RootContent, text: string) => node.type === "html" && node.value === text;
+  const end = nodes.findIndex((node, i) => i > start && marker(node, COLUMNS_END));
+  const shares = COLUMNS.exec((nodes[start] as { value: string }).value)![1]?.split(" ").map(Number);
+  if (end < 0) throw new Unsupported();
+  const parts: RootContent[][] = [[]];
+  for (const node of nodes.slice(start + 1, end)) {
+    if (marker(node, COLUMN)) parts.push([]);
+    else last(parts)!.push(node);
+  }
+  if (parts.length < 2 || parts.length > MAX_COLUMNS || (shares && (shares.length !== parts.length || shares.some((share) => share < MIN_SHARE)))) throw new Unsupported();
+  return { end, block: { type: "columns", content: parts.map((part, i) => ({ type: "column", attrs: { share: shares?.[i] ?? null }, content: orBlank(readBlocks(part, { ...reader, column: true }, false)) })) } };
+}
+
 function readBlocks(nodes: RootContent[], outer: Reader, nested: boolean): JSONContent[] {
   const reader = { ...outer, depth: outer.depth + 1 };
   if (reader.depth > MAX_DEPTH) throw new Unsupported();
@@ -182,8 +242,7 @@ function readBlocks(nodes: RootContent[], outer: Reader, nested: boolean): JSONC
     const at = blocks.length;
     try {
       const details = node.type === "html" && DETAILS.exec(node.value);
-      const widths = node.type === "html" && WIDTHS.exec(node.value);
-      const table = nodes[i + 1];
+      const table = node.type === "html" ? readExtras(nodes, i) : null;
       if (details) {
         const closing = detailsEnd(nodes, i);
         if (closing < 0 || /&(?!amp;|lt;|gt;)#?\w+;/.test(details[2])) {
@@ -200,9 +259,13 @@ function readBlocks(nodes: RootContent[], outer: Reader, nested: boolean): JSONC
             { type: "detailsContent", content: orBlank(readBlocks(nodes.slice(i + 1, closing), reader, true)) },
           ],
         });
-      } else if (widths && table?.type === "table") {
-        end = i + 1;
-        blocks.push(readTable(table, reader, widths[2].split(" ").slice(1).map((width) => Number(width) || null), Boolean(widths[1])));
+      } else if (table) {
+        end = table.end;
+        blocks.push(readTable(table.table, reader, table.extras));
+      } else if (!nested && !reader.column && node.type === "html" && COLUMNS.test(node.value)) {
+        const closing = nodes.findIndex((other, at) => at > i && other.type === "html" && other.value === COLUMNS_END);
+        end = Math.max(i, closing);
+        blocks.push(readColumns(nodes, i, reader).block);
       } else {
         blocks.push(...readBlock(node, reader));
       }
@@ -221,10 +284,40 @@ function readBlocks(nodes: RootContent[], outer: Reader, nested: boolean): JSONC
   return blocks;
 }
 
-const READERS = gfmFromMarkdown().map(({ transforms: _, ...reader }) => reader);
+const DOLLAR = 36;
+const FORMULA = /[\\^_{}]/;
+const LETTER = /[\p{L}\p{N}]/u;
+const isLetter = (code: number | null) => code !== null && code > 0 && LETTER.test(String.fromCharCode(code));
+const formulas = mathToMarkdown();
+const mathHandler = Object.assign(
+  ((node, parent, state, info) => {
+    const written: string = formulas.handlers!.inlineMath!(node, parent, state, info);
+    const joined = !written.startsWith("$$") && !FORMULA.test(written) && (LETTER.test(info.before) || LETTER.test(info.after));
+    return joined ? `$${written}$` : written;
+  }) as Handle,
+  { peek: () => "$" },
+);
+const strictMath: Extension = (() => {
+  const { flow, text } = math();
+  const known = text![DOLLAR] as Construct;
+  const tokenize: Construct["tokenize"] = function (this: TokenizeContext, effects, ok, nok) {
+    const start = this.now();
+    const { previous } = this;
+    const done: Step = (code) => {
+      const written = this.sliceSerialize({ start, end: this.now() });
+      const joined = !FORMULA.test(written) && (isLetter(previous) || isLetter(code));
+      const money = !written.startsWith("$$") && (/^\$\s|\s\$$/.test(written) || (code !== null && code >= 48 && code <= 57) || joined);
+      return money ? nok(code) : ok(code);
+    };
+    return known.tokenize.call(this, effects, done, nok);
+  };
+  return { flow, text: { [DOLLAR]: { ...known, tokenize } } };
+})();
+
+const READERS = [...gfmFromMarkdown(), mathFromMarkdown()].map(({ transforms: _, ...reader }) => reader);
 
 function parse(source: string): Root {
-  return fromMarkdown(source, { extensions: [gfm({ singleTilde: false })], mdastExtensions: READERS });
+  return fromMarkdown(source, { extensions: [gfm({ singleTilde: false }), strictMath], mdastExtensions: READERS });
 }
 
 export function fromMd(markdown: string): JSONContent {
@@ -257,13 +350,18 @@ function mergeText(nodes: PhrasingContent[]): PhrasingContent[] {
     const previous = last(merged);
     if (node.type === "text" && previous?.type === "text") previous.value += node.value;
     else if (node.type === "inlineCode" && previous?.type === "inlineCode") previous.value += node.value;
+    else if (node.type === "inlineMath" && previous?.type === "inlineMath") previous.value += ` ${node.value}`;
     else merged.push(node);
   }
   return merged;
 }
 
 function writeLeaf({ node, marks }: Run, inTable: boolean): PhrasingContent {
-  if (node.type === "image") return { type: "image", url: node.attrs?.src ?? "", alt: node.attrs?.alt ?? null, title: node.attrs?.title ?? null };
+  if (node.type === "tex") {
+    const source = String(node.attrs?.source ?? "").replace(/\s+/g, " ").trim();
+    return { type: "inlineMath", value: inTable ? source.replace(/\\([^])|\|/g, (part, sign) => (part === "|" ? "\\|" : sign === "|" ? "\\Vert " : part)).trim() : source };
+  }
+  if (node.type === "image") return { type: "image", url: node.attrs?.src ?? "", alt: node.attrs?.width ? `${node.attrs.alt ?? ""}|${node.attrs.width}` : (node.attrs?.alt ?? null), title: node.attrs?.title ?? null };
   if (node.type === "hardBreak") {
     if (inTable) return { type: "html", value: "<br>" };
     return node.attrs?.soft ? { type: "text", value: "\n" } : { type: "break" };
@@ -317,13 +415,19 @@ function looseSpaces(runs: Run[]): Run[] {
   return split;
 }
 
+function splitLinks(runs: Run[]): Run[] {
+  const literal = runs.map((run) => (!markOf(run, "link") ? "\n" : run.node.type === "tex" ? run.node.attrs?.source : markOf(run, "code") ? run.node.text : "\n")).join("");
+  return literal.includes("]:") ? runs.map((run) => (run.node.type === "hardBreak" ? { ...run, marks: run.marks.filter(({ type }) => type !== "link") } : run)) : runs;
+}
+
 function writeInline(content: JSONContent[] = [], { inTable = false, breaks = true } = {}): PhrasingContent[] {
   const runs: Run[] = content.flatMap((node): Run[] => {
     const marks = (node.marks ?? []) as Mark[];
     if (node.type === "hardBreak" && !breaks) return [{ node: { type: "text", text: " " }, marks }];
+    if (node.type === "tex" && !String(node.attrs?.source ?? "").trim()) return [];
     if (node.type !== "text") return [{ node, marks }];
     if (marks.some((mark) => mark.type === "code")) return [{ node: { type: "text", text: node.text!.replace(/(?<!\s)\s*\n\s*/g, " ") }, marks }];
-    return node.text!.split("\n").flatMap((line, i) => [
+    return node.text!.replace(CONTROLS, "").split("\n").flatMap((line, i) => [
       ...(i ? [{ node: breaks ? hardBreak(true, []) : { type: "text", text: " " }, marks }] : []),
       ...(line ? [{ node: { type: "text", text: line }, marks }] : []),
     ]);
@@ -349,7 +453,7 @@ function writeInline(content: JSONContent[] = [], { inTable = false, breaks = tr
     } else if (node.type === "hardBreak") runs.pop();
     else break;
   }
-  return writeRuns(looseSpaces(runs), 0, inTable);
+  return writeRuns(looseSpaces(splitLinks(runs)), 0, inTable);
 }
 
 function tableGrid(table: JSONContent): (JSONContent | null)[][] {
@@ -380,6 +484,11 @@ function tableWidths(rows: (JSONContent | null)[][], full: boolean): RootContent
   });
   const parts = [...(full ? ["full"] : []), ...(widths.some(Boolean) ? widths.map((width) => width ?? "auto") : [])];
   return parts.length ? [{ type: "html", value: `<!-- widths: ${parts.join(" ")} -->` }] : [];
+}
+
+function tableTotals([head = []]: (JSONContent | null)[][]): RootContent[] {
+  const totals = head.map((cell) => String(cell?.attrs?.total ?? "").replace(/\s+/g, " "));
+  return [{ type: "html", value: `<!-- totals: ${JSON.stringify(totals).replace(/>/g, "\\u003e")} -->` }];
 }
 
 function writeItem(node: JSONContent): ListItem {
@@ -431,6 +540,7 @@ function writeBlock(node: JSONContent): RootContent[] {
       const rows = tableGrid(node);
       return [
         ...tableWidths(rows, Boolean(node.attrs?.full)),
+        ...(node.attrs?.foot ? tableTotals(rows) : []),
         {
           type: "table",
           align: (rows[0] ?? []).map((cell) => cell?.attrs?.align ?? null),
@@ -458,6 +568,20 @@ function writeBlock(node: JSONContent): RootContent[] {
       const name = String(node.attrs?.name ?? "").replace(/\s+/g, " ").trim();
       return [{ type: "paragraph", children: [{ type: "link", url: `${DATABASE_LINK}${node.attrs?.block}`, title: null, children: name ? [{ type: "text", value: name }] : [] }] }];
     }
+    case "texBlock":
+      return [{ type: "math", value: String(node.attrs?.source ?? "") }];
+    case "columns": {
+      const columns = node.content ?? [];
+      const shares = columns.map((column) => column.attrs?.share);
+      return [
+        { type: "html", value: `<!-- columns${shares.every(Boolean) ? `: ${shares.join(" ")}` : ""} -->` },
+        ...columns.flatMap((column, i) => {
+          const children = (column.content ?? []).flatMap(writeBlock);
+          return [...(i ? [{ type: "html", value: COLUMN } as const] : []), ...(isEmpty(children) ? [] : children)];
+        }),
+        { type: "html", value: COLUMNS_END },
+      ];
+    }
     case "raw": {
       const value = plainText(node);
       return value.trim() ? [{ type: "html", value }] : [];
@@ -482,11 +606,14 @@ const OPTIONS: Options = {
   fences: true,
   listItemIndent: "one",
   join: [(left, right) => (left.type === "html" || right.type === "html" ? 1 : undefined)],
-  extensions: [gfmToMarkdown({ tablePipeAlign: false })],
+  extensions: [gfmToMarkdown({ tablePipeAlign: false }), formulas],
   handlers: {
     link: linkHandler,
+    inlineMath: mathHandler,
     text: (node, parent, state, info) => {
-      const written = defaultHandlers.text(node, parent, state, info);
+      const plain = defaultHandlers.text(node, parent, state, info);
+      const written = /[`$*~]/.test(info.after) ? plain.replace(MAIL_START, "$1\\$2") : plain;
+      if (info.before.endsWith("$") && /^\d/.test(written)) return `&#x3${written[0]};${written.slice(1)}`;
       const inMark = parent && ["emphasis", "strong", "delete"].includes(parent.type);
       const value = (inMark ? written.replace(/(?<!\\)((?:\\\\)*)_/g, "$1\\_").replace(/^@/, "\\@") : written).replace(/(?<!\\)(\\*)\u00a0/g, (_, slashes) => `${slashes}${slashes.length % 2 ? "\\" : ""}&nbsp;`);
       return state.stack.includes("label") ? value.replace(/(?<!\\)(:(?=\/\/)|(?<=www)\.|@)/gi, "\\$1") : value;

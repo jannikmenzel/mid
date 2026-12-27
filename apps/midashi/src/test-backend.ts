@@ -86,6 +86,10 @@ export function createBackend() {
       return { ...summary(row), markdown: row.markdown, version: String(row.version), values: own.map((property) => ({ property, value: row.values[property.id] ?? null })) };
     },
     create_page: ({ input }: { input: NewPage }) => add(input.title, input.markdown ?? types.find((t) => t.id === input.type_id)?.template ?? "", { icon: input.icon ?? null, type_id: input.type_id ?? null, space_id: input.space_id ?? "main", values: { ...input.values } }),
+    duplicate_page: ({ id: key }: { id: string }) => {
+      const { id: _, ...row } = get(key);
+      return add(`${row.title} (copy)`, row.markdown, structuredClone({ ...row, title: `${row.title} (copy)`, version: 1 }));
+    },
     update_page: ({ input }: { input: PageChange }) => {
       const row = get(input.id);
       Object.assign(row, input, { changed_at: time() });

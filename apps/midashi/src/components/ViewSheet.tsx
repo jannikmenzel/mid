@@ -2,11 +2,16 @@ import { useState } from "react";
 import { ArrowLeft, ArrowRight, Plus, X } from "lucide-react";
 import { Button, dataChanged, DeleteButton, Disclosure, errorMessage, Field, IconButton, Input, PickSelect, Segmented, Sheet, t, Toggle, useToast } from "@mid/ui";
 import { api, type Filter, type Op, type PageType, type Sort, type View, type ViewConfig } from "../lib/api";
-import { BUILT_IN, EMPTY_CONFIG, LAYOUTS, opsOf, SIZES, TITLE } from "../lib/labels";
+import { toIds, toNames } from "../lib/formula";
+import { BUILT_IN, CHARTS, EMPTY_CONFIG, LAYOUTS, opsOf, SIZES, TITLE } from "../lib/labels";
 import { moved } from "../lib/order";
-import { dateProperty, groupProperty, GROUPS, ordered } from "../lib/rows";
+import { dateProperty, endProperty, groupProperty, GROUPS, ordered } from "../lib/rows";
 import { PageIcon } from "./PageIcon";
+import { failing, FormulaInput, type TotalInput } from "./Totals";
+import { presetsFor } from "../lib/totals";
 import { PropertyField } from "./PropertyField";
+
+const DATED = ["calendar", "timeline"];
 
 export function ViewSheet({ type: start, types, blockId, view, views, onClose, onSaved }: { type: PageType; types: PageType[]; blockId: string | null; view: View | null; views: View[]; onClose: () => void; onSaved: (id: string | null) => void }) {
   const toast = useToast();
@@ -19,11 +24,16 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
   const [order, setOrder] = useState(() => views.map((v) => v.id));
   const fields = [...BUILT_IN, ...type.properties];
   const fieldOptions = fields.map((p) => ({ value: p.id, label: p.name }));
-  const groups = type.properties.filter((p) => GROUPS.includes(p.kind));
+  const groups = type.properties.filter((p) => GROUPS.includes(p.kind) || (layout === "chart" && p.kind === "date"));
   const dates = type.properties.filter((p) => p.kind === "date");
   const now: View = { id: "", type_id: type.id, block_id: blockId, name, layout, config };
   const group = groupProperty(type.properties, now)?.id ?? null;
   const date = dateProperty(type.properties, now)?.id ?? null;
+  const end = endProperty(type.properties, now)?.id ?? null;
+  const measures = [{ value: "", label: t("Entries") }, ...type.properties.filter((p) => p.kind === "number" || p.kind === "checkbox").flatMap((p) => presetsFor(p.kind === "number" ? "number" : "any", p.id).map((preset) => ({ value: preset.formula, label: `${preset.label}: ${p.name}` })))];
+  const [formula, setFormula] = useState<string | null>(() => (measures.some((measure) => measure.value === config.measure) ? null : toNames(config.measure, [TITLE, ...type.properties])));
+  const input: TotalInput = { formula: "", sort: "number", own: TITLE, fields: [TITLE, ...type.properties], columns: new Map([TITLE, ...type.properties].map((p) => [p.id, []])), rows: 0 };
+  const wrong = layout === "chart" && formula !== null && (!formula.trim() || Boolean(failing(formula.trim(), input)));
   const patch = (next: Partial<ViewConfig>) => setConfig((c) => ({ ...c, ...next }));
   const setFilter = (at: number, next: Partial<Filter>) => patch({ filters: config.filters.map((f, i) => (i === at ? { ...f, ...next } : f)) });
   const setSort = (at: number, next: Partial<Sort>) => patch({ sorts: config.sorts.map((s, i) => (i === at ? { ...s, ...next } : s)) });
@@ -45,7 +55,7 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
   };
   const save = () =>
     attempt(async () => {
-      const id = await api.saveView({ id: view?.id ?? null, type_id: type.id, block_id: blockId, name, layout, config: { ...config, group: layout === "calendar" ? config.group : group, date: layout === "calendar" ? date : config.date } });
+      const id = await api.saveView({ id: view?.id ?? null, type_id: type.id, block_id: blockId, name, layout, config: { ...config, group: layout === "calendar" ? config.group : group, date: DATED.includes(layout) ? date : config.date, measure: formula === null ? config.measure : toIds(formula.trim(), input.fields) } });
       if (order.some((other, at) => other !== views[at]?.id)) await api.arrangeViews(order);
       return id;
     });
@@ -73,7 +83,7 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
             />
           )}
           <Button onClick={onClose}>{t("Cancel")}</Button>
-          <Button variant="primary" loading={busy} disabled={!name.trim()} onClick={save}>
+          <Button variant="primary" loading={busy} disabled={!name.trim() || wrong} onClick={save}>
             {t("Save")}
           </Button>
         </>
@@ -89,6 +99,7 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
                 onChange={(id) => {
                   setType(types.find((kind) => kind.id === id) ?? type);
                   setConfig(EMPTY_CONFIG);
+                  setFormula(null);
                 }}
               />
             </Field>
@@ -111,22 +122,42 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
           <Field label={t("Layout")}>
             <PickSelect value={layout} aria-label={t("Layout")} options={LAYOUTS} onChange={(next) => setLayout(next as View["layout"])} />
           </Field>
-          {layout === "calendar" &&
+          {DATED.includes(layout) &&
             (dates.length ? (
-              <Field label={t("Date")}>
+              <Field label={layout === "timeline" ? t("Start") : t("Date")}>
                 <PickSelect value={date ?? ""} options={dates.map((p) => ({ value: p.id, label: p.name }))} onChange={(id) => patch({ date: id })} />
               </Field>
             ) : (
-              <p className="text-body text-muted">{t("A calendar needs a property of the kind date.")}</p>
+              <p className="text-body text-muted">{layout === "timeline" ? t("A timeline needs a property of the kind date.") : t("A calendar needs a property of the kind date.")}</p>
             ))}
-          {(layout === "table" || layout === "list" || layout === "board") &&
+          {layout === "timeline" && dates.length > 1 && (
+            <Field label={t("End")}>
+              <PickSelect value={end ?? ""} options={[{ value: "", label: t("None") }, ...dates.filter((p) => p.id !== date).map((p) => ({ value: p.id, label: p.name }))]} onChange={(id) => patch({ end: id || null })} />
+            </Field>
+          )}
+          {layout === "chart" && <Segmented items={CHARTS} value={config.chart || "bar"} onChange={(chart) => patch({ chart })} />}
+          {["table", "list", "board", "timeline", "chart"].includes(layout) &&
             (groups.length ? (
               <Field label={layout === "board" ? t("Columns from") : t("Group by")}>
-                <PickSelect value={group ?? ""} options={[...(layout === "board" ? [] : [{ value: "", label: t("Nothing") }]), ...groups.map((p) => ({ value: p.id, label: p.name }))]} onChange={(id) => patch({ group: id || null })} />
+                <PickSelect value={group ?? ""} options={[...(layout === "board" || layout === "chart" ? [] : [{ value: "", label: t("Nothing") }]), ...groups.map((p) => ({ value: p.id, label: p.name }))]} onChange={(id) => patch({ group: id || null })} />
               </Field>
             ) : (
-              layout === "board" && <p className="text-body text-muted">{t("A board needs a property to group by.")}</p>
+              (layout === "board" || layout === "chart") && <p className="text-body text-muted">{layout === "chart" ? t("A chart needs a property to group by.") : t("A board needs a property to group by.")}</p>
             ))}
+          {layout === "chart" && (
+            <Field label={t("Value")}>
+              <PickSelect
+                value={formula === null ? config.measure : "formula"}
+                options={[...measures, { value: "formula", label: t("Formula...") }]}
+                onChange={(measure) => {
+                  if (measure === "formula") return setFormula(toNames(config.measure || "ROWS()", input.fields));
+                  setFormula(null);
+                  patch({ measure });
+                }}
+              />
+            </Field>
+          )}
+          {layout === "chart" && formula !== null && <FormulaInput input={input} value={formula} onChange={setFormula} preview={false} />}
           {layout === "board" && (
             <Field label={t("Column width")}>
               <Segmented items={SIZES} value={config.size} onChange={(size) => patch({ size })} />

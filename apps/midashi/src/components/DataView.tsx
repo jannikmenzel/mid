@@ -8,12 +8,14 @@ import { EMPTY_CONFIG } from "../lib/labels";
 import { queries } from "../lib/queries";
 import { defaultsOf } from "../lib/rows";
 import { CalendarView } from "./CalendarView";
+import { ChartView } from "./ChartView";
 import { PageIcon } from "./PageIcon";
 import { TableView, tidyWidths } from "./TableView";
+import { TimelineView } from "./TimelineView";
 import { BoardView, GalleryView, ListView } from "./Views";
 import { ViewSheet } from "./ViewSheet";
 
-const SHOWN = { table: TableView, list: ListView, board: BoardView, calendar: CalendarView, gallery: GalleryView };
+const SHOWN = { table: TableView, list: ListView, board: BoardView, calendar: CalendarView, gallery: GalleryView, timeline: TimelineView, chart: ChartView };
 
 function Rows({ type, view, pageId, onConfig, onFilter }: { type: PageType; view: View; pageId: string | null; onConfig: (patch: Partial<ViewConfig>) => unknown; onFilter: (filter: Filter) => void }) {
   const { openPage } = useApp();

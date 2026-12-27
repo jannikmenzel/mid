@@ -25,6 +25,10 @@ Link to a page with [Title](midashi://page/<id>), use the title of the page as l
 Files and images are midashi://file/<id>, keep such links as they are. \
 A line with only [Name](midashi://database/<block_id>) shows a database with views, list_views with this block_id lists them and query_view reads their pages. Keep such lines word for word. \
 Checklists are - [ ] and - [x], callouts are > [!note], > [!tip], > [!important], > [!warning] or > [!caution], collapsed parts are <details><summary>. \
+Formulas are LaTeX as $x^2$ in the text or between $$ lines, write a plain dollar sign as \\$. Code blocks with the language mermaid are shown as diagrams. \
+A picture with a width in pixels is ![Name|400](midashi://file/<id>). \
+Blocks side by side stand between <!-- columns: 50 50 -->, <!-- column --> and <!-- /columns -->, two to four columns that cannot be nested. \
+A comment <!-- totals: [\"\",\"SUM([])\"] --> right before a table adds a row with one formula per column, [] is the own column and [Name] another one. Keep such comments with their table. \
 Prefer append_page over save_body, and send the version from get_page as base to save_body. \
 Dates are YYYY-MM-DD or YYYY-MM-DDTHH:MM. Read list_types for the ids of types, properties and options. \
 Icons are names from Lucide, optionally with a color: book-open or book-open:info. Colors are neutral, info, pos, warn, neg, violet, teal and pink. \

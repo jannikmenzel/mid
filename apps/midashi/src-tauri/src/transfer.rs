@@ -144,7 +144,7 @@ fn ends(text: &str, marks: &[u8]) -> Option<usize> {
     text.bytes().take(MAX_LINK).position(|b| marks.contains(&b))
 }
 
-fn relink(markdown: &str, mut swap: impl FnMut(&str) -> Option<String>) -> String {
+pub fn relink(markdown: &str, mut swap: impl FnMut(&str) -> Option<String>) -> String {
     let mut out = String::with_capacity(markdown.len());
     let mut rest = markdown;
     while let Some(at) = rest.find("](") {

@@ -19,6 +19,14 @@ export const LAYOUTS: { value: Layout; label: string }[] = [
   { value: "board", label: t("Board") },
   { value: "calendar", label: t("Calendar") },
   { value: "gallery", label: t("Gallery") },
+  { value: "timeline", label: t("Timeline") },
+  { value: "chart", label: t("Chart") },
+];
+
+export const CHARTS = [
+  { value: "bar", label: t("Bars") },
+  { value: "line", label: t("Line") },
+  { value: "donut", label: t("Ring") },
 ];
 
 export const SIZES: { value: Size; label: string }[] = [
@@ -83,7 +91,7 @@ export const ORIGINS: Record<Version["origin"], string> = {
 
 export const titleOf = (page: Pick<PageSummary, "title">) => page.title || t("Untitled");
 
-export const EMPTY_CONFIG: ViewConfig = { filters: [], any: false, sorts: [], group: null, date: null, hidden: [], order: [], widths: {}, size: "medium" };
+export const EMPTY_CONFIG: ViewConfig = { filters: [], any: false, sorts: [], group: null, date: null, hidden: [], order: [], widths: {}, size: "medium", totals: {}, end: null, chart: "", measure: "" };
 
 export const numberText = (value: number) => value.toLocaleString(locale(), { maximumFractionDigits: 10 });
 export const editNumber = (value: number) => value.toLocaleString(locale(), { maximumFractionDigits: 10, useGrouping: false });

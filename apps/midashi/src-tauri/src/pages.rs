@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use mid_core::records::tombstone;
@@ -8,9 +9,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::rows::{begin, ids, missing_page, put};
+use crate::search::DATABASE;
 use crate::spaces;
+use crate::transfer::relink;
 use crate::types;
 use crate::values::{self, PageValue, Values};
+use crate::views;
 
 const MAX_TITLE: usize = 500;
 pub const MAX_TEXT: usize = 5_000_000;
@@ -255,6 +259,54 @@ pub fn insert(conn: &Connection, id: &str, input: NewPage) -> AppResult<String> 
         values::set(conn, id, &property, value)?;
     }
     Ok(id.to_string())
+}
+
+pub fn duplicate_page(conn: &Connection, id: String) -> AppResult<String> {
+    let tx = begin(conn)?;
+    let page = find(&tx, &id)?.ok_or_else(missing_page)?;
+    if page.trashed_at.is_some() {
+        return Err(msg(tr!(
+            "This page is in the trash. Restore it first.",
+            "Diese Seite liegt im Papierkorb. Stelle sie zuerst wieder her."
+        )));
+    }
+    let text = body(&tx, &id)?.map(|(text, _)| text).unwrap_or_default();
+    let copy = new_id();
+    let mut blocks: HashMap<String, String> = HashMap::new();
+    let markdown = relink(&text, |target| {
+        let block = target.strip_prefix(DATABASE)?;
+        let fresh = blocks.entry(block.into()).or_insert_with(new_id);
+        Some(format!("{DATABASE}{fresh}"))
+    });
+    for (from, to) in &blocks {
+        views::copy_block(&tx, from, to)?;
+    }
+    let title = match page.title.as_str() {
+        "" => String::new(),
+        title => tr!("{title} (copy)", "{title} (Kopie)"),
+    };
+    put(
+        &tx,
+        "pages",
+        &copy,
+        &[
+            ("title", &clean_title(&title)),
+            ("icon", &page.icon),
+            ("type_id", &page.type_id),
+            ("space_id", &page.space_id),
+            ("created_at", &now_ts()),
+            ("unlisted", &page.unlisted),
+            ("narrow", &page.narrow),
+        ],
+    )?;
+    put_body(&tx, &copy, &markdown)?;
+    for (property, value) in values::raw_of(&tx, &id)? {
+        if !value.is_null() {
+            values::write(&tx, &copy, &property, Some(&value))?;
+        }
+    }
+    tx.commit()?;
+    Ok(copy)
 }
 
 pub fn put_body(conn: &Connection, id: &str, markdown: &str) -> AppResult<()> {
@@ -545,6 +597,64 @@ mod tests {
         assert!(set(None, Some(true)));
         assert!(set(Some("Yard"), None));
         assert!(!set(None, Some(false)));
+    }
+
+    #[test]
+    fn a_copy_gets_its_own_databases_and_keeps_the_rest() {
+        let conn = conn();
+        let id = create_page(
+            &conn,
+            NewPage {
+                title: "Garden".into(),
+                icon: Some("sprout:pos".into()),
+                type_id: Some("task".into()),
+                markdown: Some("Beds\n\n[A](midashi://database/block-1)\n\n[B](midashi://database/block-10)\n\n[C](midashi://page/block-1)\n".into()),
+                values: Some([("status".to_string(), serde_json::json!("done"))].into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        update_page(
+            &conn,
+            PageChange {
+                id: id.clone(),
+                unlisted: Some(true),
+                narrow: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        for (block, name) in [("block-1", "One"), ("block-1", "Two"), ("block-10", "Ten")] {
+            let input = serde_json::json!({
+                "id": null, "type_id": "task", "block_id": block, "name": name, "layout": "table",
+                "config": { "filters": [{ "property": "project", "op": "is", "value": ["this"] }] }
+            });
+            views::save_view(&conn, serde_json::from_value(input).unwrap()).unwrap();
+        }
+        let copy = duplicate_page(&conn, id.clone()).unwrap();
+        let (old, new) = (
+            get_page(&conn, id.clone()).unwrap(),
+            get_page(&conn, copy).unwrap(),
+        );
+        assert_eq!(new.summary.title, "Garden (copy)");
+        assert_eq!(new.summary.icon, old.summary.icon);
+        assert_eq!(new.summary.type_id, old.summary.type_id);
+        assert!(new.summary.unlisted && new.summary.narrow);
+        assert_eq!(new.values[0].value, "done");
+        assert!(new.markdown.ends_with("[C](midashi://page/block-1)\n"));
+        let blocks = crate::search::targets(&new.markdown, DATABASE);
+        assert_eq!(blocks.len(), 2);
+        trash_page(&conn, new.summary.id.clone()).unwrap();
+        assert!(duplicate_page(&conn, new.summary.id.clone()).is_err());
+        let names = |block: &str| -> Vec<String> {
+            let views = views::list_views(&conn, None, Some(block.into())).unwrap();
+            assert!(views.iter().all(|v| v.config.filters.len() == 1));
+            views.into_iter().map(|v| v.name).collect()
+        };
+        assert_eq!(names(&blocks[0]), ["One", "Two"]);
+        assert_eq!(names(&blocks[1]), ["Ten"]);
+        assert_eq!(names("block-1"), ["One", "Two"]);
+        assert!(duplicate_page(&conn, "gone".into()).is_err());
     }
 
     #[test]

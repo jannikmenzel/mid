@@ -2,7 +2,7 @@ import type { Editor, NodeViewRenderer } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
 import { fileSize, t } from "@mid/ui";
 import { api } from "../lib/api";
-import { FILE_LINK } from "./schema";
+import { FILE_LINK, MIN_PICTURE, widthOf } from "./schema";
 
 const FILES_CHANGED = "midashi:files";
 
@@ -70,7 +70,8 @@ export async function measure(id: string) {
   URL.revokeObjectURL(url);
 }
 
-export const pictureView: NodeViewRenderer = ({ node }) => {
+export const pictureView: NodeViewRenderer = ({ node: start, editor, getPos }) => {
+  let node = start;
   const { src, alt, title } = node.attrs as { src: string | null; alt: string | null; title: string | null };
   const dom = document.createElement("span");
   const id = targetOf(src ?? "", FILE_LINK);
@@ -81,6 +82,44 @@ export const pictureView: NodeViewRenderer = ({ node }) => {
     dom.removeAttribute("style");
     dom.textContent = text;
   };
+  const fit = (chosen: number | null = node.attrs.width) => {
+    const size = sizes.get(id ?? "");
+    if (!size && !chosen) return;
+    if (size) {
+      const [width, height] = size;
+      dom.style.width = chosen ? `${chosen}px` : `min(${width}px, ${(40 * width) / height}rem)`;
+      dom.style.aspectRatio = `${width} / ${height}`;
+    } else dom.style.width = `${chosen}px`;
+  };
+  const choose = (width: number | null) => {
+    const pos = getPos();
+    if (pos !== undefined && width !== node.attrs.width) editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "width", width));
+  };
+  const grip = document.createElement("span");
+  grip.className = "picture-grip";
+  grip.addEventListener("dblclick", () => choose(null));
+  grip.addEventListener("pointerdown", (down) => {
+    if (down.button) return;
+    down.preventDefault();
+    const before = dom.getBoundingClientRect().width;
+    const room = dom.parentElement!.getBoundingClientRect().width;
+    let now: number | null = null;
+    grip.setPointerCapture(down.pointerId);
+    const move = (e: PointerEvent) => {
+      now = Math.round(Math.max(MIN_PICTURE, Math.min(room, before + e.clientX - down.clientX)));
+      fit(now);
+    };
+    const stop = () => {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", done);
+      grip.removeEventListener("pointercancel", cancel);
+    };
+    const done = () => (stop(), now !== null && choose(widthOf(now)));
+    const cancel = () => (stop(), dom.removeAttribute("style"), fit());
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", done);
+    grip.addEventListener("pointercancel", cancel);
+  });
   const load = async () => {
     if (!id || url) return;
     try {
@@ -93,19 +132,18 @@ export const pictureView: NodeViewRenderer = ({ node }) => {
       if (title) image.title = title;
       image.draggable = false;
       image.onerror = () => placeholder(alt || name);
+      image.addEventListener("load", () => node.attrs.width && fit());
       dom.className = "picture-shown";
-      dom.replaceChildren(image);
+      dom.replaceChildren(image, grip);
+      if (node.attrs.width) fit();
       window.removeEventListener(FILES_CHANGED, load);
     } catch {
       if (!gone) placeholder(t("{name} is not on this device yet", { name: alt || t("Image") }));
     }
   };
-  const size = sizes.get(id ?? "");
-  if (size) {
-    const [width, height] = size;
+  if (sizes.has(id ?? "")) {
     dom.className = "picture-shown";
-    dom.style.width = `min(${width}px, ${(40 * width) / height}rem)`;
-    dom.style.aspectRatio = `${width} / ${height}`;
+    fit();
   } else placeholder(alt || src || "");
   if (id) {
     window.addEventListener(FILES_CHANGED, load);
@@ -113,6 +151,17 @@ export const pictureView: NodeViewRenderer = ({ node }) => {
   }
   return {
     dom,
+    update: (next) => {
+      if (next.type !== node.type || ["src", "alt", "title"].some((name) => next.attrs[name] !== node.attrs[name])) return false;
+      const changed = next.attrs.width !== node.attrs.width;
+      node = next;
+      if (changed && url) {
+        dom.removeAttribute("style");
+        fit();
+      }
+      return true;
+    },
+    stopEvent: (event) => event.target === grip,
     ignoreMutation: () => true,
     destroy: () => {
       gone = true;

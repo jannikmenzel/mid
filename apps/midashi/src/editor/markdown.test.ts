@@ -22,7 +22,8 @@ function inline(content: JSONContent[] = [], cell = false): string[] {
   const out = content.flatMap((node) => {
     const marks = (node.marks ?? []).map((m) => (m.type === "link" ? `link:${m.attrs?.href}:${m.attrs?.title ?? ""}` : m.type)).sort();
     if (node.type === "hardBreak") return [node.attrs?.soft ? "<soft>" : "<hard>"];
-    if (node.type === "image") return [`<img ${node.attrs?.src} ${node.attrs?.alt ?? ""}>`];
+    if (node.type === "image") return [`<img ${node.attrs?.src} ${node.attrs?.alt ?? ""} ${node.attrs?.title ?? ""} ${node.attrs?.width ?? ""}>${marks}`];
+    if (node.type === "tex") return [`<tex ${node.attrs?.source}>${marks}`];
     return [...node.text!].map((char) => (/\s/.test(char) && !marks.includes("code") ? char + marks.filter((m) => !EMPHASIS.includes(m)) : char + marks));
   });
   while (/^(<soft>|<hard>|[ \t](link:.*)?)$/.test(out[out.length - 1] ?? "")) out.pop();
@@ -33,11 +34,13 @@ function inline(content: JSONContent[] = [], cell = false): string[] {
 function shape(node: JSONContent): unknown {
   if (["paragraph", "heading", "detailsSummary"].includes(node.type!)) return [node.type, node.attrs?.level ?? null, inline(node.content).join("|")];
   if (node.type === "codeBlock" || node.type === "raw") return [node.type, node.attrs?.language ?? null, node.content?.[0]?.text ?? ""];
-  if (node.type === "tableCell" || node.type === "tableHeader") return [node.type, node.attrs?.colwidth?.[0] ?? null, inline(node.content![0].content, true).join("|")];
+  if (node.type === "tableCell" || node.type === "tableHeader") return [node.type, node.attrs?.colwidth?.[0] ?? null, node.attrs?.total ?? "", inline(node.content![0].content, true).join("|")];
   if (node.type === "database") return [node.type, node.attrs?.block, node.attrs?.name];
+  if (node.type === "texBlock") return [node.type, node.attrs?.source];
   const children = (node.content ?? []).map(shape);
   if (node.type === "doc") while (children.length > 1 && JSON.stringify(children[children.length - 1]) === '["paragraph",null,""]') children.pop();
-  return [node.type, node.attrs?.checked ?? node.attrs?.start ?? node.attrs?.kind ?? node.attrs?.open ?? null, children];
+  if (node.type === "table") return [node.type, Boolean(node.attrs?.full), Boolean(node.attrs?.foot), children];
+  return [node.type, node.attrs?.share ?? node.attrs?.checked ?? node.attrs?.start ?? node.attrs?.kind ?? node.attrs?.open ?? null, children];
 }
 
 function survives(content: JSONContent) {
@@ -66,6 +69,12 @@ describe("Markdown stays as it is", () => {
     table: "| Name | Count |\n| :- | -: |\n| a \\| b | 1<br>2 |\n",
     "table with widths": "> <!-- widths: 120 auto -->\n>\n> | a | b |\n> | - | - |\n> | c | d |\n\n<!-- widths: 80 -->\n\n| a |\n| - |\n",
     "table in full width": "<!-- widths: full -->\n\n| a |\n| - |\n\nb\n\n<!-- widths: full 80 auto -->\n\n| a | b |\n| - | - |\n",
+    "table with totals": '<!-- widths: full 80 auto -->\n\n<!-- totals: ["","SUM([])/COUNTIF([a]; \\"\\u003e2\\")"] -->\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n<!-- totals: [""] -->\n\n| a |\n| - |\n',
+    "sized pictures": "![Plan|320](midashi://file/a) ![](https://a.de/b.png) ![a|9](https://a.de/c.png)\n",
+    "sized picture in a table": "| ![Plan\\|320](midashi://file/a) |\n| - |\n",
+    math: "Let $x^2$ and **$\\frac{a}{b}$**.\n\n$$\n\\sum_{i=1}^n i\n\n= 2\n$$\n",
+    "math with a dollar": "a $$ x = 5\\$ $$ b\n",
+    columns: "<!-- columns: 60 40 -->\n\n# A\n\n- b\n\n<!-- column -->\n\n<!-- /columns -->\n\nend\n\n<!-- columns -->\n\na\n\n<!-- column -->\n\n<details>\n<summary>T</summary>\n\nb\n\n</details>\n\n<!-- column -->\n\n<!-- totals: [\"\"] -->\n\n| a |\n| - |\n\n<!-- /columns -->\n",
     rule: "a\n\n---\n\nb\n",
     database: "a\n\n[Tasks \\[old\\]](midashi://database/a-1)\n\n[](midashi://database/b)\n",
     "blank lines": "a\n\n&nbsp;\n\nb\n",
@@ -89,6 +98,11 @@ describe("unknown Markdown is kept word for word", () => {
     "table with too many cells": "| a |\n|-|\n| b | c |\n",
     "widths that do not fit": "<!-- widths: 120 80 -->\n\n| a |\n| - |\n",
     "widths without a table": "<!-- widths: 120 -->\n\na\n",
+    "totals that do not fit": '<!-- totals: ["a","b"] -->\n\n| a |\n| - |\n',
+    "totals that cannot be read": "<!-- totals: [1] -->\n\n| a |\n| - |\n",
+    "columns without an end": "<!-- columns -->\n\na\n\n<!-- column -->\n\nb\n",
+    "a single column": "<!-- columns -->\n\na\n\n<!-- /columns -->\n",
+    "columns inside columns": "<!-- columns -->\n\n> <!-- columns -->\n>\n> a\n>\n> <!-- column -->\n>\n> b\n>\n> <!-- /columns -->\n\n<!-- column -->\n\nc\n\n<!-- /columns -->\n",
     "indented list": "   - a\n   - <u>x</u>\n",
     "front matter": "---\ntitle: x\ntags: [a]\n---\n\nbody\n",
     "toggle title with entities": "<details>\n<summary>Tom&quot;s &copy;</summary>\n\nb\n\n</details>\n",
@@ -102,6 +116,37 @@ describe("unknown Markdown is kept word for word", () => {
 
   it("keeps the blocks around it editable", () => {
     expect(fromMd("a\n\n<div>x</div>\n\nb").content!.map((node) => node.type)).toEqual(["paragraph", "raw", "paragraph"]);
+  });
+});
+
+describe("dollars", () => {
+  it.each(["5 $ and 6 $", "$5 and $6", "costs 5$ or 6$ more", "export PATH=$HOME/bin:$PATH", "US$, CA$ and AU$", "a $ b", "$"])("%s stays text", (source) => {
+    const back = fromMd(source);
+    expect(JSON.stringify(back)).not.toMatch(/"tex(Block)?"/);
+    expect(inline(back.content![0].content).join("")).toBe(source);
+    survives(back);
+  });
+  it("keeps formulas that touch letters", () => {
+    for (const source of ["x", "x^2"]) survives(doc(p(t("a"), { type: "tex", attrs: { source } }, t("b"))));
+    expect(JSON.stringify(fromMd("H$_2$O"))).toContain('"tex"');
+  });
+  it("does not let an open formula swallow the page", () => {
+    const source = "$$\nx\n\n# A\n";
+    expect(fromMd(source).content![0].type).toBe("raw");
+    expect(toMd(fromMd(source))).toBe(source);
+  });
+  it("keeps unknown blocks inside their column", () => {
+    const source = "<!-- columns -->\n\n<div>x</div>\n\n<!-- column -->\n\nb\n\n<!-- /columns -->\n";
+    expect(fromMd(source).content![0].type).toBe("columns");
+    expect(toMd(fromMd(source))).toBe(source);
+  });
+  it("reads formulas on one line and typed dollars", () => {
+    expect(fromMd("$$ x^2 $$").content).toEqual([{ type: "texBlock", attrs: { source: "x^2" } }]);
+    survives(doc(p(t("$x$ and $$y$$"))));
+    survives(doc(p({ type: "tex", attrs: { source: "x" } }, t("5 and"))));
+    expect(toMd(doc(p({ type: "tex", attrs: { source: "x" } }, { type: "tex", attrs: { source: "y" } })))).toBe("$x y$\n");
+    expect(toMd(doc({ type: "table", content: [{ type: "tableRow", content: [{ type: "tableHeader", content: [p({ type: "tex", attrs: { source: "|x| \\| y" } })] }] }] }))).toBe("| $\\|x\\| \\Vert  y$ |\n| - |\n");
+    expect(JSON.stringify(fromMd("| $\\|x\\|$ |\n| - |\n"))).toContain('"|x|"');
   });
 });
 
@@ -174,6 +219,19 @@ describe("writing", () => {
     survives(doc(p({ type: "text", text: "!", marks: [{ type: "bold" }, { type: "italic" }, { type: "strike" }] }, t("0_0!", "bold", "italic"))));
     survives(doc(p(t("@.A!", "bold", "italic"))));
   });
+  it("keeps a link with breaks that looks like a definition", () => {
+    const link = { type: "link", attrs: { href: "https://a.de", title: null } };
+    const code: JSONContent = { type: "text", text: "]: b", marks: [{ type: "code" }, link] };
+    for (const soft of [true, false]) survives(doc(p(code, { type: "hardBreak", attrs: { soft }, marks: [link] }, { type: "text", text: "x", marks: [link] }, t("a"))));
+  });
+  it("does not turn a sign before code into a mail link", () => {
+    survives(doc(p(t("<+x"), t("@x>", "code"))));
+    survives(doc(p(t("\\<+x"), t("@x>", "bold", "code"))));
+  });
+  it("drops invisible control characters", () => {
+    const strike = { type: "tex", attrs: { source: "x" }, marks: [{ type: "strike" }] };
+    expect(inline(fromMd(toMd(doc(p(t("a\u0001"), strike)))).content![0].content)).toEqual(["a", "<tex x>strike"]);
+  });
   it("keeps special spaces in code", () => {
     survives(doc({ type: "codeBlock", attrs: { language: null }, content: [t("a\u00a0b")] }));
   });
@@ -184,7 +242,7 @@ const escapedPipe = (content: JSONContent[]) => /\\\|/.test(content.map((c) => (
 const word = fc.oneof(
   fc.string({ minLength: 1, maxLength: 6 }),
   fc.constantFrom("a", "b c", "ä", "👩‍💻", "x ", " y"),
-  fc.constantFrom("#", "# a", "1. a", "1)", "- a", "+ a", "* a", "> a", "*", "_", "__a__", "**", "~", "~~", "`", "```", "~~~", "|", "| a |", "\\", "<", "<b>", "</details>", "<details>", "&amp;", "&", "[", "]", "[a](b)", "![", "[x] a", "[ ] ", "[!note]", "[^1]", "[a]: b", "---", "===", ":-", "http://a.de/b_c", "www.a.de", "a@b.de", "\u00a0", "\t", "    a", "!", "(", ")", ":"),
+  fc.constantFrom("#", "# a", "1. a", "1)", "- a", "+ a", "* a", "> a", "*", "_", "__a__", "**", "~", "~~", "`", "```", "~~~", "|", "| a |", "\\", "<", "<b>", "</details>", "<details>", "&amp;", "&", "[", "]", "[a](b)", "![", "[x] a", "[ ] ", "[!note]", "[^1]", "[a]: b", "---", "===", ":-", "http://a.de/b_c", "www.a.de", "a@b.de", "\u00a0", "\t", "    a", "!", "(", ")", ":", "$", "$$", "$x$", "$ ", "|320"),
 );
 const clean = (value: string) => value.replace(/[\r\n\u0000]/g, "") || "x";
 const texts = fc.record({
@@ -201,9 +259,11 @@ const breaks = fc.record({ soft: fc.boolean(), marks: fc.subarray(["bold", "ital
   attrs: { soft },
   marks: [...marks.map((type) => ({ type })), ...(href ? [{ type: "link", attrs: { href, title: null } }] : [])],
 }));
-const images = fc.record({ src: fc.constantFrom("midashi://file/a", "https://a.de/b.png"), alt: word.map(clean) }).map((attrs): JSONContent => ({ type: "image", attrs: { ...attrs, title: null } }));
-const line = fc.array(fc.oneof({ weight: 6, arbitrary: texts }, images), { maxLength: 5 });
-const lines = fc.array(fc.oneof({ weight: 6, arbitrary: texts }, breaks, images), { maxLength: 6 });
+const images = fc.record({ src: fc.constantFrom("midashi://file/a", "https://a.de/b.png"), alt: word.map(clean).filter((alt) => !/\|\d+$/.test(alt)), width: fc.option(fc.integer({ min: 40, max: 9999 })) }).map((attrs): JSONContent => ({ type: "image", attrs: { ...attrs, title: null } }));
+const formulas = fc.record({ source: fc.constantFrom("x", "\\frac{a}{b}", "a_1 * b_2", "x < y", "\\text{5\\$}", "[a](b)", "`"), marks: fc.subarray(["bold", "italic", "strike"]) }).map(({ source, marks }): JSONContent => ({ type: "tex", attrs: { source }, marks: marks.map((type) => ({ type })) }));
+const touching = (content: JSONContent[]) => content.some((part, i) => part.type === "tex" && content[i + 1]?.type === "tex");
+const line = fc.array(fc.oneof({ weight: 6, arbitrary: texts }, images, formulas), { maxLength: 5 }).filter((content) => !touching(content));
+const lines = fc.array(fc.oneof({ weight: 6, arbitrary: texts }, breaks, images, formulas), { maxLength: 6 }).filter((content) => !touching(content));
 const node = (type: string, content: JSONContent[], attrs?: Record<string, unknown>): JSONContent => ({ type, ...(attrs && { attrs }), ...(content.length && { content }) });
 
 const paragraphs = lines.map((content) => node("paragraph", content));
@@ -225,6 +285,7 @@ const { blocks } = fc.letrec<{ blocks: JSONContent[]; block: JSONContent; list: 
     fc.record({ level: fc.integer({ min: 1, max: 6 }), content: line }).map(({ level, content }) => node("heading", content, { level })),
     code,
     fc.constant(node("horizontalRule", [])),
+    fc.constantFrom("x", "a\n\nb", "", "$$", "\\frac{1}{2}\n# a").map((source) => node("texBlock", [], { source })),
     word.map((name): JSONContent => ({ type: "database", attrs: { block: "b-1", name: clean(name).replace(/\s+/g, " ").trim() } })),
     tie("list") as fc.Arbitrary<JSONContent>,
     (tie("blocks") as fc.Arbitrary<JSONContent[]>).map((content) => node("blockquote", content)),
@@ -234,14 +295,19 @@ const { blocks } = fc.letrec<{ blocks: JSONContent[]; block: JSONContent; list: 
     fc.tuple(fc.integer({ min: 1, max: 3 }), fc.integer({ min: 1, max: 3 })).chain(([width, height]) =>
       fc.array(fc.array(lines.filter((content) => !escapedPipe(content)), { minLength: width, maxLength: width }), { minLength: height, maxLength: height }),
     ).chain((rows) =>
-      fc.tuple(fc.array(fc.option(fc.integer({ min: 60, max: 900 })), { minLength: rows[0].length, maxLength: rows[0].length }), fc.boolean()).map(([widths, full]) =>
-        node("table", rows.map((cells, row) => node("tableRow", cells.map((content, column) => node(row ? "tableCell" : "tableHeader", [node("paragraph", content.map((c) => (c.type === "hardBreak" ? { ...c, attrs: { soft: false } } : c)))], { colwidth: widths[column] && [widths[column]] })))), { full }),
+      fc.tuple(fc.array(fc.option(fc.integer({ min: 60, max: 900 })), { minLength: rows[0].length, maxLength: rows[0].length }), fc.boolean(), fc.boolean(), fc.array(fc.constantFrom("", "SUM([])", 'COUNTIF([a "b]; "->")', "[|]"), { minLength: rows[0].length, maxLength: rows[0].length })).map(([widths, full, foot, totals]) =>
+        node("table", rows.map((cells, row) => node("tableRow", cells.map((content, column) => node(row ? "tableCell" : "tableHeader", [node("paragraph", content.map((c) => (c.type === "hardBreak" ? { ...c, attrs: { soft: false } } : c)))], { colwidth: widths[column] && [widths[column]], ...(!row && foot && { total: totals[column] }) })))), { full, foot }),
       ),
     ),
   ),
 }));
 
+const columns = fc.record({ parts: fc.array(blocks, { minLength: 2, maxLength: 4 }), sized: fc.boolean() }).map(({ parts, sized }) => node("columns", parts.map((content) => node("column", content, { share: sized ? 25 : null }))));
+
 describe("anything written in the editor survives", () => {
+  it("columns", async () => {
+    await fc.assert(fc.property(columns, blocks, (content, after) => survives(doc(content, ...after))), { numRuns: RUNS });
+  }, 120_000);
   it("single paragraphs", async () => {
     await fc.assert(fc.property(paragraphs, (content) => survives(doc(content))), { numRuns: RUNS });
   }, 120_000);
@@ -259,7 +325,7 @@ const pieces = fc.array(
   fc.oneof(
     { weight: 2, arbitrary: word },
     { weight: 2, arbitrary: fc.constantFrom("\n", "\n\n", "\n  ", "\n    ", "\n- ", "\n   - ", "\n1. ", "\n> ", "\n---\n", " ") },
-    fc.constantFrom("| a |\n|-|\n| b | c |\n", "<details>\n<summary>q &quot; w</summary>\n\n", "\n</details>\n", "> [!TIP]\n", "---\nk: v\n---\n", "[e\nr](https://a.de)", "[a][b]", "\n[b]: https://a.de\n", "**a **b** c**", "```js x=y\n", "$$x$$", "[[w]]"),
+    fc.constantFrom("| a |\n|-|\n| b | c |\n", "<details>\n<summary>q &quot; w</summary>\n\n", "\n</details>\n", "> [!TIP]\n", "---\nk: v\n---\n", "[e\nr](https://a.de)", "[a][b]", "\n[b]: https://a.de\n", "**a **b** c**", "```js x=y\n", "$$x$$", "$$\nx\n$$", "$x$", "<!-- columns -->\n\n", "\n<!-- column -->\n\n", "\n<!-- /columns -->\n\n", "[[w]]"),
   ),
   { maxLength: 12 },
 ).map((parts) => parts.join("").replace(/\u0000/g, ""));

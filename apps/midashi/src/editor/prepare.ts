@@ -1,8 +1,11 @@
 import { keptInEntry, prefetch, type Query } from "@mid/ui";
 import type { View } from "../lib/api";
 import { queries } from "../lib/queries";
+import { loadColors } from "./code";
 import { measure } from "./files";
+import { drawMermaid } from "./mermaid";
 import { DATABASE_LINK, FILE_LINK } from "./schema";
+import { loadTex } from "./tex";
 
 const LIMIT = 500;
 
@@ -20,7 +23,9 @@ async function loadDatabase(block: string, page: string) {
 export function prepare(markdown: string, page: string): Promise<unknown> {
   const databases = idsAfter(markdown, DATABASE_LINK);
   const pictures = idsAfter(markdown, `!\\[[^\\]\\n]*\\]\\(${FILE_LINK}`);
-  if (!databases.length && !pictures.length) return Promise.resolve();
-  const work = Promise.all([databases.length && prefetch([queries.types(), queries.pages()]), ...databases.map((block) => loadDatabase(block, page)), ...pictures.map(measure)]);
+  const diagrams = [...markdown.matchAll(/^```mermaid[^\n]*\n([^]*?)\n```$/gm)].slice(0, 5).map(([, source]) => source);
+  const extras = [/\$[^\s$]|\$\$/.test(markdown) && loadTex().catch(() => null), /^[ \t]*(?:```|~~~)\w/m.test(markdown) && loadColors().catch(() => null), ...diagrams.map((source) => drawMermaid(source, document.documentElement.classList.contains("dark")).catch(() => null))].filter(Boolean);
+  if (!databases.length && !pictures.length && !extras.length) return Promise.resolve();
+  const work = Promise.all([...extras, databases.length && prefetch([queries.types(), queries.pages()]), ...databases.map((block) => loadDatabase(block, page)), ...pictures.map(measure)]);
   return Promise.race([work, new Promise((done) => setTimeout(done, LIMIT))]);
 }

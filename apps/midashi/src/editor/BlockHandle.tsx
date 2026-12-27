@@ -1,30 +1,53 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { Editor } from "@tiptap/core";
-import { ArrowDown, ArrowUp, GripVertical, MoveHorizontal, Trash2, WandSparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, BetweenVerticalStart, GripVertical, MoveHorizontal, Rows2, Sigma, Trash2, WandSparkles } from "lucide-react";
 import { cx, IconButton, isTouch, t, useEscape } from "@mid/ui";
 import { visibleArea } from "../lib/viewport";
+import { addColumn, canAddColumn, columnsAt, dissolveColumns } from "./columns";
 import { dragBlock } from "./drag";
-import { hasWidths, isFull, moveBlock, removeBlock, tidyTable, toggleFull } from "./move";
+import { hasFoot, hasWidths, isFull, moveBlock, removeBlock, tidyTable, toggleFoot, toggleFull } from "./move";
 import { kindOf, turnInto, turnsAt } from "./turn";
 
 const HEIGHT = 460;
+const ROOM = 24;
 
 interface Spot {
   pos: number;
   top: number;
+  left: number;
   right: number | null;
   gap: number;
 }
 
-function blockAt(editor: Editor, y: number): { pos: number; element: HTMLElement } | null {
-  let pos = 0;
-  for (const element of Array.from(editor.view.dom.children) as HTMLElement[]) {
+interface Found {
+  pos: number;
+  element: HTMLElement;
+  column?: HTMLElement;
+}
+
+function blockAt(editor: Editor, x: number, y: number, body: HTMLElement = editor.view.dom, start = 0): Found | null {
+  let pos = start;
+  for (const element of Array.from(body.children) as HTMLElement[]) {
     const node = editor.state.doc.nodeAt(pos);
     if (!node) return null;
     if (editor.view.nodeDOM(pos) !== element) continue;
     const box = element.getBoundingClientRect();
-    if (y >= box.top - 4 && y <= box.bottom + 4) return { pos, element };
+    if (y >= box.top - 4 && y <= box.bottom + 4) return node.type.name === "columns" ? inColumn(editor, x, y, pos, node.childCount) : { pos, element };
     pos += node.nodeSize;
+  }
+  return null;
+}
+
+function inColumn(editor: Editor, x: number, y: number, start: number, count: number): Found | null {
+  let pos = start + 1;
+  for (let i = 0; i < count; i++) {
+    const column = editor.view.nodeDOM(pos) as HTMLElement;
+    const box = column.getBoundingClientRect();
+    if (y >= box.top - 4 && y <= box.bottom + 4 && x >= box.left - ROOM && x <= box.right) {
+      const found = blockAt(editor, x, y, column.querySelector<HTMLElement>(".column-body")!, pos + 1);
+      return found && { ...found, column };
+    }
+    pos += editor.state.doc.nodeAt(pos)!.nodeSize;
   }
   return null;
 }
@@ -45,13 +68,13 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
     if (!box || isTouch()) return;
     const onMove = (e: MouseEvent) => {
       if (opened.current || moving.current || tools.current?.contains(e.target as Node)) return;
-      const found = blockAt(editor, e.clientY);
+      const found = blockAt(editor, e.clientX, e.clientY);
       if (!found) return;
       const frame = box.getBoundingClientRect();
       const block = found.element.getBoundingClientRect();
       const main = box.closest("main");
       const room = (main ? main.getBoundingClientRect().left + main.clientWidth : window.innerWidth) - block.right;
-      setSpot({ pos: found.pos, top: block.top - frame.top, right: found.element.matches(".tableWrapper") ? Math.min(block.right - frame.left, frame.width) : null, gap: Math.max(4, Math.min(12, room - 20)) });
+      setSpot({ pos: found.pos, top: block.top - frame.top, left: found.column ? found.column.getBoundingClientRect().left - frame.left - ROOM : 0, right: found.element.matches(".tableWrapper") ? Math.min(block.right - frame.left, frame.width) : null, gap: Math.max(4, Math.min(12, room - 20)) });
     };
     const onLeave = () => !opened.current && !moving.current && setSpot(null);
     const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
@@ -101,11 +124,15 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
   const items = [
     ...(open && hasWidths(editor, spot.pos) ? [{ label: t("Tidy up"), icon: WandSparkles, run: () => tidyTable(editor, spot.pos) }] : []),
     ...(open && spot.right !== null ? [{ label: t("Full width"), icon: MoveHorizontal, run: () => toggleFull(editor, spot.pos), on: isFull(editor, spot.pos) }] : []),
+    ...(open && spot.right !== null ? [{ label: t("Calculations"), icon: Sigma, run: () => toggleFoot(editor, spot.pos), on: hasFoot(editor, spot.pos) }] : []),
+    ...(open && canAddColumn(editor, spot.pos) ? [{ label: t("Add column"), icon: BetweenVerticalStart, run: () => addColumn(editor, spot.pos) }] : []),
+    ...(open && columnsAt(editor, spot.pos) ? [{ label: t("Undo columns"), icon: Rows2, run: () => dissolveColumns(editor, spot.pos) }] : []),
     { label: t("Move up"), icon: ArrowUp, run: () => moveBlock(editor, spot.pos, -1) },
     { label: t("Move down"), icon: ArrowDown, run: () => moveBlock(editor, spot.pos, 1) },
     { label: t("Delete"), icon: Trash2, run: () => removeBlock(editor, spot.pos), danger: true },
   ].map((item) => ({ danger: false, on: undefined, ...item }));
   const tidy = spot.right !== null && !hasWidths(editor, spot.pos);
+  const foot = spot.right !== null && hasFoot(editor, spot.pos);
   const full = spot.right !== null && isFull(editor, spot.pos);
   return (
     <>
@@ -117,9 +144,12 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
           <IconButton size="sm" label={t("Full width")} active={full} className="w-5!" aria-pressed={full} onClick={() => toggleFull(editor, spot.pos)}>
             <MoveHorizontal className="size-3.5" />
           </IconButton>
+          <IconButton size="sm" label={t("Calculations")} active={foot} className="w-5!" aria-pressed={foot} onClick={() => toggleFoot(editor, spot.pos)}>
+            <Sigma className="size-3.5" />
+          </IconButton>
         </div>
       )}
-      <div ref={root} className="absolute left-0 z-20" style={{ top: spot.top }}>
+      <div ref={root} className="absolute z-20" style={{ top: spot.top, left: spot.left }}>
         <IconButton
           size="sm"
           label={t("Move block")}

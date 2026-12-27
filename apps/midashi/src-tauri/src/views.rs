@@ -25,6 +25,8 @@ pub enum Layout {
     Board,
     Calendar,
     Gallery,
+    Timeline,
+    Chart,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -76,6 +78,10 @@ pub struct ViewConfig {
     pub order: Vec<String>,
     pub widths: BTreeMap<String, u32>,
     pub size: Size,
+    pub totals: BTreeMap<String, String>,
+    pub end: Option<String>,
+    pub chart: String,
+    pub measure: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -247,6 +253,18 @@ fn write_view(conn: &Connection, view: &View, position: i64) -> AppResult<()> {
             ("position", &position),
         ],
     )?;
+    Ok(())
+}
+
+pub fn copy_block(conn: &Connection, from: &str, to: &str) -> AppResult<()> {
+    for (position, view) in (0i64..).zip(list_views(conn, None, Some(from.into()))?) {
+        let copy = View {
+            id: new_id(),
+            block_id: Some(to.into()),
+            ..view
+        };
+        write_view(conn, &copy, position)?;
+    }
     Ok(())
 }
 

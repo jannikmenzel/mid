@@ -1,7 +1,9 @@
 import type { ChainedCommands } from "@tiptap/core";
-import { AtSign, ChevronRight, Code, Database, Heading1, Heading2, Heading3, Info, List, ListChecks, ListOrdered, Minus, Paperclip, Pilcrow, Table, TextQuote, type LucideIcon } from "lucide-react";
+import { AtSign, ChevronRight, Code, Columns2, Columns3, Database, Heading1, Heading2, Heading3, Info, List, ListChecks, ListOrdered, Minus, Paperclip, Pilcrow, Radical, Sigma, Table, TextQuote, Workflow, type LucideIcon } from "lucide-react";
 import { t } from "@mid/ui";
+import { insertColumns } from "./columns";
 import { pickers } from "./files";
+import { editNext } from "./tex";
 
 export interface Block {
   id: string;
@@ -25,7 +27,12 @@ export const BLOCKS: Block[] = [
   { id: "callout", label: t("Callout"), words: "note info notiz", icon: Info, insert: (c) => c.wrapIn("callout") },
   { id: "quote", label: t("Quote"), words: "blockquote zitat", icon: TextQuote, insert: (c) => c.setBlockquote() },
   { id: "code", label: t("Code"), words: "snippet", icon: Code, insert: (c) => c.setCodeBlock() },
-  { id: "database", label: t("Database"), words: "table board list calendar gallery tabelle datenbank board liste kalender galerie", icon: Database, insert: (c) => c.insertContent([{ type: "database", attrs: { block: crypto.randomUUID(), name: "" } }, paragraph]) },
+  { id: "formula", label: t("Formula"), words: "math latex tex katex equation mathe gleichung", icon: Sigma, insert: (c) => c.command(({ editor, dispatch }) => (dispatch && editNext(editor), true)).insertContent([{ type: "texBlock", attrs: { source: "" } }, paragraph]) },
+  { id: "inline-formula", label: t("Formula in the text"), words: "math latex tex katex inline mathe", icon: Radical, insert: (c) => c.command(({ editor, dispatch }) => (dispatch && editNext(editor), true)).insertContent({ type: "tex", attrs: { source: "" } }) },
+  { id: "mermaid", label: t("Mermaid diagram"), words: "flowchart chart graph ablauf diagramm", icon: Workflow, insert: (c) => c.setCodeBlock({ language: "mermaid" }) },
+  { id: "columns-2", label: t("2 columns"), words: "columns beside spalten nebeneinander", icon: Columns2, insert: (c) => c.command(insertColumns(2)) },
+  { id: "columns-3", label: t("3 columns"), words: "columns beside spalten nebeneinander", icon: Columns3, insert: (c) => c.command(insertColumns(3)) },
+  { id: "database", label: t("Database"), words: "table board list calendar gallery timeline chart tabelle datenbank board liste kalender galerie", icon: Database, insert: (c) => c.insertContent([{ type: "database", attrs: { block: crypto.randomUUID(), name: "" } }, paragraph]) },
   { id: "table", label: t("Simple table"), words: "grid einfache tabelle", icon: Table, insert: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
   { id: "page", label: t("Link a page"), words: "seite link mention", icon: AtSign, insert: (c) => c.insertContent("@") },
   {

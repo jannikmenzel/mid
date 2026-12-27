@@ -1,4 +1,4 @@
-import { mergeAttributes, Node, type Attributes, type Extensions } from "@tiptap/core";
+import { InputRule, mergeAttributes, Node, type Attributes, type Extensions } from "@tiptap/core";
 import Code from "@tiptap/extension-code";
 import CodeBlock from "@tiptap/extension-code-block";
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
@@ -7,7 +7,10 @@ import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/extension-table";
+import type { Node as ProseNode } from "@tiptap/pm/model";
+import type { ViewMutationRecord } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
+import { fillFoot } from "./totals";
 
 export const CALLOUTS = ["note", "tip", "important", "warning", "caution"] as const;
 export type CalloutKind = (typeof CALLOUTS)[number];
@@ -46,9 +49,15 @@ const PlainLink = Link.extend({
   },
 });
 
+export const MIN_PICTURE = 40;
+export const widthOf = (value: unknown): number | null => {
+  const width = Math.round(Number(value));
+  return width >= MIN_PICTURE && width <= 9999 ? width : null;
+};
+
 const Picture = Image.extend({
   addAttributes() {
-    return { src: { default: null, parseHTML: (element: HTMLElement) => element.getAttribute("data-src") ?? element.getAttribute("src") }, alt: { default: null }, title: { default: null } };
+    return { src: { default: null, parseHTML: (element: HTMLElement) => element.getAttribute("data-src") ?? element.getAttribute("src") }, alt: { default: null }, title: { default: null }, width: { default: null, parseHTML: (element: HTMLElement) => widthOf(element.getAttribute("data-width")), renderHTML: ({ width }: { width?: number | null }) => (width ? { "data-width": width } : {}) } };
   },
   parseHTML() {
     return [{ tag: "span.picture[data-src]" }, ...(this.parent?.() ?? [])];
@@ -112,16 +121,37 @@ const alignment = {
   },
 };
 const Cell = TableCell.extend({ content: "paragraph", addAttributes() { return { ...this.parent?.(), ...alignment }; } });
-const HeadCell = TableHeader.extend({ content: "paragraph", addAttributes() { return { ...this.parent?.(), ...alignment }; } });
+const flag = (name: string, attribute: string) => ({
+  [name]: { default: false, parseHTML: (element: HTMLElement) => element.hasAttribute(attribute), renderHTML: (attrs: Record<string, unknown>) => (attrs[name] ? { [attribute]: "" } : {}) },
+});
+const value = (name: string, attribute: string) => ({
+  [name]: { default: "", parseHTML: (element: HTMLElement) => element.getAttribute(attribute) ?? "", renderHTML: (attrs: Record<string, unknown>) => (attrs[name] ? { [attribute]: attrs[name] } : {}) },
+});
+const HeadCell = TableHeader.extend({ content: "paragraph", addAttributes() { return { ...this.parent?.(), ...alignment, ...value("total", "data-total") }; } });
 
 class FreshTableView extends TableView {
+  private foot = document.createElement("tfoot");
   constructor(...args: ConstructorParameters<typeof TableView>) {
     super(...args);
-    this.dom.toggleAttribute("data-full", Boolean(args[0].attrs.full));
+    this.foot.contentEditable = "false";
+    this.table.append(this.foot);
+    this.dress(args[0]);
   }
-  update(node: Parameters<TableView["update"]>[0]) {
+  private dress(node: ProseNode) {
+    this.dom.toggleAttribute("data-full", Boolean(node.attrs.full));
+    fillFoot(this.foot, node);
+  }
+  update(node: ProseNode) {
     if (node.type === this.node.type) for (const col of Array.from(this.colgroup.children) as HTMLElement[]) col.style.width = "";
-    return super.update(node);
+    if (!super.update(node)) return false;
+    this.dress(node);
+    return true;
+  }
+  stopEvent(event: Event) {
+    return this.foot.contains(event.target as HTMLElement);
+  }
+  ignoreMutation(mutation: ViewMutationRecord) {
+    return this.foot.contains(mutation.target) || super.ignoreMutation(mutation);
   }
 }
 
@@ -129,13 +159,72 @@ const WideTable = Table.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      full: { default: false, parseHTML: (element: HTMLElement) => element.hasAttribute("data-full"), renderHTML: ({ full }: { full?: boolean }) => (full ? { "data-full": "" } : {}) },
+      ...flag("full", "data-full"),
+      ...flag("foot", "data-foot"),
     };
   },
 });
 
+const Doc = Node.create({ name: "doc", topNode: true, content: "(block | columns)+" });
+
+export const MAX_COLUMNS = 4;
+export const MIN_SHARE = 15;
+
+export const Columns = Node.create({
+  name: "columns",
+  content: `column{2,${MAX_COLUMNS}}`,
+  isolating: true,
+  parseHTML: () => [{ tag: "div[data-columns]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-columns": "" }), 0],
+});
+
+export const Column = Node.create({
+  name: "column",
+  content: "block+",
+  isolating: true,
+  addAttributes() {
+    return { share: { default: null, parseHTML: (element) => Number(element.getAttribute("data-share")) || null, renderHTML: ({ share }) => (share ? { "data-share": share } : {}) } };
+  },
+  parseHTML: () => [{ tag: "div[data-column]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-column": "" }), 0],
+});
+
+export const Tex = Node.create({
+  name: "tex",
+  group: "inline",
+  inline: true,
+  atom: true,
+  addAttributes: () => value("source", "data-tex"),
+  parseHTML: () => [{ tag: "span[data-tex]" }],
+  renderHTML: ({ HTMLAttributes, node }) => ["span", HTMLAttributes, `$${node.attrs.source}$`],
+  renderText: ({ node }) => `$${node.attrs.source}$`,
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /(?<![\\$\p{L}\d])\$([^\s$](?:[^$]*[^\s$\\])?)\$$/u,
+        handler: ({ state, range, match }) => {
+          const { $from } = state.selection;
+          if ($from.parent.type.spec.code || $from.marks().some((mark) => mark.type.name === "code")) return null;
+          state.tr.replaceWith(range.from, range.to, this.type.create({ source: match[1] }));
+        },
+      }),
+    ];
+  },
+});
+
+export const TexBlock = Node.create({
+  name: "texBlock",
+  group: "block",
+  atom: true,
+  addAttributes: () => value("source", "data-tex"),
+  parseHTML: () => [{ tag: "div[data-tex]" }],
+  renderHTML: ({ HTMLAttributes, node }) => ["div", mergeAttributes(HTMLAttributes, { "data-tex": node.attrs.source }), node.attrs.source],
+});
+
 export const schemaExtensions: Extensions = [
+  Doc,
   StarterKit.configure({
+    document: false,
     dropcursor: { color: false, width: 2, class: "drop-line" },
     code: false,
     codeBlock: false,
@@ -160,4 +249,8 @@ export const schemaExtensions: Extensions = [
   Callout,
   Raw,
   Database,
+  Columns,
+  Column,
+  Tex,
+  TexBlock,
 ];

@@ -1,11 +1,13 @@
 @import "@mid/ui/styles.css";
 
 :root {
+  --ember: #b8492c;
   --violet: #7450a8;
   --teal: #21788a;
   --pink: #a8456f;
 }
 .dark {
+  --ember: #df7452;
   --violet: #b99ae6;
   --teal: #6bbccd;
   --pink: #e58db0;

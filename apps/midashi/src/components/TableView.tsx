@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowDownAZ, ArrowLeft, ArrowRight, ArrowUpAZ, ArrowUpRight, ChevronRight, EyeOff, ListFilter, Pencil, Plus, Rows3, Trash2, WandSparkles } from "lucide-react";
 import { Checkbox, cx, IconButton, Input, isTouch, t, useFloatingPanel } from "@mid/ui";
 import type { PageRow, PageType, Property, Value, View } from "../lib/api";
@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useAttempt } from "../lib/attempt";
 import { useBeforeLeave } from "../lib/leave";
+import type { Columns } from "../lib/formula";
 import { opsOf, TITLE, titleOf } from "../lib/labels";
 import { moved } from "../lib/order";
 import { GROUPS, groupProperty, groupsOf, ordered, visible } from "../lib/rows";
@@ -14,6 +15,8 @@ import { PageIcon } from "./PageIcon";
 import { PopList, type PopItem } from "./PopList";
 import { PropertyField } from "./PropertyField";
 import { PropertySheet } from "./PropertySheet";
+import { columnsOf, outcome, sortOf } from "../lib/totals";
+import { FormulaSheet, totalItems, TotalText } from "./Totals";
 import { listOf, ValueText } from "./ValueText";
 import type { ViewProps } from "./Views";
 
@@ -24,19 +27,18 @@ const NARROW: Partial<Record<Property["kind"], number>> = { checkbox: 90, number
 const MIN = 72;
 const MAX = 800;
 const TIDY = 420;
-const BUTTONS: Partial<Record<string, number>> = { [TITLE.id]: 48, relation: 24 };
 
 const widthOf = (property: Property, widths: Record<string, number>) => widths[property.id] ?? (property.id === TITLE.id ? TITLE_WIDTH : (NARROW[property.kind] ?? WIDTH));
 
 export function tidyWidths(table: HTMLTableElement, type: PageType, view: View): Record<string, number> {
   const columns = [TITLE, ...visible(type.properties, view)];
   const copy = table.cloneNode(true) as HTMLTableElement;
-  copy.querySelectorAll("colgroup, tr:has([colspan])").forEach((element) => element.remove());
+  copy.querySelectorAll("colgroup, tr:has([colspan]), [data-hint]").forEach((element) => element.remove());
   Object.assign(copy.style, { position: "absolute", visibility: "hidden", tableLayout: "auto", width: "max-content", minWidth: "0" });
   table.after(copy);
   const heads = [...copy.querySelectorAll("thead th")].map((head) => head.getBoundingClientRect().width);
   copy.remove();
-  const fitted = columns.map((property, at) => [property.id, Math.round(Math.max(MIN, Math.min(TIDY, heads[at] + 8 + (BUTTONS[property.id] ?? BUTTONS[property.kind] ?? 0))))]);
+  const fitted = columns.map((property, at) => [property.id, Math.round(Math.max(MIN, Math.min(TIDY, heads[at] + 8)))]);
   return { ...view.config.widths, ...Object.fromEntries(fitted) };
 }
 
@@ -141,6 +143,32 @@ function ColumnHead({ property, props, width, setWidth, onTidy }: { property: Pr
   );
 }
 
+function Total({ property, formula, columns, rows, onChange, onEdit }: { property: Property; formula: string; columns: Columns; rows: number; onChange: (formula: string) => void; onEdit: () => void }) {
+  const sort = sortOf(property.kind);
+  const popover = useFloatingPanel(320, 200, property.name);
+  const hide = <T extends unknown[]>(run: (...args: T) => void) => (...args: T) => {
+    popover.hide();
+    run(...args);
+  };
+  return (
+    <td className="p-0">
+      <div ref={popover.anchor}>
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={popover.open}
+          aria-label={`${t("Calculate")}: ${property.name}`}
+          onClick={() => (popover.open ? popover.hide() : popover.show())}
+          className="group/total flex h-8 w-full min-w-0 items-center px-2.5 text-left text-body hover:bg-hover touch:h-11"
+        >
+          {formula ? <TotalText result={outcome(formula, sort, property.id, columns, rows)} /> : <span data-hint className={cx("truncate text-xs text-muted group-focus-visible/total:opacity-100 group-hover/total:opacity-100", !popover.open && "opacity-0 touch:opacity-60")}>{t("Calculate")}</span>}
+        </button>
+        {popover.panel(<PopList items={totalItems({ formula, sort, own: property }, hide(onChange), hide(onEdit))} search={false} />)}
+      </div>
+    </td>
+  );
+}
+
 function TitleInput({ row, icon, onDone }: { row: PageRow; icon: string | null; onDone: () => void }) {
   const attempt = useAttempt();
   const [draft, setDraft] = useState(row.title);
@@ -193,6 +221,7 @@ export function TableView(props: ViewProps) {
   const cols = useRef(new Map<string, HTMLTableColElement | null>());
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [adding, setAdding] = useState(false);
+  const [formula, setFormula] = useState<Property | null>(null);
   const properties = visible(type.properties, view);
   const columns = [TITLE, ...properties];
   const { widths } = view.config;
@@ -257,6 +286,23 @@ export function TableView(props: ViewProps) {
       </td>
     );
   };
+
+  const { totals } = view.config;
+  const fields = useMemo(() => [TITLE, ...type.properties], [type]);
+  const all = useMemo(() => columnsOf(fields, rows, pages), [fields, rows, pages]);
+  const setTotal = (id: string) => (formula: string) => void props.onConfig({ totals: Object.fromEntries(Object.entries({ ...totals, [id]: formula }).filter(([, text]) => text)) });
+  const summary = (part: PageRow[] = rows) => {
+    const values = part === rows ? all : columnsOf(fields, part, pages);
+    return (
+      <tr className="border-b border-line last:border-b-0 [tfoot>&]:border-t">
+        {columns.map((property) => (
+          <Total key={property.id} property={property} formula={totals[property.id] ?? ""} columns={values} rows={part.length} onChange={setTotal(property.id)} onEdit={() => setFormula(property)} />
+        ))}
+        <td />
+      </tr>
+    );
+  };
+  const summed = columns.some((property) => totals[property.id]);
 
   const line = (row: PageRow, part = "") => (
     <tr key={row.id} onContextMenu={(e) => menu(e, row, [{ id: "rename", label: t("Rename"), icon: <Pencil className="size-3.5" />, run: () => onNamed(row.id) }])} className="group/line border-b border-line *:h-9 touch:*:h-12">
@@ -340,6 +386,7 @@ export function TableView(props: ViewProps) {
                 </tr>
                 {!shut && part.rows.map((row) => line(row, part.id))}
                 {!shut && more({ [group.id]: startOf(group, part.id) })}
+                {!shut && summed && summary(part.rows)}
               </tbody>
             );
           })
@@ -350,7 +397,16 @@ export function TableView(props: ViewProps) {
           </tbody>
         )}
         {groups && !groups.length && <tbody>{more()}</tbody>}
+        <tfoot>{summary()}</tfoot>
       </table>
+      {formula && (
+        <FormulaSheet
+          title={`${t("Formula")}: ${formula.name}`}
+          input={{ formula: totals[formula.id] ?? "", sort: sortOf(formula.kind), own: formula, fields, columns: all, rows: rows.length }}
+          onSave={setTotal(formula.id)}
+          onClose={() => setFormula(null)}
+        />
+      )}
       {adding && <PropertySheet property={null} type={type} onClose={() => setAdding(false)} />}
     </div>
   );

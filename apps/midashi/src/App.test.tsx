@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dataChanged, MomentProvider, ToastProvider, useToast } from "@mid/ui";
+import { dataChanged, IS_MAC, MomentProvider, ToastProvider, useToast } from "@mid/ui";
 import App from "./App";
 import { parseNumber } from "./lib/labels";
 import { saveAll } from "./lib/leave";
@@ -318,6 +318,50 @@ describe("Midashi", () => {
     await press("Save");
     await waitFor(() => expect(screen.getByRole("region", { name: "Done" }).className).toContain("w-88"));
     expect(backend.views.find((v) => v.id === "board")?.config.size).toBe("large");
+  });
+
+  it("duplicates a page and opens the copy", async () => {
+    backend.add("Garden", "Seeds");
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await editor();
+    await press("Properties");
+    await press("Duplicate");
+    await waitFor(() => expect([...backend.pages.values()].map((page) => page.title)).toContain("Garden (copy)"));
+    await waitFor(async () => expect(((await screen.findByRole("textbox", { name: "Title" })) as HTMLTextAreaElement).value).toBe("Garden (copy)"));
+  });
+
+  it("finds words of the open page in the main search and lists its headings", async () => {
+    backend.add("Garden", "# Spring\n\nSow the seeds\n\n## Beds\n\nMore");
+    backend.add("Shed", "Old seeds");
+    show();
+    await nav("All pages");
+    await press("Garden");
+    const page = await editor();
+    await act(async () => fireEvent.keyDown(window, { key: "f", [IS_MAC ? "metaKey" : "ctrlKey"]: true }));
+    fireEvent.change(await screen.findByPlaceholderText("Search pages or run an action…"), { target: { value: "seeds" } });
+    await screen.findByText("Old seeds");
+    const options = screen.getAllByRole("option").map((option) => option.textContent);
+    expect(options).toEqual([expect.stringContaining("Sow the seedsSpring"), expect.stringContaining("Shed")]);
+    await act(async () => fireEvent.click(screen.getAllByRole("option")[0]));
+    expect(page.querySelector(".hit")?.textContent).toBe("seeds");
+    expect(screen.queryByRole("button", { name: "Find in this page" })).toBeNull();
+    await press("Contents");
+    expect(await screen.findByRole("button", { name: "Beds" })).toBeTruthy();
+  });
+
+  it("calculates below a simple table", async () => {
+    const id = backend.add("Grades", '<!-- totals: ["","SUM([])"] -->\n\n| Course | Credits |\n| - | - |\n| Logic | 6 |\n| Optics | 9 |\n');
+    show();
+    await nav("All pages");
+    await press("Grades");
+    await editor();
+    await press("Calculate: Credits");
+    const average = await screen.findByRole("option", { name: "Average" });
+    await act(async () => fireEvent.click(average));
+    await waitFor(() => expect(bodyOf(id)).toContain('"AVG([])"'));
+    expect((await screen.findByRole("button", { name: "Calculate: Credits" })).textContent).toContain("7.5");
   });
 
   it("moves a page to the trash and back", async () => {

@@ -23,7 +23,10 @@ Paths below are relative to `apps/midashi`.
 - Before the app closes, `src-tauri/src/leave.rs` waits up to three seconds until `src/lib/leave.ts` has saved what is still open. A field that saves with a delay or on blur registers with `useBeforeLeave`.
 - A file no page uses anymore is marked as deleted first and removed after 30 days. If another device linked it in the meantime, `for_sync` brings it back.
 - `src/editor/markdown.ts` converts between Markdown and the editor. What the editor does not know becomes a `raw` block and is written back word for word. A new block type needs an example in `markdown.test.ts` and a place in its random pages. `VITE_MARKDOWN_RUNS=9000` runs more of them.
-- Column widths of a simple table are a comment in front of it, `<!-- widths: 120 auto 200 -->`.
+- Column widths of a simple table are a comment in front of it, `<!-- widths: 120 auto 200 -->`. The formulas below it are another one, `<!-- totals: ["","SUM([])"] -->`. `[]` is the own column.
+- Columns are the lines `<!-- columns: 50 50 -->`, `<!-- column -->` and `<!-- /columns -->` around their blocks. New comments of this kind belong in `HIDDEN` in `search.rs`.
+- A picture keeps its width in the name, `![Plan|400](midashi://file/<id>)`.
+- KaTeX, Mermaid and the code colors are loaded when a page needs them. Mermaid diagrams are shown as pictures, so nothing in them can run.
 - Tauri's CSP blocks the styles Tiptap injects, so they are in `src/editor/editor.css`. Its rules leave out `.database`, because databases use the components of the app.
 - Pages, types and properties belong to a space. `nav` holds the navigation of a space. An entry whose page, type or view is gone is hidden, not deleted, so it is back when the page is restored.
 - A view belongs to a type or, with `block_id`, to a database in a page. The page only holds the line `[Name](midashi://database/<block_id>)`. Two pages with the same line show the same views, templates use that. The views are deleted once no page and no template has the line.
