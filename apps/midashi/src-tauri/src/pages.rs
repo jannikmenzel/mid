@@ -49,6 +49,7 @@ pub struct PageSummary {
     pub changed_at: String,
     pub trashed_at: Option<String>,
     pub unlisted: bool,
+    pub narrow: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -78,6 +79,7 @@ pub struct PageChange {
     pub type_id: Option<String>,
     pub space_id: Option<String>,
     pub unlisted: Option<bool>,
+    pub narrow: Option<bool>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -98,7 +100,7 @@ pub struct Version {
 pub const SUMMARY: &str = "SELECT p.id, p.title, p.icon,
         (SELECT t.id FROM types t WHERE t.id = p.type_id AND t.deleted = 0),
         p.space_id, p.created_at, MAX(p.updated_at, COALESCE(b.updated_at, '')) AS changed_at, p.trashed_at,
-        p.unlisted
+        p.unlisted, p.narrow
     FROM pages p LEFT JOIN bodies b ON b.id = p.id AND b.deleted = 0
     WHERE p.deleted = 0";
 
@@ -113,6 +115,7 @@ pub fn summary(row: &Row) -> rusqlite::Result<PageSummary> {
         changed_at: row.get(6)?,
         trashed_at: row.get(7)?,
         unlisted: row.get(8)?,
+        narrow: row.get(9)?,
     })
 }
 
@@ -297,6 +300,7 @@ pub fn update_page(conn: &Connection, input: PageChange) -> AppResult<()> {
             ("space_id", &space_id),
             ("created_at", &current.created_at),
             ("unlisted", &input.unlisted.unwrap_or(current.unlisted)),
+            ("narrow", &input.narrow.unwrap_or(current.narrow)),
         ],
     )?;
     tx.commit()?;
@@ -521,6 +525,26 @@ mod tests {
             .into_iter()
             .map(|v| v.markdown)
             .collect()
+    }
+
+    #[test]
+    fn a_narrow_page_stays_narrow_until_it_is_switched_off() {
+        let conn = conn();
+        let id = page(&conn, "Garden", "Beds");
+        let set = |title: Option<&str>, narrow| {
+            let change = PageChange {
+                id: id.clone(),
+                title: title.map(Into::into),
+                narrow,
+                ..Default::default()
+            };
+            update_page(&conn, change).unwrap();
+            find(&conn, &id).unwrap().unwrap().narrow
+        };
+        assert!(!set(None, None));
+        assert!(set(None, Some(true)));
+        assert!(set(Some("Yard"), None));
+        assert!(!set(None, Some(false)));
     }
 
     #[test]

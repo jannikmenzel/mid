@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { Editor } from "@tiptap/core";
-import { ArrowDown, ArrowUp, GripVertical, Trash2, WandSparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, MoveHorizontal, Trash2, WandSparkles } from "lucide-react";
 import { cx, IconButton, isTouch, t, useEscape } from "@mid/ui";
 import { visibleArea } from "../lib/viewport";
 import { dragBlock } from "./drag";
-import { hasWidths, moveBlock, removeBlock, tidyTable } from "./move";
+import { hasWidths, isFull, moveBlock, removeBlock, tidyTable, toggleFull } from "./move";
 import { kindOf, turnInto, turnsAt } from "./turn";
 
 const HEIGHT = 460;
@@ -13,6 +13,7 @@ interface Spot {
   pos: number;
   top: number;
   right: number | null;
+  gap: number;
 }
 
 function blockAt(editor: Editor, y: number): { pos: number; element: HTMLElement } | null {
@@ -36,18 +37,21 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
   const moving = useRef(false);
   const dragged = useRef(false);
   const root = useRef<HTMLDivElement>(null);
+  const tools = useRef<HTMLDivElement>(null);
   useEscape(open, () => setOpen(false));
 
   useEffect(() => {
     const box = area.current;
     if (!box || isTouch()) return;
     const onMove = (e: MouseEvent) => {
-      if (opened.current || moving.current) return;
+      if (opened.current || moving.current || tools.current?.contains(e.target as Node)) return;
       const found = blockAt(editor, e.clientY);
       if (!found) return;
       const frame = box.getBoundingClientRect();
       const block = found.element.getBoundingClientRect();
-      setSpot({ pos: found.pos, top: block.top - frame.top, right: found.element.matches(".tableWrapper") ? Math.min(block.right - frame.left + 4, frame.width - 28) : null });
+      const main = box.closest("main");
+      const room = (main ? main.getBoundingClientRect().left + main.clientWidth : window.innerWidth) - block.right;
+      setSpot({ pos: found.pos, top: block.top - frame.top, right: found.element.matches(".tableWrapper") ? Math.min(block.right - frame.left, frame.width) : null, gap: Math.max(4, Math.min(12, room - 20)) });
     };
     const onLeave = () => !opened.current && !moving.current && setSpot(null);
     const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
@@ -96,17 +100,24 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
   const up = below < HEIGHT && above > below;
   const items = [
     ...(open && hasWidths(editor, spot.pos) ? [{ label: t("Tidy up"), icon: WandSparkles, run: () => tidyTable(editor, spot.pos) }] : []),
+    ...(open && spot.right !== null ? [{ label: t("Full width"), icon: MoveHorizontal, run: () => toggleFull(editor, spot.pos), on: isFull(editor, spot.pos) }] : []),
     { label: t("Move up"), icon: ArrowUp, run: () => moveBlock(editor, spot.pos, -1) },
     { label: t("Move down"), icon: ArrowDown, run: () => moveBlock(editor, spot.pos, 1) },
     { label: t("Delete"), icon: Trash2, run: () => removeBlock(editor, spot.pos), danger: true },
-  ].map((item) => ({ danger: false, ...item, on: false }));
+  ].map((item) => ({ danger: false, on: undefined, ...item }));
   const tidy = spot.right !== null && !hasWidths(editor, spot.pos);
+  const full = spot.right !== null && isFull(editor, spot.pos);
   return (
     <>
       {spot.right !== null && (
-        <IconButton label={t("Tidy up")} disabled={tidy} onClick={() => tidyTable(editor, spot.pos)} className="absolute! z-20 disabled:opacity-40" style={{ top: spot.top + 3, left: spot.right }}>
-          <WandSparkles className="size-3.5" />
-        </IconButton>
+        <div ref={tools} className="absolute z-20 flex flex-col" style={{ top: spot.top + 3, left: spot.right, paddingLeft: spot.gap }}>
+          <IconButton size="sm" label={t("Tidy up")} disabled={tidy} onClick={() => tidyTable(editor, spot.pos)} className="w-5! disabled:opacity-40">
+            <WandSparkles className="size-3.5" />
+          </IconButton>
+          <IconButton size="sm" label={t("Full width")} active={full} className="w-5!" aria-pressed={full} onClick={() => toggleFull(editor, spot.pos)}>
+            <MoveHorizontal className="size-3.5" />
+          </IconButton>
+        </div>
       )}
       <div ref={root} className="absolute left-0 z-20" style={{ top: spot.top }}>
         <IconButton
@@ -130,8 +141,8 @@ export function BlockHandle({ editor, area }: { editor: Editor; area: RefObject<
               <button
                 key={item.label}
                 type="button"
-                role={at < turns.length ? "menuitemradio" : "menuitem"}
-                aria-checked={at < turns.length ? item.on : undefined}
+                role={at < turns.length ? "menuitemradio" : item.on === undefined ? "menuitem" : "menuitemcheckbox"}
+                aria-checked={item.on}
                 onClick={() => {
                   setOpen(false);
                   item.run();

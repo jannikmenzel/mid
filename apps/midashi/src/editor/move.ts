@@ -47,6 +47,12 @@ export function tidyTable(editor: Editor, pos: number) {
   editor.view.dispatch(tr);
 }
 
+export const isFull = (editor: Editor, pos: number) => Boolean(editor.state.doc.nodeAt(pos)?.attrs.full);
+
+export function toggleFull(editor: Editor, pos: number) {
+  editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "full", !isFull(editor, pos)));
+}
+
 export function removeBlock(editor: Editor, pos: number) {
   const node = editor.state.doc.nodeAt(pos);
   if (node) editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();

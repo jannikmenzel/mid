@@ -65,6 +65,7 @@ describe("Markdown stays as it is", () => {
     "code with meta": "```js title=a.js\nx\n```\n",
     table: "| Name | Count |\n| :- | -: |\n| a \\| b | 1<br>2 |\n",
     "table with widths": "> <!-- widths: 120 auto -->\n>\n> | a | b |\n> | - | - |\n> | c | d |\n\n<!-- widths: 80 -->\n\n| a |\n| - |\n",
+    "table in full width": "<!-- widths: full -->\n\n| a |\n| - |\n\nb\n\n<!-- widths: full 80 auto -->\n\n| a | b |\n| - | - |\n",
     rule: "a\n\n---\n\nb\n",
     database: "a\n\n[Tasks \\[old\\]](midashi://database/a-1)\n\n[](midashi://database/b)\n",
     "blank lines": "a\n\n&nbsp;\n\nb\n",
@@ -233,8 +234,8 @@ const { blocks } = fc.letrec<{ blocks: JSONContent[]; block: JSONContent; list: 
     fc.tuple(fc.integer({ min: 1, max: 3 }), fc.integer({ min: 1, max: 3 })).chain(([width, height]) =>
       fc.array(fc.array(lines.filter((content) => !escapedPipe(content)), { minLength: width, maxLength: width }), { minLength: height, maxLength: height }),
     ).chain((rows) =>
-      fc.array(fc.option(fc.integer({ min: 60, max: 900 })), { minLength: rows[0].length, maxLength: rows[0].length }).map((widths) =>
-        node("table", rows.map((cells, row) => node("tableRow", cells.map((content, column) => node(row ? "tableCell" : "tableHeader", [node("paragraph", content.map((c) => (c.type === "hardBreak" ? { ...c, attrs: { soft: false } } : c)))], { colwidth: widths[column] && [widths[column]] }))))),
+      fc.tuple(fc.array(fc.option(fc.integer({ min: 60, max: 900 })), { minLength: rows[0].length, maxLength: rows[0].length }), fc.boolean()).map(([widths, full]) =>
+        node("table", rows.map((cells, row) => node("tableRow", cells.map((content, column) => node(row ? "tableCell" : "tableHeader", [node("paragraph", content.map((c) => (c.type === "hardBreak" ? { ...c, attrs: { soft: false } } : c)))], { colwidth: widths[column] && [widths[column]] })))), { full }),
       ),
     ),
   ),

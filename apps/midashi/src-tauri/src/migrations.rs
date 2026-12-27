@@ -4,6 +4,8 @@ pub const ALL: &[Migration] = &[
     Migration::sql(include_str!("../migrations/0.1.0.sql")),
     Migration::sql(include_str!("../migrations/0.1.0-spaces.sql")),
     Migration::sql(include_str!("../migrations/0.1.0-unlisted.sql")),
+    Migration::sql(include_str!("../migrations/0.1.0-full-width.sql")),
+    Migration::sql(include_str!("../migrations/0.1.0-narrow.sql")),
 ];
 
 #[cfg(test)]

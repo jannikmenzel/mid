@@ -115,11 +115,24 @@ const Cell = TableCell.extend({ content: "paragraph", addAttributes() { return {
 const HeadCell = TableHeader.extend({ content: "paragraph", addAttributes() { return { ...this.parent?.(), ...alignment }; } });
 
 class FreshTableView extends TableView {
+  constructor(...args: ConstructorParameters<typeof TableView>) {
+    super(...args);
+    this.dom.toggleAttribute("data-full", Boolean(args[0].attrs.full));
+  }
   update(node: Parameters<TableView["update"]>[0]) {
     if (node.type === this.node.type) for (const col of Array.from(this.colgroup.children) as HTMLElement[]) col.style.width = "";
     return super.update(node);
   }
 }
+
+const WideTable = Table.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      full: { default: false, parseHTML: (element: HTMLElement) => element.hasAttribute("data-full"), renderHTML: ({ full }: { full?: boolean }) => (full ? { "data-full": "" } : {}) },
+    };
+  },
+});
 
 export const schemaExtensions: Extensions = [
   StarterKit.configure({
@@ -137,7 +150,7 @@ export const schemaExtensions: Extensions = [
   Picture.configure({ inline: true }),
   TaskList,
   TaskItem.configure({ nested: true }),
-  Table.configure({ renderWrapper: true, resizable: true, View: FreshTableView, cellMinWidth: 60 }),
+  WideTable.configure({ renderWrapper: true, resizable: true, View: FreshTableView, cellMinWidth: 60 }),
   TableRow,
   HeadCell,
   Cell,

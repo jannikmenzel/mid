@@ -30,6 +30,7 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pan
   overflow-wrap: anywhere;
 }
 .page-small { min-height: 6rem; }
+.anim-page:has([data-narrow]) { max-width: 800px; }
 .page > * + *,
 .page :is(li, blockquote, [data-callout], [data-type="detailsContent"]) > * + *:not(:where(.database *)) {
   margin-top: 0.5em;
@@ -76,7 +77,8 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pan
 .page .database .surface:hover, .databases .surface:hover { background: linear-gradient(var(--hover), var(--hover)), var(--block); }
 .page .pane, .databases .pane { margin-top: 10px; overflow: auto hidden; }
 .page .pane thead tr, .databases .pane thead tr { border-top: 0; }
-.page blockquote { border-left: 3px solid color-mix(in srgb, var(--fg) 35%, transparent); padding: 0.6em 1em; font-family: var(--font-serif); font-size: 1.12em; line-height: 1.5; }
+.page blockquote { position: relative; width: fit-content; min-width: 8em; max-width: 100%; padding: 0.6em 1.1em 0.6em 2.3em; }
+.page blockquote::before { content: "\201C"; position: absolute; top: 0.32em; left: 0.42em; color: var(--muted); font-family: var(--font-serif); font-size: 1.9em; line-height: 1; pointer-events: none; }
 .page [data-callout] { --tone: var(--muted); border-color: color-mix(in srgb, var(--tone) 24%, var(--block-line)); background: color-mix(in srgb, var(--tone) 9%, var(--block)); padding: 0.75em 1em; }
 .page [data-callout="tip"] { --tone: var(--pos); }
 .page [data-callout="important"] { --tone: var(--info); }
@@ -92,6 +94,9 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pan
 .page .picture-shown img { max-width: 100%; max-height: 40rem; border: 1px solid var(--line); border-radius: 10px; }
 .page .picture-shown[style] img { width: 100%; height: 100%; }
 .page .tableWrapper { width: fit-content; max-width: 100%; overflow: auto hidden; }
+.page .tableWrapper[data-full] { width: 100%; }
+.page .tableWrapper[data-full] > table { width: 100%; min-width: 100%; }
+.page .tableWrapper[data-full] col:last-child { width: auto !important; }
 .page table:not(:where(.database *)) { border-collapse: separate; border-spacing: 0; font-size: 0.93em; }
 .page :is(th, td):not(:where(.database *)) { position: relative; min-width: 60px; padding: 7px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .page :is(th, td):not([colwidth], .column-resize-dragging):not(:where(.database *)) { min-width: 7em; }

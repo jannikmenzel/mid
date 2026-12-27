@@ -2,7 +2,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BLOCKS, findBlocks } from "./blocks";
 import { fromMd, toMd } from "./markdown";
-import { hasWidths, currentBlock, moveBlock, moveTo, removeBlock, tidyTable } from "./move";
+import { hasWidths, currentBlock, moveBlock, moveTo, removeBlock, tidyTable, toggleFull } from "./move";
 import { nearest, slotsFor } from "./drag";
 import { schemaExtensions } from "./schema";
 import { canInsert, insertable } from "./slash";
@@ -112,6 +112,24 @@ describe("tidying up a table", () => {
     expect(width()).toBe("");
     expect(markdown()).not.toContain("widths");
     expect(markdown()).toMatch(/\| 1 +\| 2 +\|/);
+  });
+});
+
+describe("a table in full width", () => {
+  it("is switched on and off and keeps the widths of the columns", () => {
+    open("a\n\n<!-- widths: 120 auto -->\n\n| A | B |\n| - | - |\n| 1 | 2 |\n");
+    const pos = editor.state.doc.firstChild!.nodeSize;
+    const wide = () => (editor.view.nodeDOM(pos) as HTMLElement).hasAttribute("data-full");
+    expect(wide()).toBe(false);
+    toggleFull(editor, pos);
+    expect(wide()).toBe(true);
+    expect(markdown()).toContain("<!-- widths: full 120 auto -->");
+    tidyTable(editor, pos);
+    expect(wide()).toBe(true);
+    expect(markdown()).toContain("<!-- widths: full -->");
+    toggleFull(editor, pos);
+    expect(wide()).toBe(false);
+    expect(markdown()).not.toContain("widths");
   });
 });
 

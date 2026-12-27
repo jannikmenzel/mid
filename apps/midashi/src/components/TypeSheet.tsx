@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
-import { Button, dataChanged, DeleteButton, Disclosure, Empty, errorMessage, Field, IconButton, Input, ListRow, PickSelect, Section, Sheet, t, useDataChanged, useQuery, useToast } from "@mid/ui";
+import { Button, dataChanged, DeleteButton, Disclosure, Empty, errorMessage, IconButton, Input, ListRow, PickSelect, Section, Sheet, t, useDataChanged, useQuery, useToast } from "@mid/ui";
 import { Editor } from "../editor/Editor";
 import { api, type Kind, type PageType, type Property, type PropertyInput } from "../lib/api";
 import { KINDS } from "../lib/labels";
@@ -94,11 +94,9 @@ function Form({ type, onClose, onSaved, onDeleted }: { type: PageType | null; on
       }
     >
       <div className="flex flex-col gap-6">
-        <div className="flex items-end gap-2 rounded-lg bg-subtle px-3.5 py-3">
+        <div className="flex items-center gap-2 rounded-lg bg-subtle px-3.5 py-3">
           <IconPicker icon={icon || null} onChange={setIcon} />
-          <Field label={t("Name")} className="min-w-0 flex-1">
-            <Input value={name} autoFocus={!type} onChange={(e) => setName(e.target.value)} />
-          </Field>
+          <Input value={name} autoFocus={!type} aria-label={t("Name")} placeholder={t("Name")} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1" />
         </div>
         <Section title={t("Properties")}>
           {properties.length > 0 && (

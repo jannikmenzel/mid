@@ -10,7 +10,7 @@ const BLANK = "\u00a0";
 const CALLOUT = new RegExp(`^\\[!(${CALLOUTS.join("|")})\\][ \\t]*(?:\\n|$)`, "i");
 const DETAILS = /^<details( open(?:="")?)?>\s*<summary>([^<\n]*)<\/summary>$/;
 const DATABASE = new RegExp(`^${DATABASE_LINK}([A-Za-z0-9:_-]{1,64})$`);
-const WIDTHS = /^<!-- widths:((?: (?:auto|[1-9]\d{0,3}))+) -->$/;
+const WIDTHS = /^<!-- widths:(?=.*\w)( full)?((?: (?:auto|[1-9]\d{0,3}))*) -->$/;
 const DETAILS_START = /^<details[\s>]/i;
 const DETAILS_END = /^<\/details>$/i;
 const FRONT_MATTER = /^---[ \t]*\n(?=[^\n]*:)[^]*?\n---[ \t]*(?=\n|$)/;
@@ -86,12 +86,13 @@ function readList(list: List, reader: Reader): JSONContent[] {
   return lists;
 }
 
-function readTable(table: Table, reader: Reader, widths: (number | null)[] = []): JSONContent {
+function readTable(table: Table, reader: Reader, widths: (number | null)[] = [], full = false): JSONContent {
   const width = table.children[0].children.length;
   if (widths.length && widths.length !== width) throw new Unsupported();
   if (width * table.children.length > MAX_CELLS || table.children.some((row) => row.children.length > width)) throw new Unsupported();
   return {
     type: "table",
+    ...(full && { attrs: { full } }),
     content: table.children.map((row, index) => ({
       type: "tableRow",
       content: Array.from({ length: width }, (_, column) => ({
@@ -201,7 +202,7 @@ function readBlocks(nodes: RootContent[], outer: Reader, nested: boolean): JSONC
         });
       } else if (widths && table?.type === "table") {
         end = i + 1;
-        blocks.push(readTable(table, reader, widths[1].trim().split(" ").map((width) => Number(width) || null)));
+        blocks.push(readTable(table, reader, widths[2].split(" ").slice(1).map((width) => Number(width) || null), Boolean(widths[1])));
       } else {
         blocks.push(...readBlock(node, reader));
       }
@@ -367,7 +368,7 @@ function tableGrid(table: JSONContent): (JSONContent | null)[][] {
   return rows.map((row) => Array.from({ length: width }, (_, x) => row[x] ?? null));
 }
 
-function tableWidths(rows: (JSONContent | null)[][]): RootContent[] {
+function tableWidths(rows: (JSONContent | null)[][], full: boolean): RootContent[] {
   const widths = (rows[0] ?? []).map((_, column) => {
     for (const row of rows) {
       let start = column;
@@ -377,7 +378,8 @@ function tableWidths(rows: (JSONContent | null)[][]): RootContent[] {
     }
     return null;
   });
-  return widths.some(Boolean) ? [{ type: "html", value: `<!-- widths: ${widths.map((width) => width ?? "auto").join(" ")} -->` }] : [];
+  const parts = [...(full ? ["full"] : []), ...(widths.some(Boolean) ? widths.map((width) => width ?? "auto") : [])];
+  return parts.length ? [{ type: "html", value: `<!-- widths: ${parts.join(" ")} -->` }] : [];
 }
 
 function writeItem(node: JSONContent): ListItem {
@@ -428,7 +430,7 @@ function writeBlock(node: JSONContent): RootContent[] {
     case "table": {
       const rows = tableGrid(node);
       return [
-        ...tableWidths(rows),
+        ...tableWidths(rows, Boolean(node.attrs?.full)),
         {
           type: "table",
           align: (rows[0] ?? []).map((cell) => cell?.attrs?.align ?? null),

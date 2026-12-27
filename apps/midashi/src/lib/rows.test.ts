@@ -5,7 +5,7 @@ import { EMPTY_CONFIG } from "./labels";
 import { defaultsOf, groupsOf, monthOf, ordered, regroup, shiftMonth, visible } from "./rows";
 
 const property = (id: string, kind: Property["kind"]): Property => ({ id, name: id, kind, target: null, options: kind.includes("select") ? [{ id: "a", name: "A", color: "" }, { id: "b", name: "B", color: "" }] : [] });
-const row = (id: string, values: Record<string, Value>): PageRow => ({ id, title: id, icon: null, type_id: "t", space_id: "s", created_at: "", changed_at: "", trashed_at: null, unlisted: false, values });
+const row = (id: string, values: Record<string, Value>): PageRow => ({ id, title: id, icon: null, type_id: "t", space_id: "s", created_at: "", changed_at: "", trashed_at: null, unlisted: false, narrow: false, values });
 const view = (config: Partial<View["config"]>): View => ({ id: "v", type_id: "t", block_id: null, name: "V", layout: "table", config: { ...EMPTY_CONFIG, ...config } });
 const shape = (p: Property, rows: PageRow[], pages = new Map()) => groupsOf(p, rows, pages).map((group) => `${group.id}:${group.rows.map((r) => r.id).join("")}`);
 

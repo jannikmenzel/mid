@@ -44,7 +44,12 @@ export default function PagesPage() {
   };
   return (
     <>
-      <PageHeader title={t("All pages")} subtitle={t("{n} pages", { n: listed?.length ?? 0 })} primary={{ label: t("New page"), icon: <Plus className="size-3.5" />, onClick: () => void newPage() }} />
+      <PageHeader
+        title={t("All pages")}
+        subtitle={t("{n} pages", { n: listed?.length ?? 0 })}
+        actions={tab === "trash" && Boolean(trash.data?.length) && <DeleteButton label={t("Empty trash")} onConfirm={clear} />}
+        primary={tab === "trash" ? undefined : { label: t("New page"), icon: <Plus className="size-3.5" />, onClick: () => void newPage() }}
+      />
       <Tabs<Tab>
         value={tab}
         onChange={setTab}
@@ -53,7 +58,6 @@ export default function PagesPage() {
           ...(hidden?.length || tab === "hidden" ? [{ value: "hidden" as const, label: t("Hidden"), count: hidden?.length }] : []),
           { value: "trash", label: t("Trash"), count: trash.data?.length },
         ]}
-        actions={tab === "trash" && Boolean(trash.data?.length) && <DeleteButton size="sm" label={t("Empty trash")} onConfirm={clear} />}
       />
       <Card className="mt-4 overflow-hidden">
         <CardSearch value={query} onChange={setQuery} placeholder={t("Filter by title")} />

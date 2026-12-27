@@ -217,6 +217,22 @@ describe("Midashi", () => {
     expect(await screen.findByRole("button", { name: /Free hour/ })).toBeTruthy();
   });
 
+  it("narrows a page when full width is switched off", async () => {
+    const id = backend.add("Garden");
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await editor();
+    expect(document.querySelector("[data-narrow]")).toBeNull();
+    await press("Properties");
+    const toggle = await screen.findByRole("checkbox", { name: "Full width" });
+    await act(async () => fireEvent.click(toggle));
+    await waitFor(() => expect(document.querySelector("[data-narrow]")).toBeTruthy());
+    expect(backend.get(id).narrow).toBe(true);
+    await act(async () => fireEvent.click(toggle));
+    await waitFor(() => expect(document.querySelector("[data-narrow]")).toBeNull());
+  });
+
   it("shows databases in a template as plain lines without entries", async () => {
     backend.add("Dig", "", { type_id: "task" });
     backend.types.find((type) => type.id === "project")!.template = "[Task](midashi://database/plan)\n\n[](midashi://database/fresh)\n";
@@ -246,6 +262,21 @@ describe("Midashi", () => {
     await press("Load more");
     expect(column.getAllByRole("article")).toHaveLength(23);
     expect(column.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("empties the trash from the header after asking", async () => {
+    const id = backend.add("Garden", "", { trashed_at: "2026-12-01T00:00:00.000Z" });
+    show();
+    await nav("All pages");
+    await press(/^Trash/);
+    await screen.findByRole("button", { name: /Garden/ });
+    expect(screen.queryByRole("button", { name: "New page" })).toBeNull();
+    await press("Empty trash");
+    expect(backend.pages.has(id)).toBe(true);
+    await press(/Sure\?$/);
+    await waitFor(() => expect(backend.pages.has(id)).toBe(false));
+    await press(/^All$/);
+    expect((await screen.findAllByRole("button", { name: "New page" })).length).toBeGreaterThan(0);
   });
 
   it("unfolds one property of a type at a time", async () => {
@@ -486,7 +517,7 @@ describe("Midashi", () => {
     fireEvent.contextMenu(within(screen.getByRole("main")).getByRole("button", { name: "Garden" }));
     await press("Delete for good");
     expect(backend.pages.has(id)).toBe(true);
-    await press("Sure?");
+    await press(/Sure\?$/);
     await waitFor(() => expect(backend.pages.has(id)).toBe(false));
   });
 

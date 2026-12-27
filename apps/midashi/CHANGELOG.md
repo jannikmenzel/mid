@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Spaces with their own pages, types, home page and a navigation you arrange yourself
-- Pages with a block editor: slash menu, checklists, tables, callouts, toggles, images and files. The handle beside a block moves it or changes its kind. Texts are stored as Markdown
+- Pages with a block editor: slash menu, checklists, tables, callouts, toggles, images and files. The handle beside a block moves it or changes its kind. Texts are stored as Markdown. Pages and tables can be shown in full width or narrower
 - Databases inside pages, shown as table, board, list, calendar or gallery with filters, sorting and groups. Cells are edited in the table, and Tidy up fits the columns of a table to their content
 - Types with properties, relations, files and templates. The properties of a page are in a side panel, empty ones folded away
 - Icons in eight colors for pages, types and spaces

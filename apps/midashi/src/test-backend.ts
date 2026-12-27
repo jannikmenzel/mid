@@ -55,7 +55,7 @@ export function createBackend() {
       });
 
   const add = (title: string, markdown = "", rest: Partial<Row> = {}) => {
-    const row: Row = { id: id(), title, markdown, icon: null, type_id: null, space_id: "main", created_at: time(), changed_at: time(), trashed_at: null, unlisted: false, version: 1, values: {}, ...rest };
+    const row: Row = { id: id(), title, markdown, icon: null, type_id: null, space_id: "main", created_at: time(), changed_at: time(), trashed_at: null, unlisted: false, narrow: false, version: 1, values: {}, ...rest };
     pages.set(row.id, row);
     return row.id;
   };

@@ -180,6 +180,7 @@ export const de: Record<string, string> = {
   "Move right": "Nach rechts",
   "Hide": "Ausblenden",
   "Hidden": "Versteckt",
+  "Full width": "Volle Breite",
   "Pin": "Anheften",
   "Unpin": "Lösen",
   "Load more": "Mehr laden",

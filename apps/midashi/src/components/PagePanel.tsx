@@ -89,6 +89,13 @@ export function PagePanel({ page, onChange, onValue }: { page: Page; onChange: (
             <Checkbox label={t("Hidden")} checked={page.unlisted} onChange={(unlisted) => onChange({ unlisted })} />
           </span>
         </Row>
+        <div className="max-md:hidden">
+          <Row label={t("Full width")} quiet inset>
+            <span className="flex h-8 items-center touch:h-11">
+              <Checkbox label={t("Full width")} checked={!page.narrow} onChange={(full) => onChange({ narrow: !full })} />
+            </span>
+          </Row>
+        </div>
       </div>
       {adding && type && <PropertySheet property={null} type={type} onClose={() => setAdding(false)} />}
     </div>
