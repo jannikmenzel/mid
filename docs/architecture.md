@@ -17,7 +17,7 @@ The Rust crate holds everything the apps build the same way:
 - Tauri setup: plugins, window reveal after load, macOS app menu, sync before quitting
 - Shared domain helpers: recurring schedules in `schedule`, date and number parsers in `util`
 
-Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database`, `Archive` with skipped folders or `Records` with a list of tables and optionally files and encryption), MCP instructions, tools and hooks, updater URLs and hooks after open and restore. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.
+Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database`, `Archive` with skipped folders or `Records` with a list of tables and optionally files), MCP instructions, tools and hooks, updater URLs and hooks after open and restore. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.
 
 `commands!` takes one line per command with an access level (`read`, `add`, `write`, `delete`, `app`). Without a flag the function gets `&Connection`, `#[state]` passes `&AppState` to an async function and `#[stateless]` passes nothing. The macro writes the Tauri commands, `TOOLS` for MCP, `dispatch` and `handler()`, which also registers the kit's own commands.
 
@@ -58,10 +58,15 @@ The newer `updated_at` wins. On a tie the deletion wins. Before a merge changes 
 
 A snapshot is rejected as a whole if a value does not fit the column type or `NOT NULL` of the local table, if `updated_at` has another format or lies more than a day in the future, or if `deleted` is not 0 or 1. A damaged snapshot on the server blocks the sync. Removing `manifest.json` there fixes it, the next sync uploads again.
 
-`SyncKind::records(TABLES)` is the plain form. Two fields add more:
+`SyncKind::records(TABLES)` is the plain form. The field `files` adds files next to the database. It returns the id and SHA-256 of every file the database refers to. Each is stored once as `file-<id>` and never changes. Uploads send files before the snapshot, downloads check the SHA-256. A file that is missing on the server or damaged is left out and fetched by a later sync. A file the server refuses does not hold back the rest, the sync reports it at the end. A file that is no longer listed is deleted on the server and the device, so an app should keep listing it for a while, Midashi does for 30 days
 
-- `files` returns the id and SHA-256 of every file the database refers to. Each is stored once as `file-<id>` and never changes. Uploads send files before the snapshot, downloads check the SHA-256. A file that is missing on the server or damaged is left out and fetched by a later sync. A file the server refuses does not hold back the rest, the sync reports it at the end. A file that is no longer listed is deleted on the server and the device, so an app should keep listing it for a while, Midashi does for 30 days
-- `encrypted` asks for a passphrase of at least 10 characters. Argon2id derives the key, XChaCha20-Poly1305 encrypts the snapshot and every file, bound to its name. Only `manifest.json` stays readable, with the salt and a check value. The key is in the system keyring. A wrong passphrase or an altered snapshot stops the sync before anything is changed. The server can still withhold data or offer an older snapshot. Newer rows on a device win against it, a new device cannot tell. There is no way to recover a lost passphrase or change it in place, a new one needs an empty folder
+### Encryption
+
+Every sync is encrypted, whatever its kind. The app asks for a passphrase of at least 10 characters. Argon2id derives the key, XChaCha20-Poly1305 encrypts the snapshot, the manifest and every file, bound to its name. Only the salt and a check value in `manifest.json` stay readable. The key is in the system keyring.
+
+A wrong passphrase or altered data stops the sync before anything is changed. The server can still withhold data or offer an older snapshot. With `Database` and `Archive` a version lower than the last one seen is a conflict, with `Records` newer rows on a device win against it. A new device cannot tell. There is no way to recover a lost passphrase or change it in place, a new one needs an empty folder.
+
+Older versions of Midas, Midnight and Midori synced without encryption. After the update the sync pauses until `SyncPassphrase` or the settings get a passphrase. The first sync then takes over the open data, uploads it encrypted and deletes the open snapshots. Only a device that already synced with the folder does this, and only until its first encrypted sync. After that open data is refused. Older app versions cannot read the encrypted `manifest.json` and stop with an error instead of overwriting it.
 
 ## mid-ui
 

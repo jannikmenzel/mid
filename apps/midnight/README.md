@@ -29,7 +29,7 @@ Midnight handles invoices, expenses, time tracking and the tax estimate without 
 | Vault | Document storage with document type, customer and tags, full-text search in PDF text, retention periods |
 | Reports | Monthly trend, margin, categories, forecast for the next three months |
 | Tax | Annual income tax estimate: self-employment, employment, home office allowance, volunteering, health insurance, special expenses, hints on deadlines and limits, ZIP export with profit statement, lists, invoices and receipts |
-| Other | App lock with PIN and Touch ID, sync between devices through a WebDAV folder on your own NAS, MCP server for Claude and other AI assistants, ⌘K / Ctrl+K search, notifications, background jobs every 15 minutes, light and dark theme, English and German UI |
+| Other | App lock with PIN and Touch ID, encrypted sync between devices through a WebDAV folder on your own NAS, MCP server for Claude and other AI assistants, ⌘K / Ctrl+K search, notifications, background jobs every 15 minutes, light and dark theme, English and German UI |
 
 ## Screenshots
 
@@ -63,7 +63,7 @@ Midnight has no account, no server and no tracking. Your data lives in the data 
 Midnight only goes online for:
 
 - **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
-- **Sync:** off by default. Midnight copies the database and the `files/` folder to a WebDAV folder you choose under **Settings / Data / Sync**, for example on your NAS, and asks which version to keep when both sides changed. Use a server user limited to that folder, and a VPN instead of an open port for access from outside.
+- **Sync:** off by default. Midnight copies the database and the `files/` folder to a WebDAV folder you choose under **Settings / Data / Sync**, for example on your NAS, and asks which version to keep when both sides changed. The data is encrypted on the device with a passphrase. The passphrase is the same on every device and cannot be recovered. If you lose it, your data stays on your devices and you start again with an empty folder. Use a server user limited to that folder, and a VPN instead of an open port for access from outside.
 
 Midnight marks invoices, expenses, customers and customer documents once their retention period is over (8 years for invoices and receipts, 10 for tax documents and records, 6 for contracts and letters, changeable under **Settings / Data**). Nothing is deleted automatically.
 

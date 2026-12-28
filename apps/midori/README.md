@@ -29,7 +29,7 @@ Midori keeps a food diary and shows it next to your weight, steps, workouts and 
 | Fitness | Steps and active calories from Health Connect, workouts from Health Connect or by hand, weight and body fat from Health Connect or by hand with a trend whose line follows both |
 | Sleep | Nights and naps with sleep phases from Health Connect or by hand |
 | Targets | Calories from your profile, own targets for macros, water and steps |
-| Other | App lock, sync over WebDAV, MCP server, search, hidden values, light and dark theme, English and German, Android |
+| Other | App lock, encrypted sync over WebDAV, MCP server, search, hidden values, light and dark theme, English and German, Android |
 
 ## Screenshots
 
@@ -105,7 +105,7 @@ The food database is part of the app, searches and scans stay on the device. The
 
 ## Sync
 
-Phone and desktop can both be used between two syncs. Midori merges entry by entry and the newer change wins. The data on the WebDAV server is not encrypted, so use a server you trust and an `https` address outside your own network.
+Phone and desktop can both be used between two syncs. Midori merges entry by entry and the newer change wins. The data is encrypted on the device with a passphrase. The passphrase is the same on every device and cannot be recovered. If you lose it, your data stays on your devices and you start again with an empty folder.
 
 ## MCP server
 

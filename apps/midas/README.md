@@ -29,7 +29,7 @@ Midas keeps track of your accounts, spending, contracts and investments without 
 | Contracts | Fixed costs and regular income, notice periods, price changes, detected from bookings |
 | Wealth | Net worth history, emergency fund, depot with gains and dividends, brokerage return against an index or inflation |
 | Depot | Dividend calendar with forecast, target allocation by sector, region and risk, custom split of positions with rebalancing, volatility and drawdown |
-| Other | App lock, sync over WebDAV, MCP server, search, hidden amounts, light and dark theme, English and German, Android |
+| Other | App lock, encrypted sync over WebDAV, MCP server, search, hidden amounts, light and dark theme, English and German, Android |
 
 ## Screenshots
 
@@ -65,7 +65,7 @@ Midas only goes online for:
 - **PayPal:** your mailbox over IMAP, read only, off until you connect it.
 - **Prices:** ISINs or tickers to Yahoo Finance, off by default.
 - **Inflation:** the German consumer price index from Eurostat, only when you compare with inflation.
-- **Sync:** a WebDAV folder you choose, off by default.
+- **Sync:** a WebDAV folder you choose, off by default. The data is encrypted on the device with a passphrase. The passphrase is the same on every device and cannot be recovered. If you lose it, your data stays on your devices and you start again with an empty folder.
 
 Passwords and keys are kept in the secure storage of the system. A forgotten app lock PIN cannot be reset.
 

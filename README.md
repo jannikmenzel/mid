@@ -111,7 +111,7 @@ Sync, the export and the data folder are described in the [Midashi README](apps/
 ## In all apps
 
 - **App lock** with a PIN, plus Touch ID or the fingerprint on the phone
-- **Sync** between devices through a WebDAV folder you choose, for example on your NAS
+- **Encrypted sync** between devices through a WebDAV folder you choose, for example on your NAS
 - **Search** with ⌘K / Ctrl+K
 - **Light and dark theme**, English and German
 - **Updates** offered by the app itself, can be turned off
