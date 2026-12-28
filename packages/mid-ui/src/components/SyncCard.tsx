@@ -4,6 +4,7 @@ import { relativeTime } from "../lib/format";
 import { appName } from "../lib/app";
 import { t } from "../lib/i18n";
 import { doneMessage, loadSyncInfo, setSyncInfo, syncNow, useSyncStatus } from "../lib/sync";
+import { PassphraseInput } from "./PassphraseInput";
 import { Badge, Button, Card, ErrorNote, Field, Input, useToast } from "./ui";
 
 export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
@@ -36,12 +37,15 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
   const dirty = url.trim().replace(/\/+$/, "") !== info.url || user.trim() !== info.user || password !== "" || passphrase !== "";
 
   const save = async () => {
+    if (saving || !dirty) return;
     setSaving(true);
     try {
-      setSyncInfo(await api.saveSyncSettings({ url, user, password: password || null, ...(info.encrypted && { passphrase: passphrase || null }) }));
+      const saved = await api.saveSyncSettings({ url, user, password: password || null, passphrase: passphrase || null });
+      setSyncInfo(saved);
       setPassword("");
       setPassphrase("");
       toast.success(t("Saved"));
+      if (passphrase && saved.configured) void run("auto");
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -85,13 +89,12 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
           <Field label={t("Password")}>
             <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={info.has_password ? t("Saved") : ""} />
           </Field>
-          {info.encrypted && (
-            <Field label={t("Passphrase")} className="md:col-span-2">
-              <Input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} placeholder={info.has_passphrase ? t("Saved") : ""} autoComplete="new-password" />
-            </Field>
-          )}
+          <Field label={t("Passphrase")} className="md:col-span-2">
+            <PassphraseInput value={passphrase} onChange={setPassphrase} onEnter={save} placeholder={info.has_passphrase ? t("Saved") : ""} />
+          </Field>
         </div>
         {error && <ErrorNote message={error} />}
+        {!dirty && info.url && !info.has_passphrase && <p className="text-xs text-muted">{t("Sync needs a passphrase")}</p>}
         {dirty ? (
           <Button variant="primary" className="w-full sm:w-auto sm:self-start" loading={saving} onClick={save}>
             {t("Save")}

@@ -39,8 +39,8 @@ export interface SyncInfo {
   user: string;
   has_password: boolean;
   configured: boolean;
-  encrypted?: boolean;
-  has_passphrase?: boolean;
+  has_passphrase: boolean;
+  needs_passphrase: boolean;
   synced_at: string | null;
 }
 
@@ -48,7 +48,7 @@ export interface SyncInput {
   url: string;
   user: string;
   password: string | null;
-  passphrase?: string | null;
+  passphrase: string | null;
 }
 
 export interface SyncReport {

@@ -8,6 +8,7 @@ import {
   LockScreen,
   PrivacyToggle,
   SyncConflict,
+  SyncPassphrase,
   SyncStatusDock,
   t,
   UpdateHint,
@@ -84,6 +85,7 @@ export default function App() {
       </AppShell>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} />
       <SyncConflict onDownloaded={reloadSettings} />
+      <SyncPassphrase onDownloaded={reloadSettings} />
       <SyncStatusDock />
     </AppContext.Provider>
   );

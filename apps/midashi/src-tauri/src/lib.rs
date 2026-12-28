@@ -60,7 +60,6 @@ pub static CONFIG: Config = Config {
     sync: SyncKind::Records {
         tables: SYNCED,
         files: Some(files::for_sync),
-        encrypted: true,
     },
     mcp: McpConfig {
         instructions: MCP_INSTRUCTIONS,

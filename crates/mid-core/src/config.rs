@@ -38,7 +38,6 @@ pub enum SyncKind {
     Records {
         tables: &'static [&'static str],
         files: Option<FileList>,
-        encrypted: bool,
     },
 }
 
@@ -55,18 +54,7 @@ impl SyncKind {
         SyncKind::Records {
             tables,
             files: None,
-            encrypted: false,
         }
-    }
-
-    pub fn encrypted(&self) -> bool {
-        matches!(
-            self,
-            SyncKind::Records {
-                encrypted: true,
-                ..
-            }
-        )
     }
 }
 

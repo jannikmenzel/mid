@@ -232,11 +232,11 @@ mod tests {
         for (strings, words) in [
             (
                 include_str!("../gen/android/app/src/main/res/values/strings.xml"),
-                ["WebDAV", "not encrypted", "MCP"],
+                ["WebDAV", "encrypted to", "MCP"],
             ),
             (
                 include_str!("../gen/android/app/src/main/res/values-de/strings.xml"),
-                ["WebDAV", "nicht verschlüsselt", "MCP"],
+                ["WebDAV", "verschlüsselt an", "MCP"],
             ),
         ] {
             for word in words {

@@ -6,7 +6,7 @@ import { afterRunningSync, loadSyncInfo, syncError, syncNow, useAutoSync, useSyn
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
-const info = { url: "http://nas:5005/app-sync/demo", user: "sync", has_password: true, configured: true, synced_at: "2026-11-27T18:00:00Z" };
+const info = { url: "http://nas:5005/app-sync/demo", user: "sync", has_password: true, configured: true, has_passphrase: true, needs_passphrase: false, synced_at: "2026-11-27T18:00:00Z" };
 
 beforeEach(() => vi.mocked(invoke).mockReset());
 

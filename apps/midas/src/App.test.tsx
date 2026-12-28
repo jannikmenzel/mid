@@ -312,7 +312,7 @@ test("Enter in the search shows the matching transactions in narrow windows unti
 test("updates prices only after the first sync", async () => {
   data.get_settings = { language: "en", quotes_enabled: true, quotes_refreshed_at: null, check_updates: true, onboarded: true };
   data.refresh_quotes = { updated: 0, failed: [] };
-  data.sync_settings = { url: "https://example.com/dav", user: "demo", has_password: true, configured: true, synced_at: null };
+  data.sync_settings = { url: "https://example.com/dav", user: "demo", has_password: true, configured: true, has_passphrase: true, needs_passphrase: false, synced_at: null };
   data.sync_now = { outcome: "up_to_date", info: data.sync_settings };
   vi.mocked(invoke).mockClear();
   const done: string[] = [];

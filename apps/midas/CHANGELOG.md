@@ -7,6 +7,8 @@ All notable changes to this project are documented in this file. The format is b
 ### Changed
 
 - Sync between devices also runs shortly after changes and when you return to the app. Fetched data such as prices no longer causes a sync conflict
+- Sync is encrypted, the server can no longer read your data. After the update Midas asks for a passphrase, use the same one on every device and update all of them
+- If the server holds an older state than before, for example from a backup, sync asks which version to keep
 - The net worth and depot charts are smoothed, the value under the pointer stays exact
 
 ### Fixed

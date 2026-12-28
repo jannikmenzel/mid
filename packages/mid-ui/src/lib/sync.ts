@@ -93,6 +93,13 @@ export async function syncNow(mode: SyncMode = "auto", onDownloaded?: () => void
   }
 }
 
+export async function savePassphrase(passphrase: string, onDownloaded?: () => void): Promise<SyncOutcome | null> {
+  if (!status.info) return null;
+  const { url, user } = status.info;
+  setSyncInfo(await api.saveSyncSettings({ url, user, password: null, passphrase }));
+  return syncNow("auto", onDownloaded);
+}
+
 let firstSync: Promise<unknown> = Promise.resolve();
 
 export const afterFirstSync = () => firstSync;
