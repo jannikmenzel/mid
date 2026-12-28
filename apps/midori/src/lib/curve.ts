@@ -1,4 +1,4 @@
-import { addDays } from "@mid/ui";
+import { addDays, smoothValues } from "@mid/ui";
 import { type HealthScore, type TrendPoint } from "./api";
 
 const DAY = 86_400_000;
@@ -20,20 +20,6 @@ function fill(known: { at: number; value: number }[], length: number): number[] 
   });
 }
 
-function smooth(values: number[], spread: number): number[] {
-  const reach = Math.ceil(spread * 3);
-  const weights = Array.from({ length: reach + 1 }, (_, i) => Math.exp(-(i * i) / (2 * spread * spread)));
-  return values.map((_, i) => {
-    let [sum, total] = [0, 0];
-    for (let k = Math.max(0, i - reach); k <= Math.min(values.length - 1, i + reach); k++) {
-      const weight = weights[Math.abs(k - i)];
-      sum += values[k] * weight;
-      total += weight;
-    }
-    return sum / total;
-  });
-}
-
 export function bodyCurve(trend: TrendPoint[], from: string): { date: string; value: number }[] {
   if (trend.length === 0) return [];
   const first = dayOf(trend[0].date);
@@ -47,7 +33,7 @@ export function bodyCurve(trend: TrendPoint[], from: string): { date: string; va
   const share = shares.length > 0 ? fill(shares, length) : weight.map(() => 0);
   const start = Math.max(0, dayOf(from) - first);
   const spread = Math.max(LEAST_SPREAD, (length - start) / SPREADS_PER_RANGE);
-  return smooth(
+  return smoothValues(
     weight.map((w, i) => w * (1 + share[i])),
     spread,
   )
@@ -59,7 +45,7 @@ export function scoreCurve(days: HealthScore[], from: string): { date: string; v
   const count = days.filter((d) => d.date >= from).length;
   if (count === 0) return [];
   const spread = Math.max(Math.min(SCORE_SPREAD, count / SCORES_PER_SPREAD), count / SPREADS_PER_RANGE);
-  return smooth(
+  return smoothValues(
     days.map((d) => d.score),
     spread,
   )

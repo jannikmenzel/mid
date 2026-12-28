@@ -11,6 +11,20 @@ export function niceStep(raw: number) {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pow;
 }
 
+export function smoothValues(values: number[], spread: number): number[] {
+  const reach = Math.ceil(spread * 3);
+  const weights = Array.from({ length: reach + 1 }, (_, i) => Math.exp(-(i * i) / (2 * spread * spread)));
+  return values.map((_, i) => {
+    let [sum, total] = [0, 0];
+    for (let k = Math.max(0, i - reach); k <= Math.min(values.length - 1, i + reach); k++) {
+      const weight = weights[Math.abs(k - i)];
+      sum += values[k] * weight;
+      total += weight;
+    }
+    return sum / total;
+  });
+}
+
 export function smoothPath(values: (number | null)[], x: (i: number) => number, y: (v: number) => number) {
   const pts = values.flatMap((v, i) => (v === null ? [] : [[x(i), y(v)] as const]));
   if (pts.length < 3) return pts.map(([px, py], i) => `${i === 0 ? "M" : "L"}${px},${py}`).join(" ");

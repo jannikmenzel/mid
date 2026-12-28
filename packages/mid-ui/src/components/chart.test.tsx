@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CashflowChart, type MonthRow } from "./Cashflow";
-import { ChartTip, smoothPath, YGrid } from "./chart";
+import { ChartTip, smoothPath, smoothValues, YGrid } from "./chart";
 
 const x = (i: number) => i * 10;
 const y = (v: number) => 100 - v;
@@ -20,6 +20,14 @@ describe("smoothPath", () => {
     expect(d.startsWith("M0,99")).toBe(true);
     expect(d.match(/C/g)).toHaveLength(3);
     expect(d.endsWith("30,92")).toBe(true);
+  });
+});
+
+describe("smoothValues", () => {
+  it("evens out ups and downs and keeps a level", () => {
+    const values = smoothValues(Array.from({ length: 30 }, (_, i) => (i % 2 ? 90 : 50)), 3);
+    for (const value of values.slice(3, -3)) expect(Math.abs(value - 70)).toBeLessThan(3);
+    for (const value of smoothValues([5, 5, 5], 2)) expect(value).toBeCloseTo(5);
   });
 });
 

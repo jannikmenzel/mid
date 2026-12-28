@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-28
+
+- `@mid/ui`: `smoothValues` moved here from Midori
+
 ## 2026-12-27
 
 - `@mid/ui`: `AppShell` takes `nav` for an own navigation above the fixed entries. `DateInput` takes `onClose`. `text` of `OnboardingScreen` is optional
