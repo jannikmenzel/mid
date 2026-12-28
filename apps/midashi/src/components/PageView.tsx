@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, History, PanelRight, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
+import { Copy, PanelRight, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
 import { Button, dataChanged, DeleteButton, errorMessage, ErrorNote, IconButton, Sheet, Skeleton, t, Textarea, useDataChanged, useQuery, useToast } from "@mid/ui";
 import type { Editor as LiveEditor } from "@tiptap/core";
 import { Editor } from "../editor/Editor";
@@ -9,9 +9,9 @@ import { useDocument } from "../lib/document";
 import { useBeforeLeave } from "../lib/leave";
 import { queries } from "../lib/queries";
 import { Contents } from "./Contents";
-import { HistorySheet } from "./HistorySheet";
 import { IconPicker } from "./IconPicker";
 import { PagePanel } from "./PagePanel";
+import { Versions } from "./Versions";
 
 const LONG = 400_000;
 const TITLE_DELAY = 600;
@@ -73,7 +73,6 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
   const nav = useQuery(queries.nav(space.id));
   useDataChanged(nav.reload);
   const [details, setDetails] = useState(false);
-  const [history, setHistory] = useState(false);
   const [plain, setPlain] = useState<{ key: string; text: string } | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<LiveEditor | null>(null);
@@ -108,6 +107,18 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
   const focusText = () => body.current?.querySelector<HTMLElement>(".ProseMirror")?.focus();
   const pinned = nav.data?.find((entry) => entry.kind === "page" && entry.target === id);
   const pin = () => run(() => (pinned ? api.deleteNav(pinned.id) : api.saveNav({ id: null, space_id: page.space_id, parent: null, kind: "page", target: id, name: null })));
+  const openDetails = () => {
+    setDetails(true);
+    void flush();
+  };
+  const restore = (version: number) =>
+    run(
+      () => api.restoreVersion(version),
+      () => {
+        setDetails(false);
+        toast.success(t("Version restored"));
+      },
+    );
   const leaveFor = (action: () => void) => () => {
     setDetails(false);
     action();
@@ -140,7 +151,7 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
         <Title page={page} focus={focusTitle} onSave={(title) => change({ title })} onEnter={focusText} />
         <div className="flex items-center gap-1">
           {live && <Contents key={editorKey} editor={live} />}
-          <IconButton label={t("Properties")} onClick={() => setDetails(true)}>
+          <IconButton label={t("Properties")} onClick={openDetails}>
             <PanelRight className="size-4 touch:size-5" />
           </IconButton>
         </div>
@@ -179,9 +190,6 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
                 {t("Duplicate")}
               </Button>
             )}
-            <Button icon={<History className="size-3.5" />} onClick={leaveFor(() => void flush().then(() => setHistory(true)))}>
-              {t("History")}
-            </Button>
             {!trashed && (
               <Button icon={pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />} aria-label={pinned ? t("Remove from navigation") : t("Add to navigation")} title={pinned ? t("Remove from navigation") : t("Add to navigation")} onClick={() => void pin()}>
                 {pinned ? t("Unpin") : t("Pin")}
@@ -190,9 +198,11 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
           </>
         }
       >
-        <PagePanel page={page} onChange={change} onValue={setValue} />
+        <div className="flex flex-col gap-4">
+          <PagePanel page={page} onChange={change} onValue={setValue} />
+          <Versions id={id} onRestore={restore} />
+        </div>
       </Sheet>
-      <HistorySheet id={id} open={history} onClose={() => setHistory(false)} />
     </div>
   );
 }

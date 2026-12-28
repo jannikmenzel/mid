@@ -447,11 +447,25 @@ describe("Midashi", () => {
     await type("two ");
     await waitFor(() => expect(bodyOf(id)).toContain("two"), { timeout: 3000 });
     await press("Properties");
-    await press("History");
-    const row = (await screen.findByText("This device")).closest("li")!;
-    fireEvent.click(within(row).getByRole("button"));
+    const history = await screen.findByRole("region", { name: "History" });
+    const [entry] = await within(history).findAllByRole("listitem");
+    fireEvent.click(within(entry).getByRole("button"));
+    expect(within(entry).getByText("one")).toBeTruthy();
     await press("Restore");
     await waitFor(async () => expect((await editor()).textContent).toBe("one"));
+  });
+
+  it("shows the latest versions first and the rest on request", async () => {
+    const id = backend.add("Garden", "one");
+    for (let i = 0; i < 11; i++) await backend.invoke("keep_version", { pageId: id, markdown: `text ${i}` } as never);
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await press("Properties");
+    const history = await screen.findByRole("region", { name: "History" });
+    await waitFor(() => expect(within(history).getAllByRole("listitem")).toHaveLength(8));
+    fireEvent.click(within(history).getByRole("button", { name: "3 more" }));
+    expect(within(history).getAllByRole("listitem")).toHaveLength(11);
   });
 
   it("fills a new space on its own and keeps the navigation apart", async () => {
