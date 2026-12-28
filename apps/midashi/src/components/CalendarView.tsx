@@ -58,12 +58,12 @@ export function CalendarView({ type, view, rows, onSet, onNew }: ViewProps) {
     <div className="flex flex-col gap-2 pt-2">
       <header className="flex items-center gap-1">
         <h3 className="min-w-0 flex-1 truncate text-body font-medium">{formatDay(month, { month: "long", year: "numeric" })}</h3>
-        <Button size="sm" variant="ghost" onClick={() => (setMonth(today), setPicked(today))}>
-          {t("Today")}
-        </Button>
         <IconButton label={t("Previous month")} onClick={() => setMonth(shiftMonth(month, -1))}>
           <ChevronLeft className="size-3.5" />
         </IconButton>
+        <Button size="sm" variant="ghost" onClick={() => (setMonth(today), setPicked(today))}>
+          {t("Today")}
+        </Button>
         <IconButton label={t("Next month")} onClick={() => setMonth(shiftMonth(month, 1))}>
           <ChevronRight className="size-3.5" />
         </IconButton>
