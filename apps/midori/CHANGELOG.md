@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Changed
 
 - Sync is encrypted, the server can no longer read your data. After the update Midori asks for a passphrase, use the same one on every device and update all of them
+- The window opens with the size and in the place it had last
 
 ## [0.1.0] - 2026-12-25
 

@@ -5,6 +5,7 @@
 - `mid-core`: Every sync is encrypted, `encrypted` of `SyncKind::Records` is gone. The manifest is encrypted too. A folder with open data from an older version is encrypted by the first sync with a passphrase. An older version on the server is a conflict
 - `@mid/ui`: `SyncPassphrase` asks devices that already sync for the passphrase, place it next to `SyncConflict`. `SyncCard` always has the passphrase field and syncs after it was entered
 - `@mid/ui`: `smoothValues` moved here from Midori
+- `mid-core`: The main window opens with the size and position it had last
 
 ## 2026-12-27
 

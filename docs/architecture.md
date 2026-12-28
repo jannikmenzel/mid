@@ -14,7 +14,7 @@ The Rust crate holds everything the apps build the same way:
 - WebDAV sync
 - Settings, i18n and the updater
 - App lock with PIN and biometrics
-- Tauri setup: plugins, window reveal after load, macOS app menu, sync before quitting
+- Tauri setup: plugins, window size and position from the last time, window reveal after load, macOS app menu, sync before quitting
 - Shared domain helpers: recurring schedules in `schedule`, date and number parsers in `util`
 
 Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database`, `Archive` with skipped folders or `Records` with a list of tables and optionally files), MCP instructions, tools and hooks, updater URLs and hooks after open and restore. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.

@@ -12,6 +12,7 @@ pub fn builder() -> tauri::Builder<tauri::Wry> {
     #[cfg(desktop)]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(crate::desktop::window_state())
         .on_menu_event(crate::desktop::on_menu_event)
         .on_window_event(crate::desktop::on_window_event);
     builder

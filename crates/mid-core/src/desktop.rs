@@ -1,9 +1,18 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager};
+use tauri::plugin::TauriPlugin;
+use tauri::{AppHandle, Manager, Wry};
+use tauri_plugin_window_state::StateFlags;
 
 static REVEAL: Mutex<(bool, bool)> = Mutex::new((false, false));
+
+pub fn window_state() -> TauriPlugin<Wry> {
+    tauri_plugin_window_state::Builder::new()
+        .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+        .with_filter(|label| label == "main")
+        .build()
+}
 
 fn reveal(app: &AppHandle, loaded: bool, requested: bool) {
     let mut state = REVEAL.lock().unwrap_or_else(|e| e.into_inner());
