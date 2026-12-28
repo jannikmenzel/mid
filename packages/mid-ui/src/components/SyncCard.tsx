@@ -94,7 +94,6 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
           </Field>
         </div>
         {error && <ErrorNote message={error} />}
-        {!dirty && info.url && !info.has_passphrase && <p className="text-xs text-muted">{t("Sync needs a passphrase")}</p>}
         {dirty ? (
           <Button variant="primary" className="w-full sm:w-auto sm:self-start" loading={saving} onClick={save}>
             {t("Save")}

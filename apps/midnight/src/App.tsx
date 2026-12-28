@@ -42,7 +42,6 @@ import {
   LockScreen,
   ToolButton,
   SyncConflict,
-  SyncPassphrase,
   UPDATE_EVENT,
   UpdateDialog,
   UpdateHint,
@@ -258,7 +257,6 @@ export default function App() {
       <CommandPalette open={paletteOpen} onClose={closePalette} items={paletteItems} search={search} placeholder={t("Expenses, invoices, customers, projects, documents…")} mask={PALETTE_MASK} />
       <Tour open={tourOpen} onClose={() => setTourOpen(false)} />
       <SyncConflict onDownloaded={reloadSettings} />
-      <SyncPassphrase onDownloaded={reloadSettings} />
     </AppContext.Provider>
   );
 }

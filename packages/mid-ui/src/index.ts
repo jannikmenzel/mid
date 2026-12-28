@@ -75,7 +75,6 @@ export { LockScreen, PinFlow, PinInput, PinScreen, BIOMETRICS, PIN_LENGTH, pinDi
 export { AppearanceCard, AppLockCard, CopyBlock, McpCard, UpdatesCard, type McpOption } from "./components/SettingsCards";
 export { SyncCard } from "./components/SyncCard";
 export { SyncConflict } from "./components/SyncConflict";
-export { SyncPassphrase } from "./components/SyncPassphrase";
 export { setSyncStatus, SyncStatusDock } from "./components/SyncStatus";
 export { inline, UpdateDialog, UpdateHint, useInstalledNotice, useUpdate, type UpdateState } from "./components/Update";
 

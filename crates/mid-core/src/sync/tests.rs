@@ -4,7 +4,6 @@ use super::webdav::*;
 use super::*;
 use crate::config::Untracked;
 use crate::records;
-use crate::seal::is_sealed;
 use crate::testing::{self, TempDir};
 use rusqlite::Connection;
 use std::cell::RefCell;
@@ -580,14 +579,6 @@ fn forgetting_the_state_keeps_the_folder() {
     let stored = load(dir.path()).unwrap();
     assert_eq!(stored.state.version, 0);
     assert_eq!(stored.config.url, "http://nas:5005/sync/app");
-    assert!(info(&stored).needs_passphrase);
-    assert!(stored.state.uses_open_folder());
-
-    let mut stored = stored;
-    stored.state.sealed = true;
-    store(dir.path(), &stored).unwrap();
-    forget_state(dir.path()).unwrap();
-    assert!(!load(dir.path()).unwrap().state.uses_open_folder());
 }
 
 #[test]
@@ -640,7 +631,7 @@ fn webdav_against_a_real_server() {
 
 #[test]
 #[ignore]
-fn an_open_folder_is_encrypted_on_a_real_server() {
+fn a_passphrase_overwrites_open_data_on_a_real_server() {
     let env = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} is not set"));
     let mac = Device::new("mac");
     let dir = &mac.app.dir;
@@ -658,13 +649,11 @@ fn an_open_folder_is_encrypted_on_a_real_server() {
     let app = mac.app.clone();
     sync(&*local(&app), &nas, &mut stored.state, Mode::Auto).unwrap();
     store(dir, &stored).unwrap();
-    let open = read_manifest(&nas).unwrap().0.unwrap().file;
-    assert!(!is_sealed(&nas.get(&open).unwrap().unwrap().body));
+    assert!(read_manifest(&nas).is_ok());
     assert!(run(&app, Mode::Auto).is_err());
 
     assert!(save(dir, input(Some(PASSPHRASE))).unwrap().configured);
     run(&app, Mode::Auto).unwrap();
-    assert!(nas.get(&open).unwrap().is_none());
     assert!(read_manifest(&nas).is_err());
 
     let phone = Device::new("phone");
@@ -1678,7 +1667,6 @@ fn sealed(nas: &Nas, key: &SealKey) -> Sealed<Nas> {
             revision: RefCell::new(*nas.revision.borrow()),
         },
         key: key.clone(),
-        open_folder: false,
     }
 }
 
@@ -1686,13 +1674,7 @@ fn sealed(nas: &Nas, key: &SealKey) -> Sealed<Nas> {
 fn an_encrypted_folder_shows_nothing_but_the_manifest() {
     let mut mac = Device::new("mac");
     let mut phone = Device::new("phone");
-    let (key, moved) = unlock(
-        &Nas::default(),
-        None,
-        &State::default(),
-        "three green pears",
-    )
-    .unwrap();
+    let (key, moved) = unlock(&Nas::default(), None, "three green pears").unwrap();
     assert!(moved);
     let folder = sealed(&Nas::default(), &key);
     mac.write("a", "Private words", T1);
@@ -1703,13 +1685,11 @@ fn an_encrypted_folder_shows_nothing_but_the_manifest() {
         assert!(!text.contains("rivate"), "{name}");
         assert!(!text.contains("SQLite"), "{name}");
     }
-    let (second, moved) =
-        unlock(&folder.remote, None, &State::default(), "three green pears").unwrap();
+    let (second, moved) = unlock(&folder.remote, None, "three green pears").unwrap();
     assert!(moved);
     let on_phone = Sealed {
         remote: folder.remote,
         key: second,
-        open_folder: false,
     };
     phone.exchange(&on_phone).unwrap();
     assert!(phone.notes().contains(&"Private words".to_string()));
@@ -1723,13 +1703,7 @@ fn a_wrong_passphrase_and_altered_data_change_nothing() {
     let folder = sealed(&Nas::default(), &key);
     mac.write("a", "Mac", T1);
     mac.exchange(&folder).unwrap();
-    assert!(unlock(
-        &folder.remote,
-        None,
-        &State::default(),
-        "three green apples"
-    )
-    .is_err());
+    assert!(unlock(&folder.remote, None, "three green apples").is_err());
 
     let mut phone = Device::new("phone");
     phone.write("b", "Phone", T1);
@@ -1738,7 +1712,6 @@ fn a_wrong_passphrase_and_altered_data_change_nothing() {
     let other = Sealed {
         remote: folder.remote,
         key: stranger,
-        open_folder: false,
     };
     assert!(phone.exchange(&other).is_err());
     assert_eq!(*other.remote.files.borrow(), before);
@@ -1746,7 +1719,6 @@ fn a_wrong_passphrase_and_altered_data_change_nothing() {
     let folder = Sealed {
         remote: other.remote,
         key,
-        open_folder: false,
     };
     for (name, (body, _)) in folder.remote.files.borrow_mut().iter_mut() {
         if name != MANIFEST {
@@ -1758,99 +1730,56 @@ fn a_wrong_passphrase_and_altered_data_change_nothing() {
     assert_eq!(phone.notes(), vec!["Phone"]);
 }
 
-#[test]
-fn unencrypted_data_is_refused_when_a_passphrase_is_set() {
-    let nas = Nas::default();
-    let mut mac = Device::new("mac");
-    mac.write("a", "Mac", T1);
-    mac.exchange(&nas).unwrap();
-    assert!(unlock(&nas, None, &State::default(), "three green pears").is_err());
-    let folder = sealed(&nas, &SealKey::new("three green pears").unwrap());
-    assert!(Device::new("phone").exchange(&folder).is_err());
-}
-
 const PASSPHRASE: &str = "three green pears";
 
 impl Device {
     fn seal_and_sync(&mut self, folder: Nas, mode: Mode) -> (AppResult<Outcome>, Nas) {
-        let (key, moved) = unlock(&folder, None, &self.state, PASSPHRASE).unwrap();
+        let (key, moved) = unlock(&folder, None, PASSPHRASE).unwrap();
         if moved {
             self.state = State::default();
         }
         let remote = Sealed {
             remote: folder,
             key,
-            open_folder: self.state.uses_open_folder(),
         };
         let app = self.app.clone();
         let local = Database {
             state: &app,
             untracked: UNTRACKED,
         };
-        let outcome = sync_sealed(&local, &remote, &mut self.state, mode);
+        let outcome = sync(&local, &remote, &mut self.state, mode);
         (outcome, remote.remote)
     }
 }
 
-fn shows_nothing(nas: &Nas) {
-    for (name, (body, _)) in nas.files.borrow().iter() {
-        let hidden = if name == MANIFEST {
-            envelope(body).is_some()
-        } else {
-            is_sealed(body)
-        };
-        assert!(hidden, "{name}");
-    }
-}
-
 #[test]
-fn a_passphrase_encrypts_the_folder_in_use() {
+fn a_passphrase_overwrites_open_data() {
     let nas = Nas::default();
     let (mut mac, mut phone) = synced_pair(&nas);
-    mac.add("Kasse");
-    mac.sync(&nas, Mode::Auto);
-    assert_eq!(nas.files.borrow().len(), 3);
-
-    let (outcome, nas) = mac.seal_and_sync(nas, Mode::Auto);
-    assert_eq!(outcome.unwrap(), Outcome::UpToDate);
-    shows_nothing(&nas);
-    assert_eq!(nas.files.borrow().len(), 2);
-    assert!(mac.state.sealed);
-
-    let (outcome, nas) = phone.seal_and_sync(nas, Mode::Auto);
-    assert_eq!(outcome.unwrap(), Outcome::Downloaded);
-    assert_eq!(phone.accounts(), vec!["Giro", "Kasse"]);
-    shows_nothing(&nas);
-}
-
-#[test]
-fn unsynced_changes_are_encrypted_right_away() {
-    let nas = Nas::default();
-    let (mut mac, _) = synced_pair(&nas);
     mac.add("Kasse");
     let (outcome, nas) = mac.seal_and_sync(nas, Mode::Auto);
     assert_eq!(outcome.unwrap(), Outcome::Uploaded);
-    shows_nothing(&nas);
-}
+    assert!(read_manifest(&nas).is_err());
 
-#[test]
-fn a_conflict_comes_before_the_encryption() {
-    let nas = Nas::default();
-    let (mut mac, mut phone) = synced_pair(&nas);
-    mac.add("Mac");
-    mac.sync(&nas, Mode::Auto);
-    phone.add("Phone");
     let (outcome, nas) = phone.seal_and_sync(nas, Mode::Auto);
     assert_eq!(outcome.unwrap(), Outcome::Conflict);
-    assert!(!phone.state.sealed);
-    let (outcome, nas) = phone.seal_and_sync(nas, Mode::KeepRemote);
+    assert_eq!(phone.accounts(), vec!["Giro"]);
+    let (outcome, _) = phone.seal_and_sync(nas, Mode::KeepRemote);
     assert_eq!(outcome.unwrap(), Outcome::Downloaded);
-    assert_eq!(phone.accounts(), vec!["Giro", "Mac"]);
-    shows_nothing(&nas);
+    assert_eq!(phone.accounts(), vec!["Giro", "Kasse"]);
 }
 
 #[test]
-fn records_in_an_open_folder_are_merged_and_encrypted() {
+fn devices_with_the_same_data_need_no_question() {
+    let nas = Nas::default();
+    let (mut mac, mut phone) = synced_pair(&nas);
+    let (_, nas) = mac.seal_and_sync(nas, Mode::Auto);
+    let (outcome, _) = phone.seal_and_sync(nas, Mode::Auto);
+    assert_eq!(outcome.unwrap(), Outcome::UpToDate);
+}
+
+#[test]
+fn records_of_both_devices_survive_a_passphrase() {
     let nas = Nas::default();
     let mut mac = Device::new("mac");
     let mut phone = Device::new("phone");
@@ -1858,51 +1787,24 @@ fn records_in_an_open_folder_are_merged_and_encrypted() {
     mac.merge(&nas);
     phone.merge(&nas);
     mac.write("b", "New", T1);
-    mac.merge(&nas);
     phone.write("c", "Phone", T1);
-    let remote = Sealed {
-        remote: nas,
-        key: SealKey::new(PASSPHRASE).unwrap(),
-        open_folder: true,
-    };
-    let app = phone.app.clone();
-    let local = Records {
-        state: &app,
-        tables: TABLES,
-    };
-    sync_sealed(&local, &remote, &mut phone.state, Mode::Auto).unwrap();
+    let folder = sealed(&nas, &SealKey::new(PASSPHRASE).unwrap());
+    for device in [&mut mac, &mut phone] {
+        device.state = State::default();
+        device.exchange(&folder).unwrap();
+    }
+    mac.exchange(&folder).unwrap();
     for title in ["Mac", "New", "Phone"] {
+        assert!(mac.notes().contains(&title.to_string()));
         assert!(phone.notes().contains(&title.to_string()));
     }
-    shows_nothing(&remote.remote);
 }
 
 #[test]
-fn an_encrypted_folder_never_goes_back_to_open_data() {
-    let open = Nas::default();
-    let (mut mac, _) = synced_pair(&open);
-    let (_, nas) = mac.seal_and_sync(open, Mode::Auto);
-    nas.files.borrow_mut().clear();
-    let (_other, _) = synced_pair(&nas);
-    assert!(unlock(&nas, None, &mac.state, PASSPHRASE).is_err());
-    assert!(!mac.state.uses_open_folder());
-}
-
-#[test]
-fn released_versions_cannot_read_an_encrypted_manifest() {
+fn an_unreadable_manifest_is_not_overwritten() {
     let nas = Nas::default();
-    let (mut mac, _) = synced_pair(&nas);
-    let (_, nas) = mac.seal_and_sync(nas, Mode::Auto);
-    assert!(read_manifest(&nas).is_err());
-    let mut old = Device::new("old");
-    old.add("Old");
-    let app = old.app.clone();
-    let local = Database {
-        state: &app,
-        untracked: UNTRACKED,
-    };
-    for mode in [Mode::Auto, Mode::KeepLocal, Mode::KeepRemote] {
-        assert!(sync(&local, &nas, &mut old.state, mode).is_err());
-    }
-    shows_nothing(&nas);
+    nas.put(MANIFEST, b"{\"seal\":", None).unwrap();
+    assert!(unlock(&nas, None, PASSPHRASE).is_err());
+    let folder = sealed(&nas, &SealKey::new(PASSPHRASE).unwrap());
+    assert!(Device::new("mac").exchange(&folder).is_err());
 }

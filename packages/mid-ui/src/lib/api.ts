@@ -40,7 +40,6 @@ export interface SyncInfo {
   has_password: boolean;
   configured: boolean;
   has_passphrase: boolean;
-  needs_passphrase: boolean;
   synced_at: string | null;
 }
 

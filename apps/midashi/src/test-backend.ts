@@ -77,7 +77,7 @@ export function createBackend() {
     save_settings: ({ settings: next }: { settings: typeof settings }) => (settings = next),
     pin_enabled: () => false,
     update_status: () => ({ current: "0.1.0", available: null, restarts: false }),
-    sync_settings: () => ({ url: "", user: "", has_password: false, configured: false, has_passphrase: false, needs_passphrase: false, synced_at: null }),
+    sync_settings: () => ({ url: "", user: "", has_password: false, configured: false, has_passphrase: false, synced_at: null }),
     data_version: () => 1,
     list_pages: ({ trashed, spaceId }: { trashed: boolean; spaceId: string | null }) => list().filter((p) => Boolean(p.trashed_at) === trashed && (!spaceId || p.space_id === spaceId)).map(summary),
     get_page: ({ id: key }: { id: string }): Page => {

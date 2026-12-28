@@ -33,10 +33,6 @@ impl std::fmt::Debug for SealKey {
     }
 }
 
-pub fn is_sealed(body: &[u8]) -> bool {
-    body.starts_with(MAGIC)
-}
-
 pub fn damaged() -> AppError {
     msg(tr!(
         "The synced data was changed or is damaged and was not used",

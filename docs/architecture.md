@@ -66,7 +66,7 @@ Every sync is encrypted, whatever its kind. The app asks for a passphrase of at 
 
 A wrong passphrase or altered data stops the sync before anything is changed. The server can still withhold data or offer an older snapshot. With `Database` and `Archive` a version lower than the last one seen is a conflict, with `Records` newer rows on a device win against it. A new device cannot tell. There is no way to recover a lost passphrase or change it in place, a new one needs an empty folder.
 
-Older versions of Midas, Midnight and Midori synced without encryption. After the update the sync pauses until `SyncPassphrase` or the settings get a passphrase. The first sync then takes over the open data, uploads it encrypted and deletes the open snapshots. Only a device that already synced with the folder does this, and only until its first encrypted sync. After that open data is refused. Older app versions cannot read the encrypted `manifest.json` and stop with an error instead of overwriting it.
+Unencrypted data from older versions counts as an empty folder, the first sync with a passphrase overwrites it. Older versions cannot read the encrypted `manifest.json` and stop with an error.
 
 ## mid-ui
 

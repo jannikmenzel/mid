@@ -12,7 +12,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use self::sealed::{sync_sealed, unlock, Sealed};
+use self::sealed::{unlock, Sealed};
 pub use self::stores::{fingerprint, local, Records};
 use self::webdav::{check_url, WebDav};
 pub use crate::config::SyncFile;
@@ -95,15 +95,6 @@ pub struct State {
     pub files: BTreeSet<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
-    pub sealed: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub open_folder: bool,
-}
-
-impl State {
-    fn uses_open_folder(&self) -> bool {
-        !self.sealed && (self.version > 0 || self.open_folder)
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -155,16 +146,18 @@ fn check_names(manifest: &Manifest) -> AppResult<()> {
     Ok(())
 }
 
+fn unreadable() -> AppError {
+    msg(tr!(
+        "The sync folder contains an unreadable manifest.json",
+        "Der Sync-Ordner enthält eine unlesbare manifest.json"
+    ))
+}
+
 fn read_manifest(remote: &dyn Remote) -> AppResult<(Option<Manifest>, Option<String>)> {
     match remote.get(MANIFEST)? {
         None => Ok((None, None)),
         Some(f) => {
-            let manifest: Manifest = serde_json::from_slice(&f.body).map_err(|_| {
-                msg(tr!(
-                    "The sync folder contains an unreadable manifest.json",
-                    "Der Sync-Ordner enthält eine unlesbare manifest.json"
-                ))
-            })?;
+            let manifest: Manifest = serde_json::from_slice(&f.body).map_err(|_| unreadable())?;
             check_names(&manifest)?;
             Ok((Some(manifest), f.etag))
         }
@@ -499,12 +492,11 @@ impl Config {
         !self.url.trim().is_empty() && !self.user.trim().is_empty() && self.key.is_some()
     }
 
-    fn open(&self, state: &State) -> AppResult<Sealed<WebDav>> {
+    fn open(&self) -> AppResult<Sealed<WebDav>> {
         let key = self.key.clone().ok_or_else(not_set_up)?;
         Ok(Sealed {
             remote: WebDav::new(self)?,
             key,
-            open_folder: state.uses_open_folder(),
         })
     }
 }
@@ -551,7 +543,6 @@ pub struct SyncInfo {
     pub has_password: bool,
     pub configured: bool,
     pub has_passphrase: bool,
-    pub needs_passphrase: bool,
     pub synced_at: Option<String>,
 }
 
@@ -577,7 +568,6 @@ fn info(stored: &Stored) -> SyncInfo {
         has_password: !stored.config.password.is_empty(),
         configured: stored.config.ready(),
         has_passphrase: stored.config.key.is_some(),
-        needs_passphrase: stored.config.key.is_none() && stored.state.uses_open_folder(),
         synced_at: stored.state.synced_at.clone(),
     }
 }
@@ -603,7 +593,7 @@ fn save(dir: &Path, input: SyncInput) -> AppResult<SyncInfo> {
     if let Some(passphrase) = input.passphrase {
         let remote = WebDav::new(&stored.config)?;
         let key = stored.config.key.as_ref();
-        let (key, moved) = unlock(&remote, key, &stored.state, &passphrase)?;
+        let (key, moved) = unlock(&remote, key, &passphrase)?;
         if moved {
             stored.state = State::default();
         }
@@ -638,10 +628,7 @@ pub fn forget_state(dir: &Path) -> AppResult<()> {
         return Ok(());
     };
     let mut stored: Stored = serde_json::from_slice(&bytes).unwrap_or_default();
-    stored.state = State {
-        open_folder: stored.state.uses_open_folder(),
-        ..State::default()
-    };
+    stored.state = State::default();
     store(dir, &stored)
 }
 
@@ -667,8 +654,8 @@ pub fn run(state: &AppState, mode: Mode) -> AppResult<SyncReport> {
         if !stored.config.ready() {
             return Err(not_set_up());
         }
-        let remote = stored.config.open(&stored.state)?;
-        let outcome = sync_sealed(&*local(state), &remote, &mut stored.state, mode);
+        let remote = stored.config.open()?;
+        let outcome = sync(&*local(state), &remote, &mut stored.state, mode);
         store(dir, &stored)?;
         let outcome = outcome?;
         Ok(SyncReport {
