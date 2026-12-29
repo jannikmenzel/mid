@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { date, duration, money, PERIODS, periodRange, todayIso, type PeriodKey, useQuery, useDataChanged, CashflowChart, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx, locale, t, maskName, maskText, usePrivacy, Meter, Trend, FIGURE, Placeholder, ToolButton, Meta, Sep, useRemembered } from "@mid/ui";
+import { date, duration, money, PERIODS, periodRange, todayIso, type PeriodKey, useQuery, useDataChanged, CashflowChart, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx, locale, t, maskName, maskText, usePrivacy, Meter, Trend, FIGURE, Placeholder, ToolButton, Meta, Sep, useRemembered, ErrorNote } from "@mid/ui";
 import type { ForecastOutlook, Summary, TaxReport } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -130,6 +130,7 @@ export default function Overview() {
   useDataChanged(() => {
     for (const q of [summary, monthly, recent, entries, taxReport, taxForecast, projects]) q.reload();
   });
+  const failed = [summary, monthly, recent, entries, projects].find((q) => q.error)?.error;
   const vatFactor = settings.small_business ? 1 : 1 + settings.default_vat_rate / 100;
   const unbilledCents = projects.data ? Math.round(projects.data.filter((p) => p.billable).reduce((sum, p) => sum + p.unbilled_cents, 0) * vatFactor) : undefined;
   const firstMonth = period === "all" ? monthly.data?.[0]?.month : undefined;
@@ -173,6 +174,8 @@ export default function Overview() {
           </>
         }
       />
+
+      {failed && <ErrorNote message={failed} />}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Kpi

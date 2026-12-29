@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CommandPalette, type PaletteItem } from "./CommandPalette";
+import { useEscape } from "./overlay";
 
 const item = (id: string, title: string): PaletteItem => ({ id, group: "Actions", title, icon: null, run: () => {} });
 const items = [item("a-new", "New note"), item("a-tour", "Start tutorial")];
@@ -50,6 +51,17 @@ describe("CommandPalette", () => {
     type("new");
     press("Enter");
     expect(run).toHaveBeenCalled();
+  });
+
+  it("closes only itself on Escape, wherever the focus is", () => {
+    const sheet = vi.fn();
+    const palette = vi.fn();
+    const Under = () => (useEscape(true, sheet), null);
+    render(<Under />);
+    render(<CommandPalette open onClose={palette} items={items} />);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(palette).toHaveBeenCalledTimes(1);
+    expect(sheet).not.toHaveBeenCalled();
   });
 
   it("puts the hide action after the other actions", () => {

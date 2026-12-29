@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { CalendarDays, Repeat } from "lucide-react";
-import { isoDate, money, monthLabel, useQuery, t, useDataChanged, CashflowChart, type MonthRow, Button, Card, CategoryDot, Dialog, Empty, Field, Kpi, PageHeader, Placeholder, Select, Skeleton, StackBar } from "@mid/ui";
+import { isoDate, money, monthLabel, useQuery, t, useDataChanged, CashflowChart, type MonthRow, Button, Card, CategoryDot, Dialog, Empty, Field, Kpi, PageHeader, Placeholder, Select, Skeleton, StackBar, ErrorNote, useRemembered } from "@mid/ui";
 import { type CounterpartyFlow } from "../lib/api";
 import { queries } from "../lib/queries";
 import { translated } from "../lib/labels";
@@ -13,22 +13,6 @@ type Choice = Period | { months: number } | "all";
 
 const RANGE_KEY = "statistics-range";
 const FIXED_KEY = "statistics-without-fixed";
-
-function readWithoutFixed(): boolean {
-  try {
-    return localStorage.getItem(FIXED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function storeWithoutFixed(value: boolean) {
-  try {
-    if (value) localStorage.setItem(FIXED_KEY, "1");
-    else localStorage.removeItem(FIXED_KEY);
-  } catch {
-  }
-}
 
 function readChoice(): Choice | null {
   try {
@@ -231,7 +215,11 @@ function AccountsCard() {
   return (
     <>
       <Card title={t("Accounts")}>
-        {!parts ? (
+        {!parts && worth.error ? (
+          <div className="p-4">
+            <ErrorNote message={worth.error} />
+          </div>
+        ) : !parts ? (
           <Skeleton rows={2} />
         ) : parts.assets.length ? (
           <div className="p-4">
@@ -266,11 +254,8 @@ export default function Statistics() {
     setCustomState(next);
   };
   const [choosing, setChoosing] = useState(false);
-  const [withoutFixed, setWithoutFixedState] = useState(readWithoutFixed);
-  const setWithoutFixed = (value: boolean) => {
-    storeWithoutFixed(value);
-    setWithoutFixedState(value);
-  };
+  const [fixed, setFixed] = useRemembered<string>(FIXED_KEY, "");
+  const withoutFixed = fixed === "1";
   const now = new Date();
   const flow = useQuery(queries.cashflowAll(withoutFixed));
   const firstMonth = flow.data?.[0]?.month ?? null;
@@ -289,6 +274,7 @@ export default function Statistics() {
   useDataChanged(categories.reload);
   useDataChanged(counterparties.reload);
 
+  const failed = flow.error ?? categories.error ?? counterparties.error ?? accounts.error;
   const period = { from, to };
   const summary = flow.data ? summarize(flow.data, months) : null;
   const hasData = Boolean(summary?.income?.max.cents || summary?.expense?.max.cents);
@@ -309,7 +295,7 @@ export default function Statistics() {
     <Button
       aria-pressed={withoutFixed}
       icon={<Repeat className="size-3.5 touch:size-5" />}
-      onClick={() => setWithoutFixed(!withoutFixed)}
+      onClick={() => setFixed(withoutFixed ? "" : "1")}
       className="max-md:flex-1"
     >
       {withoutFixed ? t("Without fixed costs") : t("With fixed costs")}
@@ -346,6 +332,7 @@ export default function Statistics() {
         }}
         onClose={() => setChoosing(false)}
       />
+      {failed && <ErrorNote message={failed} />}
       {flow.data && !hasData ? (
         <Card>
           <Empty title={months.length ? t("Nothing booked in this period") : t("Not enough data yet")} text={months.length ? undefined : t("Statistics start with the first full month of transactions.")} />

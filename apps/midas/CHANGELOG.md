@@ -14,6 +14,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Escape closes only the search, not the window below it
+- Statistics and the emergency fund show an error instead of loading forever
 - Rolling back an import, deleting an account or resetting a transfer no longer leaves half a transfer behind
 - Bank sync closes the gap after a long pause, and a PayPal authorization is only booked once its receipt had time to arrive
 - Splits: earlier prices, returns and projected dividends use the right number of units. Broker files skip orders in another currency

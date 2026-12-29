@@ -466,7 +466,6 @@ export const de = {
   "All reviewed": "Alles geprüft",
   "All skipped": "Alles zurückgestellt",
   "Create one here, or sort new bookings in the review after an import.": "Lege hier eine an oder sortiere neue Buchungen nach einem Import in der Prüfung.",
-  "Later": "Später",
   "Loading…": "Lädt…",
   "Nothing to review": "Nichts zu prüfen",
   "Other category…": "Andere Kategorie…",

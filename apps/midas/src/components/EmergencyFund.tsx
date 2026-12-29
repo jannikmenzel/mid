@@ -1,4 +1,4 @@
-import { money, useQuery, locale, t, useDataChanged, Card, cx, Skeleton, FIGURE_LG, Meta } from "@mid/ui";
+import { money, useQuery, locale, t, useDataChanged, Card, cx, Skeleton, FIGURE_LG, Meta, ErrorNote } from "@mid/ui";
 import { type Reserve } from "../lib/api";
 import { queries } from "../lib/queries";
 
@@ -31,7 +31,7 @@ export function EmergencyFund() {
     return (
       <Card title={t("Emergency fund")}>
         <div className="p-4">
-          <Skeleton rows={3} />
+          {query.error ? <ErrorNote message={query.error} /> : <Skeleton rows={3} />}
         </div>
       </Card>
     );

@@ -14,8 +14,6 @@ const matches = (query: string) => Boolean(window.matchMedia?.(query)?.matches);
 
 export const isTouch = () => matches(TOUCH_QUERY);
 
-export const isDesktop = () => matches(DESKTOP_QUERY);
-
 export const showKeyboard = () => (window as { MidAndroid?: { showKeyboard: () => void } }).MidAndroid?.showKeyboard();
 
 export function useMedia(query: string): boolean {

@@ -66,7 +66,7 @@ export { ThemePicker } from "./components/ThemePicker";
 
 export * from "./components/chart";
 export { CashflowChart, type MonthRow } from "./components/Cashflow";
-export { Disclosure, Fact, Facts, Meta, Meter, Sep, Trend } from "./components/display";
+export { Disclosure, Fact, Meta, Meter, Sep, Trend } from "./components/display";
 export { ListGroup, ListRow } from "./components/list";
 export { StackBar } from "./components/StackBar";
 export { RangeBar, Stat, StatRow } from "./components/Stats";

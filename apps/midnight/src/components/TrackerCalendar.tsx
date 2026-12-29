@@ -1,19 +1,14 @@
-import { Fragment, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { Fragment, useMemo, type Dispatch, type SetStateAction } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, House, Plus } from "lucide-react";
-import { date, duration, isoDate, todayIso, Button, Card, Empty, IconButton, Segmented, ToolButton, cx, locale, t, Sep, TABLE_HEAD } from "@mid/ui";
+import { date, duration, isoDate, todayIso, Button, Card, Empty, IconButton, Segmented, ToolButton, cx, locale, t, Sep, TABLE_HEAD, useRemembered } from "@mid/ui";
 import { type Entry } from "../lib/api";
 
 type View = "calendar" | "list";
 
-const VIEW_KEY = "tracker-view";
-
-function readView(): View {
-  try {
-    if (localStorage.getItem(VIEW_KEY) === "list") return "list";
-  } catch {
-  }
-  return "calendar";
-}
+const VIEWS = [
+  { value: "calendar" as const, label: t("Calendar") },
+  { value: "list" as const, label: t("List") },
+];
 
 const LIST_GRID = "grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)_7rem_6rem_4.5rem] items-center gap-x-4";
 
@@ -118,22 +113,12 @@ export function TrackerCalendar({
   const monthTotal = days.filter((d) => d.startsWith(month)).reduce((s, d) => s + dayTotal(d), 0);
   const title = new Date(`${month}-01T12:00:00`).toLocaleDateString(locale(), { month: "long", year: "numeric" });
   const dayEntries = byDay.get(selected) ?? [];
-  const [view, setViewState] = useState<View>(readView);
-  const setView = (v: View) => {
-    setViewState(v);
-    try {
-      localStorage.setItem(VIEW_KEY, v);
-    } catch {
-    }
-  };
+  const [view, setView] = useRemembered<View>("tracker-view", "calendar", VIEWS);
 
   const toolbar = (
     <div className="flex flex-1 items-center justify-between gap-3">
       <Segmented
-        items={[
-          { value: "calendar", label: t("Calendar") },
-          { value: "list", label: t("List") },
-        ]}
+        items={VIEWS}
         value={view}
         onChange={setView}
       />

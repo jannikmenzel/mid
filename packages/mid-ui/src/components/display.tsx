@@ -75,10 +75,6 @@ export function Trend({
   return <span className={cx(bare && "tabular", rounded === 0 ? "text-muted" : good ? "text-pos" : "text-neg", className)}>{bare ? `${pct} %` : text(pct)}</span>;
 }
 
-export function Facts({ children, className }: { children: ReactNode; className?: string }) {
-  return <dl className={cx("flex flex-wrap gap-x-8 gap-y-3", className)}>{children}</dl>;
-}
-
 export function Fact({ label, value, className }: { label: ReactNode; value: ReactNode; className?: string }) {
   return (
     <div className={cx("flex min-w-0 flex-col gap-0.5", className)}>

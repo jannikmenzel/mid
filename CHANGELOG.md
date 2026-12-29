@@ -5,6 +5,7 @@
 - `mid-core`: The SQL function `fold` compares text without case, umlauts included
 - `mid-core`: The MCP server rejects lists where a record is expected, they went around the rules of the apps
 - `@mid/ui`: `useRemembered` keeps a choice on the device, `daysBetween` counts days and `smoothSpread` gives the spread for `smoothValues`
+- `@mid/ui`: Escape in the command palette closes only the palette, `Facts` and `isDesktop` are gone
 
 ## 2026-12-28
 

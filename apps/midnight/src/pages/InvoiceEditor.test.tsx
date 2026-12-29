@@ -90,6 +90,24 @@ describe("marking an invoice as sent", () => {
     });
   });
 
+  it("does not save an amount it cannot read", async () => {
+    const price = await openInvoice();
+    fireEvent.change(price, { target: { value: "hundert" } });
+    await act(async () => fireEvent.keyDown(window, { key: "s", metaKey: true }));
+    expect(mocks.saveInvoice).not.toHaveBeenCalled();
+    expect(await screen.findByText("Please check the number: hundert")).toBeTruthy();
+  });
+
+  it("saves once when the shortcut is pressed twice", async () => {
+    await openInvoice();
+    mocks.saveInvoice.mockImplementation(async () => draft);
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "s", metaKey: true });
+      fireEvent.keyDown(window, { key: "s", metaKey: true });
+    });
+    expect(mocks.saveInvoice).toHaveBeenCalledTimes(1);
+  });
+
   it("saves pending edits first and confirms the saved amount", async () => {
     const price = await openDraft();
     fireEvent.change(price, { target: { value: centsToInput(12000) } });

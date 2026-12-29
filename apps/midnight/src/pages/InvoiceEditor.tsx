@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowUpRight, Ban, CheckCircle2, Copy, Download, ExternalLin
 import { errorMessage, dataChanged, addDays, centsToInput, locale, money, parseMoney, todayIso, useAsync, useBackClose, useEscape, useFocusTrap, useMoment, usePresence, useDataChanged, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, PickSelect, Textarea, useToast, t, maskName, MomentStroke, cx, IS_MAC, type PickOption, daysBetween } from "@mid/ui";
 import { StatusBadge } from "../components/StatusBadge";
 import { api, type Category, type Customer, type Invoice, type InvoiceStatus, type Product, type Project, type TrackerInvoiceDraft } from "../lib/api";
-import { HOURS, hours, keepHint, parseQuantity, quantityInput } from "../lib/format";
+import { decimalOf, HOURS, hours, invalidNumber, keepHint, moneyOf, parseDecimal, parseQuantity, quantityInput } from "../lib/format";
 import { useApp } from "../lib/nav";
 import { PaidDialog } from "../components/PaidDialog";
 import { CategorySelect, UnitSelect, useUnits } from "../components/fields";
@@ -33,7 +33,7 @@ const toLine = (l: { name: string; quantity: number; price_cents: number; unit?:
   price: centsToInput(l.price_cents),
   unit: l.unit ?? "",
 });
-const qty = parseQuantity;
+const qty = (s: string) => parseQuantity(s) ?? 0;
 const lineTotal = (l: LineDraft) => Math.round(qty(l.quantity) * (parseMoney(l.price) ?? 0));
 
 function totals(lines: LineDraft[], vatRate: number, discountCents: number) {
@@ -190,7 +190,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
   };
 
   const entryIds = useMemo(() => [...new Set(lines.flatMap((l) => l.entryIds ?? []))], [lines]);
-  const rate = Number(vatRate.replace(",", ".")) || 0;
+  const rate = parseDecimal(vatRate) ?? 0;
   const sum = useMemo(() => totals(lines, rate, parseMoney(discount) ?? 0), [lines, rate, discount]);
   const units = useUnits();
   const lineColumns = [
@@ -232,7 +232,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
     try {
       const draft = await api.invoiceFromTracker(projectId);
       const newLines = draft.lines.map((l) => ({ ...toLine(l), entryIds: draft.entry_ids }));
-      setLines(lines.length === 1 && !lines[0].name ? newLines : [...lines, ...newLines]);
+      setLines((now) => (now.length === 1 && !now[0].name ? newLines : [...now, ...newLines]));
       if (!customerId && draft.customer_id) onCustomer(draft.customer_id);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -245,19 +245,34 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
   const status = invoice?.status ?? "draft";
   const locked = status === "paid" || status === "canceled";
 
-  const persist = async (next?: InvoiceStatus): Promise<Invoice | null> => {
-    const parsed = lines
+  const saving = useRef(false);
+
+  const amounts = () => ({
+    vat: decimalOf(vatRate) ?? 0,
+    discount: moneyOf(discount) ?? 0,
+    items: lines
       .filter((l) => l.name.trim() || l.price.trim())
-      .map((l) => ({
-        name: l.name.trim(),
-        quantity: qty(l.quantity),
-        price_cents: parseMoney(l.price) ?? 0,
-        unit: l.unit || null,
-      }));
-    if (!parsed.length) {
+      .map((l) => {
+        const quantity = parseQuantity(l.quantity);
+        if (quantity === null && l.quantity.trim()) throw invalidNumber(l.quantity);
+        return { name: l.name.trim(), quantity: quantity ?? 0, price_cents: moneyOf(l.price) ?? 0, unit: l.unit || null };
+      }),
+  });
+
+  const persist = async (next?: InvoiceStatus): Promise<Invoice | null> => {
+    if (saving.current) return null;
+    let parsed;
+    try {
+      parsed = amounts();
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return null;
+    }
+    if (!parsed.items.length) {
       toast.error(t("Add at least one line item"));
       return null;
     }
+    saving.current = true;
     setBusy(true);
     try {
       const saved = await api.saveInvoice({
@@ -267,9 +282,9 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
         issue_date: issueDate,
         due_date: dueDate,
         currency,
-        line_items: parsed,
-        vat_rate: rate,
-        discount_cents: parseMoney(discount) ?? 0,
+        line_items: parsed.items,
+        vat_rate: parsed.vat,
+        discount_cents: parsed.discount,
         note: note || null,
         internal_note: internalNote || null,
         order_number: orderNumber.trim() || null,
@@ -284,6 +299,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
       toast.error(errorMessage(e));
       return null;
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };

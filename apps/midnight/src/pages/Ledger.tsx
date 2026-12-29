@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { CircleAlert, Download, ExternalLink, FileText, Paperclip, Pause, Play, Plus, Receipt as ReceiptIcon, Repeat, Shapes, Tags, Upload, X } from "lucide-react";
-import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, ActionMenu, Amount, AnimatedMoney, Button, Card, CategoryDot, DateInput, DeleteButton, Empty, ErrorNote, Field, IconButton, Input, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption, t, maskName, FREQUENCIES, frequencyLabel, nextDue, type Frequency, Placeholder, PERIODS, periodRange, type PeriodKey, ListGroup, ListRow, CardSearch } from "@mid/ui";
+import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, ActionMenu, Amount, AnimatedMoney, Button, Card, CategoryDot, DateInput, DeleteButton, Empty, ErrorNote, Field, IconButton, Input, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption, t, maskName, FREQUENCIES, frequencyLabel, nextDue, type Frequency, Placeholder, PERIODS, periodRange, type PeriodKey, ListGroup, ListRow, CardSearch, useRemembered } from "@mid/ui";
 import { api, type Category, type ExpenseRecurring, type ExpenseRecurringUpdate, type LedgerFilter, type Receipt } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -593,23 +593,15 @@ function RecurringExpenses({ categories }: { categories: Category[] }) {
 
 type LedgerTab = "all" | "income" | "expense" | "recurring";
 
-const PERIOD_KEY = "ledger-period";
-
-function readPeriod(): PeriodKey {
-  try {
-    const stored = localStorage.getItem(PERIOD_KEY);
-    if (stored && PERIODS.some((p) => p.key === stored)) return stored as PeriodKey;
-  } catch {
-  }
-  return "this_year";
-}
+const PERIOD_ITEMS = PERIODS.map((p) => ({ value: p.key }));
 
 export default function Ledger() {
   const { params, go, settings } = useApp();
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<LedgerTab>(params.tab === "recurring" ? "recurring" : params.kind === "income" || params.kind === "expense" ? params.kind : "all");
-  const [period, setPeriodState] = useState<PeriodKey | "custom">(params.from && params.to ? "custom" : readPeriod);
+  const [kept, keepPeriod] = useRemembered<PeriodKey>("ledger-period", "this_year", PERIOD_ITEMS);
+  const [period, setPeriodState] = useState<PeriodKey | "custom">(params.from && params.to ? "custom" : kept);
   const [custom, setCustom] = useState(() => (params.from && params.to ? { from: params.from, to: params.to } : periodRange("this_month")));
   const [category, setCategory] = useState(params.category ?? "");
   const [missing, setMissing] = useState(false);
@@ -620,11 +612,7 @@ export default function Ledger() {
 
   const setPeriod = (p: PeriodKey | "custom") => {
     setPeriodState(p);
-    if (p === "custom") return;
-    try {
-      localStorage.setItem(PERIOD_KEY, p);
-    } catch {
-    }
+    if (p !== "custom") keepPeriod(p);
   };
 
   const range = period === "custom" ? custom : periodRange(period);

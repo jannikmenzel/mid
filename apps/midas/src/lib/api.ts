@@ -906,7 +906,6 @@ export const api = {
   csvDraft: (accountId: string, bytes: number[], mapping: CsvMapping) => invoke<ImportDraft>("csv_draft", { accountId, bytes, mapping }),
   tradeCsvDraft: (accountId: string, bytes: number[], mapping: TradeMapping) => invoke<TradeDraft>("trade_csv_draft", { accountId, bytes, mapping }),
   tradeCsvImport: (accountId: string, bytes: number[], mapping: TradeMapping) => invoke<ImportResult>("trade_csv_import", { accountId, bytes, mapping }),
-  listImports: () => invoke<ImportLogEntry[]>("list_imports"),
   listImportsPage: (limit: number, offset: number) => invoke<ImportLogPage>("list_imports_page", { limit, offset }),
   clearImportLog: () => invoke<void>("clear_import_log"),
   rollbackImport: (id: string) => invoke<number>("rollback_import", { id }),

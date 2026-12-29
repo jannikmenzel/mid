@@ -354,28 +354,6 @@ fn ingest_besides(
     })
 }
 
-#[cfg(test)]
-pub fn list_imports(conn: &Connection) -> AppResult<Vec<ImportLogEntry>> {
-    let mut stmt = conn.prepare(
-        "SELECT i.id, i.account_id, a.name, i.source, i.file_name, i.created_at, i.imported, i.duplicates
-         FROM imports i JOIN accounts a ON a.id = i.account_id
-         ORDER BY i.created_at DESC, i.id DESC",
-    )?;
-    let rows = stmt.query_map([], |r| {
-        Ok(ImportLogEntry {
-            id: r.get(0)?,
-            account_id: r.get(1)?,
-            account_name: r.get(2)?,
-            source: r.get(3)?,
-            file_name: r.get(4)?,
-            created_at: r.get(5)?,
-            imported: r.get(6)?,
-            duplicates: r.get(7)?,
-        })
-    })?;
-    Ok(rows.collect::<Result<_, _>>()?)
-}
-
 pub fn list_imports_page(conn: &Connection, limit: i64, offset: i64) -> AppResult<ImportLogPage> {
     let total_count: i64 = conn.query_row("SELECT COUNT(*) FROM imports", [], |r| r.get(0))?;
     let mut stmt = conn.prepare(
@@ -1507,7 +1485,7 @@ mod tests {
         .unwrap();
         csv_import(&conn, "giro".into(), None, DKB.as_bytes().to_vec(), m).unwrap();
 
-        let log = list_imports(&conn).unwrap();
+        let log = list_imports_page(&conn, 100, 0).unwrap().items;
         assert_eq!(log.len(), 2);
         let first_page = list_imports_page(&conn, 1, 0).unwrap();
         assert_eq!(first_page.total_count, 2);
@@ -1527,7 +1505,7 @@ mod tests {
         assert_eq!(repeated.duplicates, 3);
 
         assert_eq!(rollback_import(&conn, named.id.clone()).unwrap(), 3);
-        assert_eq!(list_imports(&conn).unwrap().len(), 1);
+        assert_eq!(list_imports_page(&conn, 100, 0).unwrap().items.len(), 1);
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM transactions", [], |r| r.get(0))
             .unwrap();
@@ -1551,7 +1529,7 @@ mod tests {
 
         clear_import_log(&conn).unwrap();
 
-        assert!(list_imports(&conn).unwrap().is_empty());
+        assert!(list_imports_page(&conn, 100, 0).unwrap().items.is_empty());
         let (transactions, detached): (i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*), SUM(import_id IS NULL) FROM transactions",

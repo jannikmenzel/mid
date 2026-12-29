@@ -1043,7 +1043,9 @@ mod tests {
         let conn = open_in_memory();
         depot(&conn);
         import(&conn, SCALABLE).unwrap();
-        let log = crate::import::list_imports(&conn).unwrap();
+        let log = crate::import::list_imports_page(&conn, 100, 0)
+            .unwrap()
+            .items;
         assert_eq!(log.len(), 1);
         assert_eq!(log[0].source, "broker");
         assert_eq!(log[0].imported, 4);
@@ -1052,7 +1054,10 @@ mod tests {
             4
         );
         assert!(list_trades(&conn, None).unwrap().is_empty());
-        assert!(crate::import::list_imports(&conn).unwrap().is_empty());
+        assert!(crate::import::list_imports_page(&conn, 100, 0)
+            .unwrap()
+            .items
+            .is_empty());
     }
 
     #[test]

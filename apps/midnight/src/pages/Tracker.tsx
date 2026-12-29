@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Download, FileText, Pencil, Play, Plus, Square, Timer } from "lucide-react";
-import { errorMessage, centsToInput, clock, duration, isoDate, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useRetained, useTick, useMoment, Badge, Button, Card, DateInput, DateTimeInput, DeleteButton, Dialog, Empty, Field, Input, Meta, Meter, PageHeader, Select, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, lang, locale, t, maskName, cx, FIGURE, FIGURE_LG, Sep, ListGroup, ListRow } from "@mid/ui";
+import { errorMessage, centsToInput, clock, duration, isoDate, money, todayIso, useQuery, dataChanged, useDataChanged, useRetained, useTick, useMoment, Badge, Button, Card, DateInput, DateTimeInput, DeleteButton, Dialog, Empty, Field, Input, Meta, Meter, PageHeader, Select, Sheet, Skeleton, Tabs, Textarea, Toggle, useToast, lang, locale, t, maskName, cx, FIGURE, FIGURE_LG, Sep, ListGroup, ListRow } from "@mid/ui";
 import { api, type Entry, type Project } from "../lib/api";
-import { hours } from "../lib/format";
+import { decimalOf, hours, moneyOf } from "../lib/format";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import { TrackerCalendar } from "../components/TrackerCalendar";
@@ -304,10 +304,10 @@ export default function Tracker() {
         name: projectDraft.name,
         description: projectDraft.description || null,
         customer_id: projectDraft.customer_id || null,
-        rate_cents: projectDraft.pricing === "hourly" ? parseMoney(projectDraft.rate) : null,
-        fixed_price_cents: projectDraft.pricing === "fixed" ? (parseMoney(projectDraft.fixedPrice) ?? 0) : null,
+        rate_cents: projectDraft.pricing === "hourly" ? moneyOf(projectDraft.rate) : null,
+        fixed_price_cents: projectDraft.pricing === "fixed" ? (moneyOf(projectDraft.fixedPrice) ?? 0) : null,
         billable: projectDraft.billable,
-        estimate_hours: projectDraft.estimate ? Number(projectDraft.estimate.replace(",", ".")) : null,
+        estimate_hours: decimalOf(projectDraft.estimate),
         start_date: projectDraft.startDate || null,
         end_date: projectDraft.endDate || null,
         status: projectDraft.completed ? "completed" : "in_progress",

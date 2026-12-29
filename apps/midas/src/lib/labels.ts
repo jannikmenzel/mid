@@ -1,5 +1,5 @@
 import { t, type PickOption } from "@mid/ui";
-import { type AccountKind, type Category, type GroupKey, type SecurityKind, type TradeKind } from "./api";
+import { type AccountKind, type Category, type SecurityKind, type TradeKind } from "./api";
 import { de } from "./i18n.de";
 import { type MessageKey } from "./i18n";
 
@@ -41,13 +41,6 @@ export const TRADE_KINDS: Record<TradeKind, string> = {
   sell: t("Sell"),
   dividend: t("Dividend"),
   split: t("Split"),
-};
-
-export const GROUPS: Record<GroupKey, string> = {
-  cash: t("Cash & accounts"),
-  investments: t("Investments"),
-  tangible: t("Tangible assets"),
-  liabilities: t("Liabilities"),
 };
 
 export function categoryOptions(categories: Category[], kinds?: Category["kind"][], none?: string): PickOption[] {

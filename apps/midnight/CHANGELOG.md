@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Escape closes only the search, not the window below it
+- A quantity, price or rate that is no number is pointed out instead of saved as 0, pressing save twice no longer creates two invoices, and the overview shows errors while loading
 - Invoices: the recipient stays after its customer was deleted, opening the PDF of a paid or canceled invoice no longer saves it, a later due date clears the overdue status, and duplicates use the payment terms of the customer
 - PDFs: straight quotes, lines starting with a bracket or star, quantities with more than two decimals, surcharges and negative invoices are printed correctly
 - Time tracking: removed line items leave their time unbilled, an entry moved to another project takes its rate, and open amounts match the invoice to the cent

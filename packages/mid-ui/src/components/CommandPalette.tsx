@@ -4,7 +4,7 @@ import { useDebounced } from "../lib/hooks";
 import { t } from "../lib/i18n";
 import { IS_MAC, isTouch, keys } from "../lib/platform";
 import { usePrivacy } from "../lib/privacy";
-import { useBackClose } from "./overlay";
+import { useBackClose, useEscape, useFocusTrap } from "./overlay";
 import { cx, usePresence } from "./ui";
 
 export interface PaletteItem {
@@ -98,7 +98,10 @@ export function CommandPalette({
   useEffect(() => setActive(0), [items.length]);
 
   const { visible, state } = usePresence(open);
+  const panel = useRef<HTMLDivElement>(null);
+  useEscape(open, onClose);
   useBackClose(open, onClose);
+  useFocusTrap(open, panel);
   if (!visible) return null;
 
   const onKey = (e: KeyboardEvent) => {
@@ -118,8 +121,6 @@ export function CommandPalette({
         onSubmit(q);
         onClose();
       } else items[active]?.run();
-    } else if (e.key === "Escape") {
-      onClose();
     }
   };
 
@@ -129,8 +130,10 @@ export function CommandPalette({
     <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh] max-md:p-0" data-state={state}>
       <div className="anim-overlay absolute inset-0 bg-overlay" onClick={onClose} />
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-label={t("Search")}
         className="floating anim-dialog relative w-full max-w-xl overflow-hidden rounded-xl border border-line bg-panel max-md:flex max-md:h-full max-md:max-w-none max-md:flex-col max-md:rounded-none max-md:border-0 max-md:pt-[var(--safe-top)] max-md:pb-[var(--kb,0px)]"
       >

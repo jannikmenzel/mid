@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Package, Plus } from "lucide-react";
-import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, AnimatedMoney, Button, CategoryDot, Card, CurrencySelect, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Placeholder, Sheet, Skeleton, Tabs, useToast, t, maskName, ListGroup, ListRow, CardSearch } from "@mid/ui";
+import { errorMessage, addDays, centsToInput, date, money, todayIso, useQuery, dataChanged, useDataChanged, useDebounced, AnimatedMoney, Button, CategoryDot, Card, CurrencySelect, Dialog, Empty, ErrorNote, Field, Input, PageHeader, Placeholder, Sheet, Skeleton, Tabs, useToast, t, maskName, ListGroup, ListRow, CardSearch } from "@mid/ui";
 import { RetentionValue, retentionTint, StatusBadge } from "../components/StatusBadge";
 import { api, type Invoice, type Product, type TrackerInvoiceDraft } from "../lib/api";
-import { HOURS } from "../lib/format";
+import { decimalOf, HOURS, moneyOf } from "../lib/format";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
 import { InvoiceEditor } from "./InvoiceEditor";
@@ -71,10 +71,10 @@ function ProductsSheet({ open, onClose }: { open: boolean; onClose: () => void }
         id: draft.id,
         name: draft.name,
         description: draft.description || null,
-        price_cents: parseMoney(draft.price) ?? 0,
+        price_cents: moneyOf(draft.price) ?? 0,
         currency: draft.currency,
         unit: draft.unit || null,
-        tax_rate: draft.tax ? Number(draft.tax.replace(",", ".")) : null,
+        tax_rate: decimalOf(draft.tax),
       });
       setDraft(null);
       dataChanged();

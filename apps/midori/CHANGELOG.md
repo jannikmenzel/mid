@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Escape closes only the search, not the window below it
 - An app left open overnight moves on to the new day, before water landed on yesterday
 - A dish still counts as containing meat after the meat dish inside it was deleted
 - The current weight is the same on all devices when a day has several without a time
