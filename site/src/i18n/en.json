@@ -30,7 +30,7 @@
   },
   "shared": {
     "lock": { "title": "App lock", "text": "With a PIN, plus Touch ID on the Mac and fingerprint on Android." },
-    "sync": { "title": "Sync", "text": "Between your devices through a WebDAV folder you choose, for example on your NAS." },
+    "sync": { "title": "Sync", "text": "Encrypted between your devices through a WebDAV folder you choose, for example on your NAS." },
     "search": { "title": "Search", "text": "⌘K or Ctrl+K searches your data, opens any page and creates new entries." },
     "theme": { "title": "Theme and language", "text": "Light or dark theme, with the interface in English or German." },
     "updates": { "title": "Updates", "text": "The app offers new versions by itself. You can turn this off in the settings." },
@@ -60,7 +60,7 @@
       "platforms": "macOS, Windows, Linux and Android",
       "faq": {
         "free": { "q": "What does Midas cost?", "a": "Nothing. Midas is open source under the AGPL-3.0. You don't need an account, and there are no subscriptions or ads." },
-        "data": { "q": "Where is my data stored?", "a": "In a database on your device. There is no server and no tracking. Midas syncs between your devices only through a WebDAV folder you choose." },
+        "data": { "q": "Where is my data stored?", "a": "In a database on your device. There is no server and no tracking. Midas syncs between your devices encrypted and only through a WebDAV folder you choose." },
         "banks": { "q": "How do my transactions get into Midas?", "a": "Through bank sync with FinTS for German banks, or by CSV import." },
         "depot": { "q": "Can Midas track my investments?", "a": "Yes. Midas shows positions, gains and dividends and compares your return with an index or inflation. Midas loads prices from Yahoo Finance if you turn it on." },
         "phone": { "q": "Is there a mobile app?", "a": "Yes, for Android. There is no iPhone version. On the desktop Midas runs on macOS, Windows and Linux." }
@@ -89,7 +89,7 @@
       "platforms": "macOS, Windows and Linux",
       "faq": {
         "free": { "q": "What does Midnight cost?", "a": "Nothing. Midnight is open source under the AGPL-3.0. You don't need an account, and there are no subscriptions or ads." },
-        "data": { "q": "Where is my data stored?", "a": "On your computer, in a database and a folder with receipts, invoices and documents. Midnight syncs between devices only through a WebDAV folder you choose, for example on your NAS." },
+        "data": { "q": "Where is my data stored?", "a": "On your computer, in a database and a folder with receipts, invoices and documents. Midnight syncs between devices encrypted and only through a WebDAV folder you choose, for example on your NAS." },
         "einvoice": { "q": "Can Midnight create e-invoices?", "a": "Yes, as ZUGFeRD (Factur-X, EN 16931) and as XRechnung 3.0. PDF invoices need a LaTeX installation with xelatex." },
         "smallBusiness": { "q": "Does Midnight support the small business scheme?", "a": "Yes. Midnight writes invoices without VAT under § 19 UStG. Once the scheme no longer applies, it adds VAT." },
         "tax": { "q": "Does Midnight file my tax return?", "a": "No. Midnight estimates your income tax for the year and exports the profit statement (EÜR), lists, invoices and receipts as a ZIP for your tax advisor." }
@@ -118,7 +118,7 @@
       "platforms": "macOS, Windows, Linux and Android",
       "faq": {
         "free": { "q": "What does Midori cost?", "a": "Nothing. Midori is open source under the AGPL-3.0. You don't need an account, and there are no subscriptions or ads." },
-        "data": { "q": "Where is my health data stored?", "a": "In a database on your device. There is no server and no tracking. Midori syncs between your devices only through a WebDAV folder you choose." },
+        "data": { "q": "Where is my health data stored?", "a": "In a database on your device. There is no server and no tracking. Midori syncs between your devices encrypted and only through a WebDAV folder you choose." },
         "foods": { "q": "Where do the nutrition facts come from?", "a": "From the German food database BLS by the Max Rubner-Institut. Products with a barcode come from Open Food Facts, and you download that database once. After that, search and scan run on your device." },
         "watch": { "q": "Can Midori use data from my watch?", "a": "Yes, on Android through Health Connect, if your watch's app shares its data there. Midori reads steps, active calories, workouts, sleep, weight and body fat and writes nothing back." },
         "medical": { "q": "Does Midori replace medical advice?", "a": "No. Midori is a diary, not a medical device." }

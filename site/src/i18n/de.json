@@ -30,7 +30,7 @@
   },
   "shared": {
     "lock": { "title": "App-Sperre", "text": "Mit PIN, auf dem Mac auch mit Touch ID und auf Android per Fingerabdruck." },
-    "sync": { "title": "Sync", "text": "Zwischen deinen Geräten über einen WebDAV-Ordner deiner Wahl, etwa auf deinem NAS." },
+    "sync": { "title": "Sync", "text": "Verschlüsselt zwischen deinen Geräten über einen WebDAV-Ordner deiner Wahl, etwa auf deinem NAS." },
     "search": { "title": "Suche", "text": "⌘K oder Strg+K durchsucht deine Daten, öffnet jede Seite und legt Neues an." },
     "theme": { "title": "Design und Sprache", "text": "Helles oder dunkles Design, die Oberfläche auf Deutsch oder Englisch." },
     "updates": { "title": "Updates", "text": "Die App bietet neue Versionen selbst an. Du kannst das in den Einstellungen abschalten." },
@@ -60,7 +60,7 @@
       "platforms": "macOS, Windows, Linux und Android",
       "faq": {
         "free": { "q": "Was kostet Midas?", "a": "Nichts. Midas ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
-        "data": { "q": "Wo liegen meine Daten?", "a": "In einer Datenbank auf deinem Gerät. Es gibt keinen Server und kein Tracking. Zwischen deinen Geräten synchronisiert Midas nur über einen WebDAV-Ordner, den du selbst wählst." },
+        "data": { "q": "Wo liegen meine Daten?", "a": "In einer Datenbank auf deinem Gerät. Es gibt keinen Server und kein Tracking. Zwischen deinen Geräten synchronisiert Midas verschlüsselt und nur über einen WebDAV-Ordner, den du selbst wählst." },
         "banks": { "q": "Wie kommen meine Umsätze in Midas?", "a": "Über Bank-Sync mit FinTS bei deutschen Banken oder per CSV-Import." },
         "depot": { "q": "Kann Midas mein Depot verwalten?", "a": "Ja. Midas zeigt Positionen, Gewinne und Dividenden und vergleicht deine Rendite mit einem Index oder der Inflation. Kurse lädt Midas auf Wunsch von Yahoo Finance." },
         "phone": { "q": "Gibt es Midas fürs Handy?", "a": "Ja, für Android. Fürs iPhone gibt es keine Version. Auf dem Desktop läuft Midas unter macOS, Windows und Linux." }
@@ -89,7 +89,7 @@
       "platforms": "macOS, Windows und Linux",
       "faq": {
         "free": { "q": "Was kostet Midnight?", "a": "Nichts. Midnight ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
-        "data": { "q": "Wo liegen meine Daten?", "a": "Auf deinem Rechner, in einer Datenbank und einem Ordner mit Belegen, Rechnungen und Dokumenten. Zwischen Geräten synchronisiert Midnight nur über einen WebDAV-Ordner deiner Wahl, etwa auf deinem NAS." },
+        "data": { "q": "Wo liegen meine Daten?", "a": "Auf deinem Rechner, in einer Datenbank und einem Ordner mit Belegen, Rechnungen und Dokumenten. Zwischen Geräten synchronisiert Midnight verschlüsselt und nur über einen WebDAV-Ordner deiner Wahl, etwa auf deinem NAS." },
         "einvoice": { "q": "Kann Midnight E-Rechnungen erstellen?", "a": "Ja, als ZUGFeRD (Factur-X, EN 16931) und als XRechnung 3.0. Für PDF-Rechnungen braucht Midnight eine LaTeX-Installation mit xelatex." },
         "smallBusiness": { "q": "Eignet sich Midnight für Kleinunternehmer?", "a": "Ja. Midnight schreibt Rechnungen ohne Umsatzsteuer nach § 19 UStG. Fällt die Regelung weg, weist es die Umsatzsteuer aus." },
         "tax": { "q": "Ersetzt Midnight die Steuererklärung?", "a": "Nein. Midnight schätzt deine Einkommensteuer fürs Jahr und exportiert EÜR, Listen, Rechnungen und Belege als ZIP für deine Steuerberatung." }
@@ -118,7 +118,7 @@
       "platforms": "macOS, Windows, Linux und Android",
       "faq": {
         "free": { "q": "Was kostet Midori?", "a": "Nichts. Midori ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
-        "data": { "q": "Wo liegen meine Gesundheitsdaten?", "a": "In einer Datenbank auf deinem Gerät. Es gibt keinen Server und kein Tracking. Zwischen deinen Geräten synchronisiert Midori nur über einen WebDAV-Ordner, den du selbst wählst." },
+        "data": { "q": "Wo liegen meine Gesundheitsdaten?", "a": "In einer Datenbank auf deinem Gerät. Es gibt keinen Server und kein Tracking. Zwischen deinen Geräten synchronisiert Midori verschlüsselt und nur über einen WebDAV-Ordner, den du selbst wählst." },
         "foods": { "q": "Woher kommen die Nährwerte?", "a": "Aus dem Bundeslebensmittelschlüssel (BLS) des Max Rubner-Instituts. Produkte mit Barcode stammen von Open Food Facts, die Datenbank dafür lädst du einmal herunter. Suche und Scan laufen danach auf deinem Gerät." },
         "watch": { "q": "Kann Midori Daten von meiner Uhr übernehmen?", "a": "Ja, auf Android über Health Connect, wenn die App deiner Uhr ihre Daten dort freigibt. Midori liest Schritte, aktive Kalorien, Trainings, Schlaf, Gewicht und Körperfett und schreibt nichts zurück." },
         "medical": { "q": "Ersetzt Midori ärztlichen Rat?", "a": "Nein. Midori ist ein Tagebuch und kein Medizinprodukt." }
