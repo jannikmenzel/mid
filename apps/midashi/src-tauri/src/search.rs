@@ -64,6 +64,8 @@ const HIDDEN: [&str; 5] = [
     "<!-- /columns -->",
 ];
 
+const TAGS: [&str; 4] = ["<details>", "</details>", "<summary>", "</summary>"];
+
 pub fn plain(markdown: &str) -> String {
     without_targets(markdown)
         .lines()
@@ -77,6 +79,13 @@ pub fn plain(markdown: &str) -> String {
                     c.is_whitespace() || matches!(c, '#' | '>' | '-' | '|')
                 })
                 .trim_start_matches("[!");
+            let line = ["[ ] ", "[x] ", "[X] "]
+                .iter()
+                .find_map(|mark| line.strip_prefix(mark))
+                .unwrap_or(line);
+            let line = TAGS
+                .iter()
+                .fold(line.to_string(), |line, tag| line.replace(tag, " "));
             line.replace(['*', '`', '~', '[', ']', '|', '\\'], " ")
         })
         .filter(|line| !line.trim().is_empty())
@@ -331,5 +340,11 @@ mod tests {
             plain("<!-- totals: [\"SUM([a])\"] -->\n\n| a |\n\n<!-- columns: 60 40 -->\n\nb\n\n<!-- column -->\n\nc\n\n<!-- /columns -->"),
             "a b c"
         );
+    }
+
+    #[test]
+    fn snippets_leave_out_tags_and_check_marks() {
+        let text = "- [x] Milk\n<details><summary>Why larch</summary>\n\nIt lasts\n</details>";
+        assert_eq!(plain(text), "Milk Why larch It lasts");
     }
 }

@@ -55,12 +55,12 @@ pub fn of_page(
     Ok(out)
 }
 
-pub fn of_type(conn: &Connection, type_id: &str) -> AppResult<HashMap<String, Values>> {
+pub fn of_type(conn: &Connection, type_id: Option<&str>) -> AppResult<HashMap<String, Values>> {
     let mut out: HashMap<String, Values> = HashMap::new();
     let mut stmt = conn.prepare(
         "SELECT v.page_id, v.property_id, v.value FROM page_values v
          JOIN pages p ON p.id = v.page_id
-         WHERE p.type_id = ?1 AND p.deleted = 0 AND v.deleted = 0 AND v.value IS NOT NULL",
+         WHERE (?1 IS NULL OR p.type_id = ?1) AND p.deleted = 0 AND v.deleted = 0 AND v.value IS NOT NULL",
     )?;
     let mut rows = stmt.query([type_id])?;
     while let Some(row) = rows.next()? {
@@ -237,8 +237,38 @@ pub fn set_value(
     Ok(())
 }
 
+fn without_lost(
+    conn: &Connection,
+    property: &Property,
+    page_id: &str,
+    value: Value,
+) -> AppResult<Value> {
+    let Value::Array(list) = value else {
+        return Ok(value);
+    };
+    let stored = raw_of(conn, page_id)?.remove(&property.id);
+    let stored = stored.as_ref().and_then(Value::as_array);
+    let mut kept = Vec::new();
+    for item in list {
+        let old = stored.is_some_and(|stored| stored.contains(&item));
+        let id = item.as_str().unwrap_or_default();
+        let lost = old
+            && match property.kind {
+                Kind::Relation => find(conn, id)?.is_none(),
+                Kind::MultiSelect => option_id(property, id).is_none(),
+                Kind::Files => crate::files::get_file(conn, id.into()).is_err(),
+                _ => false,
+            };
+        if !lost {
+            kept.push(item);
+        }
+    }
+    Ok(Value::Array(kept))
+}
+
 pub fn set(conn: &Connection, page_id: &str, property_id: &str, value: Value) -> AppResult<()> {
     let property = types::property(conn, property_id)?;
+    let value = without_lost(conn, &property, page_id, value)?;
     let value = checked(conn, &property, value)?;
     find(conn, page_id)?.ok_or_else(missing_page)?;
     write(conn, page_id, property_id, value.as_ref())
@@ -361,5 +391,20 @@ mod tests {
         let _ = page(&conn, "A", "");
         assert!(set(&conn, "nope", "email", json!("x")).is_err());
         std::fs::remove_dir_all(&state.dir).unwrap();
+    }
+
+    #[test]
+    fn a_deleted_page_does_not_block_a_relation() {
+        let conn = conn();
+        let task = typed(&conn, "Dig", "task");
+        let (garden, shed) = (page(&conn, "Garden", ""), page(&conn, "Shed", ""));
+        let yard = page(&conn, "Yard", "");
+        set(&conn, &task, "project", serde_json::json!([&garden, &shed])).unwrap();
+        crate::pages::trash_page(&conn, shed.clone()).unwrap();
+        crate::pages::remove(&conn, &shed).unwrap();
+        let next = json!([&garden, &shed, &yard]);
+        set(&conn, &task, "project", next).unwrap();
+        assert_eq!(value(&conn, &task, "project"), json!([garden, yard]));
+        assert!(set(&conn, &task, "project", json!(["unknown"])).is_err());
     }
 }

@@ -430,9 +430,10 @@ pub fn append_page(conn: &Connection, id: String, markdown: String) -> AppResult
 }
 
 fn set_trashed(conn: &Connection, id: &str, trashed_at: Option<String>) -> AppResult<()> {
-    let page = find(conn, id)?.ok_or_else(missing_page)?;
+    let tx = begin(conn)?;
+    let page = find(&tx, id)?.ok_or_else(missing_page)?;
     put(
-        conn,
+        &tx,
         "pages",
         id,
         &[
@@ -442,6 +443,7 @@ fn set_trashed(conn: &Connection, id: &str, trashed_at: Option<String>) -> AppRe
             ("trashed_at", &trashed_at),
         ],
     )?;
+    tx.commit()?;
     Ok(())
 }
 

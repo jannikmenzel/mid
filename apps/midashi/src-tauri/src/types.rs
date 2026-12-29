@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension, Row};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::rows::{begin, ids, put};
+use crate::rows::{begin, ids, position_of, put};
 use crate::spaces;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -258,7 +258,7 @@ pub fn save_type(conn: &Connection, input: TypeInput) -> AppResult<String> {
     let same =
         current.is_some_and(|t| (&t.name, &t.icon, &t.template) == (&name, &icon, &input.template));
     if !same {
-        let position = types.iter().position(|t| t.id == id).unwrap_or(types.len()) as i64;
+        let position = position_of(&tx, "types", &id)?;
         put(
             &tx,
             "types",
@@ -590,5 +590,23 @@ mod tests {
         unlink_property(&conn, "task".into(), place.clone()).unwrap();
         assert_eq!(ids(&conn), ["status", "due", "project"]);
         assert!(property(&conn, &place).is_ok());
+    }
+
+    #[test]
+    fn a_new_type_comes_last_after_one_was_deleted() {
+        let conn = conn();
+        let add = |name: &str| {
+            let input = serde_json::json!({ "name": name, "template": "", "properties": [] });
+            save_type(&conn, serde_json::from_value(input).unwrap()).unwrap()
+        };
+        let (a, _, _) = (add("A"), add("B"), add("C"));
+        delete_type(&conn, a).unwrap();
+        add("D");
+        let names: Vec<String> = list_types(&conn, None)
+            .unwrap()
+            .into_iter()
+            .map(|t| t.name)
+            .collect();
+        assert_eq!(names[names.len() - 3..], ["B", "C", "D"]);
     }
 }

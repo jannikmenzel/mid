@@ -1,12 +1,12 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use mid_core::records::{check_row, stamp};
 use mid_core::util::{fold, new_id};
 use mid_core::{msg, tr, AppError, AppResult, AppState};
 use rusqlite::types::Value as Cell;
-use rusqlite::{params_from_iter, Connection};
+use rusqlite::{params_from_iter, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use tauri::ipc::{Request, Response};
@@ -20,7 +20,6 @@ use crate::rows::{begin, EARLY};
 use crate::search::PAGE;
 use crate::spaces;
 use crate::types;
-use crate::values;
 
 const INDEX: &str = "midashi.json";
 const FORMAT: i64 = 1;
@@ -144,6 +143,21 @@ fn ends(text: &str, marks: &[u8]) -> Option<usize> {
     text.bytes().take(MAX_LINK).position(|b| marks.contains(&b))
 }
 
+fn bare(text: &str) -> Option<usize> {
+    let mut open = 0;
+    text.bytes().take(MAX_LINK).position(|b| match b {
+        b'(' => {
+            open += 1;
+            false
+        }
+        b')' if open > 0 => {
+            open -= 1;
+            false
+        }
+        b => matches!(b, b')' | b' ' | b'\n'),
+    })
+}
+
 pub fn relink(markdown: &str, mut swap: impl FnMut(&str) -> Option<String>) -> String {
     let mut out = String::with_capacity(markdown.len());
     let mut rest = markdown;
@@ -154,7 +168,7 @@ pub fn relink(markdown: &str, mut swap: impl FnMut(&str) -> Option<String>) -> S
         let end = if rest.starts_with('<') {
             ends(rest, b">").map(|end| (1, end, end + 1))
         } else {
-            ends(rest, b") \n").map(|end| (0, end, end))
+            bare(rest).map(|end| (0, end, end))
         };
         let Some((from, to, after)) = end else {
             continue;
@@ -182,11 +196,10 @@ fn yaml_key(name: &str) -> String {
 }
 
 fn front_matter(
-    conn: &Connection,
     page: &pages::Page,
     kinds: &[types::Type],
     titles: &HashMap<String, String>,
-) -> AppResult<String> {
+) -> String {
     let mut lines = vec![format!("title: {}", json!(page.summary.title))];
     if let Some(kind) = kinds
         .iter()
@@ -194,7 +207,7 @@ fn front_matter(
     {
         lines.push(format!("type: {}", json!(kind.name)));
     }
-    for entry in values::of_page(conn, &page.summary.id, page.summary.type_id.as_deref())? {
+    for entry in &page.values {
         let property = &entry.property;
         let readable = |value: &Value| -> Value {
             let id = value.as_str().unwrap_or_default();
@@ -218,10 +231,16 @@ fn front_matter(
         };
         lines.push(format!("{}: {value}", yaml_key(&property.name)));
     }
-    Ok(format!("---\n{}\n---\n\n", lines.join("\n")))
+    format!("---\n{}\n---\n\n", lines.join("\n"))
 }
 
-pub fn export(conn: &Connection, dir: &Path) -> AppResult<Vec<u8>> {
+pub struct Export {
+    texts: Vec<(String, String)>,
+    attached: Vec<(String, String)>,
+    index: Index,
+}
+
+pub fn collect(conn: &Connection) -> AppResult<Export> {
     let kinds = types::list_types(conn, None)?;
     let pages = pages::list_pages(conn, None, false)?;
     let mut taken = HashSet::from([INDEX.to_string()]);
@@ -250,8 +269,7 @@ pub fn export(conn: &Connection, dir: &Path) -> AppResult<Vec<u8>> {
         attached.push((file.id, path));
     }
 
-    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-    let options = SimpleFileOptions::default();
+    let mut texts = Vec::new();
     for page in &pages {
         let page = pages::get_page(conn, page.id.clone())?;
         let path = &paths[&page.summary.id];
@@ -262,13 +280,34 @@ pub fn export(conn: &Connection, dir: &Path) -> AppResult<Vec<u8>> {
             };
             paths.get(&key).map(|to| relative(path, to))
         });
+        let head = front_matter(&page, &kinds, &titles);
+        texts.push((path.clone(), head + &text));
+    }
+    let tables = TABLES
+        .iter()
+        .map(|table| Ok((table.to_string(), dump(conn, table)?)))
+        .collect::<AppResult<_>>()?;
+    Ok(Export {
+        texts,
+        attached,
+        index: Index {
+            format: FORMAT,
+            paths,
+            tables,
+        },
+    })
+}
+
+pub fn pack(export: Export, dir: &Path) -> AppResult<Vec<u8>> {
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    for (path, text) in export.texts {
         zip.start_file(path, options).map_err(|_| unreadable())?;
-        zip.write_all(front_matter(conn, &page, &kinds, &titles)?.as_bytes())?;
         zip.write_all(text.as_bytes())?;
     }
     let mut total = 0u64;
-    for (id, path) in attached {
-        if let Ok(bytes) = files::read(conn, dir, &id) {
+    for (id, path) in export.attached {
+        if let Ok(bytes) = files::content(dir, &id) {
             total += bytes.len() as u64;
             if total > MAX_TOTAL {
                 return Err(msg(tr!(
@@ -280,17 +319,8 @@ pub fn export(conn: &Connection, dir: &Path) -> AppResult<Vec<u8>> {
             zip.write_all(&bytes)?;
         }
     }
-    let tables = TABLES
-        .iter()
-        .map(|table| Ok((table.to_string(), dump(conn, table)?)))
-        .collect::<AppResult<_>>()?;
-    let index = Index {
-        format: FORMAT,
-        paths,
-        tables,
-    };
     zip.start_file(INDEX, options).map_err(|_| unreadable())?;
-    zip.write_all(&serde_json::to_vec_pretty(&index)?)?;
+    zip.write_all(&serde_json::to_vec_pretty(&export.index)?)?;
     Ok(zip.finish().map_err(|_| unreadable())?.into_inner())
 }
 
@@ -405,7 +435,13 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 200 && id.chars().all(plain)
 }
 
-fn restore(conn: &Connection, dir: &Path, archive: &Archive, index: Index) -> AppResult<Imported> {
+fn restore(
+    conn: &Connection,
+    dir: &Path,
+    archive: &Archive,
+    index: Index,
+    written: &mut Vec<PathBuf>,
+) -> AppResult<Imported> {
     if index.format != FORMAT {
         return Err(msg(tr!(
             "This export comes from a newer version of Midashi",
@@ -450,18 +486,33 @@ fn restore(conn: &Connection, dir: &Path, archive: &Archive, index: Index) -> Ap
                     .and_then(|path| archive.get(path));
                 let Some(content) = content else { continue };
                 let name = row.get("name").and_then(Value::as_str).unwrap_or_default();
+                let target = files::path(dir, id)?;
+                if !target.exists() {
+                    written.push(target);
+                }
                 files::write(dir, id, content)?;
                 files::insert(conn, &File::of(id, name, content))?;
                 done.files += 1;
                 continue;
             }
+            let previous: Option<String> = conn
+                .query_row(
+                    &format!("SELECT updated_at FROM {table} WHERE id = ?1"),
+                    [id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            let changed = match &previous {
+                Some(previous) => stamp(Some(previous)),
+                None => now.clone(),
+            };
             let mut names = Vec::new();
             let mut cells = Vec::new();
             for name in &known {
                 let Some(value) = row.get(name) else { continue };
                 names.push(name.as_str());
                 cells.push(match value {
-                    _ if name == "updated_at" && !early => Cell::Text(now.clone()),
+                    _ if name == "updated_at" && !early => Cell::Text(changed.clone()),
                     Value::String(text) => Cell::Text(text.clone()),
                     Value::Number(number) => Cell::Integer(number.as_i64().unwrap_or_default()),
                     Value::Bool(on) => Cell::Integer(i64::from(*on)),
@@ -548,6 +599,7 @@ fn adopt(
     dir: &Path,
     archive: &Archive,
     space_id: Option<&str>,
+    written: &mut Vec<PathBuf>,
 ) -> AppResult<Imported> {
     let mut done = Imported::default();
     let mut notes: Vec<(&str, String, String, String)> = Vec::new();
@@ -581,6 +633,7 @@ fn adopt(
     for (path, body) in &archive.entries {
         if linked.contains(path) && !targets.contains_key(path.as_str()) && !body.is_empty() {
             let file = files::add(conn, dir, path, body)?;
+            written.push(files::path(dir, &file.id)?);
             targets.insert(path, format!("{FILE}{}", file.id));
             done.files += 1;
         }
@@ -635,27 +688,45 @@ fn wiki_links(text: &str, by_name: &HashMap<String, String>) -> String {
     out
 }
 
-pub fn import(
+fn unpack(name: &str, bytes: &[u8]) -> AppResult<Archive> {
+    if bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x05\x06") {
+        return Archive::open(bytes);
+    }
+    Ok(Archive {
+        entries: vec![(clean_name(name), bytes.to_vec())],
+    })
+}
+
+fn import(
     conn: &Connection,
     dir: &Path,
-    name: &str,
-    bytes: &[u8],
+    archive: &Archive,
     space_id: Option<&str>,
 ) -> AppResult<Imported> {
-    let archive = if bytes.starts_with(b"PK") {
-        Archive::open(bytes)?
-    } else {
-        Archive {
-            entries: vec![(clean_name(name), bytes.to_vec())],
+    let mut written = Vec::new();
+    let done = import_all(conn, dir, archive, space_id, &mut written);
+    if done.is_err() {
+        for path in written {
+            let _ = std::fs::remove_file(path);
         }
-    };
+    }
+    done
+}
+
+fn import_all(
+    conn: &Connection,
+    dir: &Path,
+    archive: &Archive,
+    space_id: Option<&str>,
+    written: &mut Vec<PathBuf>,
+) -> AppResult<Imported> {
     let tx = begin(conn)?;
     let done = match archive.get(INDEX) {
         Some(index) => {
             let index = serde_json::from_slice(index).map_err(|_| unreadable())?;
-            restore(&tx, dir, &archive, index)?
+            restore(&tx, dir, archive, index, written)?
         }
-        None => adopt(&tx, dir, &archive, space_id)?,
+        None => adopt(&tx, dir, archive, space_id, written)?,
     };
     if done == Imported::default() {
         return Err(msg(tr!(
@@ -683,23 +754,17 @@ impl File {
 
 #[tauri::command(async)]
 pub fn export_pages(state: State<'_, AppState>) -> AppResult<Response> {
-    let conn = state.conn()?;
-    Ok(Response::new(export(&conn, &state.files_dir())?))
+    let export = collect(&*state.conn()?)?;
+    Ok(Response::new(pack(export, &state.files_dir())?))
 }
 
 #[tauri::command(async)]
 pub fn import_pages(state: State<'_, AppState>, request: Request<'_>) -> AppResult<Imported> {
     let name = files::header(&request, "x-name");
-    let conn = state.conn()?;
+    let archive = unpack(&name, files::body(&request)?)?;
     let space = files::header(&request, "x-space");
     let space = Some(space.as_str()).filter(|id| !id.is_empty());
-    import(
-        &conn,
-        &state.files_dir(),
-        &name,
-        files::body(&request)?,
-        space,
-    )
+    import(&*state.conn()?, &state.files_dir(), &archive, space)
 }
 
 #[cfg(desktop)]
@@ -730,6 +795,21 @@ pub fn save_download() -> AppResult<bool> {
 mod tests {
     use super::*;
     use crate::testing::{page, state, text_of, typed};
+    use crate::values;
+
+    fn export(conn: &Connection, dir: &Path) -> AppResult<Vec<u8>> {
+        pack(collect(conn)?, dir)
+    }
+
+    fn import(
+        conn: &Connection,
+        dir: &Path,
+        name: &str,
+        bytes: &[u8],
+        space_id: Option<&str>,
+    ) -> AppResult<Imported> {
+        super::import(conn, dir, &unpack(name, bytes)?, space_id)
+    }
 
     fn zip(entries: &[(&str, &str)]) -> Vec<u8> {
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -840,7 +920,7 @@ mod tests {
             .collect();
         assert_eq!(content(&other), normal);
         assert_eq!(
-            files::read(&other, &second.files_dir(), &photo.id).unwrap(),
+            files::content(&second.files_dir(), &photo.id).unwrap(),
             b"pixels"
         );
         let again = import(&other, &second.files_dir(), "a.zip", &bytes, None).unwrap();
@@ -955,5 +1035,23 @@ mod tests {
         }
         assert!(pages::list_pages(&conn, None, false).unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&state.dir);
+    }
+
+    #[test]
+    fn links_may_contain_parentheses() {
+        let mut seen = Vec::new();
+        relink("![](Shot%20(1).png) and [a](b.md) (c)", |target| {
+            seen.push(target.to_string());
+            None
+        });
+        assert_eq!(seen, ["Shot%20(1).png", "b.md"]);
+    }
+
+    #[test]
+    fn a_text_that_starts_like_a_zip_is_a_text() {
+        let state = state();
+        let conn = state.conn().unwrap();
+        let done = import(&conn, &state.files_dir(), "PKM.md", b"PKM is short", None).unwrap();
+        assert_eq!(done.pages, 1);
     }
 }

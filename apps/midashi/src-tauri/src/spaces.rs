@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::pages;
-use crate::rows::{begin, ids, put};
+use crate::rows::{begin, ids, position_of, put};
 use crate::types;
 
 #[cfg(test)]
@@ -151,10 +151,7 @@ pub fn save_space(conn: &Connection, input: SpaceInput) -> AppResult<String> {
             return Err(crate::rows::missing_page());
         }
     }
-    let position = spaces
-        .iter()
-        .position(|s| s.id == id)
-        .unwrap_or(spaces.len()) as i64;
+    let position = position_of(conn, "spaces", &id)?;
     put(
         conn,
         "spaces",
@@ -355,12 +352,7 @@ pub fn save_nav(conn: &Connection, input: NavInput) -> AppResult<String> {
         return Ok(item.id.clone());
     }
     let id = current.map_or_else(new_id, |item| item.id.clone());
-    let position: i64 = conn
-        .query_row("SELECT position FROM nav WHERE id = ?1", [&id], |r| {
-            r.get(0)
-        })
-        .optional()?
-        .unwrap_or(items.len() as i64);
+    let position = position_of(conn, "nav", &id)?;
     put(
         conn,
         "nav",

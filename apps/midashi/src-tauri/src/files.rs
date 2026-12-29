@@ -92,6 +92,12 @@ pub fn write(dir: &Path, id: &str, bytes: &[u8]) -> AppResult<()> {
 }
 
 pub fn add(conn: &Connection, dir: &Path, name: &str, bytes: &[u8]) -> AppResult<File> {
+    let file = store(dir, name, bytes)?;
+    insert(conn, &file)?;
+    Ok(file)
+}
+
+pub fn store(dir: &Path, name: &str, bytes: &[u8]) -> AppResult<File> {
     if bytes.is_empty() {
         return Err(msg(tr!("This file is empty", "Diese Datei ist leer")));
     }
@@ -110,7 +116,6 @@ pub fn add(conn: &Connection, dir: &Path, name: &str, bytes: &[u8]) -> AppResult
         sha256: format!("{:x}", Sha256::digest(bytes)),
     };
     write(dir, &file.id, bytes)?;
-    insert(conn, &file)?;
     Ok(file)
 }
 
@@ -151,9 +156,8 @@ pub fn get_file(conn: &Connection, id: String) -> AppResult<File> {
     find(conn, &id)?.ok_or_else(missing)
 }
 
-pub fn read(conn: &Connection, dir: &Path, id: &str) -> AppResult<Vec<u8>> {
-    let file = find(conn, id)?.ok_or_else(missing)?;
-    std::fs::read(path(dir, &file.id)?).map_err(|_| {
+pub fn content(dir: &Path, id: &str) -> AppResult<Vec<u8>> {
+    std::fs::read(path(dir, id)?).map_err(|_| {
         msg(tr!(
             "This file is not on this device yet. It arrives with the next sync.",
             "Diese Datei ist noch nicht auf diesem Gerät. Sie kommt mit der nächsten Synchronisation."
@@ -317,14 +321,19 @@ pub fn missing_files(state: State<'_, AppState>) -> AppResult<usize> {
 #[tauri::command(async)]
 pub fn add_file(state: State<'_, AppState>, request: Request<'_>) -> AppResult<File> {
     let name = header(&request, "x-name");
-    let conn = state.conn()?;
-    add(&conn, &state.files_dir(), &name, body(&request)?)
+    let dir = state.files_dir();
+    let file = store(&dir, &name, body(&request)?)?;
+    let added = state.conn().and_then(|conn| insert(&conn, &file));
+    if added.is_err() {
+        let _ = std::fs::remove_file(path(&dir, &file.id)?);
+    }
+    added.map(|_| file)
 }
 
 #[tauri::command(async)]
 pub fn read_file(state: State<'_, AppState>, id: String) -> AppResult<Response> {
-    let conn = state.conn()?;
-    Ok(Response::new(read(&conn, &state.files_dir(), &id)?))
+    let file = find(&*state.conn()?, &id)?.ok_or_else(missing)?;
+    Ok(Response::new(content(&state.files_dir(), &file.id)?))
 }
 
 #[tauri::command(async)]
@@ -362,11 +371,11 @@ mod tests {
         let file = add(&conn, &dir, "../../Photo: garden.PNG", b"pixels").unwrap();
         assert_eq!(file.name, "Photo garden.PNG");
         assert_eq!(file.mime, "image/png");
-        assert_eq!(read(&conn, &dir, &file.id).unwrap(), b"pixels");
+        assert_eq!(content(&dir, &file.id).unwrap(), b"pixels");
         assert_eq!(wanted(&conn).unwrap()[0].sha256, file.sha256);
         assert!(add(&conn, &dir, "a", b"").is_err());
         for id in ["../x", "", "A/B", "missing"] {
-            assert!(read(&conn, &dir, id).is_err());
+            assert!(content(&dir, id).is_err());
         }
         assert!(path(&dir, "../midashi.db").is_err());
         std::fs::remove_dir_all(&state.dir).unwrap();

@@ -11,6 +11,24 @@ pub fn begin(conn: &Connection) -> AppResult<Transaction<'_>> {
     )?)
 }
 
+pub fn position_of(conn: &Connection, table: &str, id: &str) -> AppResult<i64> {
+    let stored: Option<i64> = conn
+        .query_row(
+            &format!("SELECT position FROM {table} WHERE id = ?1 AND deleted = 0"),
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    match stored {
+        Some(position) => Ok(position),
+        None => Ok(conn.query_row(
+            &format!("SELECT COALESCE(MAX(position) + 1, 0) FROM {table} WHERE deleted = 0"),
+            [],
+            |r| r.get(0),
+        )?),
+    }
+}
+
 pub fn put(
     conn: &Connection,
     table: &str,

@@ -13,7 +13,7 @@ use crate::pages::{self, PageSummary, SUMMARY};
 use crate::rows::{begin, ids, put};
 use crate::search::{targets, DATABASE};
 use crate::types::{self, Kind, Property};
-use crate::values::{of_type, raw_of, Values};
+use crate::values::{of_type, Values};
 
 pub const THIS: &str = "this";
 
@@ -192,6 +192,13 @@ fn missing_view() -> AppError {
 }
 
 pub fn save_view(conn: &Connection, input: ViewInput) -> AppResult<String> {
+    let tx = begin(conn)?;
+    let id = store_view(&tx, input)?;
+    tx.commit()?;
+    Ok(id)
+}
+
+fn store_view(conn: &Connection, input: ViewInput) -> AppResult<String> {
     let name = required(&input.name, &tr!("Name", "Name"))?;
     types::space_of(conn, &input.type_id)?;
     let block_id = clean(input.block_id);
@@ -348,8 +355,29 @@ fn same(have: &Value, wanted: &Value) -> bool {
         (one, Value::Array(any)) => any.contains(one),
         (Value::Null, Value::Bool(false)) => true,
         (Value::Null, _) | (_, Value::Null) => false,
+        (a, b)
+            if a.is_number() != b.is_number() && (number(a).is_none() || number(b).is_none()) =>
+        {
+            false
+        }
         (a, b) => compare(a, b) == Ordering::Equal,
     }
+}
+
+fn local(moment: &str) -> Option<String> {
+    let moment = chrono::DateTime::parse_from_rfc3339(moment).ok()?;
+    let moment = moment.with_timezone(&chrono::Local);
+    Some(moment.format("%Y-%m-%dT%H:%M").to_string())
+}
+
+fn contains(text: &str, wanted: &Value) -> bool {
+    let wanted = match wanted {
+        Value::String(text) => text.to_lowercase(),
+        Value::Number(number) => number.to_string(),
+        _ => return false,
+    };
+    let folded = fold(&wanted);
+    text.to_lowercase().contains(&wanted) || (!folded.is_empty() && fold(text).contains(&folded))
 }
 
 fn blank(value: &Value) -> bool {
@@ -363,6 +391,11 @@ fn blank(value: &Value) -> bool {
 
 fn matches(row: &PageRow, filter: &Filter) -> bool {
     let mut have = field(row, &filter.property);
+    if ["created_at", "changed_at"].contains(&filter.property.as_str()) {
+        if let Some(moment) = have.as_str().and_then(local) {
+            have = json!(moment);
+        }
+    }
     if let (Value::String(moment), Value::String(day)) = (&mut have, &filter.value) {
         if is_day(day) && moment.get(..10).is_some_and(is_day) && moment[10..].starts_with('T') {
             moment.truncate(10);
@@ -378,9 +411,7 @@ fn matches(row: &PageRow, filter: &Filter) -> bool {
         Op::Is => same(&have, &filter.value),
         Op::IsNot => !same(&have, &filter.value),
         Op::Contains => match &have {
-            Value::String(text) => {
-                fold(text).contains(&fold(filter.value.as_str().unwrap_or_default()))
-            }
+            Value::String(text) => contains(text, &filter.value),
             other => same(other, &filter.value),
         },
         Op::Less => !blank(&have) && compare(&have, &filter.value) == Ordering::Less,
@@ -443,23 +474,29 @@ fn sort_key(value: &Value, property: Option<&Property>, titles: &HashMap<String,
             .iter()
             .position(|o| value.as_str() == Some(&o.id))
             .map_or(Value::Null, |at| json!(at)),
+        Some(p) if p.kind == Kind::MultiSelect => p
+            .options
+            .iter()
+            .position(|o| same(value, &json!(o.id)))
+            .map_or(Value::Null, |at| json!(at)),
+        Some(p) if p.kind == Kind::Checkbox => json!(i64::from(value == &json!(true))),
         _ => value.clone(),
     }
 }
 
-fn known(filters: &[Filter], sorts: &[Sort], conn: &Connection) -> AppResult<Vec<Property>> {
-    let all = types::list_properties(conn, None)?;
-    for id in filters
-        .iter()
-        .map(|f| &f.property)
-        .chain(sorts.iter().map(|s| &s.property))
-    {
-        let built_in = ["title", "created_at", "changed_at"].contains(&id.as_str());
-        if !built_in && !all.iter().any(|p| p.id == *id) {
-            types::property(conn, id)?;
-        }
+fn usable(conn: &Connection, all: &[Property], id: &str) -> AppResult<bool> {
+    if ["title", "created_at", "changed_at"].contains(&id) || all.iter().any(|p| p.id == id) {
+        return Ok(true);
     }
-    Ok(all)
+    let deleted: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM properties WHERE id = ?1 AND deleted = 1)",
+        [id],
+        |r| r.get(0),
+    )?;
+    if !deleted {
+        types::property(conn, id)?;
+    }
+    Ok(!deleted)
 }
 
 pub fn query_pages(
@@ -471,18 +508,27 @@ pub fn query_pages(
     page_id: Option<String>,
     space_id: Option<String>,
 ) -> AppResult<Vec<PageRow>> {
-    let filters = filters.unwrap_or_default();
-    let sorts = sorts.unwrap_or_default();
-    let properties = known(&filters, &sorts, conn)?;
+    let properties = types::list_properties(conn, None)?;
+    let mut known = Vec::new();
+    for filter in filters.unwrap_or_default() {
+        if usable(conn, &properties, &filter.property)? {
+            known.push(filter);
+        }
+    }
+    let filters = known;
+    let mut known = Vec::new();
+    for sort in sorts.unwrap_or_default() {
+        if usable(conn, &properties, &sort.property)? {
+            known.push(sort);
+        }
+    }
+    let sorts = known;
     let filters: Vec<Filter> = filters
         .into_iter()
         .filter_map(|filter| settle(filter, page_id.as_deref(), &properties))
         .collect();
     let any = any.unwrap_or(false) && !filters.is_empty();
-    let mut values = match &type_id {
-        Some(id) => of_type(conn, id)?,
-        None => Default::default(),
-    };
+    let mut values = of_type(conn, type_id.as_deref())?;
     let pages: Vec<PageSummary> = conn
         .prepare(&format!(
             "{SUMMARY} AND p.trashed_at IS NULL AND (?1 IS NULL OR p.type_id = ?1)
@@ -493,10 +539,7 @@ pub fn query_pages(
         .collect::<Result<_, _>>()?;
     let mut rows = Vec::new();
     for page in pages {
-        let values = match &type_id {
-            Some(_) => values.remove(&page.id).unwrap_or_default(),
-            None => raw_of(conn, &page.id)?,
-        };
+        let values = values.remove(&page.id).unwrap_or_default();
         let row = PageRow { page, values };
         let fits = if any {
             filters.iter().any(|f| matches(&row, f))
@@ -895,5 +938,76 @@ mod tests {
             .map(|v| v.name)
             .collect();
         assert_eq!(names, [default_view("task").name, "Board".into()]);
+    }
+
+    fn found(conn: &Connection, filter: Value) -> Vec<String> {
+        let filter = serde_json::from_value(filter).unwrap();
+        query_pages(conn, None, Some(vec![filter]), None, None, None, None)
+            .unwrap()
+            .into_iter()
+            .map(|row| row.page.title)
+            .collect()
+    }
+
+    #[test]
+    fn a_deleted_property_leaves_the_views_working() {
+        let conn = conn();
+        tasks(&conn);
+        crate::types::delete_property(&conn, "status".into()).unwrap();
+        let ask = |property: &str| {
+            let filter = json!({ "property": property, "op": "is", "value": "todo" });
+            let sort = json!({ "property": property, "descending": false });
+            query_pages(
+                &conn,
+                Some("task".into()),
+                Some(vec![serde_json::from_value(filter).unwrap()]),
+                None,
+                Some(vec![serde_json::from_value(sort).unwrap()]),
+                None,
+                None,
+            )
+        };
+        assert_eq!(ask("status").unwrap().len(), 3);
+        assert!(ask("never").is_err());
+    }
+
+    #[test]
+    fn contains_finds_parts_of_words_and_symbols() {
+        let conn = conn();
+        for title in ["Steuer", "Issue #4", "Plan 2026"] {
+            crate::testing::page(&conn, title, "");
+        }
+        let ask = |value: Value| {
+            found(
+                &conn,
+                json!({ "property": "title", "op": "contains", "value": value }),
+            )
+        };
+        assert!(ask(json!("er")).contains(&"Steuer".to_string()));
+        assert_eq!(ask(json!("#")), ["Issue #4"]);
+        assert_eq!(ask(json!(2026)), ["Plan 2026"]);
+        let is = json!({ "property": "title", "op": "is", "value": 2026 });
+        assert!(found(&conn, is).is_empty());
+    }
+
+    #[test]
+    fn created_is_compared_in_local_time() {
+        let moment = "2026-07-01T22:30:00Z";
+        let expected = chrono::DateTime::parse_from_rfc3339(moment)
+            .unwrap()
+            .with_timezone(&chrono::Local);
+        let conn = conn();
+        let id = crate::testing::page(&conn, "Late", "");
+        conn.execute(
+            "UPDATE pages SET created_at = ?1 WHERE id = ?2",
+            [moment, &id],
+        )
+        .unwrap();
+        let day = expected.format("%Y-%m-%d").to_string();
+        let titles = found(
+            &conn,
+            json!({ "property": "created_at", "op": "is", "value": day }),
+        );
+        assert_eq!(titles, ["Late"]);
     }
 }
