@@ -81,7 +81,8 @@ beforeEach(() => {
 describe("Today", () => {
   it("shows the health over time with its parts", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 360, left: 0 } as DOMRect);
-    healthScore.mockImplementation(async (_: string, to: string) => [
+    const to = `2026-04-${String(days + 1).padStart(2, "0")}`;
+    healthScore.mockImplementation(async () => [
       { date: addDays(to, -200), score: 10, steps: 10, sleep: 10, calories: null, water: null },
       { date: addDays(to, -2), score: 60, steps: 20, sleep: 100, calories: null, water: null },
       { date: to, score: 75, steps: 50, sleep: 100, calories: null, water: null },
@@ -105,7 +106,8 @@ describe("Today", () => {
   it("gives every recorded day the same width in the health chart", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 360, left: 0 } as DOMRect);
     const part = { steps: 50, sleep: 50, calories: null, water: null };
-    healthScore.mockImplementation(async (_: string, to: string) => [
+    const to = `2026-04-${String(days + 1).padStart(2, "0")}`;
+    healthScore.mockImplementation(async () => [
       { date: addDays(to, -20), score: 10, ...part },
       { date: addDays(to, -1), score: 60, ...part },
       { date: to, score: 75, ...part },

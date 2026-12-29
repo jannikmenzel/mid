@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { ArrowLeft, ArrowUpRight, Ban, CheckCircle2, Copy, Download, ExternalLink, FileCode, GripVertical, Plus, Send, Timer, Trash2, X } from "lucide-react";
-import { errorMessage, dataChanged, addDays, centsToInput, locale, money, parseMoney, todayIso, useAsync, useBackClose, useEscape, useFocusTrap, useMoment, usePresence, useDataChanged, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, PickSelect, Textarea, useToast, t, maskName, MomentStroke, cx, IS_MAC, type PickOption } from "@mid/ui";
+import { errorMessage, dataChanged, addDays, centsToInput, locale, money, parseMoney, todayIso, useAsync, useBackClose, useEscape, useFocusTrap, useMoment, usePresence, useDataChanged, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, PickSelect, Textarea, useToast, t, maskName, MomentStroke, cx, IS_MAC, type PickOption, daysBetween } from "@mid/ui";
 import { StatusBadge } from "../components/StatusBadge";
 import { api, type Category, type Customer, type Invoice, type InvoiceStatus, type Product, type Project, type TrackerInvoiceDraft } from "../lib/api";
 import { HOURS, hours, keepHint, parseQuantity, quantityInput } from "../lib/format";
@@ -53,10 +53,6 @@ function region(code: string | null | undefined): string {
 }
 
 const text = (v: string | null | undefined) => (v ?? "").trim();
-
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00Z`) - Date.parse(`${from}T00:00Z`)) / 86_400_000);
-}
 
 function Lines({ lines }: { lines: (string | null | undefined)[] }) {
   return (

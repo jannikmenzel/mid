@@ -27,6 +27,7 @@ import {
 import { api } from "./lib/api";
 import { AppContext, type Route } from "./lib/app";
 import { useHealthImport } from "./lib/health";
+import { useToday } from "./lib/today";
 import TodayPage from "./pages/Today";
 import NutritionPage from "./pages/Nutrition";
 import NutrientsPage from "./pages/Nutrients";
@@ -82,6 +83,7 @@ export default function App() {
 
   useAutoSync(reloadSettings);
   useHealthImport();
+  useToday();
 
   const paletteItems: PaletteItem[] = [
     ...ADD.map((a) => ({ id: a.id, group: t("Actions"), title: a.label, icon: <Plus className="size-4" />, run: () => go(a.route, { new: "1" }) })),

@@ -11,6 +11,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- An app left open overnight moves on to the new day, before water landed on yesterday
+- A dish still counts as containing meat after the meat dish inside it was deleted
+- The current weight is the same on all devices when a day has several without a time
+- Errors while loading are shown on Today, Nutrition and Nutrients, and a day with foods of unknown calories is no longer called below target
+- Food can be created when the barcode lookup fails, a running download of the product database stays visible, and quick taps on water still count for the target
+- Header and tab bar no longer sit under the system bars on some Android phones, and the app icon there has its dark background
+- Changing the day and the health chart are much faster with a long history
 - No warning about page sizes on newer Android phones
 - Changes are also synced when you quit with Cmd+Q
 - The menu bar on the Mac follows the language

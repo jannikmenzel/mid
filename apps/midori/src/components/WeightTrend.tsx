@@ -1,8 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Card, Empty, FIGURE_LG, RangeBar, date as day, t } from "@mid/ui";
+import { Card, Empty, FIGURE_LG, RangeBar, date as day, t, useRemembered } from "@mid/ui";
 import { type Measurement, type TrendPoint } from "../lib/api";
 import { RANGES, rangeStart, type Range } from "../lib/bars";
-import { useChoice } from "../lib/choice";
 import { bodyCurve } from "../lib/curve";
 import { MEASURES, amount, measureText } from "../lib/format";
 import { ValueLine } from "./ValueLine";
@@ -11,7 +10,7 @@ const WEIGHT = MEASURES[0];
 const LEAST_SPAN = 2000;
 
 export function WeightTrend({ trend, rows, to, children }: { trend: TrendPoint[]; rows: Measurement[]; to: string; children?: ReactNode }) {
-  const [range, setRange] = useChoice<Range>("weight-range", RANGES, "3m");
+  const [range, setRange] = useRemembered<Range>("weight-range", "3m", RANGES);
   const [hover, setHover] = useState<string | null>(null);
   const all = useMemo(() => trend.filter((p) => p.date <= to), [trend, to]);
   const from = rangeStart(

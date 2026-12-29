@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { Card, Empty, ErrorNote, PageHeader, Placeholder, RangeBar, Skeleton, StackBar, Stat, StatRow, t, todayIso, useDataChanged, useDesktop } from "@mid/ui";
+import { Card, Empty, ErrorNote, PageHeader, Placeholder, RangeBar, Skeleton, StackBar, Stat, StatRow, t, todayIso, useDataChanged, useDesktop, useQuery, useRemembered } from "@mid/ui";
 import { Compared, avg } from "../components/Compared";
 import { DayBars } from "../components/DayBars";
 import { DaySwitch } from "../components/DaySwitch";
@@ -8,11 +8,9 @@ import { NightCard } from "../components/NightCard";
 import { SleepSheet, type SleepTarget } from "../components/SleepSheet";
 import { type SleepPhases } from "../lib/api";
 import { useApp } from "../lib/app";
-import { EARLIEST, RANGES, dayBars, rangeStart, type Range } from "../lib/bars";
-import { useChoice } from "../lib/choice";
+import { EARLIEST, LATEST, RANGES, dayBars, rangeStart, type Range } from "../lib/bars";
 import { amount, hours } from "../lib/format";
 import { queries } from "../lib/queries";
-import { useShown } from "../lib/shown";
 import { nightOf, sleepAverage } from "../lib/sleep";
 
 const PHASES: { key: keyof SleepPhases; label: string }[] = [
@@ -34,12 +32,11 @@ function Phases({ values, average }: { values: SleepPhases; average: SleepPhases
 export default function Sleep() {
   const { day, params } = useApp();
   const date = day ?? todayIso();
-  const sleep = useShown(queries.sleep(EARLIEST, date), (d) => d.to === date);
+  const sleep = useQuery(queries.sleep(EARLIEST, LATEST));
   const data = sleep.data;
-  const shown = data?.to ?? date;
-  const current = data?.days.find((d) => d.date === shown);
-  const night = nightOf(data?.sessions ?? [], shown);
-  const [range, setRange] = useChoice<Range>("sleep-range", RANGES, "week");
+  const current = data?.days.find((d) => d.date === date);
+  const night = nightOf(data?.sessions ?? [], date);
+  const [range, setRange] = useRemembered<Range>("sleep-range", "week", RANGES);
   const phone = !useDesktop();
   const [sheet, setSheet] = useState<SleepTarget>(() => (params.new === "1" ? { new: true } : null));
 
@@ -47,9 +44,9 @@ export default function Sleep() {
 
   const create = () => setSheet({ new: true });
   const values = (data?.days ?? []).map((d) => ({ date: d.date, value: d.asleep_minutes / 60 }));
-  const from = rangeStart(values, range, shown);
-  const bars = dayBars(values, from, shown, phone);
-  const average = data && sleepAverage(data.days, data.sessions, from, shown);
+  const from = rangeStart(values, range, date);
+  const bars = dayBars(values, from, date, phone);
+  const average = data && sleepAverage(data.days, data.sessions, from, date);
   const figure = (value: string | undefined) => (data ? (value ?? "-") : <Placeholder className="w-[5ch]" />);
 
   return (
@@ -58,10 +55,10 @@ export default function Sleep() {
 
       {sleep.error && <ErrorNote message={sleep.error} />}
 
-      {data && <NightCard night={current} date={shown} />}
+      {data && <NightCard night={current} date={date} />}
 
       <Card className="overflow-hidden" actions={<DaySwitch />}>
-        <button type="button" className="block w-full text-left hover:bg-subtle" onClick={() => sleep.settled && setSheet(night ?? { new: true })}>
+        <button type="button" className="block w-full text-left hover:bg-subtle" onClick={() => data && setSheet(night ?? { new: true })}>
           <StatRow>
             <Stat label={t("Asleep")} value={figure(current && hours(current.asleep_minutes))} sub={average && avg(hours(average.asleep_minutes))} />
             <Stat label={t("Fell asleep")} value={figure(night?.start_time)} sub={average && avg(average.start_time)} />

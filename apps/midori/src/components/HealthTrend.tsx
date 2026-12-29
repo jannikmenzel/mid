@@ -1,11 +1,9 @@
 import { useMemo, useState } from "react";
-import { Card, Empty, ErrorNote, FIGURE_LG, RangeBar, Skeleton, addDays, cx, date as day, t, todayIso, useDataChanged } from "@mid/ui";
+import { Card, Empty, ErrorNote, FIGURE_LG, RangeBar, Skeleton, addDays, cx, date as day, t, todayIso, useDataChanged, useQuery, useRemembered } from "@mid/ui";
 import { EARLIEST, RANGES, rangeStart, type Range } from "../lib/bars";
-import { useChoice } from "../lib/choice";
 import { scoreCurve } from "../lib/curve";
 import { amount, percent } from "../lib/format";
 import { queries } from "../lib/queries";
-import { useShown } from "../lib/shown";
 import { ValueLine } from "./ValueLine";
 
 const LEAST_SPAN = 20;
@@ -20,15 +18,15 @@ const PARTS = [
 export function HealthTrend({ date }: { date: string }) {
   const yesterday = addDays(todayIso(), -1);
   const to = date > yesterday ? yesterday : date;
-  const health = useShown(queries.healthScore(EARLIEST, to), (d) => d.to === to);
-  const [range, setRange] = useChoice<Range>("health-range", RANGES, "month");
+  const health = useQuery(queries.healthScore(EARLIEST, yesterday));
+  const [range, setRange] = useRemembered<Range>("health-range", "month", RANGES);
   const [hover, setHover] = useState<string | null>(null);
 
   useDataChanged(() => void health.reload());
 
-  const all = health.data?.days ?? [];
-  const from = rangeStart(all.map((d) => ({ date: d.date, value: d.score })), range, health.data?.to ?? to);
-  const curve = useMemo(() => scoreCurve(health.data?.days ?? [], from), [health.data, from]);
+  const all = useMemo(() => (health.data?.days ?? []).filter((d) => d.date <= to), [health.data, to]);
+  const from = rangeStart(all.map((d) => ({ date: d.date, value: d.score })), range, to);
+  const curve = useMemo(() => scoreCurve(all, from), [all, from]);
   const days = all.filter((d) => d.date >= from);
   const current = days.find((d) => d.date === hover) ?? days[days.length - 1];
   const points = current ? Math.round(current.score) - Math.round(days[0].score) : 0;

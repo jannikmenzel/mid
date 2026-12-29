@@ -25,6 +25,10 @@ export function smoothValues(values: number[], spread: number): number[] {
   });
 }
 
+export function smoothSpread(count: number, least: number): number {
+  return Math.max(Math.min(least, count / 10), count / 25);
+}
+
 export function smoothPath(values: (number | null)[], x: (i: number) => number, y: (v: number) => number) {
   const pts = values.flatMap((v, i) => (v === null ? [] : [[x(i), y(v)] as const]));
   if (pts.length < 3) return pts.map(([px, py], i) => `${i === 0 ? "M" : "L"}${px},${py}`).join(" ");

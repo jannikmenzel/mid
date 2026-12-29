@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Utensils } from "lucide-react";
-import { Card, Empty, ErrorNote, ListGroup, Meter, Select, Skeleton, addDays, cx, t, todayIso, useDataChanged } from "@mid/ui";
+import { Card, Empty, ErrorNote, ListGroup, Meter, Select, Skeleton, addDays, cx, t, todayIso, useDataChanged, useRemembered } from "@mid/ui";
 import { DaySwitch } from "../components/DaySwitch";
 import { NutrientSheet, nutrientName } from "../components/NutrientSheet";
 import { NutritionHeader } from "../components/NutritionHeader";
 import { type NutrientRow } from "../lib/api";
 import { useApp } from "../lib/app";
-import { useChoice } from "../lib/choice";
 import { rounded } from "../lib/format";
 import { queries } from "../lib/queries";
 import { useShown } from "../lib/shown";
@@ -56,7 +55,7 @@ function Cell({ row, reference, off, onOpen }: { row: NutrientRow; reference: nu
 export default function Nutrients() {
   const { day } = useApp();
   const date = day ?? todayIso();
-  const [range, setRange] = useChoice("nutrients-range", RANGES, "1");
+  const [range, setRange] = useRemembered("nutrients-range", "1", RANGES);
   const from = addDays(date, 1 - Number(range));
   const report = useShown(queries.nutrients(from, date), (d) => d.from === from && d.to === date);
   const data = report.data?.rows ?? null;
@@ -95,7 +94,7 @@ export default function Nutrients() {
       <NutritionHeader tab="nutrients" actions={picker("w-52 max-md:hidden")} />
       {picker("w-full md:hidden")}
 
-      {report.error && <ErrorNote message={report.error} />}
+      {(report.error ?? targets.error) && <ErrorNote message={(report.error ?? targets.error)!} />}
 
       <Card className="overflow-hidden" actions={<DaySwitch days={Number(range)} />}>
         {!data || (!targets.data && targets.loading) ? (
@@ -120,7 +119,7 @@ export default function Nutrients() {
         )}
       </Card>
 
-      <NutrientSheet target={opened && openedReference ? { row: opened, reference: openedReference, from, to: date } : null} onClose={() => setOpen(null)} />
+      <NutrientSheet target={opened && openedReference != null ? { row: opened, reference: openedReference, from, to: date } : null} onClose={() => setOpen(null)} />
     </div>
   );
 }

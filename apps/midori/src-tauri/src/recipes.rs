@@ -127,6 +127,20 @@ fn parse(json: &str) -> Vec<Snapshot> {
     serde_json::from_str(json).unwrap_or_default()
 }
 
+#[derive(Deserialize)]
+struct Reference {
+    food_ref: String,
+}
+
+fn references(json: &str) -> Vec<String> {
+    serde_json::from_str::<Vec<Reference>>(json)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| r.food_ref)
+        .collect()
+}
+
+#[derive(Default)]
 struct Diets {
     own: HashMap<String, Option<Diet>>,
     recipes: HashMap<String, Vec<String>>,
@@ -142,14 +156,45 @@ impl Diets {
                     Ok((r.get(0)?, diet.as_deref().and_then(Diet::of)))
                 })?
                 .collect::<Result<_, _>>()?,
-            recipes: stored(conn, None)?
-                .into_iter()
-                .map(|r| {
-                    let refs = r.ingredients.into_iter().map(|i| i.food_ref).collect();
-                    (r.id, refs)
-                })
-                .collect(),
+            recipes: conn
+                .prepare("SELECT id, ingredients FROM recipes")?
+                .query_map([], |r| Ok((r.get(0)?, references(&r.get::<_, String>(1)?))))?
+                .collect::<Result<_, _>>()?,
         })
+    }
+
+    fn within(conn: &Connection, recipe: &Stored) -> AppResult<Self> {
+        let mut diets = Self::default();
+        let mut open: Vec<String> = recipe
+            .ingredients
+            .iter()
+            .map(|i| i.food_ref.clone())
+            .collect();
+        while let Some(food_ref) = open.pop() {
+            if let Some(id) = food_ref.strip_prefix(PREFIX) {
+                if diets.recipes.contains_key(id) {
+                    continue;
+                }
+                let json: Option<String> = conn
+                    .prepare_cached("SELECT ingredients FROM recipes WHERE id = ?1")?
+                    .query_row([id], |r| r.get(0))
+                    .optional()?;
+                let Some(json) = json else {
+                    continue;
+                };
+                let refs = references(&json);
+                open.extend(refs.iter().cloned());
+                diets.recipes.insert(id.to_string(), refs);
+            } else if let Some(id) = food_ref.strip_prefix(OWN) {
+                let diet: Option<Option<String>> = conn
+                    .prepare_cached("SELECT diet FROM foods WHERE id = ?1")?
+                    .query_row([id], |r| r.get(0))
+                    .optional()?;
+                let diet = diet.flatten().as_deref().and_then(Diet::of);
+                diets.own.insert(id.to_string(), diet);
+            }
+        }
+        Ok(diets)
     }
 
     fn of(&self, recipe: &Stored) -> (Option<Diet>, Option<Diet>) {
@@ -210,10 +255,10 @@ pub fn foods(conn: &Connection) -> AppResult<Vec<FoodDetail>> {
 }
 
 pub fn food(conn: &Connection, id: &str) -> AppResult<Option<FoodDetail>> {
-    let diets = Diets::load(conn)?;
-    Ok(stored(conn, Some(id))?
+    stored(conn, Some(id))?
         .first()
-        .map(|recipe| detail(recipe, &diets)))
+        .map(|recipe| Ok(detail(recipe, &Diets::within(conn, recipe)?)))
+        .transpose()
 }
 
 pub fn list_recipes(conn: &Connection) -> AppResult<Vec<Recipe>> {
@@ -353,7 +398,7 @@ pub fn save_recipe(conn: &Connection, input: RecipeInput) -> AppResult<String> {
 }
 
 pub fn delete_recipe(conn: &Connection, id: String) -> AppResult<()> {
-    if records::tombstone(conn, "recipes", &id, &[])? {
+    if records::tombstone(conn, "recipes", &id, &["ingredients"])? {
         Ok(())
     } else {
         Err(not_found())
@@ -445,6 +490,16 @@ mod tests {
         delete_food(&conn, "y".into()).unwrap();
         assert_eq!(diets(&sausage), (meat, meat));
         assert_eq!(diets(&save(&["bls:U010182", "own:x"])), (meat, meat));
+        let sauce = save(&["bls:U010182"]);
+        let lasagne = save(&["bls:F110100", &format!("recipe:{sauce}")]);
+        delete_recipe(&conn, sauce).unwrap();
+        assert_eq!(diets(&lasagne), (meat, meat));
+        let listed = foods(&conn).unwrap();
+        let listed = listed
+            .iter()
+            .find(|f| f.food_ref == format!("recipe:{lasagne}"))
+            .unwrap();
+        assert_eq!(listed.diet, meat);
     }
 
     #[test]

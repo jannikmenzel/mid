@@ -1,4 +1,4 @@
-import { addDays, date, periodLabel, t } from "@mid/ui";
+import { addDays, date, daysBetween, periodLabel, t } from "@mid/ui";
 
 export interface DayBar {
   key: string;
@@ -15,7 +15,6 @@ interface Day {
   value: number | null;
 }
 
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 const monthNumber = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 
 export function monthStart(day: string, back: number): string {
@@ -82,9 +81,10 @@ export const AVERAGES: Record<Range, string> = {
 };
 
 export const EARLIEST = "2000-01-01";
+export const LATEST = "9999-12-31";
 
 export function rangeStart(days: Day[], range: Range, to: string): string {
-  if (range === "all") return days.find((d) => d.value !== null)?.date ?? to;
+  if (range === "all") return days.find((d) => d.value !== null && d.date <= to)?.date ?? to;
   if (range === "6m") return monthStart(to, 5);
   if (range === "1y") return monthStart(to, 11);
   return addDays(to, { week: -6, month: -29, "3m": -90 }[range]);

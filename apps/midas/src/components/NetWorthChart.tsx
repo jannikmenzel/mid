@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { date, money, smoothPath, smoothValues, useWidth } from "@mid/ui";
+import { date, money, smoothPath, smoothSpread, smoothValues, useWidth } from "@mid/ui";
 import { type Point, type ReturnPoint } from "../lib/api";
 import { percent } from "../lib/units";
 
@@ -7,15 +7,12 @@ export type Series = "total" | "depot" | "brokerage";
 
 const TIP_WIDTH = 160;
 const SPREAD = 2;
-const POINTS_PER_SPREAD = 10;
-const SPREADS_PER_RANGE = 25;
 
 export const BENCHMARK_COLOR = "color-mix(in srgb, var(--fg) 55%, transparent)";
 
 export function worthCurve(values: number[]): number[] {
   if (values.length < 3) return values;
-  const spread = Math.max(Math.min(SPREAD, values.length / POINTS_PER_SPREAD), values.length / SPREADS_PER_RANGE);
-  return smoothValues(values, spread);
+  return smoothValues(values, smoothSpread(values.length, SPREAD));
 }
 
 interface TrendProps {

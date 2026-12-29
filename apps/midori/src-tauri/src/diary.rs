@@ -88,7 +88,7 @@ const MAX_FOODS: usize = 100;
 const USUAL_DAYS: i64 = 60;
 const USUAL_HALF_LIFE: f64 = 14.0;
 const USUAL_LIMIT: usize = 8;
-const PER_100G_MG: f64 = 100_000.0;
+pub(crate) const PER_100G_MG: f64 = 100_000.0;
 
 impl Meal {
     fn key(self) -> &'static str {

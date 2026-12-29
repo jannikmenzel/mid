@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { Button, DeleteButton, Field, IconButton, Input, Meta, Sheet, dataChanged, errorMessage, t, useMoment, useToast } from "@mid/ui";
+import { Button, DeleteButton, Field, IconButton, Input, Sheet, dataChanged, errorMessage, t, useMoment, useToast } from "@mid/ui";
+import { MacroRow } from "./MacroRow";
 import { api, type FoodSummary, type Macros, type Recipe } from "../lib/api";
-import { grams, kcal, macroParts, scale, sumMacros, toInput, toMg } from "../lib/format";
+import { grams, scale, sumMacros, toInput, toMg } from "../lib/format";
 import { FoodResults, useFoodSearch } from "./FoodSearch";
 
 export interface NewPart {
@@ -157,10 +158,7 @@ export function RecipeSheet({ target, onClose }: { target: RecipeTarget; onClose
         {serving && (
           <div className="flex flex-col gap-1">
             <span className="text-xs font-medium text-muted">{t("Per serving, {weight}", { weight: grams(weight / servings / 1000) })}</span>
-            <div className="flex items-center justify-between gap-3 rounded-md bg-subtle px-3 py-2 text-body">
-              <Meta className="text-xs text-muted" parts={macroParts(serving)} />
-              <span className="tabular shrink-0 font-medium">{kcal(serving.kcal)}</span>
-            </div>
+            <MacroRow macros={serving} />
             {lacking.length > 0 && <span className="text-xs text-muted">{t("Values missing for {names}", { names: lacking.join(", ") })}</span>}
           </div>
         )}

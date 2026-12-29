@@ -8,7 +8,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::activity::{imported_stamp, Source, HEALTH_ID};
+use crate::activity::{imported_stamp, in_range, Source, HEALTH_ID};
 use crate::diary::{check_date, check_time, is_time};
 use crate::health::HealthBody;
 
@@ -60,15 +60,8 @@ impl MeasurementInput {
                 "Gib mindestens einen Wert ein"
             )));
         }
-        let outside = values
-            .iter()
-            .zip(LIMITS)
-            .any(|(value, (min, max))| value.is_some_and(|v| !(min..=max).contains(&v)));
-        if outside {
-            return Err(msg(tr!(
-                "A value is out of range",
-                "Ein Wert liegt außerhalb des Bereichs"
-            )));
+        for (value, (min, max)) in values.into_iter().zip(LIMITS) {
+            in_range(value, min, max)?;
         }
         Ok(())
     }

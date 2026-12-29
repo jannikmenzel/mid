@@ -51,6 +51,30 @@ export function prefetch(list: Query<unknown>[]): Promise<void> {
   return Promise.all(list.map((q) => q.fn().then((data) => void cache.set(q.key, data)).catch(() => undefined))).then(() => undefined);
 }
 
+export function useRemembered<T extends string>(key: string, fallback: T, items?: readonly { value: T }[]): [T, (value: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const stored = localStorage.getItem(key);
+      if (!items) return (stored as T | null) ?? fallback;
+      return items.find((item) => item.value === stored)?.value ?? fallback;
+    } catch {
+      return fallback;
+    }
+  });
+  const choose = useCallback(
+    (next: T) => {
+      setValue(next);
+      try {
+        localStorage.setItem(key, next);
+      } catch {
+        return;
+      }
+    },
+    [key],
+  );
+  return [value, choose];
+}
+
 export function useDebounced<T>(value: T, ms = 250): T {
   const [v, setV] = useState(value);
   useEffect(() => {

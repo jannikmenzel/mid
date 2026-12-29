@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Star } from "lucide-react";
-import { Button, DateInput, DeleteButton, Field, IconButton, Input, Meta, PickSelect, Sheet, dataChanged, errorMessage, t, useToast } from "@mid/ui";
+import { Button, DateInput, DeleteButton, Field, Input, PickSelect, Sheet, dataChanged, errorMessage, t, useToast } from "@mid/ui";
+import { MacroRow } from "./MacroRow";
+import { StarButton } from "./StarButton";
 import { api, type Entry, type FoodSummary, type Macros, type Meal } from "../lib/api";
-import { MEALS, grams, kcal, macroParts, scale, toInput, toMg } from "../lib/format";
+import { MEALS, grams, scale, toInput, toMg } from "../lib/format";
 import { AddSheet, type AddTarget } from "./AddSheet";
 import { useFoodPicker } from "./FoodPicker";
 
@@ -131,9 +132,7 @@ function EditSheet({ entry, onClose }: { entry: Entry | null; onClose: () => voi
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 text-body wrap-anywhere">{food.name}</span>
                   {food.favourite !== null && (
-                    <IconButton label={food.favourite ? t("Remove from favourites") : t("Add to favourites")} aria-pressed={food.favourite} onClick={star}>
-                      <Star className={food.favourite ? "size-4 fill-current text-fg touch:size-5" : "size-4 touch:size-5"} />
-                    </IconButton>
+                    <StarButton active={food.favourite} onClick={star} />
                   )}
                   <Button size="sm" onClick={() => setChanging(true)}>
                     {t("Change food")}
@@ -155,10 +154,7 @@ function EditSheet({ entry, onClose }: { entry: Entry | null; onClose: () => voi
                   </Button>
                 )}
                 {eaten && toMg(text) && (
-                  <div className="flex items-center justify-between gap-3 rounded-md bg-subtle px-3 py-2 text-body">
-                    <Meta className="text-xs text-muted" parts={macroParts(eaten)} />
-                    <span className="tabular shrink-0 font-medium">{kcal(eaten.kcal)}</span>
-                  </div>
+                  <MacroRow macros={eaten} />
                 )}
                 <div className="grid grid-cols-2 gap-3">
                   <Field label={t("Meal")}>

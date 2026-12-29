@@ -1,5 +1,4 @@
 export const de: Record<string, string> = {
-  "Today": "Heute",
   "Period": "Zeitraum",
   "Settings": "Einstellungen",
   "Pages": "Seiten",
@@ -218,7 +217,6 @@ export const de: Record<string, string> = {
   "Birth date": "Geburtsdatum",
   "Height in cm": "Größe in cm",
   "A few details": "Ein paar Angaben",
-  "Continue": "Weiter",
   "Skip": "Überspringen",
   "Check the date and the numbers": "Prüf das Datum und die Zahlen",
   "These values give no calorie target": "Aus diesen Angaben ergibt sich kein Kalorienziel",

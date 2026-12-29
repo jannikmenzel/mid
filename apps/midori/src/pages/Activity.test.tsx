@@ -54,7 +54,7 @@ describe("Activity", () => {
   it("shows the values of the day and the source of workouts", async () => {
     show();
     expect(await screen.findByText("5,000")).toBeTruthy();
-    expect(listActivity).toHaveBeenCalledWith("2000-01-01", "2026-03-05");
+    expect(listActivity).toHaveBeenCalledWith("2000-01-01", "9999-12-31");
     expect(card("Active calories").queryByText("Health Connect")).toBeNull();
     expect(row("Running").getByText("Health Connect")).toBeTruthy();
     expect(row("Cycling").getByText("Health Connect, edited")).toBeTruthy();
@@ -115,27 +115,20 @@ describe("Activity", () => {
     expect(count()).toBe(all);
   });
 
-  it("keeps the old day on screen until the new one is there", async () => {
+  it("switches the day without loading the history again", async () => {
     const view = show();
     await screen.findByText("5,000");
-    let finish = () => {};
-    listActivity.mockImplementation((from: string, to: string) => new Promise((resolve) => (finish = () => resolve({ ...data(from, to), days: [], workouts: [] }))));
-    view.rerender(page("2026-03-06"));
-    expect(screen.getByText("5,000")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Running" }));
-    expect(screen.queryByRole("textbox", { name: "Duration in minutes" })).toBeNull();
-    await act(async () => finish());
+    const loads = listActivity.mock.calls.length;
+    await act(async () => view.rerender(page("2020-03-06")));
     expect(screen.queryByText("5,000")).toBeNull();
     expect(screen.getByText("No workouts")).toBeTruthy();
+    expect(listActivity.mock.calls.length).toBe(loads);
   });
 
-  it("does not show the old day when the new one fails", async () => {
-    const view = show();
-    await screen.findByText("5,000");
+  it("shows why the history could not be loaded", async () => {
     listActivity.mockRejectedValue("broken");
-    await act(async () => view.rerender(page("2026-03-06")));
-    expect(screen.queryByText("5,000")).toBeNull();
-    expect(screen.getByText("broken")).toBeTruthy();
+    show();
+    expect(await screen.findByText("broken")).toBeTruthy();
   });
 
   it("edits a workout and keeps its id", async () => {

@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { date, duration, money, PERIODS, periodRange, todayIso, type PeriodKey, useQuery, useDataChanged, CashflowChart, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx, locale, t, maskName, maskText, usePrivacy, Meter, Trend, FIGURE, Placeholder, ToolButton, Meta, Sep } from "@mid/ui";
+import { date, duration, money, PERIODS, periodRange, todayIso, type PeriodKey, useQuery, useDataChanged, CashflowChart, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx, locale, t, maskName, maskText, usePrivacy, Meter, Trend, FIGURE, Placeholder, ToolButton, Meta, Sep, useRemembered } from "@mid/ui";
 import type { ForecastOutlook, Summary, TaxReport } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -8,16 +8,7 @@ import { SmallBusinessCard } from "../components/SmallBusiness";
 
 const clockTime = (ts: string) => new Date(ts).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 
-const PERIOD_KEY = "overview-period";
-
-function readPeriod(): PeriodKey {
-  try {
-    const saved = localStorage.getItem(PERIOD_KEY);
-    if (saved && PERIODS.some((p) => p.key === saved)) return saved as PeriodKey;
-  } catch {
-  }
-  return "this_year";
-}
+const PERIOD_ITEMS = PERIODS.map((p) => ({ value: p.key }));
 
 const monthStart = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 
@@ -116,14 +107,7 @@ function OutstandingSummary({ s, unbilledCents, currency }: { s?: Summary; unbil
 export default function Overview() {
   const { go, settings } = useApp();
   const [masked, setMasked] = usePrivacy();
-  const [period, setPeriodState] = useState<PeriodKey>(readPeriod);
-  const setPeriod = (p: PeriodKey) => {
-    setPeriodState(p);
-    try {
-      localStorage.setItem(PERIOD_KEY, p);
-    } catch {
-    }
-  };
+  const [period, setPeriod] = useRemembered<PeriodKey>("overview-period", "this_year", PERIOD_ITEMS);
   const range = periodRange(period);
   const chartRange = useMemo(() => {
     const currentEnd = periodRange("this_month").to;

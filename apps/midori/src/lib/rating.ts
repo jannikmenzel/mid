@@ -21,9 +21,10 @@ export function rateMoves({ steps, active, workouts }: { steps: number | null; a
   return { rating: share >= 1 ? "great" : share >= WITH_WORKOUT ? "good" : share >= SOME ? "some" : "little", share };
 }
 
-export function rateEaten(entries: number, kcal: number | null, target: number | null): Rated<EatenRating> {
+export function rateEaten(entries: number, kcal: number | null, target: number | null, partial = false): Rated<EatenRating> {
   if (entries === 0) return { rating: "none", share: 0 };
   if (kcal === null || !target) return { rating: "recorded", share: UNRATED };
   const share = kcal / target;
+  if (partial && share < 1 - CLOSE) return { rating: "recorded", share: UNRATED };
   return { rating: share > 1 + CLOSE ? "over" : share >= 1 - CLOSE ? "reached" : "under", share: Math.min(1, share) };
 }

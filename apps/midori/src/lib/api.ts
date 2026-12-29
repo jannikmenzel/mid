@@ -304,12 +304,6 @@ export interface EnergyNeed {
   formula_kcal: number | null;
 }
 
-export interface Water {
-  id: string;
-  date: string;
-  ml: number;
-}
-
 export interface TodayWorkout {
   id: string;
   kind: WorkoutKind;
@@ -445,7 +439,6 @@ export const api = {
   weightGoal: (date: string) => invoke<WeightGoal>("weight_goal", { date }),
   getToday: (date: string) => invoke<Today>("get_today", { date }),
   weekReview: (date: string) => invoke<WeekReview>("week_review", { date }),
-  listWater: (date: string) => invoke<Water[]>("list_water", { date }),
   addWater: (date: string, ml: number) => invoke<string>("add_water", { date, ml }),
   deleteWater: (id: string) => invoke<void>("delete_water", { id }),
   nutrientReport: (from: string, to: string) => invoke<NutrientRow[]>("nutrient_report", { from, to }),

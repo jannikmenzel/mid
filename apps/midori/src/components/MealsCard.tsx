@@ -24,8 +24,8 @@ const LEAVES = [
   [87, 44, 8, 160],
 ];
 
-export function MealsCard({ date, entries, kcal, target }: { date: string; entries: number; kcal: number | null; target: number | null }) {
-  const { rating, share } = rateEaten(entries, kcal, target);
+export function MealsCard({ date, entries, kcal, partial, target }: { date: string; entries: number; kcal: number | null; partial: boolean; target: number | null }) {
+  const { rating, share } = rateEaten(entries, kcal, target, partial);
   const running = date === todayIso();
   const title = running && rating === "under" ? t("On the way to your target") : running && rating === "none" ? t("Nothing logged yet") : TITLES[rating];
   const when = dayLabel(date);

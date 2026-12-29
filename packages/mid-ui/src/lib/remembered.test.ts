@@ -1,11 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useChoice } from "./choice";
+import { useRemembered } from "./hooks";
 
 const ITEMS = [{ value: "week" as const }, { value: "month" as const }];
-const use = (key = "a") => renderHook(() => useChoice(key, ITEMS, "week"));
+const use = (key = "a") => renderHook(() => useRemembered<"week" | "month">(key, "week", ITEMS));
 
-describe("useChoice", () => {
+describe("useRemembered", () => {
   it("remembers the last choice per key", () => {
     const first = use();
     expect(first.result.current[0]).toBe("week");

@@ -256,7 +256,7 @@ pub fn list_activity(conn: &Connection, from: String, to: String) -> AppResult<A
     })
 }
 
-fn in_range(value: Option<i64>, min: i64, max: i64) -> AppResult<()> {
+pub(crate) fn in_range(value: Option<i64>, min: i64, max: i64) -> AppResult<()> {
     if value.is_none_or(|v| (min..=max).contains(&v)) {
         return Ok(());
     }

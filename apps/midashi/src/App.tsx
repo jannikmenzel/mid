@@ -30,8 +30,7 @@ import {
   type NavItem,
   type PaletteItem,
   keepInEntry,
-  keptInEntry,
-} from "@mid/ui";
+  keptInEntry, useRemembered } from "@mid/ui";
 import { IconOf, PageIcon } from "./components/PageIcon";
 import { SpaceNav } from "./components/SpaceNav";
 import { ContextMenuProvider } from "./components/ContextMenu";
@@ -42,7 +41,6 @@ import { AppContext, type OpenEditor, type Route } from "./lib/app";
 import { useExternalChanges } from "./lib/external";
 import { titleOf } from "./lib/labels";
 import { queries } from "./lib/queries";
-import { useRemembered } from "./lib/remember";
 import PagesPage from "./pages/Pages";
 import PagePage from "./pages/Page";
 import TypesPage from "./pages/Types";
@@ -72,7 +70,7 @@ export default function App() {
     void types.reload();
   });
   const icons = useMemo(() => new Map((types.data ?? []).map((type) => [type.id, type.icon])), [types.data]);
-  const [spaceId, setSpaceId] = useRemembered("space");
+  const [spaceId, setSpaceId] = useRemembered<string>("midashi:space", "");
   const space = spaces.data?.find((item) => item.id === spaceId) ?? spaces.data?.[0];
   const [paletteOpen, setPaletteOpen] = useState(false);
   const toast = useToast();

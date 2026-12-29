@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDownUp, Plus, RefreshCw, Repeat, X } from "lucide-react";
-import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, ToolButton, useToast, FREQUENCIES, Meta, ListGroup, ListRow } from "@mid/ui";
+import { errorMessage, date, money, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, IconButton, Kpi, PickSelect, PageHeader, Placeholder, Skeleton, Tabs, ToolButton, useToast, FREQUENCIES, Meta, ListGroup, ListRow, useRemembered } from "@mid/ui";
 import { api, type Contract, type ContractInput, type Suggestion } from "../lib/api";
 import { queries } from "../lib/queries";
 import { type MessageKey } from "../lib/i18n";
@@ -11,7 +11,6 @@ import { ContractSheet, type ContractDraft, type ContractTarget } from "../compo
 type View = "costs" | "income" | "inactive";
 type GroupBy = "type" | "frequency";
 
-const SORT_KEY = "contracts-sort";
 const FREQUENCY_ORDER = Object.keys(FREQUENCIES) as (keyof typeof FREQUENCIES)[];
 const FREQUENCY_AMOUNT: Record<keyof typeof FREQUENCIES, MessageKey> = {
   weekly: "{amount} / week",
@@ -23,15 +22,6 @@ const FREQUENCY_AMOUNT: Record<keyof typeof FREQUENCIES, MessageKey> = {
   yearly: "{amount} / year",
   custom: "{amount} / {n} days",
 };
-
-function readSort(): GroupBy {
-  try {
-    const stored = localStorage.getItem(SORT_KEY);
-    if (stored === "type" || stored === "frequency") return stored;
-  } catch {
-  }
-  return "type";
-}
 
 function draftFrom(raw?: string): ContractDraft {
   if (!raw) return { name: "" };
@@ -213,15 +203,8 @@ export default function Contracts() {
   const toast = useToast();
   const { params } = useApp();
   const [view, setView] = useState<View>("costs");
-  const [groupBy, setGroupBy] = useState<GroupBy>(readSort);
+  const [groupBy, chooseSort] = useRemembered<GroupBy>("contracts-sort", "type", [{ value: "type" }, { value: "frequency" }]);
   const [sheet, setSheet] = useState<ContractTarget>(() => (params.new === "1" ? { draft: draftFrom(params.draft) } : null));
-  const chooseSort = (next: GroupBy) => {
-    setGroupBy(next);
-    try {
-      localStorage.setItem(SORT_KEY, next);
-    } catch {
-    }
-  };
   const contracts = useQuery(queries.contracts());
   const overview = useQuery(queries.contractOverview());
   const suggestions = useQuery(queries.suggestions());

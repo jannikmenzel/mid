@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use mid_core::error::{msg, AppResult};
 use mid_core::util::{iso, parse_date, today};
 use mid_core::{records, tr};
@@ -5,7 +7,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::activity::list_activity;
+use crate::activity::{in_range, list_activity, Workout};
 use crate::diary::check_date;
 use crate::diet::Diet;
 
@@ -154,14 +156,8 @@ impl ProfileInput {
             (self.water_ml, 0, 20_000),
             (self.steps, 0, 200_000),
         ];
-        let outside = limits
-            .iter()
-            .any(|(value, min, max)| value.is_some_and(|v| !(*min..=*max).contains(&v)));
-        if outside {
-            return Err(msg(tr!(
-                "A value is out of range",
-                "Ein Wert liegt außerhalb des Bereichs"
-            )));
+        for (value, min, max) in limits {
+            in_range(value, min, max)?;
         }
         self.check_target_weight()
     }
@@ -315,37 +311,86 @@ fn age_on(birth_date: &str, date: &str) -> Option<i64> {
     Some(year(date)? - year(birth_date)? - i64::from(before_birthday))
 }
 
+const WEIGHT: &str = "SELECT weight_g, date FROM measurements
+     WHERE deleted = 0 AND weight_g IS NOT NULL AND date <= ?1
+     ORDER BY date DESC, time DESC, updated_at DESC, id DESC";
+
 fn latest_weight(conn: &Connection, date: &str) -> AppResult<Option<(i64, String)>> {
     Ok(conn
-        .query_row(
-            "SELECT weight_g, date FROM measurements
-             WHERE deleted = 0 AND weight_g IS NOT NULL AND date <= ?1
-             ORDER BY date DESC, time DESC, rowid DESC LIMIT 1",
-            [date],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
+        .query_row(&format!("{WEIGHT} LIMIT 1"), [date], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
         .optional()?)
 }
 
 pub fn get_targets(conn: &Connection, date: String) -> AppResult<Targets> {
     check_date(&date)?;
     let workouts = list_activity(conn, date.clone(), date.clone())?.workouts;
+    let weight = latest_weight(conn, &date)?;
+    let workouts: Vec<&Workout> = workouts.iter().collect();
+    Ok(targets_on(current(conn)?.as_ref(), weight, &workouts, date))
+}
+
+pub(crate) struct CalorieTargets<'a> {
+    stored: Option<Stored>,
+    weights: Vec<(i64, String)>,
+    workouts: HashMap<&'a str, Vec<&'a Workout>>,
+}
+
+impl<'a> CalorieTargets<'a> {
+    pub(crate) fn load(conn: &Connection, workouts: &'a [Workout], to: &str) -> AppResult<Self> {
+        let mut by_day: HashMap<&str, Vec<&Workout>> = HashMap::new();
+        for workout in workouts {
+            by_day
+                .entry(workout.date.as_str())
+                .or_default()
+                .push(workout);
+        }
+        Ok(Self {
+            stored: current(conn)?,
+            weights: conn
+                .prepare(WEIGHT)?
+                .query_map([to], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<Result<_, _>>()?,
+            workouts: by_day,
+        })
+    }
+
+    pub(crate) fn on(&self, date: &str) -> Option<i64> {
+        let newest = self.weights.partition_point(|(_, d)| d.as_str() > date);
+        let workouts = self.workouts.get(date).map_or(&[][..], Vec::as_slice);
+        targets_on(
+            self.stored.as_ref(),
+            self.weights.get(newest).cloned(),
+            workouts,
+            date.to_string(),
+        )
+        .kcal
+    }
+}
+
+fn targets_on(
+    stored: Option<&Stored>,
+    weight: Option<(i64, String)>,
+    workouts: &[&Workout],
+    date: String,
+) -> Targets {
     let mut targets = Targets {
         workout_kcal: workouts.iter().filter_map(|w| w.active_kcal).sum(),
         workouts_without_kcal: workouts.iter().filter(|w| w.active_kcal.is_none()).count(),
         ..Default::default()
     };
-    if let Some((weight_g, weight_date)) = latest_weight(conn, &date)? {
+    if let Some((weight_g, weight_date)) = weight {
         targets.weight_g = Some(weight_g);
         targets.weight_date = Some(weight_date);
     }
     let Some(Stored {
         profile, measured, ..
-    }) = current(conn)?.filter(|stored| stored.profile.has_more_than_diet())
+    }) = stored.filter(|stored| stored.profile.has_more_than_diet())
     else {
         targets.reason = Some(Reason::NoProfile);
         targets.date = date;
-        return Ok(targets);
+        return targets;
     };
     targets.age = profile
         .birth_date
@@ -359,7 +404,7 @@ pub fn get_targets(conn: &Connection, date: String) -> AppResult<Targets> {
     targets.water_ml = profile.water_ml;
     targets.steps = profile.steps;
     targets.date = date;
-    match resting(&profile, targets.age, targets.weight_g) {
+    match resting(profile, targets.age, targets.weight_g) {
         Err(reason) => targets.reason = Some(reason),
         Ok(resting) if resting <= 0.0 => targets.reason = Some(Reason::NoPositiveTarget),
         Ok(resting) => {
@@ -367,7 +412,7 @@ pub fn get_targets(conn: &Connection, date: String) -> AppResult<Targets> {
             targets.formula_kcal = profile
                 .activity_factor_percent
                 .map(|percent| (resting * percent as f64 / 100.0).round() as i64);
-            let (kcal, date) = measured.map(|m| (m.kcal, m.date)).unzip();
+            let (kcal, date) = measured.as_ref().map(|m| (m.kcal, m.date.clone())).unzip();
             targets.measured_kcal = kcal;
             targets.measured_on = date;
             match targets.measured_kcal.or(targets.formula_kcal) {
@@ -384,7 +429,7 @@ pub fn get_targets(conn: &Connection, date: String) -> AppResult<Targets> {
             }
         }
     }
-    Ok(targets)
+    targets
 }
 
 fn resting(profile: &ProfileInput, age: Option<i64>, weight_g: Option<i64>) -> Result<f64, Reason> {

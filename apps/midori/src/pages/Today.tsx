@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw, Undo2 } from "lucide-react";
 import { Button, Card, ErrorNote, FIGURE_LG, IconButton, Meter, PageHeader, Skeleton, dataChanged, doneMessage, errorMessage, t, todayIso, useDataChanged, useMoment, useSyncStatus, useToast } from "@mid/ui";
 import { DaySwitch } from "../components/DaySwitch";
@@ -32,7 +32,12 @@ export default function Today() {
   const { status } = useHealth();
   const canSync = Boolean(info?.configured) || connected(status);
   const [syncing, setSyncing] = useState(false);
+  const adding = useRef(0);
   const [undone, setUndone] = useState<string | null>(null);
+
+  useEffect(() => {
+    adding.current = 0;
+  }, [today.data]);
 
   useDataChanged(() => {
     void today.reload();
@@ -40,15 +45,18 @@ export default function Today() {
   });
 
   const add = async () => {
+    const target = data?.targets.water_ml ?? null;
+    const before = (data?.water_ml ?? 0) + adding.current;
+    const drunk = before + GLASS_ML;
+    adding.current += GLASS_ML;
     try {
       await api.addWater(date, GLASS_ML);
       dataChanged();
-      const target = data?.targets.water_ml ?? null;
-      const drunk = data ? data.water_ml + GLASS_ML : 0;
-      if (data && date === todayIso() && today.settled && crossed(data.water_ml, drunk, target)) {
+      if (data && date === todayIso() && today.settled && crossed(before, drunk, target)) {
         void moment.show({ tone: "pos", title: t("Water target reached"), detail: millilitres(drunk) });
       }
     } catch (e) {
+      adding.current -= GLASS_ML;
       toast.error(errorMessage(e));
     }
   };
@@ -91,7 +99,7 @@ export default function Today() {
         }
       />
 
-      {today.error && <ErrorNote message={today.error} />}
+      {(today.error ?? trend.error) && <ErrorNote message={(today.error ?? trend.error)!} />}
 
       {!data || !targets ? (
         today.loading && (

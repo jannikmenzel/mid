@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use crate::activity::list_activity;
 use crate::diary::{check_date, diary_days};
-use crate::goals::{get_profile, get_targets};
+use crate::goals::{get_profile, CalorieTargets};
 use crate::sleep::list_sleep;
 
 #[derive(Debug, Default, PartialEq, Serialize)]
@@ -65,7 +65,9 @@ pub fn health_score(conn: &Connection, from: String, to: String) -> AppResult<Ve
     check_date(&to)?;
     let profile = get_profile(conn)?.unwrap_or_default();
     let mut days: BTreeMap<String, HealthScore> = BTreeMap::new();
-    for day in list_activity(conn, from.clone(), to.clone())?.days {
+    let activity = list_activity(conn, from.clone(), to.clone())?;
+    let targets = CalorieTargets::load(conn, &activity.workouts, &to)?;
+    for day in activity.days {
         if let Some(steps) = day.steps {
             days.entry(day.date).or_default().steps = reached(steps, profile.steps);
         }
@@ -76,7 +78,7 @@ pub fn health_score(conn: &Connection, from: String, to: String) -> AppResult<Ve
     for day in diary_days(conn, from.clone(), to.clone())? {
         let kcal = day.totals.kcal;
         if let (Some(sum), 0) = (kcal.sum, kcal.unknown) {
-            let target = get_targets(conn, day.date.clone())?.kcal;
+            let target = targets.on(&day.date);
             days.entry(day.date).or_default().calories = target.map(|t| eaten(sum, t));
         }
     }

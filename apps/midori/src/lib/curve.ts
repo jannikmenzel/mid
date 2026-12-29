@@ -1,11 +1,10 @@
-import { addDays, smoothValues } from "@mid/ui";
+import { addDays, smoothSpread, smoothValues } from "@mid/ui";
 import { type HealthScore, type TrendPoint } from "./api";
 
 const DAY = 86_400_000;
 const LEAST_SPREAD = 2;
 const SPREADS_PER_RANGE = 25;
 const SCORE_SPREAD = 3;
-const SCORES_PER_SPREAD = 10;
 
 const dayOf = (iso: string) => Math.round(Date.parse(iso) / DAY);
 
@@ -44,10 +43,9 @@ export function bodyCurve(trend: TrendPoint[], from: string): { date: string; va
 export function scoreCurve(days: HealthScore[], from: string): { date: string; value: number }[] {
   const count = days.filter((d) => d.date >= from).length;
   if (count === 0) return [];
-  const spread = Math.max(Math.min(SCORE_SPREAD, count / SCORES_PER_SPREAD), count / SPREADS_PER_RANGE);
   return smoothValues(
     days.map((d) => d.score),
-    spread,
+    smoothSpread(count, SCORE_SPREAD),
   )
     .map((value, i) => ({ date: days[i].date, value }))
     .filter((d) => d.date >= from);

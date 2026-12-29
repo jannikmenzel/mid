@@ -83,7 +83,7 @@ export { appName, setAppName } from "./lib/app";
 export { dataChanged, notifyUpdateChecked, UPDATE_EVENT, useDataChanged } from "./lib/events";
 export * from "./lib/format";
 export { afterBack, closeOverlay, keepInEntry, keptInEntry, openOverlay, type RouteParams } from "./lib/history";
-export { prefetch, useAsync, useDebounced, useFileDrop, useQuery, useRetained, useTick, type Query } from "./lib/hooks";
+export { prefetch, useAsync, useDebounced, useFileDrop, useQuery, useRemembered, useRetained, useTick, type Query } from "./lib/hooks";
 export { isLang, lang, LANGUAGES, locale, registerMessages, setLang, t, type Lang, type Messages } from "./lib/i18n";
 export { trackInsets, trackKeyboard } from "./lib/keyboard";
 export * from "./lib/platform";

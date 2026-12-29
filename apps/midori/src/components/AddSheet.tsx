@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Star, X } from "lucide-react";
-import { Button, DateInput, Field, IconButton, Input, Meta, PickSelect, Sheet, dataChanged, errorMessage, prefersReducedMotion, t, useToast } from "@mid/ui";
+import { X } from "lucide-react";
+import { Button, DateInput, Field, IconButton, Input, PickSelect, Sheet, dataChanged, errorMessage, prefersReducedMotion, t, useToast } from "@mid/ui";
+import { MacroRow } from "./MacroRow";
+import { StarButton } from "./StarButton";
 import { api, type FoodSummary, type Meal } from "../lib/api";
-import { MEALS, grams, kcal, macroParts, scale, sumMacros } from "../lib/format";
+import { MEALS, grams, kcal, scale, sumMacros } from "../lib/format";
 import { useProteinGoal } from "../lib/goals";
 import { amountMg, amountOf, firstAmount, inUnit, type AmountInput, type Unit } from "../lib/portion";
 import { CHECK_MS, DrawnCheck } from "./DrawnCheck";
@@ -55,9 +57,7 @@ function ItemRow({ item, onChange, onEnter, onStar, onRemove }: { item: Item; on
         ) : (
           <span className="flex-1 text-xs text-muted">g</span>
         )}
-        <IconButton label={food.favourite ? t("Remove from favourites") : t("Add to favourites")} aria-pressed={food.favourite} onClick={onStar}>
-          <Star className={food.favourite ? "size-4 fill-current text-fg touch:size-5" : "size-4 touch:size-5"} />
-        </IconButton>
+        <StarButton active={food.favourite} onClick={onStar} />
       </div>
     </li>
   );
@@ -172,10 +172,7 @@ export function AddSheet({ target, date, onClose }: { target: AddTarget; date: s
                   />
                 ))}
               </ul>
-              <div className="flex items-center justify-between gap-3 rounded-md bg-subtle px-3 py-2 text-body">
-                <Meta className="text-xs text-muted" parts={macroParts(total)} />
-                {items.length > 1 && <span className="tabular shrink-0 font-medium">{kcal(total.kcal)}</span>}
-              </div>
+              <MacroRow macros={total} energy={items.length > 1} />
               {items.length > 1 && (
                 <Button size="sm" variant="ghost" className="self-start" onClick={asDish}>
                   {t("Save as dish")}

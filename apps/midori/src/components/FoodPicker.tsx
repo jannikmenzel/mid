@@ -78,7 +78,11 @@ export function useFoodPicker({ active, target, scanAtOnce = false, usual, taken
     api
       .findBarcode(typed)
       .then((found) => live && setMatch({ ...found, typed }))
-      .catch((e) => live && toast.error(errorMessage(e)));
+      .catch((e) => {
+        if (!live) return;
+        toast.error(errorMessage(e));
+        setMatch({ barcode: typed.replace(/\s/g, ""), food: null, product: null, diet_check: null, database: true, typed });
+      });
     return () => {
       live = false;
     };

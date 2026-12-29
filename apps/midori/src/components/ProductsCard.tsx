@@ -2,11 +2,18 @@ import { useEffect, useState } from "react";
 import { Button, Card, DeleteButton, ErrorNote, errorMessage, t, useToast } from "@mid/ui";
 import { api, type ProductDatabase } from "../lib/api";
 
+let running: Promise<ProductDatabase> | null = null;
+
+const loadProducts = () =>
+  (running ??= api.loadProducts().finally(() => {
+    running = null;
+  }));
+
 export function ProductsCard() {
   const toast = useToast();
   const [database, setDatabase] = useState<ProductDatabase | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(running !== null);
 
   useEffect(() => {
     let live = true;
@@ -14,6 +21,14 @@ export function ProductsCard() {
       .productDatabase()
       .then((found) => live && setDatabase(found))
       .catch((e) => live && setError(errorMessage(e)));
+    running
+      ?.then((loaded) => {
+        if (!live) return;
+        setDatabase(loaded);
+        setError(null);
+      })
+      .catch(() => undefined)
+      .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
@@ -22,7 +37,7 @@ export function ProductsCard() {
   const load = async () => {
     setLoading(true);
     try {
-      const loaded = await api.loadProducts();
+      const loaded = await loadProducts();
       toast.success(loaded.date === database?.date ? t("The product database is up to date") : t("Product database loaded"));
       setDatabase(loaded);
       setError(null);

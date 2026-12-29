@@ -6,7 +6,7 @@ use rusqlite::{params, Connection};
 use serde::Serialize;
 
 use crate::catalog;
-use crate::diary::check_date;
+use crate::diary::{check_date, PER_100G_MG};
 use crate::foods::{from_catalog, get_food, parse_nutrients, FoodDetail, FoodSummary};
 use crate::goals::chosen_diet;
 
@@ -60,7 +60,6 @@ const IDEA_DAYS: i64 = 90;
 const IDEA_SHARE: f64 = 0.1;
 const FROM_SALT: &str = "chloride";
 const MAXIMUMS: [&str; 5] = ["sugar", "saturated_fat", "cholesterol", "salt", "alcohol"];
-const PER_100G_MG: f64 = 100_000.0;
 
 pub fn nutrient_report(conn: &Connection, from: String, to: String) -> AppResult<Vec<NutrientRow>> {
     check_date(&from)?;

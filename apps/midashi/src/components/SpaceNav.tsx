@@ -1,13 +1,12 @@
 import { useState, type DragEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, FilePlus, FolderInput, FolderPlus, LayoutGrid, Pencil, PinOff, Plus, Shapes, Table2, Trash2 } from "lucide-react";
-import { cx, IconButton, Input, isTouch, t, useDataChanged, useFloatingPanel, useQuery, useToast } from "@mid/ui";
+import { cx, IconButton, Input, isTouch, t, useDataChanged, useFloatingPanel, useQuery, useToast, useRemembered } from "@mid/ui";
 import { api, type NavEntry, type NavInput, type PageType, type View } from "../lib/api";
 import { useApp, usePages, useTypes } from "../lib/app";
 import { useAttempt } from "../lib/attempt";
 import { titleOf } from "../lib/labels";
 import { childrenOf, moved, moveNav, stepNav, type Place, type Spot } from "../lib/order";
 import { queries } from "../lib/queries";
-import { useRemembered } from "../lib/remember";
 import { useContextMenu, type MenuItem } from "./ContextMenu";
 import { IconOf, PageIcon } from "./PageIcon";
 import { PopList, type PopItem } from "./PopList";
@@ -193,7 +192,7 @@ export function SpaceNav() {
   const toast = useToast();
   const menu = useContextMenu();
   const nav = useQuery(queries.nav(space.id));
-  const [closed, setClosed] = useRemembered("closed-groups");
+  const [closed, setClosed] = useRemembered<string>("midashi:closed-groups", "");
   const [naming, setNaming] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; place: Place } | null>(null);
   useDataChanged(nav.reload);
