@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/hero.webp" alt="Midas, Midnight and Midori side by side: Midas with net worth and cash flow, Midnight with income and expenses, Midori with calories, macros and health over time" />
+<img src="docs/hero.webp" alt="Midas, Midnight, Midori and Midashi side by side: Midas with net worth, Midnight with income, Midori with health over time, Midashi with open tasks and books" />
 
-# Midas | Midnight | Midori
+# Midas | Midnight | Midori | Midashi
 
-**Personal finance, freelance bookkeeping and health. Local, private, on your own devices.**
+**Personal finance, freelance bookkeeping, health and notes. Local, private, on your own devices.**
 
 [![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Midas](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midas-v*&label=Midas)](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) [![Midnight](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midnight-v*&label=Midnight)](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) [![Midori](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midori-v*&label=Midori)](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jannikmenzel)
 <br />
@@ -12,7 +12,7 @@
 
 </div>
 
-Three apps for your money and your health, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. **Midori** is a diary for nutrition, fitness and sleep. All three keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
+Four apps for your money, your health and your notes, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. **Midori** is a diary for nutrition, fitness and sleep. **Midashi** connects notes, tasks and projects as linked pages. All four keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
 
 ## <img src="apps/midas/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midas
 
@@ -95,16 +95,24 @@ The calorie target, Health Connect, the product database and the data folder are
 
 **Pages, types and links in one local app for phone and desktop.** Still in development, there is no download yet.
 
-<img src="apps/midashi/docs/screenshots/overview.webp" alt="Midashi home page of a space with its navigation, a text and a database" />
+<img src="apps/midashi/docs/screenshots/overview.webp" alt="Midashi home page of a space with its navigation, open tasks in a table and books on shelves" />
 
 | Area | What it covers |
 | --- | --- |
-| Spaces | Separate areas with an own navigation you arrange yourself |
-| Pages | Block editor with databases, checklists, tables, callouts, toggles, images and files, stored as Markdown |
-| Links | Links between pages with backlinks, search in all texts |
+| Spaces | Separate areas with their own pages, types and a navigation you arrange yourself |
+| Pages | Block editor with checklists, tables, callouts, columns, images, files, code, LaTeX formulas and Mermaid diagrams, stored as Markdown |
+| Databases | Inside any page. Rows are pages, cells are edited in place, with sums, averages and own formulas below the columns |
+| Links | Links between pages with backlinks, search in all titles and texts |
 | Types | Own types with properties, relations, files and templates |
-| Views | Table, list, board, calendar or gallery with saved filters, sorting and groups |
+| Views | Table, list, board, calendar, gallery, timeline or chart with saved filters, sorting and groups |
 | Data | Encrypted sync, history and trash, import and export of Markdown |
+
+| | |
+| --- | --- |
+| ![Page](apps/midashi/docs/screenshots/page.webp) | ![Formulas and diagrams](apps/midashi/docs/screenshots/editor.webp) |
+| **Page** - text, checklist and a database in one place | **Formulas and diagrams** - LaTeX, Mermaid and columns |
+| ![Board](apps/midashi/docs/screenshots/board.webp) | ![Timeline](apps/midashi/docs/screenshots/timeline.webp) |
+| **Board** - tasks by status | **Timeline** - the same tasks with start and due date |
 
 Sync, the export and the data folder are described in the [Midashi README](apps/midashi/README.md).
 
@@ -142,7 +150,7 @@ What each app stores and where is listed in its README.
 
 ## MCP servers
 
-`midas-mcp`, `midnight-mcp` and `midori-mcp` offer the apps' features as MCP tools for Claude and other AI assistants. They read and write the same database, also while the app is closed. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
+`midas-mcp`, `midnight-mcp`, `midori-mcp` and `midashi-mcp` offer the apps' features as MCP tools for Claude and other AI assistants. They read and write the same database, also while the app is closed. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
 
 ```bash
 claude mcp add midas -- /Applications/Midas.app/Contents/MacOS/midas-mcp
@@ -176,13 +184,13 @@ How the parts fit together is in [docs/architecture.md](docs/architecture.md), h
 
 ## Sponsor
 
-Midas, Midnight and Midori are free and open source. If they help you, a coffee helps keep them going.
+Midas, Midnight, Midori and Midashi are free and open source. If they help you, a coffee helps keep them going.
 
 <p><a href="https://buymeacoffee.com/jannikmenzel"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="48" /></a></p>
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Branches, commit messages, checks and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md). Please never attach real bank statements, invoices, tax or health data to issues.
+Bug reports, ideas and pull requests are welcome. Branches, commit messages, checks and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md). Please never attach real bank statements, invoices, tax or health data or private notes to issues.
 
 ## License
 

@@ -10,9 +10,9 @@
 
 </div>
 
-Midashi keeps notes, tasks and projects as linked pages in a database on your device. It is part of [Mid](../../README.md) and still in development, there is no download yet.
+Midashi keeps notes, tasks and projects as linked pages in a database on your device. It is the notes sibling of [Midas](../midas), [Midnight](../midnight) and [Midori](../midori) and still in development, there is no download yet.
 
-<img src="docs/screenshots/overview.webp" alt="Midashi home page of a space with its navigation, a text and a database" />
+<img src="docs/screenshots/overview.webp" alt="Midashi home page of a space with its navigation, open tasks in a table and books on shelves" />
 
 ## Features
 
@@ -34,10 +34,14 @@ Midashi keeps notes, tasks and projects as linked pages in a database on your de
 
 | | |
 | --- | --- |
-| ![Page](docs/screenshots/page.webp) | ![Board](docs/screenshots/board.webp) |
-| **Page** - text with a database inside | **Board** - tasks by status |
-| ![Table](docs/screenshots/table.webp) | ![Search](docs/screenshots/search.webp) |
-| **Table** - an own type with its properties | **Search** - titles and texts |
+| ![Page](docs/screenshots/page.webp) | ![Formulas and diagrams](docs/screenshots/editor.webp) |
+| **Page** - text, checklist and a database in one place | **Formulas and diagrams** - LaTeX, Mermaid and columns |
+| ![Board](docs/screenshots/board.webp) | ![Timeline](docs/screenshots/timeline.webp) |
+| **Board** - tasks by status | **Timeline** - the same tasks with start and due date |
+| ![Table](docs/screenshots/table.webp) | ![Chart](docs/screenshots/chart.webp) |
+| **Table** - an own type with its properties, sum and average | **Chart** - pages read per month |
+| ![Search](docs/screenshots/search.webp) | |
+| **Search** - titles and texts of all pages, the open one first | |
 
 All screenshots show fictional demo data.
 
