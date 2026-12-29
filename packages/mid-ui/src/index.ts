@@ -65,6 +65,7 @@ export { OnboardingDone, OnboardingScreen, OnboardingWelcome, useSteps } from ".
 export { ThemePicker } from "./components/ThemePicker";
 
 export * from "./components/chart";
+export { TrendArea, TrendLine } from "./components/TrendLine";
 export { CashflowChart, type MonthRow } from "./components/Cashflow";
 export { Disclosure, Fact, Meta, Meter, Sep, Trend } from "./components/display";
 export { ListGroup, ListRow } from "./components/list";

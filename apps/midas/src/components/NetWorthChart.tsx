@@ -1,14 +1,13 @@
-import { useId, useMemo, useState } from "react";
-import { date, money, smoothPath, smoothSpread, smoothValues, useWidth } from "@mid/ui";
+import { useMemo, useState } from "react";
+import { date, money, smoothPath, smoothSpread, smoothValues, TrendLine } from "@mid/ui";
 import { type Point, type ReturnPoint } from "../lib/api";
 import { percent } from "../lib/units";
 
 export type Series = "total" | "depot" | "brokerage";
 
-const TIP_WIDTH = 160;
 const SPREAD = 2;
 
-export const BENCHMARK_COLOR = "color-mix(in srgb, var(--fg) 55%, transparent)";
+const BENCHMARK_COLOR = "color-mix(in srgb, var(--fg) 55%, transparent)";
 
 export function worthCurve(values: number[]): number[] {
   if (values.length < 3) return values;
@@ -27,14 +26,12 @@ interface TrendProps {
   height?: number;
 }
 
-export function TrendChart({ dates, main, base = null, curve = main, baseCurve = base, baseLabel, format, zero = false, height = 220 }: TrendProps) {
-  const [ref, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
-  const gradient = useId();
+function TrendChart({ dates, main, base = null, curve = main, baseCurve = base, baseLabel, format, zero = false, height = 220 }: TrendProps) {
+  const [picked, setHover] = useState<number | null>(null);
+  const hover = picked !== null && picked < dates.length ? picked : null;
   const up = main.length < 2 || main[main.length - 1] >= main[0];
-  const color = up ? "var(--pos)" : "var(--neg)";
 
-  const geo = useMemo(() => {
+  const y = useMemo(() => {
     const all = [...curve, ...(baseCurve ?? []).filter((v): v is number => v !== null), ...(zero ? [0] : [])];
     let min = Math.min(...all);
     let max = Math.max(...all);
@@ -45,75 +42,57 @@ export function TrendChart({ dates, main, base = null, curve = main, baseCurve =
     const pad = (max - min) * 0.08;
     const top = (base ? 60 : 44) + 8;
     const bottom = 8;
-    const x = (i: number) => (dates.length <= 1 ? width / 2 : (i / (dates.length - 1)) * width);
-    const y = (v: number) => top + (1 - (v - (min - pad)) / (max + pad - (min - pad))) * (height - top - bottom);
-    return { x, y };
-  }, [dates, curve, baseCurve, base, zero, width, height]);
+    return (v: number) => top + (1 - (v - (min - pad)) / (max + pad - (min - pad))) * (height - top - bottom);
+  }, [curve, baseCurve, base, zero, height]);
 
-  const line = dates.length ? smoothPath(curve, geo.x, geo.y) : "";
-  const floor = zero ? geo.y(0) : height;
-  const area = `${line} L${geo.x(dates.length - 1)},${floor} L${geo.x(0)},${floor} Z`;
   const baseValue = hover === null ? null : (base?.[hover] ?? null);
   const benchmark = Boolean(baseLabel);
   const baseEnd = base ? base.reduce<number>((last, v, i) => (v === null ? last : i), -1) : -1;
   const baseEndValue = baseEnd >= 0 ? base?.[baseEnd] : null;
 
   return (
-    <div ref={ref} className="relative select-none" style={{ height }}>
-      {width > 0 && dates.length > 0 && (
-        <svg
-          width={width}
-          height={height}
-          className="touch-pan-y overflow-visible"
-          onPointerDown={(e) => e.currentTarget.releasePointerCapture?.(e.pointerId)}
-          onPointerMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const i = Math.round(((e.clientX - rect.left) / width) * (dates.length - 1));
-            setHover(Math.max(0, Math.min(dates.length - 1, i)));
-          }}
-          onPointerLeave={() => setHover(null)}
-        >
-          <defs>
-            <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor={color} stopOpacity="0.22" />
-              <stop offset="1" stopColor={color} stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          {zero && <line x1={0} x2={width} y1={geo.y(0)} y2={geo.y(0)} stroke="var(--line)" />}
-          <path d={area} fill={`url(#${gradient})`} />
+    <TrendLine
+      values={curve}
+      height={height}
+      x={(i, width) => (dates.length <= 1 ? width / 2 : (i / (dates.length - 1)) * width)}
+      y={y}
+      color={up ? "var(--pos)" : "var(--neg)"}
+      floor={zero ? y(0) : height}
+      hover={hover}
+      onHover={setHover}
+      back={(x, width) => (
+        <>
+          {zero && <line x1={0} x2={width} y1={y(0)} y2={y(0)} stroke="var(--line)" />}
           {baseCurve &&
             (benchmark ? (
-              <path d={smoothPath(baseCurve, geo.x, geo.y)} fill="none" stroke={BENCHMARK_COLOR} strokeWidth={1.5} strokeLinejoin="round" />
+              <path d={smoothPath(baseCurve, x, y)} fill="none" stroke={BENCHMARK_COLOR} strokeWidth={1.5} strokeLinejoin="round" />
             ) : (
-              <path d={smoothPath(baseCurve, geo.x, geo.y)} fill="none" stroke="var(--muted)" strokeWidth={1} strokeDasharray="3 4" />
+              <path d={smoothPath(baseCurve, x, y)} fill="none" stroke="var(--muted)" strokeWidth={1} strokeDasharray="3 4" />
             ))}
-          <path d={line} fill="none" stroke={color} strokeWidth={1.75} strokeLinejoin="round" />
-          {benchmark && hover === null && baseEndValue != null && <circle cx={geo.x(baseEnd)} cy={geo.y(baseEndValue)} r={2.5} fill={BENCHMARK_COLOR} />}
-          {hover !== null && (
-            <>
-              <line x1={geo.x(hover)} x2={geo.x(hover)} y1={0} y2={height} stroke="var(--line)" />
-              {benchmark && baseValue !== null && <circle cx={geo.x(hover)} cy={geo.y(baseValue)} r={3} fill={BENCHMARK_COLOR} stroke="var(--panel)" strokeWidth={1.5} />}
-              <circle cx={geo.x(hover)} cy={geo.y(curve[hover])} r={3.5} fill={color} stroke="var(--panel)" strokeWidth={1.5} />
-            </>
-          )}
-        </svg>
+        </>
       )}
-      {hover !== null && (
-        <div
-          className="floating pointer-events-none absolute top-0 rounded-md border border-line bg-panel px-2 py-1 text-xs"
-          style={{ left: Math.min(Math.max(geo.x(hover) - TIP_WIDTH / 2, 0), Math.max(0, width - TIP_WIDTH)), width: TIP_WIDTH }}
-        >
-          <div className="text-muted">{date(dates[hover])}</div>
-          <div className="tabular font-medium">{format(main[hover])}</div>
-          {baseValue !== null && (
-            <div className="flex gap-1 text-muted">
-              {baseLabel && <span className="min-w-0 truncate">{baseLabel}</span>}
-              <span className="tabular ml-auto shrink-0">{format(baseValue)}</span>
-            </div>
-          )}
-        </div>
+      front={(x) => (
+        <>
+          {benchmark && hover === null && baseEndValue != null && <circle cx={x(baseEnd)} cy={y(baseEndValue)} r={2.5} fill={BENCHMARK_COLOR} />}
+          {benchmark && hover !== null && baseValue !== null && <circle cx={x(hover)} cy={y(baseValue)} r={3} fill={BENCHMARK_COLOR} stroke="var(--panel)" strokeWidth={1.5} />}
+        </>
       )}
-    </div>
+      tipClassName="w-40"
+      tip={
+        hover !== null && (
+          <>
+            <div className="text-muted">{date(dates[hover])}</div>
+            <div className="tabular font-medium">{format(main[hover])}</div>
+            {baseValue !== null && (
+              <div className="flex gap-1 text-muted">
+                {baseLabel && <span className="min-w-0 truncate">{baseLabel}</span>}
+                <span className="tabular ml-auto shrink-0">{format(baseValue)}</span>
+              </div>
+            )}
+          </>
+        )
+      }
+    />
   );
 }
 
