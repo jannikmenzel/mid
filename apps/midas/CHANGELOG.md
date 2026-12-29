@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-29
+
 ### Changed
 
 - Sync between devices also runs shortly after changes and when you return to the app. Fetched data such as prices no longer causes a sync conflict
