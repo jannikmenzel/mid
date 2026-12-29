@@ -125,9 +125,9 @@
       }
     },
     "midashi": {
-      "tagline": "Notes, tasks and projects as linked pages, local on phone and desktop.",
+      "tagline": "Notes, tasks and projects as linked pages, local on the desktop.",
       "title": "Midashi: Pages, types and links, local and open source",
-      "description": "Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows, Linux and Android.",
+      "description": "Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows and Linux.",
       "highlights": {
         "page": { "title": "Databases in every page", "text": "Text, checklists and databases in one editor. Press / to insert blocks and @ to link other pages." },
         "board": { "title": "Tasks on a board", "text": "Drag a task to the next column and its status changes with it." },
@@ -144,7 +144,7 @@
         "sync": { "title": "Encrypted sync", "text": "The server sees neither texts nor images." },
         "transfer": { "title": "Import and export", "text": "Markdown files, alone or as a ZIP with attachments." }
       },
-      "platforms": "macOS, Windows, Linux and Android",
+      "platforms": "macOS, Windows and Linux",
       "faq": {
         "free": { "q": "What does Midashi cost?", "a": "Nothing. Midashi is open source under the AGPL-3.0. You need no account, and there is no subscription and no advertising." },
         "data": { "q": "Where are my pages?", "a": "In a database on your device. For sync you choose a WebDAV folder yourself. Texts and files are encrypted before the upload." },

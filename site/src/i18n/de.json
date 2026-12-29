@@ -125,9 +125,9 @@
       }
     },
     "midashi": {
-      "tagline": "Notizen, Aufgaben und Projekte als verknüpfte Seiten, lokal auf Handy und Desktop.",
+      "tagline": "Notizen, Aufgaben und Projekte als verknüpfte Seiten, lokal auf dem Desktop.",
       "title": "Midashi: Seiten, Typen und Links, lokal und Open Source",
-      "description": "Midashi verbindet Notizen, Aufgaben und Projekte als Seiten mit Eigenschaften und Links. Ohne Cloud-Konto, mit verschlüsseltem Sync, für macOS, Windows, Linux und Android.",
+      "description": "Midashi verbindet Notizen, Aufgaben und Projekte als Seiten mit Eigenschaften und Links. Ohne Cloud-Konto, mit verschlüsseltem Sync, für macOS, Windows und Linux.",
       "highlights": {
         "page": { "title": "Datenbanken in jeder Seite", "text": "Text, Checklisten und Datenbanken in einem Editor. Mit / fügst du Blöcke ein, mit @ verlinkst du andere Seiten." },
         "board": { "title": "Aufgaben als Board", "text": "Zieh eine Aufgabe in die nächste Spalte, und ihr Status ändert sich mit." },
@@ -144,7 +144,7 @@
         "sync": { "title": "Verschlüsselter Sync", "text": "Der Server sieht weder Texte noch Bilder." },
         "transfer": { "title": "Import und Export", "text": "Markdown-Dateien, einzeln oder als ZIP mit Anhängen." }
       },
-      "platforms": "macOS, Windows, Linux und Android",
+      "platforms": "macOS, Windows und Linux",
       "faq": {
         "free": { "q": "Was kostet Midashi?", "a": "Nichts. Midashi ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
         "data": { "q": "Wo liegen meine Seiten?", "a": "In einer Datenbank auf deinem Gerät. Für den Sync wählst du selbst einen WebDAV-Ordner. Texte und Dateien werden vor dem Hochladen verschlüsselt." },

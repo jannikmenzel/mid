@@ -169,7 +169,7 @@ export const apps: Record<Slug, App> = {
     slug: "midashi",
     name: "Midashi",
     category: "ProductivityApplication",
-    released: false,
+    released: true,
     icon: midashiIcon,
     sky: { light: midashiSkyLight, dark: midashiSkyDark },
     overview: screenshot("midashi", "overview"),
@@ -189,7 +189,6 @@ export const apps: Record<Slug, App> = {
       ["macos", ["apple", "intel"]],
       ["windows", ["setup", "msi"]],
       ["linux", ["appimage", "deb", "rpm"]],
-      ["android", ["apk"]],
     ],
   },
 };
