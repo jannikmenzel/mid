@@ -20,7 +20,12 @@ export function menuRenderer<T extends MenuItem>(onChange: (state: MenuState<T> 
   const show = ({ items, clientRect, command }: SuggestionProps<T, T>) => set({ items, active: 0, rect: () => clientRect?.() ?? null, pick: command });
   return () => ({
     onStart: show,
-    onUpdate: show,
+    onUpdate: (props) => {
+      const { items, loading, clientRect, command } = props;
+      const same = state && items.length === state.items.length && items.every((item, at) => item.id === state!.items[at].id && item.label === state!.items[at].label);
+      if (state && (loading || same)) set({ ...state, rect: () => clientRect?.() ?? null, pick: command });
+      else show(props);
+    },
     onExit: () => set(null),
     onKeyDown: ({ event }) => {
       if (!state?.items.length) return false;
