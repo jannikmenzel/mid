@@ -147,12 +147,15 @@ pub fn save_account(conn: &Connection, input: AccountInput) -> AppResult<String>
                 )
                 .optional()?
                 .unwrap_or(false);
-            tx.execute(
+            let changed = tx.execute(
                 "UPDATE accounts SET name = ?2, kind = ?3, institution = ?4, iban = ?5, currency = ?6, opening_balance_cents = ?7, color = ?8,
                      in_net_worth = ?9, archived = ?10, business = ?11
                  WHERE id = ?1",
                 params![id, name, input.kind, institution, iban, currency, input.opening_balance_cents, input.color, input.in_net_worth, input.archived, input.business],
             )?;
+            if changed == 0 {
+                return Err(msg(tr!("Account not found", "Konto nicht gefunden")));
+            }
             if counted && !input.in_net_worth {
                 crate::transfers::unlink_account(&tx, &id)?;
             }
@@ -175,7 +178,10 @@ pub fn save_account(conn: &Connection, input: AccountInput) -> AppResult<String>
 }
 
 pub fn delete_account(conn: &Connection, id: String) -> AppResult<()> {
-    conn.execute("DELETE FROM accounts WHERE id = ?1", params![id])?;
+    let tx = conn.unchecked_transaction()?;
+    crate::transactions::delete_matching(&tx, "account_id = ?1", &id)?;
+    tx.execute("DELETE FROM accounts WHERE id = ?1", params![id])?;
+    tx.commit()?;
     Ok(())
 }
 

@@ -124,6 +124,12 @@ pub fn save_category(conn: &Connection, input: CategoryInput) -> AppResult<Strin
                 |r| r.get(0),
             )
             .optional()?;
+        if renamed.is_none() {
+            return Err(msg(tr!("Category not found", "Kategorie nicht gefunden")));
+        }
+        if renamed.is_none() {
+            return Err(msg(tr!("Category not found", "Kategorie nicht gefunden")));
+        }
         let builtin_kept = renamed.as_deref() == Some(name.as_str());
         conn.execute(
             "UPDATE categories SET parent_id = ?2, name = ?3, kind = ?4, color = ?5, builtin = builtin AND ?6 WHERE id = ?1",
@@ -165,6 +171,12 @@ pub fn delete_category(conn: &Connection, id: String) -> AppResult<()> {
         return Err(msg(tr!(
             "Midas needs the transfer category for transfers between your accounts",
             "Midas braucht die Kategorie Umbuchung für Umbuchungen zwischen deinen Konten"
+        )));
+    }
+    if id == "refunds" {
+        return Err(msg(tr!(
+            "Midas needs the refunds category for refunds of your payments",
+            "Midas braucht die Kategorie Erstattungen für Erstattungen deiner Zahlungen"
         )));
     }
     let children: i64 = conn.query_row(

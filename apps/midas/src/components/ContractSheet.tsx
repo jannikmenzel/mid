@@ -283,7 +283,10 @@ export function ContractSheet({
             <Field label={t("Status")} className={form.status === "cancelled" ? "col-span-2" : "col-span-2 sm:col-span-4"}>
               <PickSelect
                 value={form.status}
-                onChange={(v) => set("status", v as Contract["status"])}
+                onChange={(v) => {
+                  set("status", v as Contract["status"]);
+                  if (v !== "cancelled") set("end_date", "");
+                }}
                 options={[
                   { value: "active", label: t("Active") },
                   { value: "paused", label: t("Paused") },

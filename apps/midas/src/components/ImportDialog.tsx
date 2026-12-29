@@ -83,6 +83,7 @@ const MODES = {
       { key: "amount_col", label: t("Amount") },
       { key: "fees_col", label: t("Fees") },
       { key: "taxes_col", label: t("Taxes") },
+      { key: "currency_col", label: t("Currency") },
     ],
     draft: async (account: string, file: Picked, mapping: Mapping): Promise<Draft> => {
       const d = await api.tradeCsvDraft(account, file.bytes, mapping as TradeMapping);

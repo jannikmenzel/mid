@@ -2,7 +2,7 @@ use chrono::{Duration, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
-use crate::error::AppResult;
+use crate::error::{msg, AppResult};
 use crate::i18n::tr;
 use crate::schedule::{term, Frequency};
 use crate::settings;
@@ -255,6 +255,14 @@ fn opt_date(v: Option<String>) -> AppResult<Option<String>> {
 }
 
 pub fn save_contract(conn: &Connection, input: ContractInput) -> AppResult<String> {
+    let tx = conn.unchecked_transaction()?;
+    let id = store_contract(&tx, input)?;
+    crate::rules::link_contract(&tx, &id)?;
+    tx.commit()?;
+    Ok(id)
+}
+
+pub(crate) fn store_contract(conn: &Connection, input: ContractInput) -> AppResult<String> {
     let name = required(&input.name, &tr!("Name", "Name"))?;
     let freq = Frequency::parse(&input.frequency, input.interval_days)?;
     let interval = match freq {
@@ -292,7 +300,6 @@ pub fn save_contract(conn: &Connection, input: ContractInput) -> AppResult<Strin
     };
     let matcher = clean(input.match_counterparty);
     let now = now_ts();
-    let tx = conn.unchecked_transaction()?;
     let values = params![
         name,
         clean(input.category_id),
@@ -318,7 +325,7 @@ pub fn save_contract(conn: &Connection, input: ContractInput) -> AppResult<Strin
     ];
     let id = match input.id {
         Some(id) => {
-            tx.execute(
+            let changed = conn.execute(
                 "UPDATE contracts SET name = ?1, category_id = ?2, account_id = ?3, amount_cents = ?4, currency = ?5, frequency = ?6,
                      interval_days = ?7, first_due = ?8, start_date = ?9, min_term_months = ?10, renewal_months = ?11, notice_value = ?12,
                      notice_unit = ?13, status = ?14, end_date = ?15, contract_number = ?16, customer_number = ?17, match_counterparty = ?18,
@@ -326,11 +333,14 @@ pub fn save_contract(conn: &Connection, input: ContractInput) -> AppResult<Strin
                  WHERE id = ?22",
                 rusqlite::params_from_iter(values.iter().copied().chain(std::iter::once(&id as &dyn rusqlite::ToSql))),
             )?;
+            if changed == 0 {
+                return Err(msg(tr!("Contract not found", "Vertrag nicht gefunden")));
+            }
             id
         }
         None => {
             let id = new_id();
-            tx.execute(
+            conn.execute(
                 "INSERT INTO contracts (name, category_id, account_id, amount_cents, currency, frequency, interval_days, first_due, start_date,
                      min_term_months, renewal_months, notice_value, notice_unit, status, end_date, contract_number, customer_number,
                      match_counterparty, note, updated_at, business, created_at, id)
@@ -340,17 +350,14 @@ pub fn save_contract(conn: &Connection, input: ContractInput) -> AppResult<Strin
             id
         }
     };
-    link_matching(&tx, &id)?;
-    tx.commit()?;
     Ok(id)
 }
 
-fn link_matching(conn: &Connection, id: &str) -> AppResult<usize> {
-    crate::rules::link_contract(conn, id)
-}
-
 pub fn link_contract_transactions(conn: &Connection, id: String) -> AppResult<usize> {
-    link_matching(conn, &id)
+    let tx = conn.unchecked_transaction()?;
+    let linked = crate::rules::link_contract(&tx, &id)?;
+    tx.commit()?;
+    Ok(linked)
 }
 
 pub fn delete_contract(conn: &Connection, id: String) -> AppResult<()> {

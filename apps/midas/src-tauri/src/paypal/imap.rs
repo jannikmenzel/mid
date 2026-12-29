@@ -86,15 +86,52 @@ fn session(server: &Server, password: &str) -> AppResult<imap::Session<Stream>> 
     })
 }
 
+fn mailbox(name: &str) -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+,";
+    let mut out = String::new();
+    let mut chars = name.chars().peekable();
+    while let Some(&c) = chars.peek() {
+        if (' '..='~').contains(&c) {
+            out.push(c);
+            if c == '&' {
+                out.push('-');
+            }
+            chars.next();
+            continue;
+        }
+        let (mut bits, mut held) = (0u32, 0);
+        out.push('&');
+        while let Some(c) = chars.next_if(|c| !(' '..='~').contains(c)) {
+            for unit in c.encode_utf16(&mut [0; 2]) {
+                bits = bits << 16 | u32::from(*unit);
+                held += 16;
+                while held >= 6 {
+                    held -= 6;
+                    out.push(ALPHABET[(bits >> held & 63) as usize] as char);
+                }
+                bits &= (1 << held) - 1;
+            }
+        }
+        if held > 0 {
+            out.push(ALPHABET[(bits << (6 - held) & 63) as usize] as char);
+        }
+        out.push('-');
+    }
+    out
+}
+
 pub fn check(server: &Server, password: &str) -> AppResult<()> {
     let mut session = session(server, password)?;
-    let result = session.examine(server.folder).map(|_| ()).map_err(|_| {
-        msg(tr!(
-            "Folder {} not found",
-            "Ordner {} nicht gefunden",
-            server.folder
-        ))
-    });
+    let result = session
+        .examine(mailbox(server.folder))
+        .map(|_| ())
+        .map_err(|_| {
+            msg(tr!(
+                "Folder {} not found",
+                "Ordner {} nicht gefunden",
+                server.folder
+            ))
+        });
     session.logout().ok();
     result
 }
@@ -102,7 +139,7 @@ pub fn check(server: &Server, password: &str) -> AppResult<()> {
 pub fn fetch(server: &Server, password: &str, since: NaiveDate) -> AppResult<Vec<Vec<u8>>> {
     let mut session = session(server, password)?;
     let result = (|| {
-        session.examine(server.folder).map_err(failed)?;
+        session.examine(mailbox(server.folder)).map_err(failed)?;
         let mut uids: Vec<u32> = session
             .uid_search(format!("SINCE {} {SEARCH}", imap_date(since)))
             .map_err(failed)?
@@ -143,5 +180,13 @@ mod tests {
     fn search_dates_use_the_imap_format() {
         let d = NaiveDate::from_ymd_opt(2026, 3, 5).unwrap();
         assert_eq!(imap_date(d), "5-Mar-2026");
+    }
+
+    #[test]
+    fn folder_names_are_sent_as_modified_utf7() {
+        assert_eq!(mailbox("INBOX"), "INBOX");
+        assert_eq!(mailbox("Einkäufe"), "Eink&AOQ-ufe");
+        assert_eq!(mailbox("Kauf & Rat"), "Kauf &- Rat");
+        assert_eq!(mailbox("台北"), "&U,BTFw-");
     }
 }

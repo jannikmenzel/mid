@@ -5,13 +5,14 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::accounts::normalize_iban;
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
 use crate::matching::{Booking, Fields, Pattern, Shared, CERTAIN, PLAUSIBLE};
 use crate::schedule::Frequency;
 use crate::util::{clean, fold, new_id, now_ts, parse_date, required};
 
-const PIPELINE_VERSION: u32 = 9;
+const PIPELINE_VERSION: u32 = 10;
 const PIPELINE_KEY: &str = "derived_with";
 
 #[derive(Debug, Serialize)]
@@ -99,13 +100,6 @@ impl Candidate {
     }
 }
 
-fn squash(s: &str) -> String {
-    s.chars()
-        .filter(|c| !c.is_whitespace())
-        .collect::<String>()
-        .to_uppercase()
-}
-
 struct Hay {
     counterparty: String,
     purpose: String,
@@ -154,7 +148,7 @@ impl Matcher {
             && self
                 .iban
                 .as_ref()
-                .is_none_or(|i| squash(i) == squash(&c.iban))
+                .is_none_or(|i| normalize_iban(i) == normalize_iban(&c.iban))
             && self.account.as_ref().is_none_or(|a| *a == c.account)
             && match self.direction.as_str() {
                 "in" => c.amount > 0,
@@ -254,30 +248,32 @@ const CANDIDATES: &str = "SELECT id, account_id, date, amount_cents, COALESCE(co
         rule_id
     FROM transactions WHERE transfer_peer_id IS NULL";
 
+fn candidate(r: &rusqlite::Row) -> rusqlite::Result<Candidate> {
+    Ok(Candidate {
+        id: r.get(0)?,
+        account: r.get(1)?,
+        date: parse_date(&r.get::<_, String>(2)?),
+        amount: r.get(3)?,
+        counterparty: r.get(4)?,
+        purpose: r.get(5)?,
+        iban: r.get(6)?,
+        creditor: r.get(7)?,
+        mandate: r.get(8)?,
+        category: r.get(9)?,
+        locked: r.get(10)?,
+        contract: r.get(11)?,
+        contract_locked: r.get(12)?,
+        name: r.get(13)?,
+        source: r.get(14)?,
+        rule: r.get(15)?,
+    })
+}
+
 fn all_candidates(conn: &Connection) -> AppResult<(Vec<Candidate>, Vec<Candidate>)> {
     let linked = crate::refunds::linked_positive_ids(conn)?;
     let mut stmt = conn.prepare(CANDIDATES)?;
     let rows = stmt
-        .query_map([], |r| {
-            Ok(Candidate {
-                id: r.get(0)?,
-                account: r.get(1)?,
-                date: parse_date(&r.get::<_, String>(2)?),
-                amount: r.get(3)?,
-                counterparty: r.get(4)?,
-                purpose: r.get(5)?,
-                iban: r.get(6)?,
-                creditor: r.get(7)?,
-                mandate: r.get(8)?,
-                category: r.get(9)?,
-                locked: r.get(10)?,
-                contract: r.get(11)?,
-                contract_locked: r.get(12)?,
-                name: r.get(13)?,
-                source: r.get(14)?,
-                rule: r.get(15)?,
-            })
-        })?
+        .query_map([], candidate)?
         .collect::<Result<Vec<_>, _>>()?;
     let (refunds, rows) = rows.into_iter().partition(|c| {
         linked.contains(&c.id) || c.amount > 0 && c.category.as_deref() == Some("refunds")
@@ -503,28 +499,51 @@ fn run(conn: &Connection, ids: Option<&[String]>) -> AppResult<usize> {
     Ok(changed)
 }
 
-fn naming_rule(conn: &Connection, id: &str) -> AppResult<Option<String>> {
+struct Automatic {
+    rule: Option<String>,
+    name: Option<String>,
+}
+
+fn automatic(conn: &Connection, id: &str) -> AppResult<Automatic> {
+    let found = conn
+        .query_row(&format!("{CANDIDATES} AND id = ?1"), params![id], candidate)
+        .optional()?;
+    let Some(c) = found else {
+        return Ok(Automatic {
+            rule: None,
+            name: None,
+        });
+    };
     let matchers = matchers(conn)?;
-    let (candidates, refunds) = all_candidates(conn)?;
-    Ok(candidates
-        .iter()
-        .chain(&refunds)
-        .find(|c| c.id == id)
-        .and_then(|c| naming(&matchers, c).named().and_then(|m| m.rule.clone())))
+    Ok(Automatic {
+        rule: naming(&matchers, &c).named().and_then(|m| m.rule.clone()),
+        name: naming(&[], &c).name,
+    })
+}
+
+fn clear_name(conn: &Connection, rule: &str) -> AppResult<()> {
+    conn.execute(
+        "UPDATE rules SET set_name = NULL WHERE id = ?1",
+        params![rule],
+    )?;
+    conn.execute(
+        "DELETE FROM rules WHERE id = ?1 AND set_name IS NULL AND set_category_id IS NULL",
+        params![rule],
+    )?;
+    Ok(())
 }
 
 pub fn unname(conn: &Connection, id: &str) -> AppResult<()> {
-    match naming_rule(conn, id)? {
-        Some(rule) => conn.execute(
-            "UPDATE rules SET set_name = NULL WHERE id = ?1",
-            params![rule],
-        )?,
-        None => conn.execute(
-            "UPDATE transactions SET name = NULL WHERE id = ?1",
-            params![id],
-        )?,
-    };
-    Ok(())
+    match automatic(conn, id)?.rule {
+        Some(rule) => clear_name(conn, &rule),
+        None => {
+            conn.execute(
+                "UPDATE transactions SET name = NULL WHERE id = ?1",
+                params![id],
+            )?;
+            Ok(())
+        }
+    }
 }
 
 fn payments(conn: &Connection, id: &str) -> AppResult<usize> {
@@ -653,7 +672,7 @@ fn plain_rule(
 ) -> AppResult<Option<(String, String)>> {
     let mut stmt = conn.prepare(
         "SELECT id, origin, match_counterparty FROM rules
-         WHERE direction = ?1 AND match_purpose IS NULL AND match_iban IS NULL AND match_account_id IS NULL
+         WHERE enabled = 1 AND direction = ?1 AND match_purpose IS NULL AND match_iban IS NULL AND match_account_id IS NULL
            AND min_cents IS NULL AND max_cents IS NULL AND match_counterparty IS NOT NULL",
     )?;
     let wanted = fold(text);
@@ -687,7 +706,7 @@ pub fn remember(conn: &Connection, d: Decided) -> AppResult<String> {
     let name = d
         .name
         .map(str::trim)
-        .filter(|n| !n.is_empty() && fold(n) != fold(text));
+        .filter(|n| !n.is_empty() && *n != text);
     match plain_rule(conn, text, d.direction)? {
         Some((id, origin)) => {
             let keep = if origin == "manual" {
@@ -728,7 +747,7 @@ pub fn remember_purpose(
     let name = name.map(str::trim).filter(|n| !n.is_empty());
     let existing: Option<String> = conn
         .prepare(
-            "SELECT id, match_purpose FROM rules WHERE direction = ?1 AND match_counterparty IS NULL AND match_iban IS NULL
+            "SELECT id, match_purpose FROM rules WHERE enabled = 1 AND direction = ?1 AND match_counterparty IS NULL AND match_iban IS NULL
                AND match_account_id IS NULL AND min_cents IS NULL AND max_cents IS NULL AND match_purpose IS NOT NULL",
         )?
         .query_map(params![direction], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
@@ -830,7 +849,8 @@ pub fn follow(
 }
 
 pub fn rename(conn: &Connection, id: &str, name: &str) -> AppResult<bool> {
-    if let Some(rule) = naming_rule(conn, id)? {
+    let automatic = automatic(conn, id)?;
+    if let Some(rule) = automatic.rule {
         conn.execute(
             "UPDATE rules SET set_name = ?2 WHERE id = ?1",
             params![rule, name],
@@ -854,12 +874,9 @@ pub fn rename(conn: &Connection, id: &str, name: &str) -> AppResult<bool> {
         remember_purpose(conn, &purpose, direction, Some(name), None)?;
         return Ok(true);
     };
-    if fold(name) == fold(&text) {
+    if automatic.name.as_deref() == Some(name) {
         if let Some((rule, _)) = plain_rule(conn, &text, direction)? {
-            conn.execute(
-                "UPDATE rules SET set_name = NULL WHERE id = ?1",
-                params![rule],
-            )?;
+            clear_name(conn, &rule)?;
         }
         return Ok(false);
     }
@@ -1058,12 +1075,15 @@ pub fn save_rule(conn: &Connection, input: RuleInput) -> AppResult<String> {
     let tx = conn.unchecked_transaction()?;
     let id = match &input.id {
         Some(id) => {
-            tx.execute(
+            let changed = tx.execute(
                 "UPDATE rules SET name = ?2, enabled = ?3, match_counterparty = ?4, match_purpose = ?5, match_iban = ?6, match_account_id = ?7,
                      direction = ?8, min_cents = ?9, max_cents = ?10, set_name = ?11, set_category_id = ?12, origin = 'manual'
                  WHERE id = ?1",
                 params![id, c.name, input.enabled, c.counterparty, c.purpose, c.iban, c.account, c.direction, input.min_cents, input.max_cents, c.set_name, c.category],
             )?;
+            if changed == 0 {
+                return Err(msg(tr!("Rule not found", "Regel nicht gefunden")));
+            }
             id.clone()
         }
         None => {

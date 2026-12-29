@@ -1,3 +1,4 @@
+use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use chrono::{Duration, NaiveDate};
@@ -7,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
-use crate::util::{fold, iso, new_id, now_ts, parse_date_any, parse_fixed};
+use crate::util::{fold, iso, new_id, now_ts, parse_date_any, parse_fixed, squash};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RawTransaction {
@@ -99,15 +100,6 @@ pub(crate) fn summary(r: &[String], cols: &[Option<usize>]) -> String {
     }
 }
 
-fn account_currency(conn: &Connection, account_id: &str) -> AppResult<String> {
-    conn.query_row(
-        "SELECT currency FROM accounts WHERE id = ?1",
-        params![account_id],
-        |r| r.get(0),
-    )
-    .map_err(|_| msg(tr!("Account not found", "Konto nicht gefunden")))
-}
-
 fn balance_on(conn: &Connection, account_id: &str, date: NaiveDate) -> AppResult<i64> {
     Ok(conn.query_row(
         "SELECT a.opening_balance_cents + coalesce((SELECT SUM(amount_cents) FROM transactions WHERE account_id = a.id AND date <= ?2), 0)
@@ -150,13 +142,6 @@ fn name_matches(left: &str, right: &str) -> bool {
     left == right
         || left.starts_with(&format!("{right} "))
         || right.starts_with(&format!("{left} "))
-}
-
-fn squash(s: &str) -> String {
-    s.chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_uppercase()
 }
 
 fn named_in(row: &RawTransaction, known_name: &str) -> bool {
@@ -298,7 +283,7 @@ fn ingest_besides(
     parsed: Parsed,
     besides: Option<&str>,
 ) -> AppResult<ImportResult> {
-    let currency = account_currency(conn, account_id)?;
+    let currency = crate::transactions::currency_of(conn, account_id)?;
     let Parsed {
         rows,
         skipped,
@@ -538,7 +523,7 @@ pub fn rollback_import(conn: &Connection, id: String) -> AppResult<usize> {
         |r| r.get(0),
     )?;
     tx.execute("DELETE FROM trades WHERE import_id = ?1", params![id])?;
-    tx.execute("DELETE FROM transactions WHERE import_id = ?1", params![id])?;
+    crate::transactions::delete_matching(&tx, "import_id = ?1", &id)?;
     tx.execute("DELETE FROM imports WHERE id = ?1", params![id])?;
     tx.commit()?;
     Ok(count as usize)
@@ -669,7 +654,10 @@ fn guess_mapping(rows: &[Vec<String>]) -> (Option<usize>, CsvMapping) {
     };
     if let Some(h) = header {
         for (i, cell) in rows[h].iter().map(|c| c.to_lowercase()).enumerate() {
-            let slot = if has(&cell, words("balance")) || has(&cell, words("currency")) {
+            let slot = if ["balance", "currency", "own"]
+                .iter()
+                .any(|role| has(&cell, words(role)))
+            {
                 continue;
             } else if has(&cell, words("value_date")) {
                 &mut m.value_date_col
@@ -737,9 +725,24 @@ pub(crate) fn check_size(bytes: &[u8]) -> AppResult<()> {
     Ok(())
 }
 
-fn latest(balances: &[(NaiveDate, i64)]) -> Option<(NaiveDate, i64)> {
+struct Balance {
+    date: NaiveDate,
+    cents: i64,
+    amount: Option<i64>,
+}
+
+fn latest(balances: &[Balance]) -> Option<(NaiveDate, i64)> {
     let (first, last) = (balances.first()?, balances.last()?);
-    Some(if first.0 > last.0 { *first } else { *last })
+    let newest_first = match first.date.cmp(&last.date) {
+        Ordering::Greater => true,
+        Ordering::Less => false,
+        Ordering::Equal => balances.windows(2).all(|w| {
+            w[0].amount
+                .is_some_and(|amount| w[0].cents - amount == w[1].cents)
+        }),
+    };
+    let newest = if newest_first { first } else { last };
+    Some((newest.date, newest.cents))
 }
 
 pub fn parse_with(rows: &[Vec<String>], m: &CsvMapping, currency: &str) -> AppResult<Parsed> {
@@ -827,7 +830,11 @@ pub fn parse_with(rows: &[Vec<String>], m: &CsvMapping, currency: &str) -> AppRe
             continue;
         }
         if let Some(balance) = cell(r, m.balance_col).and_then(|b| parse_fixed(&b, 2)) {
-            balances.push((date, balance));
+            balances.push(Balance {
+                date,
+                cents: balance,
+                amount: amount_of(r),
+            });
         }
         let amount = amount_of(r);
         let Some(amount) = amount.filter(|a| *a != 0 && a.abs() <= MAX_CENTS) else {
@@ -958,7 +965,7 @@ pub fn csv_import(
     bytes: Vec<u8>,
     mapping: CsvMapping,
 ) -> AppResult<ImportResult> {
-    let currency = account_currency(conn, &account_id)?;
+    let currency = crate::transactions::currency_of(conn, &account_id)?;
     let parsed = parse(&rows_of(&bytes, &mapping.delimiter)?, &mapping, &currency)?;
     crate::db::backup_before_import(conn)?;
     ingest(conn, &account_id, "csv", file_name, parsed)
@@ -991,7 +998,7 @@ pub fn csv_draft(
     bytes: Vec<u8>,
     mapping: CsvMapping,
 ) -> AppResult<ImportDraft> {
-    let currency = account_currency(conn, &account_id)?;
+    let currency = crate::transactions::currency_of(conn, &account_id)?;
     let Parsed {
         rows: parsed,
         skipped,
@@ -1764,5 +1771,66 @@ mod regression {
             )
             .unwrap();
         assert_eq!(zero, 0);
+    }
+
+    #[test]
+    fn the_own_account_is_not_the_counterparty() {
+        let csv = "Bezeichnung Auftragskonto;IBAN Auftragskonto;BIC Auftragskonto;Bankname Auftragskonto;Buchungstag;Valutadatum;Name Zahlungsbeteiligter;IBAN Zahlungsbeteiligter;Verwendungszweck;Betrag;Waehrung\nGiro;DE89370400440532013000;X;Beispielbank;02.11.2026;02.11.2026;Kiosk Sonne;DE02120300000000202051;Einkauf;-5,00;EUR\n";
+        let rows = read_rows(csv, b';');
+        let (_, m) = guess_mapping(&rows);
+        let parsed = parse_with(&rows, &m, "EUR").unwrap();
+        assert_eq!(parsed.rows[0].counterparty.as_deref(), Some("Kiosk Sonne"));
+        assert_eq!(
+            parsed.rows[0].iban.as_deref(),
+            Some("DE02120300000000202051")
+        );
+    }
+
+    #[test]
+    fn the_balance_of_a_single_day_follows_the_amounts() {
+        let date = NaiveDate::from_ymd_opt(2026, 11, 20).unwrap();
+        let row = |cents, amount| Balance {
+            date,
+            cents,
+            amount: Some(amount),
+        };
+        assert_eq!(latest(&[row(80, -20), row(100, 100)]), Some((date, 80)));
+        assert_eq!(latest(&[row(100, 100), row(80, -20)]), Some((date, 80)));
+    }
+
+    #[test]
+    fn a_rollback_takes_the_opposite_booking_along() {
+        use crate::transactions::tests::{account, input};
+        let conn = crate::db::open_in_memory();
+        account(&conn, "giro");
+        account(&conn, "savings");
+        let row = RawTransaction {
+            date: NaiveDate::from_ymd_opt(2026, 11, 20).unwrap(),
+            value_date: None,
+            amount_cents: -500,
+            counterparty: Some("Sparen".into()),
+            iban: None,
+            purpose: None,
+            creditor: None,
+            mandate: None,
+            order: false,
+        };
+        let parsed = Parsed {
+            rows: vec![row],
+            ..Default::default()
+        };
+        let done = ingest(&conn, "giro", "csv", None, parsed).unwrap();
+        let mut edit = input("giro", "2026-11-20", -500, "Sparen");
+        edit.id = Some(done.new_ids[0].clone());
+        edit.transfer_account_id = Some("savings".into());
+        crate::transactions::save_transaction(&conn, edit).unwrap();
+        let import: String = conn
+            .query_row("SELECT id FROM imports", [], |r| r.get(0))
+            .unwrap();
+        rollback_import(&conn, import).unwrap();
+        let left: i64 = conn
+            .query_row("SELECT count(*) FROM transactions", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
     }
 }

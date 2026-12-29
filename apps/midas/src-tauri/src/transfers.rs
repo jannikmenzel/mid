@@ -4,7 +4,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
 use crate::transactions::{get_transaction, release, uncategorize_transfer, Transaction};
-use crate::util::{fold, iso, parse_date};
+use crate::util::{fold, iso, parse_date, squash};
 
 const WINDOW_DAYS: i64 = 4;
 const PAYPAL_DAYS: i64 = 7;
@@ -24,13 +24,7 @@ struct Booking {
     counterparty: String,
     iban: String,
     source: String,
-}
-
-fn squash(s: &str) -> String {
-    s.chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_uppercase()
+    currency: String,
 }
 
 fn own_accounts(conn: &Connection) -> AppResult<Vec<Own>> {
@@ -67,11 +61,12 @@ fn booking(r: &rusqlite::Row) -> rusqlite::Result<Booking> {
         counterparty: r.get(4)?,
         iban: r.get(5)?,
         source: r.get(6)?,
+        currency: r.get(7)?,
     })
 }
 
 const COLUMNS: &str =
-    "id, account_id, date, amount_cents, coalesce(counterparty, ''), coalesce(counterparty_iban, ''), coalesce(source, '')";
+    "id, account_id, date, amount_cents, coalesce(counterparty, ''), coalesce(counterparty_iban, ''), coalesce(source, ''), currency";
 
 fn close(a: &Booking, b: &Booking) -> bool {
     let (Some(x), Some(y)) = (parse_date(&a.date), parse_date(&b.date)) else {
@@ -138,7 +133,7 @@ fn link(conn: &Connection, ids: &[String], pairs: Pairs) -> AppResult<usize> {
         "SELECT {COLUMNS} FROM transactions
          WHERE account_id <> ?1 AND amount_cents BETWEEN ?2 AND ?3
            AND transfer_peer_id IS NULL AND refund_peer_id IS NULL
-           AND date BETWEEN ?4 AND ?5
+           AND date BETWEEN ?4 AND ?5 AND currency = ?7
          ORDER BY abs(julianday(date) - julianday(?6)), id"
     ))?;
     let mut linked = 0;
@@ -159,7 +154,8 @@ fn link(conn: &Connection, ids: &[String], pairs: Pairs) -> AppResult<usize> {
                     high,
                     iso(day - span),
                     iso(day + span),
-                    t.date
+                    t.date,
+                    t.currency
                 ],
                 booking,
             )?
@@ -263,7 +259,7 @@ pub fn transfer_candidates(conn: &Connection, id: String) -> AppResult<Vec<Trans
 
 pub fn link_transfers(conn: &Connection, first: String, second: String) -> AppResult<()> {
     let mut stmt = conn.prepare(
-        "SELECT account_id, amount_cents, transfer_peer_id IS NOT NULL OR refund_peer_id IS NOT NULL
+        "SELECT account_id, amount_cents, transfer_peer_id IS NOT NULL OR refund_peer_id IS NOT NULL, currency
          FROM transactions WHERE id IN (?1, ?2)",
     )?;
     let rows = stmt
@@ -272,10 +268,13 @@ pub fn link_transfers(conn: &Connection, first: String, second: String) -> AppRe
                 r.get::<_, String>(0)?,
                 r.get::<_, i64>(1)?,
                 r.get::<_, bool>(2)?,
+                r.get::<_, String>(3)?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    let [(a_account, a_amount, a_linked), (b_account, b_amount, b_linked)] = rows.as_slice() else {
+    let [(a_account, a_amount, a_linked, a_currency), (b_account, b_amount, b_linked, b_currency)] =
+        rows.as_slice()
+    else {
         return Err(msg(tr!(
             "Transactions not found",
             "Buchungen nicht gefunden"
@@ -291,6 +290,12 @@ pub fn link_transfers(conn: &Connection, first: String, second: String) -> AppRe
         return Err(msg(tr!(
             "The amounts must have opposite signs and differ by at most a fee of {FEE_PERCENT} %",
             "Die Beträge brauchen entgegengesetzte Vorzeichen und dürfen sich höchstens um eine Gebühr von {FEE_PERCENT} % unterscheiden"
+        )));
+    }
+    if a_currency != b_currency {
+        return Err(msg(tr!(
+            "The bookings have different currencies",
+            "Die Buchungen haben verschiedene Währungen"
         )));
     }
     if *a_linked || *b_linked {
@@ -326,9 +331,16 @@ pub fn unlink_account(conn: &Connection, account: &str) -> AppResult<()> {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    for (id, peer) in pairs {
-        release(conn, &id, &peer)?;
-        uncategorize_transfer(conn, &id)?;
+    for (id, peer) in &pairs {
+        release(conn, id, peer)?;
+        uncategorize_transfer(conn, id)?;
+    }
+    let ids: Vec<String> = pairs
+        .into_iter()
+        .flat_map(|(id, peer)| [id, peer])
+        .collect();
+    if !ids.is_empty() {
+        crate::rules::apply_to(conn, &ids)?;
     }
     Ok(())
 }
@@ -362,6 +374,7 @@ pub fn unlink_transfer(conn: &Connection, id: String) -> AppResult<()> {
     let tx = conn.unchecked_transaction()?;
     release(&tx, &id, &peer)?;
     uncategorize_transfer(&tx, &id)?;
+    crate::rules::apply_to(&tx, &[id, peer])?;
     tx.commit()?;
     Ok(())
 }

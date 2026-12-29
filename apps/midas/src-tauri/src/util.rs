@@ -14,6 +14,13 @@ pub fn normalize_name(s: &str) -> String {
     out
 }
 
+pub fn squash(s: &str) -> String {
+    s.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_uppercase()
+}
+
 const GENERIC_PURPOSE_WORDS: &[&str] = &[
     "abbuchung",
     "beitrag",

@@ -1,5 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
+use chrono::NaiveDate;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
@@ -50,6 +51,17 @@ pub struct Position {
 
 impl Position {
     pub fn apply(&mut self, t: &TradeRow) -> AppResult<()> {
+        if t.kind == "sell" && t.quantity > self.quantity {
+            return Err(msg(tr!(
+                "You cannot sell more than you hold",
+                "Du kannst nicht mehr verkaufen, als du besitzt"
+            )));
+        }
+        self.replay(t);
+        Ok(())
+    }
+
+    pub fn replay(&mut self, t: &TradeRow) {
         match t.kind.as_str() {
             "buy" => {
                 self.cost_cents += value_cents(t.quantity, t.price_micros) + t.fees_cents;
@@ -57,21 +69,18 @@ impl Position {
                 self.last_price_micros = t.price_micros;
             }
             "sell" => {
-                if t.quantity > self.quantity {
-                    return Err(msg(tr!(
-                        "You cannot sell more than you hold",
-                        "Du kannst nicht mehr verkaufen, als du besitzt"
-                    )));
+                let sold = t.quantity.min(self.quantity);
+                if sold <= 0 {
+                    return;
                 }
                 let part = div_round(
-                    self.cost_cents as i128 * t.quantity as i128,
+                    self.cost_cents as i128 * sold as i128,
                     self.quantity as i128,
                 ) as i64;
-                let proceeds =
-                    value_cents(t.quantity, t.price_micros) - t.fees_cents - t.taxes_cents;
+                let proceeds = value_cents(sold, t.price_micros) - t.fees_cents - t.taxes_cents;
                 self.realized_cents += proceeds - part;
                 self.cost_cents -= part;
-                self.quantity -= t.quantity;
+                self.quantity -= sold;
                 self.last_price_micros = t.price_micros;
             }
             "dividend" => self.dividends_cents += t.amount_cents - t.taxes_cents - t.fees_cents,
@@ -84,17 +93,47 @@ impl Position {
             }
             _ => {}
         }
-        Ok(())
     }
+}
+
+#[derive(Debug, Default)]
+pub struct Splits(BTreeMap<String, i64>);
+
+impl Splits {
+    pub fn of<'a>(trades: impl IntoIterator<Item = &'a TradeRow>) -> Self {
+        Self(
+            trades
+                .into_iter()
+                .filter(|t| t.kind == "split" && t.quantity > 0)
+                .map(|t| (t.date.clone(), t.quantity))
+                .collect(),
+        )
+    }
+
+    pub fn factor_after(&self, day: NaiveDate) -> f64 {
+        let day = iso(day);
+        self.0
+            .iter()
+            .filter(|(date, _)| **date > day)
+            .map(|(_, quantity)| *quantity as f64 / QTY as f64)
+            .product()
+    }
+}
+
+pub fn splits_of(conn: &Connection, security: &str) -> AppResult<Splits> {
+    let splits = conn
+        .prepare("SELECT date, quantity FROM trades WHERE security_id = ?1 AND kind = 'split' AND quantity > 0")?
+        .query_map(params![security], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(Splits(splits))
 }
 
 pub fn positions(trades: &[TradeRow]) -> HashMap<(String, String), Position> {
     let mut out: HashMap<(String, String), Position> = HashMap::new();
     for t in trades {
-        let _ = out
-            .entry((t.account_id.clone(), t.security_id.clone()))
+        out.entry((t.account_id.clone(), t.security_id.clone()))
             .or_default()
-            .apply(t);
+            .replay(t);
     }
     out
 }
@@ -242,10 +281,13 @@ pub fn save_security(conn: &Connection, input: SecurityInput) -> AppResult<Strin
     }
     let id = match input.id {
         Some(id) => {
-            conn.execute(
+            let changed = conn.execute(
                 "UPDATE securities SET name = ?2, isin = ?3, symbol = ?4, kind = ?5, currency = ?6 WHERE id = ?1",
                 params![id, name, isin, symbol, input.kind, currency],
             )?;
+            if changed == 0 {
+                return Err(msg(tr!("Security not found", "Wertpapier nicht gefunden")));
+            }
             id
         }
         None => {
@@ -364,12 +406,15 @@ pub fn save_trade(conn: &Connection, input: TradeInput) -> AppResult<String> {
     };
     let id = match &input.id {
         Some(id) => {
-            tx.execute(
+            let changed = tx.execute(
                 "UPDATE trades SET account_id = ?2, security_id = ?3, date = ?4, kind = ?5, quantity = ?6, price_micros = ?7, amount_cents = ?8,
                      fees_cents = ?9, taxes_cents = ?10, note = ?11
                  WHERE id = ?1",
                 params![id, input.account_id, input.security_id, date, input.kind, input.quantity, input.price_micros, input.amount_cents, input.fees_cents, input.taxes_cents, note],
             )?;
+            if changed == 0 {
+                return Err(msg(tr!("Order not found", "Order nicht gefunden")));
+            }
             id.clone()
         }
         None => {
@@ -382,6 +427,12 @@ pub fn save_trade(conn: &Connection, input: TradeInput) -> AppResult<String> {
             id
         }
     };
+    if input.kind == "split" {
+        tx.execute(
+            "UPDATE securities SET dividends_checked_at = NULL WHERE id = ?1",
+            params![input.security_id],
+        )?;
+    }
     check_position(&tx, &input.account_id, &input.security_id)?;
     if let Some((account, security)) = previous {
         check_position(&tx, &account, &security)?;
@@ -525,10 +576,13 @@ pub fn save_valuation(conn: &Connection, input: ValuationInput) -> AppResult<Str
     let note = clean(input.note);
     match input.id {
         Some(id) => {
-            conn.execute(
+            let changed = conn.execute(
                 "UPDATE valuations SET date = ?2, value_cents = ?3, note = ?4 WHERE id = ?1",
                 params![id, date, input.value_cents, note],
             )?;
+            if changed == 0 {
+                return Err(msg(tr!("Value not found", "Wert nicht gefunden")));
+            }
             Ok(id)
         }
         None => {
@@ -811,5 +865,38 @@ mod regression {
         assert!(!valid_symbol("A/../x"));
         assert!(!valid_symbol("X?range=max"));
         assert!(!valid_symbol(""));
+    }
+
+    #[test]
+    fn a_sale_that_exceeds_the_holding_by_rounding_closes_the_position() {
+        let row = |kind: &str, quantity| TradeRow {
+            account_id: "depot".into(),
+            security_id: "coin".into(),
+            date: "2026-01-01".into(),
+            kind: kind.into(),
+            quantity,
+            price_micros: 1_000_000,
+            amount_cents: 0,
+            fees_cents: 0,
+            taxes_cents: 0,
+        };
+        let trades = [
+            row("buy", 12_345_678),
+            row("buy", 12_345_678),
+            row("sell", 24_691_357),
+        ];
+        let held = positions(&trades);
+        assert_eq!(held.values().next().unwrap().quantity, 0);
+        let mut strict = Position::default();
+        assert!(strict.apply(&trades[2]).is_err());
+    }
+
+    #[test]
+    fn a_missing_order_is_not_saved() {
+        let conn = open_in_memory();
+        let etf = depot(&conn);
+        let mut order = trade(&etf, "2026-01-01", "buy", 1.0, 1.0);
+        order.id = Some("gone".into());
+        assert!(save_trade(&conn, order).is_err());
     }
 }

@@ -103,6 +103,10 @@ pub fn pick_symbol(json: &Value, currency: &str) -> Option<String> {
     preferred.or(symbols.first()).map(|s| s.to_string())
 }
 
+fn local_day(stamp: i64, offset: i64) -> Option<NaiveDate> {
+    DateTime::from_timestamp(stamp + offset, 0).map(|d| d.date_naive())
+}
+
 pub fn parse_chart(json: &Value) -> Option<Chart> {
     let result = json.get("chart")?.get("result")?.get(0)?;
     let mut currency = result.get("meta")?.get("currency")?.as_str()?.to_string();
@@ -112,6 +116,11 @@ pub fn parse_chart(json: &Value) -> Option<Chart> {
     } else {
         1.0
     };
+    let offset = result
+        .get("meta")?
+        .get("gmtoffset")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
     let stamps = result.get("timestamp")?.as_array()?;
     let closes = result
         .get("indicators")?
@@ -124,7 +133,7 @@ pub fn parse_chart(json: &Value) -> Option<Chart> {
         let (Some(t), Some(c)) = (t.as_i64(), c.as_f64()) else {
             continue;
         };
-        let Some(day) = DateTime::from_timestamp(t, 0).map(|d| d.date_naive()) else {
+        let Some(day) = local_day(t, offset) else {
             continue;
         };
         let micros = (c * scale * 1_000_000.0).round() as i64;
@@ -143,7 +152,7 @@ pub fn parse_chart(json: &Value) -> Option<Chart> {
         .map(|m| {
             m.values()
                 .filter_map(|d| {
-                    let day = DateTime::from_timestamp(d.get("date")?.as_i64()?, 0)?.date_naive();
+                    let day = local_day(d.get("date")?.as_i64()?, offset)?;
                     let micros = (d.get("amount")?.as_f64()? * scale * 1_000_000.0).round() as i64;
                     (micros > 0).then_some((day, micros))
                 })
@@ -305,7 +314,9 @@ fn store(conn: &Connection, provider: &str, fetched: Vec<Fetched>) -> AppResult<
                         params![id, symbol],
                     )?;
                 }
+                let splits = crate::assets::splits_of(&tx, &id)?;
                 for (day, price) in closes {
+                    let price = (price as f64 * splits.factor_after(day)).round() as i64;
                     tx.execute(
                         "INSERT INTO prices (security_id, date, price_micros, source) VALUES (?1, ?2, ?3, ?4)
                          ON CONFLICT(security_id, date) DO UPDATE SET price_micros = excluded.price_micros, source = excluded.source
@@ -501,5 +512,41 @@ mod tests {
         assert_eq!(chart.dividends[0].1, 250_000);
         assert_eq!(chart.dividends[1].1, 360_000);
         assert!(chart.dividends[0].0 < chart.dividends[1].0);
+    }
+
+    #[test]
+    fn days_follow_the_exchange() {
+        let json = json!({ "chart": { "result": [{ "meta": { "currency": "AUD", "gmtoffset": 39600 }, "timestamp": [1763938800], "indicators": { "quote": [{ "close": [2.0] }] } }] } });
+        assert_eq!(
+            parse_chart(&json).unwrap().closes[0].0,
+            NaiveDate::from_ymd_opt(2025, 11, 24).unwrap()
+        );
+    }
+
+    #[test]
+    fn closes_before_a_split_are_stored_in_the_units_of_their_day() {
+        let conn = crate::db::open_in_memory();
+        let etf = crate::assets::tests::depot(&conn);
+        for (day, kind, quantity, price) in [
+            ("2026-01-10", "buy", 1.0, 400.0),
+            ("2026-06-10", "split", 4.0, 0.0),
+        ] {
+            let order = crate::assets::tests::trade(&etf, day, kind, quantity, price);
+            crate::assets::save_trade(&conn, order).unwrap();
+        }
+        let day = |d| NaiveDate::from_ymd_opt(2026, 6, d).unwrap();
+        let fetched = Fetched::Ok {
+            id: etf,
+            symbol: None,
+            closes: vec![(day(9), 100_000_000), (day(10), 100_000_000)],
+            dividends: Vec::new(),
+        };
+        store(&conn, "yahoo", vec![fetched]).unwrap();
+        for d in [9, 10] {
+            assert_eq!(
+                crate::networth::account_values(&conn, day(d)).unwrap()["depot"].securities_cents,
+                40_000
+            );
+        }
     }
 }

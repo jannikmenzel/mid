@@ -842,7 +842,7 @@ piel gezahlt</td></tr></table>\r\n";
                 mails.push(m);
             }
         }
-        for b in crate::paypal::bookings(mails) {
+        for b in crate::paypal::bookings(mails, crate::util::today()) {
             println!(
                 "{} {:>9} {:<40} {}",
                 b.date,

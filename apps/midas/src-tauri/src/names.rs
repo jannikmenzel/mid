@@ -107,13 +107,20 @@ fn expand_umlauts(raw: &str) -> String {
     out
 }
 
+const SPELLED_OUT: &[&str] = &[
+    "boeing", "coesfeld", "goethe", "itzehoe", "moers", "oetker", "phoenix", "soest",
+];
+
 fn german_umlauts(raw: &str) -> String {
     let expanded = expand_umlauts(raw);
     expanded
         .split_whitespace()
         .map(|word| {
             let chars: Vec<char> = word.chars().collect();
-            if chars.iter().filter(|c| c.is_alphabetic()).count() < 5 {
+            let lower = word.to_lowercase();
+            if chars.iter().filter(|c| c.is_alphabetic()).count() < 5
+                || SPELLED_OUT.iter().any(|name| lower.starts_with(name))
+            {
                 return word.to_string();
             }
             let mut out = String::with_capacity(word.len());
@@ -156,7 +163,7 @@ fn german_umlauts(raw: &str) -> String {
                         || matches!(pair, Some(('a' | 'A', 'e' | 'E')))
                             && i > 0
                             && after.is_some_and(|c| matches!(c, 'r' | 'R'))
-                        || i > 0 && matches!(ending.as_str(), "l" | "ll");
+                        || i > 0 && matches!(ending.as_str(), "l" | "ll" | "la" | "las");
                     if skip {
                         out.push(chars[i]);
                         i += 1;
@@ -520,6 +527,14 @@ mod tests {
         assert_eq!(s("Manuel Muster").as_deref(), Some("Manuel Muster"));
         assert_eq!(s("Aktuell Verlag").as_deref(), Some("Aktuell Verlag"));
         assert_eq!(s("Mueller Muster").as_deref(), Some("Müller Muster"));
+    }
+
+    #[test]
+    fn names_with_a_spoken_e_stay() {
+        for name in ["Manuela Muster", "Michaela Muster", "Itzehoer Versicherung"] {
+            assert_eq!(german_umlauts(name), name);
+        }
+        assert_eq!(german_umlauts("Mueller"), "Müller");
     }
 
     #[test]

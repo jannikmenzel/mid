@@ -132,64 +132,18 @@ impl Data {
     }
 
     fn at(&self, day: NaiveDate) -> Snapshot {
-        let mut ledger: HashMap<&str, i64> = HashMap::new();
-        for (d, account, amount, _) in &self.ledger {
-            if *d > day {
-                break;
-            }
-            *ledger.entry(account.as_str()).or_default() += amount;
+        self.walk(None).at(day)
+    }
+
+    fn walk<'a>(&'a self, only: Option<&'a HashSet<&'a str>>) -> Walk<'a> {
+        Walk {
+            data: self,
+            only,
+            ledger: HashMap::new(),
+            positions: HashMap::new(),
+            booked: 0,
+            traded: 0,
         }
-        let mut positions: HashMap<(&str, &str), Position> = HashMap::new();
-        for (d, t) in &self.trades {
-            if *d > day {
-                break;
-            }
-            let _ = positions
-                .entry((t.account_id.as_str(), t.security_id.as_str()))
-                .or_default()
-                .apply(t);
-        }
-        let mut securities: HashMap<&str, i64> = HashMap::new();
-        let mut invested: HashMap<&str, i64> = HashMap::new();
-        for ((account, security), pos) in &positions {
-            let price = latest(self.prices.get(*security), day).unwrap_or(pos.last_price_micros);
-            *securities.entry(account).or_default() += value_cents(pos.quantity, price);
-            *invested.entry(account).or_default() += pos.cost_cents;
-        }
-        let accounts = self
-            .accounts
-            .iter()
-            .map(|a| {
-                let cash = a.opening + ledger.get(a.id.as_str()).copied().unwrap_or(0);
-                let (cash, sec, inv) = match basis(&a.kind) {
-                    Basis::Ledger => (cash, 0, 0),
-                    Basis::Depot => match self.synced_value(&a.id, day) {
-                        Some((value, contribution)) => (0, value, contribution),
-                        None => (
-                            cash,
-                            securities.get(a.id.as_str()).copied().unwrap_or(0),
-                            invested.get(a.id.as_str()).copied().unwrap_or(0),
-                        ),
-                    },
-                    Basis::Valuation => {
-                        let v = latest(self.valuations.get(&a.id), day).unwrap_or(0);
-                        (if a.kind == "loan" { -v.abs() } else { v }, 0, 0)
-                    }
-                };
-                AccountValue {
-                    id: a.id.clone(),
-                    name: a.name.clone(),
-                    kind: a.kind.clone(),
-                    color: a.color.clone(),
-                    in_net_worth: a.in_net_worth,
-                    value_cents: cash + sec,
-                    cash_cents: cash,
-                    securities_cents: sec,
-                    invested_cents: inv,
-                }
-            })
-            .collect();
-        Snapshot { accounts }
     }
 
     fn synced_value(&self, account: &str, day: NaiveDate) -> Option<(i64, i64)> {
@@ -207,15 +161,6 @@ impl Data {
             .filter(|a| a.in_net_worth && basis(&a.kind) == Basis::Depot)
             .map(|a| a.id.as_str())
             .collect()
-    }
-
-    fn values_of(&self, day: NaiveDate, ids: &HashSet<&str>) -> i64 {
-        self.at(day)
-            .accounts
-            .iter()
-            .filter(|a| ids.contains(a.id.as_str()))
-            .map(|a| a.value_cents)
-            .sum()
     }
 
     fn flows_of(&self, ids: &HashSet<&str>) -> BTreeMap<NaiveDate, (i64, i64)> {
@@ -250,6 +195,81 @@ impl Data {
             }
         }
         out
+    }
+}
+
+struct Walk<'a> {
+    data: &'a Data,
+    only: Option<&'a HashSet<&'a str>>,
+    ledger: HashMap<&'a str, i64>,
+    positions: HashMap<(&'a str, &'a str), Position>,
+    booked: usize,
+    traded: usize,
+}
+
+impl<'a> Walk<'a> {
+    fn at(&mut self, day: NaiveDate) -> Snapshot {
+        let data = self.data;
+        let wanted = |account: &str| self.only.is_none_or(|only| only.contains(account));
+        while let Some((_, account, amount, _)) =
+            data.ledger.get(self.booked).filter(|l| l.0 <= day)
+        {
+            if wanted(account) {
+                *self.ledger.entry(account.as_str()).or_default() += amount;
+            }
+            self.booked += 1;
+        }
+        while let Some((_, t)) = data.trades.get(self.traded).filter(|t| t.0 <= day) {
+            if wanted(&t.account_id) {
+                self.positions
+                    .entry((t.account_id.as_str(), t.security_id.as_str()))
+                    .or_default()
+                    .replay(t);
+            }
+            self.traded += 1;
+        }
+        let mut securities: HashMap<&str, i64> = HashMap::new();
+        let mut invested: HashMap<&str, i64> = HashMap::new();
+        for ((account, security), pos) in &self.positions {
+            let price = latest(data.prices.get(*security), day).unwrap_or(pos.last_price_micros);
+            *securities.entry(account).or_default() += value_cents(pos.quantity, price);
+            *invested.entry(account).or_default() += pos.cost_cents;
+        }
+        let accounts = data
+            .accounts
+            .iter()
+            .filter(|a| wanted(&a.id))
+            .map(|a| {
+                let cash = a.opening + self.ledger.get(a.id.as_str()).copied().unwrap_or(0);
+                let (cash, sec, inv) = match basis(&a.kind) {
+                    Basis::Ledger => (cash, 0, 0),
+                    Basis::Depot => match data.synced_value(&a.id, day) {
+                        Some((value, contribution)) => (0, value, contribution),
+                        None => (
+                            cash,
+                            securities.get(a.id.as_str()).copied().unwrap_or(0),
+                            invested.get(a.id.as_str()).copied().unwrap_or(0),
+                        ),
+                    },
+                    Basis::Valuation => {
+                        let v = latest(data.valuations.get(&a.id), day).unwrap_or(0);
+                        (if a.kind == "loan" { -v.abs() } else { v }, 0, 0)
+                    }
+                };
+                AccountValue {
+                    id: a.id.clone(),
+                    name: a.name.clone(),
+                    kind: a.kind.clone(),
+                    color: a.color.clone(),
+                    in_net_worth: a.in_net_worth,
+                    value_cents: cash + sec,
+                    cash_cents: cash,
+                    securities_cents: sec,
+                    invested_cents: inv,
+                }
+            })
+            .collect();
+        Snapshot { accounts }
     }
 }
 
@@ -398,10 +418,11 @@ pub fn range_start(range: &str, now: NaiveDate, first: Option<NaiveDate>) -> Nai
 pub fn history_at(conn: &Connection, range: &str, now: NaiveDate) -> AppResult<Vec<Point>> {
     let data = Data::load(conn)?;
     let start = range_start(range, now, data.first_date());
+    let mut walk = data.walk(None);
     Ok(sample_dates(start, now)
         .into_iter()
         .map(|d| {
-            let snap = data.at(d);
+            let snap = walk.at(d);
             Point {
                 date: iso(d),
                 total_cents: snap.total(),
@@ -516,11 +537,12 @@ pub fn performance_series(
         .find(|(_, (i, o))| *i != 0 || *o != 0)
         .map(|(d, _)| *d);
     let first = [first_history, first_flow].into_iter().flatten().min();
-    let value = |day: NaiveDate| {
+    let mut walk = data.walk(Some(&replay));
+    let mut value = |day: NaiveDate| {
         let replayed = if replay.is_empty() {
             0
         } else {
-            data.values_of(day, &replay)
+            walk.at(day).accounts.iter().map(|a| a.value_cents).sum()
         };
         replayed + history.values().map(|s| history_value(s, day)).sum::<i64>()
     };

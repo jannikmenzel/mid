@@ -4,7 +4,7 @@ use chrono::{Datelike, Months, NaiveDate};
 use rusqlite::Connection;
 use serde::Serialize;
 
-use crate::assets::{positions, value_cents, TradeRow, QTY};
+use crate::assets::{positions, value_cents, Splits, TradeRow, QTY};
 use crate::error::AppResult;
 use crate::util::{iso, parse_date, today};
 
@@ -185,9 +185,13 @@ pub fn calendar_at(
         if held <= 0 {
             continue;
         }
+        let splits = Splits::of(list.iter().copied());
         let own: Vec<(NaiveDate, i64)> = paid
             .iter()
-            .filter_map(|(day, amount)| Some((*day, per_share(*amount, quantity_at(list, *day))?)))
+            .filter_map(|(day, amount)| {
+                let quantity = quantity_at(list, *day) as f64 * splits.factor_after(*day);
+                Some((*day, per_share(*amount, quantity.round() as i64)?))
+            })
             .collect();
         let window = sub_months(today, 24);
         let recent = |list: &[(NaiveDate, i64)]| list.iter().filter(|(d, _)| *d > window).count();

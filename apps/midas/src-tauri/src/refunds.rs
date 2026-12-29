@@ -117,7 +117,7 @@ fn pair(conn: &Connection, refunds: Vec<Booking>, payments: Vec<Booking>) -> App
         }
         if let Some((_, payment)) = best {
             conn.execute(
-                "UPDATE transactions SET refund_peer_id = ?2, category_id = 'refunds', category_locked = 0,
+                "UPDATE transactions SET refund_peer_id = ?2, category_id = (SELECT id FROM categories WHERE id = 'refunds'), category_locked = 0,
                      category_source = NULL, rule_id = NULL, contract_id = NULL, contract_locked = 0
                  WHERE id = ?1",
                 params![refund.id, payment.id],
@@ -135,6 +135,9 @@ fn pair(conn: &Connection, refunds: Vec<Booking>, payments: Vec<Booking>) -> App
 
 fn link(conn: &Connection, ids: Option<&[String]>) -> AppResult<usize> {
     let refunds = bookings(conn, true, ids)?;
+    if refunds.is_empty() {
+        return Ok(0);
+    }
     let payments = bookings(conn, false, None)?;
     pair(conn, refunds, payments)
 }
@@ -144,8 +147,11 @@ pub fn link_new(conn: &Connection, ids: &[String]) -> AppResult<usize> {
         return Ok(0);
     }
     let forward = link(conn, Some(ids))?;
-    let refunds = bookings(conn, true, None)?;
     let payments = bookings(conn, false, Some(ids))?;
+    if payments.is_empty() {
+        return Ok(forward);
+    }
+    let refunds = bookings(conn, true, None)?;
     Ok(forward + pair(conn, refunds, payments)?)
 }
 
@@ -155,7 +161,10 @@ pub fn link_all(conn: &Connection) -> AppResult<()> {
 }
 
 pub fn relink_refunds(conn: &Connection) -> AppResult<usize> {
-    link(conn, None)
+    let tx = conn.unchecked_transaction()?;
+    let linked = link(&tx, None)?;
+    tx.commit()?;
+    Ok(linked)
 }
 
 pub fn unlink_transfers(conn: &Connection) -> AppResult<usize> {
@@ -173,11 +182,22 @@ pub fn unlink_transfers(conn: &Connection) -> AppResult<usize> {
 
 pub fn link_refunds(conn: &Connection, first: String, second: String) -> AppResult<()> {
     let mut stmt =
-        conn.prepare("SELECT id, amount_cents FROM transactions WHERE id IN (?1, ?2)")?;
+        conn.prepare("SELECT id, amount_cents FROM transactions WHERE id IN (?1, ?2) AND transfer_peer_id IS NULL")?;
     let rows = stmt.query_map(params![&first, &second], |r| {
         Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
     })?;
     let amounts = rows.collect::<Result<Vec<_>, _>>()?;
+    let transfers: i64 = conn.query_row(
+        "SELECT count(*) FROM transactions WHERE id IN (?1, ?2) AND transfer_peer_id IS NOT NULL",
+        params![&first, &second],
+        |r| r.get(0),
+    )?;
+    if transfers > 0 {
+        return Err(msg(tr!(
+            "One of the bookings is already linked",
+            "Eine der Buchungen ist schon verknüpft"
+        )));
+    }
     if amounts.len() != 2 {
         return Err(msg(tr!(
             "Transactions not found",
@@ -195,12 +215,11 @@ pub fn link_refunds(conn: &Connection, first: String, second: String) -> AppResu
         }
     };
     let tx = conn.unchecked_transaction()?;
+    let mut freed = unlink(&tx, refund)?;
+    freed.extend(unlink(&tx, payment)?);
+    freed.retain(|id| id != refund && id != payment);
     tx.execute(
-        "UPDATE transactions SET refund_peer_id = NULL WHERE id IN (?1, ?2) OR refund_peer_id IN (?1, ?2)",
-        params![&first, &second],
-    )?;
-    tx.execute(
-        "UPDATE transactions SET refund_peer_id = ?2, category_id = 'refunds', category_locked = 0,
+        "UPDATE transactions SET refund_peer_id = ?2, category_id = (SELECT id FROM categories WHERE id = 'refunds'), category_locked = 0,
              category_source = NULL, rule_id = NULL, contract_id = NULL, contract_locked = 0
          WHERE id = ?1",
         params![refund, payment],
@@ -209,18 +228,35 @@ pub fn link_refunds(conn: &Connection, first: String, second: String) -> AppResu
         "UPDATE transactions SET refund_peer_id = ?2 WHERE id = ?1",
         params![payment, refund],
     )?;
+    if !freed.is_empty() {
+        crate::rules::apply_to(&tx, &freed)?;
+    }
     tx.commit()?;
     Ok(())
 }
 
 pub fn unlink_refund(conn: &Connection, id: String) -> AppResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    let freed = unlink(&tx, &id)?;
+    crate::rules::apply_to(&tx, &freed)?;
+    tx.commit()?;
+    Ok(())
+}
+
+fn unlink(conn: &Connection, id: &str) -> AppResult<Vec<String>> {
+    let linked = conn
+        .prepare(
+            "SELECT id FROM transactions WHERE (id = ?1 AND refund_peer_id IS NOT NULL) OR refund_peer_id = ?1",
+        )?
+        .query_map(params![id], |r| r.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
     conn.execute(
         "UPDATE transactions SET refund_peer_id = NULL,
              category_id = CASE WHEN category_id = 'refunds' AND category_locked = 0 THEN NULL ELSE category_id END
-         WHERE id = ?1 OR refund_peer_id = ?1",
+         WHERE id = ?1 AND refund_peer_id IS NOT NULL OR refund_peer_id = ?1",
         params![id],
     )?;
-    Ok(())
+    Ok(linked)
 }
 
 pub fn linked_positive_ids(conn: &Connection) -> AppResult<HashSet<String>> {
@@ -495,5 +531,44 @@ mod tests {
             .unwrap()
             .refund_peer_id
             .is_none());
+    }
+
+    #[test]
+    fn an_unlinked_refund_stays_unlinked_and_a_replaced_one_is_freed() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let save = |date: &str, cents| {
+            save_transaction(&conn, input("giro", date, cents, "Beispiel Shop"))
+                .unwrap()
+                .id
+        };
+        let payment = save("2026-03-01", -700);
+        let refund = save("2026-03-05", 700);
+        unlink_refund(&conn, refund.clone()).unwrap();
+        let mut note = input("giro", "2026-03-05", 700, "Beispiel Shop");
+        note.id = Some(refund.clone());
+        note.name = get_transaction(&conn, refund.clone()).unwrap().name;
+        note.note = Some("Notiz".into());
+        let saved = save_transaction(&conn, note).unwrap();
+        assert_eq!(saved.refund_peer_id, None);
+
+        link_refunds(&conn, refund.clone(), payment.clone()).unwrap();
+        let other = save("2026-03-06", 300);
+        link_refunds(&conn, other, payment).unwrap();
+        let freed = get_transaction(&conn, refund).unwrap();
+        assert_eq!((freed.refund_peer_id, freed.category_id), (None, None));
+    }
+
+    #[test]
+    fn refunds_work_without_their_category_and_it_cannot_be_deleted() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        assert!(crate::categories::delete_category(&conn, "refunds".into()).is_err());
+        conn.execute("DELETE FROM categories WHERE id = 'refunds'", [])
+            .unwrap();
+        save_transaction(&conn, input("giro", "2026-03-01", -700, "Beispiel Shop")).unwrap();
+        let refund =
+            save_transaction(&conn, input("giro", "2026-03-05", 700, "Beispiel Shop")).unwrap();
+        assert!(refund.refund_peer_id.is_some());
     }
 }

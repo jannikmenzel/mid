@@ -299,7 +299,7 @@ fn same_payee(a: &Mail, b: &Mail) -> bool {
     key(a) == key(b)
 }
 
-pub fn bookings(mut mails: Vec<Mail>) -> Vec<Booking> {
+pub fn bookings(mut mails: Vec<Mail>, today: NaiveDate) -> Vec<Booking> {
     let mut codes = HashSet::new();
     mails.retain(|m| {
         m.code
@@ -313,11 +313,12 @@ pub fn bookings(mut mails: Vec<Mail>) -> Vec<Booking> {
         .collect();
     mails.retain(|m| {
         m.kind != Kind::Authorization
-            || !receipts.iter().any(|r| {
-                r.amount == m.amount
-                    && (r.date - m.date).num_days().abs() <= PAIR_DAYS
-                    && same_payee(r, m)
-            })
+            || (today - m.date).num_days() > PAIR_DAYS
+                && !receipts.iter().any(|r| {
+                    r.amount == m.amount
+                        && (r.date - m.date).num_days().abs() <= PAIR_DAYS
+                        && same_payee(r, m)
+                })
     });
     mails.sort_by_key(|m| m.date);
     mails.into_iter().flat_map(rows).collect()
@@ -361,7 +362,12 @@ fn rows(m: Mail) -> Vec<Booking> {
     }
 }
 
-pub fn store_mails(conn: &Connection, account_id: &str, raw: &[Vec<u8>]) -> AppResult<PaypalSync> {
+pub fn store_mails(
+    conn: &Connection,
+    account_id: &str,
+    raw: &[Vec<u8>],
+    today: NaiveDate,
+) -> AppResult<PaypalSync> {
     let mut mails = Vec::new();
     let mut unverified = 0;
     for r in raw {
@@ -371,7 +377,7 @@ pub fn store_mails(conn: &Connection, account_id: &str, raw: &[Vec<u8>]) -> AppR
             Read::Other => {}
         }
     }
-    let result = store_as(conn, account_id, SOURCE, bookings(mails), None, true)?;
+    let result = store_as(conn, account_id, SOURCE, bookings(mails, today), None, true)?;
     Ok(PaypalSync {
         account_id: account_id.to_string(),
         imported: result.imported,
@@ -380,20 +386,6 @@ pub fn store_mails(conn: &Connection, account_id: &str, raw: &[Vec<u8>]) -> AppR
         unverified,
         new_ids: result.new_ids,
     })
-}
-
-fn finish(conn: &Connection, id: &str, error: Option<&str>) -> AppResult<()> {
-    match error {
-        None => conn.execute(
-            "UPDATE bank_connections SET last_sync_at = ?2, last_error = NULL WHERE id = ?1",
-            params![id, now_ts()],
-        )?,
-        Some(e) => conn.execute(
-            "UPDATE bank_connections SET last_error = ?2 WHERE id = ?1",
-            params![id, e],
-        )?,
-    };
-    Ok(())
 }
 
 fn run(state: &AppState) -> AppResult<PaypalSync> {
@@ -421,8 +413,8 @@ fn run(state: &AppState) -> AppResult<PaypalSync> {
         since(s.synced_at.as_deref(), today()),
     );
     let conn = state.conn()?;
-    let result = fetched.and_then(|raw| store_mails(&conn, &account_id, &raw));
-    let finished = finish(
+    let result = fetched.and_then(|raw| store_mails(&conn, &account_id, &raw, today()));
+    let finished = crate::bank::finish(
         &conn,
         &s.id,
         result.as_ref().err().map(|e| e.to_string()).as_deref(),
@@ -491,6 +483,10 @@ pub(crate) mod tests {
 
     pub const PASS: &str = "mx.example.net; dkim=pass header.i=@paypal.de header.s=sel";
 
+    fn day(date: &str) -> NaiveDate {
+        parse_date(date).unwrap()
+    }
+
     fn payment() -> Vec<u8> {
         eml(
             "Beleg für Ihre Zahlung an Beispiel Versand GmbH",
@@ -539,7 +535,7 @@ pub(crate) mod tests {
             "1AB23456CD7890123",
         );
         m.bank_cents = 4990;
-        let rows = bookings(vec![m]);
+        let rows = bookings(vec![m], day("2026-12-31"));
         assert_eq!(
             amounts(&rows),
             vec![(-4990, Some("Beispiel Versand GmbH")), (4990, None)]
@@ -574,7 +570,7 @@ pub(crate) mod tests {
             "Kiosk Morgenrot",
             "4AB23456CD7890123",
         );
-        let rows = bookings(vec![auth, receipt, alone]);
+        let rows = bookings(vec![auth, receipt, alone], day("2026-12-31"));
         assert_eq!(
             amounts(&rows),
             vec![
@@ -601,7 +597,7 @@ pub(crate) mod tests {
             "6AB23456CD7890123",
         );
         let again = a.clone();
-        assert_eq!(bookings(vec![a, b, again]).len(), 2);
+        assert_eq!(bookings(vec![a, b, again], day("2026-12-31")).len(), 2);
     }
 
     #[test]
@@ -611,7 +607,7 @@ pub(crate) mod tests {
         let mut payout = mail(Kind::Payout, "2026-12-08", 1544, "", "7AB23456CD7890123");
         payout.counterparty = None;
         payout.bank = Some("Beispielbank, x-1234".into());
-        let rows = bookings(vec![refund, payout]);
+        let rows = bookings(vec![refund, payout], day("2026-12-31"));
         assert_eq!(
             amounts(&rows),
             vec![
@@ -663,9 +659,15 @@ pub(crate) mod tests {
             &["Sie haben 10,00 € EUR an Beispiel Versand GmbH gezahlt"],
         );
         let login = eml("Login mit neuem Gerät", PASS, &["Neues Gerät erkannt"]);
-        let first = store_mails(&conn, "paypal", &[payment(), spoofed, login]).unwrap();
+        let first = store_mails(
+            &conn,
+            "paypal",
+            &[payment(), spoofed, login],
+            day("2026-12-31"),
+        )
+        .unwrap();
         assert_eq!((first.imported, first.unverified), (2, 1));
-        let second = store_mails(&conn, "paypal", &[payment()]).unwrap();
+        let second = store_mails(&conn, "paypal", &[payment()], day("2026-12-31")).unwrap();
         assert_eq!((second.imported, second.duplicates), (0, 2));
         let page = list_transactions(
             &conn,
@@ -710,6 +712,7 @@ pub(crate) mod tests {
             &conn,
             "paypal",
             &[vending("07.12.2026", "5AB23456CD7890123")],
+            day("2026-12-31"),
         )
         .unwrap();
         assert_eq!(first.imported, 1);
@@ -717,6 +720,7 @@ pub(crate) mod tests {
             &conn,
             "paypal",
             &[vending("08.12.2026", "6AB23456CD7890123")],
+            day("2026-12-31"),
         )
         .unwrap();
         assert_eq!((second.imported, second.duplicates), (1, 0));
@@ -729,6 +733,7 @@ pub(crate) mod tests {
             &conn,
             "paypal",
             &[vending("10.12.2026", "7AB23456CD7890123")],
+            day("2026-12-31"),
         )
         .unwrap();
         assert_eq!(
@@ -767,7 +772,7 @@ pub(crate) mod tests {
         );
         assert_eq!(saved.account_id.as_deref(), Some("paypal"));
         assert!(saved.has_password);
-        finish(&conn, &stored(&conn).unwrap().unwrap().id, None).unwrap();
+        crate::bank::finish(&conn, &stored(&conn).unwrap().unwrap().id, None).unwrap();
 
         let kept = plan(&conn, input("paypal", None)).unwrap();
         assert_eq!(kept.password, "geheim");
@@ -829,5 +834,20 @@ pub(crate) mod tests {
             address("mail.example.org:1993").unwrap(),
             ("mail.example.org".into(), 1993)
         );
+    }
+
+    #[test]
+    fn a_fresh_authorization_waits_for_its_receipt() {
+        let auth = || {
+            mail(
+                Kind::Authorization,
+                "2026-11-17",
+                5099,
+                "Pizzeria Sonne",
+                "2AB23456CD7890123",
+            )
+        };
+        assert!(bookings(vec![auth()], day("2026-11-18")).is_empty());
+        assert_eq!(bookings(vec![auth()], day("2026-11-25")).len(), 1);
     }
 }

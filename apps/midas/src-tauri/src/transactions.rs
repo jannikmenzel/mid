@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
-use crate::util::{clean, date_arg, iso, new_id, now_ts};
+use crate::util::{clean, date_arg, fold, iso, new_id, now_ts};
 
 #[derive(Debug, Serialize)]
 pub struct Transaction {
@@ -158,12 +158,18 @@ fn where_clause(f: &TransactionFilter) -> AppResult<(String, Vec<Value>)> {
         args.push(v);
         format!("?{}", args.len())
     };
-    let search = f.search.trim();
+    let search = fold(f.search.trim());
     if !search.is_empty() {
-        let p = arg(Value::Text(format!("%{search}%")), &mut args);
-        parts.push(format!(
-            "(t.counterparty LIKE {p} OR t.name LIKE {p} OR t.purpose LIKE {p} OR t.note LIKE {p} OR t.counterparty_iban LIKE {p})"
-        ));
+        let p = arg(Value::Text(search), &mut args);
+        let hits = [
+            "counterparty",
+            "name",
+            "purpose",
+            "note",
+            "counterparty_iban",
+        ]
+        .map(|column| format!("instr(fold(t.{column}), {p}) > 0"));
+        parts.push(format!("({})", hits.join(" OR ")));
     }
     if !f.account_ids.is_empty() {
         let p = arg(
@@ -358,7 +364,7 @@ fn named(conn: &Connection, name: &str, except: &str) -> AppResult<usize> {
     )?)
 }
 
-fn currency_of(conn: &Connection, account_id: &str) -> AppResult<String> {
+pub(crate) fn currency_of(conn: &Connection, account_id: &str) -> AppResult<String> {
     conn.query_row(
         "SELECT currency FROM accounts WHERE id = ?1",
         params![account_id],
@@ -366,6 +372,29 @@ fn currency_of(conn: &Connection, account_id: &str) -> AppResult<String> {
     )
     .optional()?
     .ok_or_else(|| msg(tr!("Account not found", "Konto nicht gefunden")))
+}
+
+fn check_direction(conn: &Connection, category: &str, amount: i64) -> AppResult<()> {
+    let kind: Option<String> = conn
+        .query_row(
+            "SELECT kind FROM categories WHERE id = ?1",
+            params![category],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let fits = match kind.as_deref() {
+        Some("income") => amount > 0,
+        Some("expense") => amount < 0,
+        Some("transfer") => true,
+        _ => false,
+    };
+    if fits {
+        return Ok(());
+    }
+    Err(msg(tr!(
+        "Category does not match the booking direction",
+        "Kategorie passt nicht zur Buchungsrichtung"
+    )))
 }
 
 struct Saved {
@@ -418,25 +447,7 @@ fn store(conn: &Connection, input: TransactionInput) -> AppResult<Saved> {
     let category = clean(input.category_id)
         .or_else(|| transfer_account.as_ref().map(|_| "transfer".to_string()));
     if let Some(id) = &category {
-        let kind: Option<String> = conn
-            .query_row(
-                "SELECT kind FROM categories WHERE id = ?1",
-                params![id],
-                |r| r.get(0),
-            )
-            .optional()?;
-        let fits = match kind.as_deref() {
-            Some("income") => input.amount_cents > 0,
-            Some("expense") => input.amount_cents < 0,
-            Some("transfer") => true,
-            _ => false,
-        };
-        if !fits {
-            return Err(msg(tr!(
-                "Category does not match the booking direction",
-                "Kategorie passt nicht zur Buchungsrichtung"
-            )));
-        }
+        check_direction(conn, id, input.amount_cents)?;
     }
     let stored = match &input.id {
         Some(id) => stored(conn, id)?,
@@ -453,7 +464,10 @@ fn store(conn: &Connection, input: TransactionInput) -> AppResult<Saved> {
         && transfer_account.is_none()
         && stored.as_ref().is_none_or(|s| s.category != category);
     let contract = clean(input.contract_id);
-    let contract_locked = stored.as_ref().is_some_and(|s| s.contract != contract);
+    let contract_locked = match &stored {
+        Some(s) => s.contract != contract,
+        None => contract.is_some(),
+    };
     let (counterparty, iban, purpose, note) = (
         clean(input.counterparty),
         clean(input.counterparty_iban),
@@ -503,8 +517,8 @@ fn store(conn: &Connection, input: TransactionInput) -> AppResult<Saved> {
             conn.execute(
                 "INSERT INTO transactions (id, account_id, date, value_date, amount_cents, currency, counterparty, counterparty_iban, purpose,
                      note, category_id, category_locked, contract_id, contract_locked, status, source, created_at, updated_at, business)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0, ?14, 'manual', ?15, ?15, ?16)",
-                params![id, input.account_id, date, value_date, input.amount_cents, currency, counterparty, iban, purpose, note, category, locked, contract, status, now, business],
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?17, ?14, 'manual', ?15, ?15, ?16)",
+                params![id, input.account_id, date, value_date, input.amount_cents, currency, counterparty, iban, purpose, note, category, locked, contract, status, now, business, contract_locked],
             )?;
             id
         }
@@ -513,7 +527,9 @@ fn store(conn: &Connection, input: TransactionInput) -> AppResult<Saved> {
     if transfer_account.is_none() {
         crate::rules::apply_to(conn, std::slice::from_ref(&id))?;
     }
-    crate::refunds::link_new(conn, std::slice::from_ref(&id))?;
+    if stored.as_ref().is_none_or(|s| s.raw != raw) || rename.is_some() {
+        crate::refunds::link_new(conn, std::slice::from_ref(&id))?;
+    }
     let before = match &rename {
         Some(name) => named(conn, name, &id)?,
         None => 0,
@@ -602,7 +618,10 @@ fn sync_peer(conn: &Connection, id: &str, transfer_account: Option<&str>) -> App
                 return Ok(());
             }
             Some(account) if account == there => return Ok(()),
-            _ => release(conn, id, &peer)?,
+            _ => {
+                release(conn, id, &peer)?;
+                crate::rules::apply_to(conn, std::slice::from_ref(&peer))?;
+            }
         }
     }
     if let Some(account) = transfer_account {
@@ -637,7 +656,33 @@ pub(crate) fn uncategorize_transfer(conn: &Connection, id: &str) -> AppResult<()
          WHERE id = ?1 AND category_id = 'transfer'",
         params![id],
     )?;
-    crate::rules::apply_to(conn, &[id.to_string()])?;
+    Ok(())
+}
+
+pub(crate) fn delete_matching(conn: &Connection, condition: &str, value: &str) -> AppResult<()> {
+    conn.execute(
+        &format!(
+            "DELETE FROM transactions WHERE mirror = 1
+               AND transfer_peer_id IN (SELECT id FROM transactions WHERE {condition})"
+        ),
+        params![value],
+    )?;
+    let peers = conn
+        .prepare(&format!(
+            "SELECT transfer_peer_id FROM transactions WHERE {condition} AND transfer_peer_id IS NOT NULL"
+        ))?
+        .query_map(params![value], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    conn.execute(
+        &format!("DELETE FROM transactions WHERE {condition}"),
+        params![value],
+    )?;
+    for peer in &peers {
+        uncategorize_transfer(conn, peer)?;
+    }
+    if !peers.is_empty() {
+        crate::rules::apply_to(conn, &peers)?;
+    }
     Ok(())
 }
 
@@ -645,7 +690,10 @@ pub fn reset_transactions(conn: &Connection, ids: Vec<String>) -> AppResult<usiz
     let tx = conn.unchecked_transaction()?;
     let json = serde_json::to_string(&ids)?;
     let changed = tx.execute(
-        "UPDATE transactions SET name = NULL, category_id = NULL, category_source = NULL, rule_id = NULL,
+        "UPDATE transactions SET name = CASE WHEN transfer_peer_id IS NOT NULL THEN name END,
+             category_id = CASE WHEN transfer_peer_id IS NOT NULL THEN 'transfer'
+                                WHEN refund_peer_id IS NOT NULL AND amount_cents > 0 THEN (SELECT id FROM categories WHERE id = 'refunds') END,
+             category_source = CASE WHEN transfer_peer_id IS NOT NULL THEN 'transfer' END, rule_id = NULL,
              category_locked = 0, contract_id = NULL, contract_locked = 0, updated_at = ?2
          WHERE id IN (SELECT value FROM json_each(?1))",
         params![json, now_ts()],
@@ -696,6 +744,9 @@ pub fn delete_transactions(conn: &Connection, ids: Vec<String>) -> AppResult<Del
         }
     }
     out.peers_unlinked.retain(|p| !out.deleted.contains(p));
+    if !out.peers_unlinked.is_empty() {
+        crate::rules::apply_to(&tx, &out.peers_unlinked)?;
+    }
     tx.commit()?;
     Ok(out)
 }
@@ -737,19 +788,22 @@ fn store_bulk(conn: &Connection, edit: BulkEdit) -> AppResult<usize> {
     let mut taught = Vec::new();
     for id in &edit.ids {
         if edit.set_category {
-            let before: Option<(Option<String>, Option<String>)> = conn
+            let before: Option<(Option<String>, Option<String>, i64)> = conn
                 .query_row(
-                    "SELECT category_id, rule_id FROM transactions WHERE id = ?1",
+                    "SELECT category_id, rule_id, amount_cents FROM transactions WHERE id = ?1",
                     params![id],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
                 )
                 .optional()?;
+            if let (Some(category), Some((_, _, amount))) = (&category, &before) {
+                check_direction(conn, category, *amount)?;
+            }
             conn.execute(
                 "UPDATE transactions SET category_locked = CASE WHEN ?2 IS NOT NULL OR category_id IS NOT NULL THEN 1 ELSE category_locked END,
                      category_id = ?2, updated_at = ?3 WHERE id = ?1",
                 params![id, category, now_ts()],
             )?;
-            if let (Some(_), Some((old, rule)), false) = (&category, before, edit.only_this) {
+            if let (Some(_), Some((old, rule, _)), false) = (&category, before, edit.only_this) {
                 taught.push((id.clone(), old, rule));
             }
         }
@@ -998,7 +1052,7 @@ pub mod tests {
         }
     }
 
-    fn edit(tx: &Transaction) -> TransactionInput {
+    pub fn edit(tx: &Transaction) -> TransactionInput {
         TransactionInput {
             id: Some(tx.id.clone()),
             account_id: tx.account_id.clone(),
@@ -2164,7 +2218,7 @@ mod bulk_clear {
 
 #[cfg(test)]
 mod uncategorized_filter {
-    use super::tests::{account, input};
+    use super::tests::{account, edit, input};
     use super::*;
     use crate::db::open_in_memory;
 
@@ -2190,5 +2244,106 @@ mod uncategorized_filter {
             ..Default::default()
         };
         assert_eq!(list_transactions(&conn, only).unwrap().total_count, 1);
+    }
+
+    #[test]
+    fn the_search_ignores_case_and_umlauts() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        save_transaction(&conn, input("giro", "2026-01-01", -100, "BÄCKEREI 100%")).unwrap();
+        let hits = |search: &str| {
+            let filter = TransactionFilter {
+                search: search.into(),
+                ..Default::default()
+            };
+            list_transactions(&conn, filter).unwrap().total_count
+        };
+        assert_eq!(hits("bäckerei"), 1);
+        assert_eq!(hits("backerei 1"), 1);
+        assert_eq!(hits("b%i"), 0);
+    }
+
+    #[test]
+    fn a_contract_chosen_for_a_new_booking_stays() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        conn.execute(
+            "INSERT INTO contracts (id, name, amount_cents, currency, frequency, first_due, status, match_counterparty, created_at, updated_at)
+             VALUES ('rent', 'Miete', -90000, 'EUR', 'monthly', '2026-01-01', 'active', 'Vermieter', '', '')",
+            [],
+        )
+        .unwrap();
+        let mut new = input("giro", "2026-01-01", -90000, "Hausverwaltung Nord");
+        new.contract_id = Some("rent".into());
+        let saved = save_transaction(&conn, new).unwrap();
+        assert_eq!(saved.contract_id.as_deref(), Some("rent"));
+    }
+
+    #[test]
+    fn a_name_can_differ_only_in_case_or_umlauts() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let saved =
+            save_transaction(&conn, input("giro", "2026-01-01", -100, "Kiosk Sonne")).unwrap();
+        for name in ["KIOSK Sonne", "Kiösk Sonne", "Kiosk Sonne"] {
+            let mut renamed = edit(&saved);
+            renamed.name = Some(name.into());
+            let renamed = save_transaction(&conn, renamed).unwrap();
+            assert_eq!(renamed.name.as_deref(), Some(name));
+        }
+    }
+
+    #[test]
+    fn a_disabled_rule_does_not_block_a_new_name() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let saved =
+            save_transaction(&conn, input("giro", "2026-01-01", -100, "Kiosk Sonne")).unwrap();
+        let mut first = edit(&saved);
+        first.name = Some("Kiosk".into());
+        save_transaction(&conn, first).unwrap();
+        conn.execute("UPDATE rules SET enabled = 0", []).unwrap();
+        let mut second = edit(&saved);
+        second.name = Some("Eckladen".into());
+        let renamed = save_transaction(&conn, second).unwrap();
+        assert_eq!(renamed.name.as_deref(), Some("Eckladen"));
+    }
+
+    #[test]
+    fn resetting_a_transfer_keeps_its_category() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        account(&conn, "savings");
+        let mut new = input("giro", "2026-01-01", -100, "Sparen");
+        new.transfer_account_id = Some("savings".into());
+        let saved = save_transaction(&conn, new).unwrap();
+        reset_transaction(&conn, saved.id.clone()).unwrap();
+        let after = get_transaction(&conn, saved.id).unwrap();
+        assert_eq!(after.category_id.as_deref(), Some("transfer"));
+    }
+
+    #[test]
+    fn a_bulk_edit_checks_the_direction() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        let ids = [-50, 50].map(|cents| {
+            save_transaction(&conn, input("giro", "2026-01-01", cents, "Kiosk"))
+                .unwrap()
+                .id
+        });
+        let groceries: String = conn
+            .query_row(
+                "SELECT id FROM categories WHERE kind = 'expense' LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let change = BulkEdit {
+            ids: ids.to_vec(),
+            set_category: true,
+            category_id: Some(groceries),
+            ..Default::default()
+        };
+        assert!(bulk_edit(&conn, change).is_err());
     }
 }

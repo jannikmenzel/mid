@@ -359,7 +359,6 @@ export function BankLink({ accountId, iban }: { accountId: string; iban: string 
     setSaving(true);
     try {
       const saved = await api.saveBankConnection({
-        id: null,
         name: bank.name,
         blz: bank.blz,
         user_id: user,

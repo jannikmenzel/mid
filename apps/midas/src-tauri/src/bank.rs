@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
 use crate::import::{ingest_stable, ingest_synced, ImportResult, Parsed, RawTransaction};
-use crate::util::{clean, new_id, now_ts};
+use crate::util::{clean, new_id, now_ts, parse_date};
 
 pub const OVERLAP_DAYS: i64 = 14;
 const RECENT_DAYS: i64 = 89;
@@ -45,7 +45,6 @@ pub struct BankConnection {
 
 #[derive(Debug, Deserialize)]
 pub struct ConnectionInput {
-    pub id: Option<String>,
     pub name: String,
     pub blz: String,
     pub user_id: String,
@@ -53,13 +52,6 @@ pub struct ConnectionInput {
 
 pub fn pin_key(id: &str) -> String {
     format!("fints-pin-{id}")
-}
-
-pub fn normalize_iban(iban: &str) -> String {
-    iban.chars()
-        .filter(|c| !c.is_whitespace())
-        .collect::<String>()
-        .to_uppercase()
 }
 
 fn linked(conn: &Connection, id: &str) -> AppResult<Vec<LinkedAccount>> {
@@ -126,23 +118,11 @@ pub fn save_connection(conn: &Connection, input: ConnectionInput) -> AppResult<B
     let user = clean(Some(input.user_id))
         .ok_or_else(|| msg(tr!("The login name is missing", "Der Anmeldename fehlt")))?;
     let name = clean(Some(input.name)).unwrap_or_else(|| blz.clone());
-    let id = match input.id {
-        Some(id) => {
-            conn.execute(
-                "UPDATE bank_connections SET name = ?2, blz = ?3, user_id = ?4 WHERE id = ?1",
-                params![id, name, blz, user],
-            )?;
-            id
-        }
-        None => {
-            let id = new_id();
-            conn.execute(
-                "INSERT INTO bank_connections (id, kind, name, blz, user_id, created_at) VALUES (?1, 'fints', ?2, ?3, ?4, ?5)",
-                params![id, name, blz, user, now_ts()],
-            )?;
-            id
-        }
-    };
+    let id = new_id();
+    conn.execute(
+        "INSERT INTO bank_connections (id, kind, name, blz, user_id, created_at) VALUES (?1, 'fints', ?2, ?3, ?4, ?5)",
+        params![id, name, blz, user, now_ts()],
+    )?;
     get_connection(conn, &id)
 }
 
@@ -163,7 +143,7 @@ pub enum Link {
 }
 
 pub fn link_by_iban(conn: &Connection, connection_id: &str, iban: &str) -> AppResult<Link> {
-    let wanted = normalize_iban(iban);
+    let wanted = crate::accounts::normalize_iban(iban);
     let mut stmt = conn.prepare(
         "SELECT id, iban, connection_id FROM accounts WHERE iban IS NOT NULL AND archived = 0",
     )?;
@@ -176,7 +156,7 @@ pub fn link_by_iban(conn: &Connection, connection_id: &str, iban: &str) -> AppRe
             ))
         })?
         .filter_map(Result::ok)
-        .find(|(_, iban, _)| normalize_iban(iban) == wanted);
+        .find(|(_, iban, _)| crate::accounts::normalize_iban(iban) == wanted);
     let Some((id, _, current)) = found else {
         return Ok(Link::Missing);
     };
@@ -191,12 +171,19 @@ pub fn link_by_iban(conn: &Connection, connection_id: &str, iban: &str) -> AppRe
 }
 
 pub fn since(conn: &Connection, account_id: &str, today: NaiveDate) -> AppResult<NaiveDate> {
-    let fetched: bool = conn.query_row(
-        "SELECT fints_fetched_at IS NOT NULL FROM accounts WHERE id = ?1",
+    let fetched: Option<String> = conn.query_row(
+        "SELECT fints_fetched_at FROM accounts WHERE id = ?1",
         params![account_id],
         |r| r.get(0),
     )?;
-    Ok(today - Duration::days(if fetched { RECENT_DAYS } else { ALL_DAYS }))
+    let earliest = today - Duration::days(ALL_DAYS);
+    Ok(fetched
+        .and_then(|at| parse_date(at.get(..10)?))
+        .map_or(earliest, |last| {
+            (last - Duration::days(OVERLAP_DAYS))
+                .min(today - Duration::days(RECENT_DAYS))
+                .max(earliest)
+        }))
 }
 
 pub fn within_storage(from: NaiveDate, today: NaiveDate, days_stored: Option<u32>) -> NaiveDate {
@@ -304,7 +291,6 @@ mod tests {
         save_connection(
             conn,
             ConnectionInput {
-                id: None,
                 name: "Beispielbank".into(),
                 blz: "1234 5678".into(),
                 user_id: "kunde".into(),
@@ -317,7 +303,6 @@ mod tests {
     fn connections_need_a_bank_code_and_a_login() {
         let conn = open_in_memory();
         let bad = ConnectionInput {
-            id: None,
             name: String::new(),
             blz: "123".into(),
             user_id: "kunde".into(),
@@ -468,5 +453,20 @@ mod tests {
         let done = get_connection(&conn, &c.id).unwrap();
         assert_eq!(done.last_error, None);
         assert!(done.last_sync_at.is_some());
+    }
+
+    #[test]
+    fn a_long_pause_is_fetched_without_a_gap() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        conn.execute(
+            "UPDATE accounts SET fints_fetched_at = '2026-06-01T08:00:00Z'",
+            [],
+        )
+        .unwrap();
+        assert_eq!(
+            since(&conn, "giro", day("2026-12-01")).unwrap(),
+            day("2026-05-18")
+        );
     }
 }

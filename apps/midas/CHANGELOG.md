@@ -14,6 +14,15 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Rolling back an import, deleting an account or resetting a transfer no longer leaves half a transfer behind
+- Bank sync closes the gap after a long pause, and a PayPal authorization is only booked once its receipt had time to arrive
+- Splits: earlier prices, returns and projected dividends use the right number of units. Broker files skip orders in another currency
+- Refunds that were unlinked stay unlinked, and imports work even without the refunds category, which can no longer be deleted
+- Names like Manuela or Itzehoer keep their spelling, and names can be changed in case and umlauts only
+- The search ignores case for umlauts, new bookings keep the chosen contract, and several bookings only take categories that fit
+- Wealthfolio fetches the whole history of a newly linked account
+- PayPal folders with umlauts work, and VR Bank files no longer show your own bank as the recipient
+- A contract set back to active no longer keeps its old end date
 - Changes are also synced when you quit with Cmd+Q or during a running sync, and different data with the same version on the server is noticed
 - Contracts that started long ago show the right next date
 - The menu bar on the Mac follows the language

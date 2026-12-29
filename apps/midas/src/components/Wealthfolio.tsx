@@ -118,7 +118,10 @@ function AccountChoice({ info, onInfo }: { info: WealthfolioInfo; onInfo: (info:
         dataChanged();
       }
       onInfo(await api.linkWealthfolio(wf.id, wf.name, accountId));
-      if (accountId) report(toast, await runWealthfolioSync());
+      if (accountId) {
+        await running?.catch(() => undefined);
+        report(toast, await runWealthfolioSync());
+      }
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {

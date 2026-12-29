@@ -269,6 +269,7 @@ export type TradeMapping = {
   amount_col: number | null;
   fees_col: number | null;
   taxes_col: number | null;
+  currency_col: number | null;
   format: string | null;
 };
 
@@ -954,7 +955,7 @@ export const api = {
   fintsAvailable: () => invoke<boolean>("fints_available"),
   fintsBanks: (query: string) => invoke<BankHit[]>("fints_banks", { query }),
   bankConnections: () => invoke<BankConnection[]>("bank_connections"),
-  saveBankConnection: (input: { id: string | null; name: string; blz: string; user_id: string }) => invoke<BankConnection>("save_bank_connection", { input }),
+  saveBankConnection: (input: { name: string; blz: string; user_id: string }) => invoke<BankConnection>("save_bank_connection", { input }),
   deleteBankConnection: (id: string) => invoke<void>("delete_bank_connection", { id }),
   bankSync: (id: string, pin: string | null, remember: boolean) => invoke<SyncStep>("bank_sync", { id, pin, remember }),
   bankSyncTan: (run: string, tan: string) => invoke<SyncStep>("bank_sync_tan", { run, tan }),

@@ -216,6 +216,7 @@ fn orders(rows: &[Vec<String>]) -> Orders {
         amount_col: Some(c.amount),
         fees_col: Some(c.fee),
         taxes_col: Some(c.tax),
+        currency_col: Some(c.currency),
         format: None,
     };
     parse_with(rows, &mapping).unwrap_or_default()

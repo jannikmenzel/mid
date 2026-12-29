@@ -4,7 +4,7 @@ use chrono::{Duration, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
-use crate::contracts::{save_contract, ContractInput};
+use crate::contracts::ContractInput;
 use crate::error::AppResult;
 use crate::matching::{Booking, Fields, Pattern, Shared, CERTAIN};
 use crate::schedule::Frequency;
@@ -365,38 +365,45 @@ pub fn contract_suggestions(conn: &Connection) -> AppResult<Vec<Suggestion>> {
     suggestions_at(conn, today())
 }
 
-fn orphan_twin(conn: &Connection, s: &Suggestion) -> AppResult<Option<String>> {
+fn orphan_twin(conn: &Connection, s: &Suggestion, taken: &[String]) -> AppResult<Option<String>> {
     Ok(conn
         .query_row(
             "SELECT c.id FROM contracts c
              WHERE c.status = 'active' AND c.account_id = ?1 AND c.frequency = ?2 AND c.amount_cents = ?3
                AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.contract_id = c.id)
+               AND c.id NOT IN (SELECT value FROM json_each(?4))
              ORDER BY c.created_at LIMIT 1",
-            params![s.account_id, s.frequency, s.amount_cents],
+            params![
+                s.account_id,
+                s.frequency,
+                s.amount_cents,
+                serde_json::to_string(taken)?
+            ],
             |r| r.get(0),
         )
         .optional()?)
 }
 
 pub fn adopt_at(conn: &Connection, now: NaiveDate) -> AppResult<usize> {
-    let mut n = 0;
+    let tx = conn.unchecked_transaction()?;
+    let conn = &tx;
+    let mut taken = Vec::new();
     for s in suggestions_at(conn, now)?
         .into_iter()
         .filter(|s| s.confident)
     {
-        if let Some(id) = orphan_twin(conn, &s)? {
+        if let Some(id) = orphan_twin(conn, &s, &taken)? {
             conn.execute(
                 "UPDATE contracts SET match_counterparty = ?2, updated_at = ?3 WHERE id = ?1",
                 params![id, s.counterparty, crate::util::now_ts()],
             )?;
-            crate::contracts::link_contract_transactions(conn, id)?;
             dismiss_suggestion(conn, s.key)?;
-            n += 1;
+            taken.push(id);
             continue;
         }
         let name = crate::catalog::lookup(&s.counterparty, "", |_| true)
             .map_or(s.name, |hit| hit.name.to_string());
-        save_contract(
+        let id = crate::contracts::store_contract(
             conn,
             ContractInput {
                 id: None,
@@ -422,9 +429,13 @@ pub fn adopt_at(conn: &Connection, now: NaiveDate) -> AppResult<usize> {
             },
         )?;
         dismiss_suggestion(conn, s.key)?;
-        n += 1;
+        taken.push(id);
     }
-    Ok(n)
+    if !taken.is_empty() {
+        crate::rules::reapply(conn)?;
+    }
+    tx.commit()?;
+    Ok(taken.len())
 }
 
 pub fn adopt(conn: &Connection) -> AppResult<usize> {
@@ -435,6 +446,7 @@ pub fn adopt(conn: &Connection) -> AppResult<usize> {
 mod tests {
     use super::*;
     use crate::contracts::list_contracts;
+    use crate::contracts::save_contract;
     use crate::contracts::tests::input as contract;
     use crate::db::open_in_memory;
     use crate::transactions::save_transaction;

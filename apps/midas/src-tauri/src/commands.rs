@@ -54,7 +54,7 @@ mid_core::commands! {
     read transactions::counterparties() -> Vec<String>, "Lists up to 300 counterparty names, most frequent first.";
 
     read rules::list_rules() -> Vec<Rule>, "Lists the rules that categorize new and imported transactions.";
-    write rules::save_rule(input: RuleInput) -> String, "Creates a rule (without id) or updates it (with id) and returns its id. A rule matches by counterparty or clean name, purpose, IBAN, account, direction (in, out or any) and amount range in cents, then sets a name (set_name), a category or a contract. Rules with a purpose, IBAN, account or amount condition come before rules that only match a name.";
+    write rules::save_rule(input: RuleInput) -> String, "Creates a rule (without id) or updates it (with id) and returns its id. A rule matches by counterparty or clean name, purpose, IBAN, account, direction (in, out or any) and amount range in cents, then sets a name (set_name) or a category (set_category_id). Rules with a purpose, IBAN, account or amount condition come before rules that only match a name.";
     delete rules::delete_rule(id: String) -> (), "Deletes a rule.";
     write rules::apply_rules() -> usize, "Runs all active rules on existing transactions and returns how many changed. Categories the user set by hand are kept.";
     read rules::preview_rule(input: RuleInput) -> i64, "Counts the existing transactions a rule would match, without saving it.";

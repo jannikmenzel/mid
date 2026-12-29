@@ -104,8 +104,10 @@ fn favourites(conn: &Connection, direction: &str) -> AppResult<Vec<String>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub fn review_queue(conn: &Connection) -> AppResult<Vec<ReviewCard>> {
-    let mut groups: HashMap<(String, &'static str), Vec<Row>> = HashMap::new();
+type Groups = HashMap<(String, &'static str), Vec<Row>>;
+
+fn grouped(conn: &Connection) -> AppResult<Groups> {
+    let mut groups = Groups::new();
     for row in unsure(conn)? {
         let label = row
             .name
@@ -125,6 +127,11 @@ pub fn review_queue(conn: &Connection) -> AppResult<Vec<ReviewCard>> {
         };
         groups.entry((key, direction)).or_default().push(row);
     }
+    Ok(groups)
+}
+
+pub fn review_queue(conn: &Connection) -> AppResult<Vec<ReviewCard>> {
+    let groups = grouped(conn)?;
     let favourites = HashMap::from([
         ("out", favourites(conn, "out")?),
         ("in", favourites(conn, "in")?),
@@ -212,7 +219,7 @@ pub fn review_queue(conn: &Connection) -> AppResult<Vec<ReviewCard>> {
 }
 
 pub fn review_count(conn: &Connection) -> AppResult<usize> {
-    Ok(review_queue(conn)?.len())
+    Ok(grouped(conn)?.len())
 }
 
 pub fn review_decide(conn: &Connection, decision: ReviewDecision) -> AppResult<usize> {

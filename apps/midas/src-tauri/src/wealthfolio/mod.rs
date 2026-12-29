@@ -141,6 +141,8 @@ fn forget_history(
 
 fn disconnect(conn: &Connection) -> AppResult<()> {
     if let Some(link) = connection(conn)? {
+        let tx = conn.unchecked_transaction()?;
+        let conn = &tx;
         forget_history(conn, "connection_id = ?1", params![link.id])?;
         conn.execute(
             "DELETE FROM account_sources WHERE connection_id = ?1",
@@ -154,6 +156,7 @@ fn disconnect(conn: &Connection) -> AppResult<()> {
             "DELETE FROM bank_connections WHERE id = ?1",
             params![link.id],
         )?;
+        tx.commit()?;
     }
     Ok(())
 }
@@ -170,6 +173,10 @@ fn remember(conn: &Connection, url: &str) -> AppResult<()> {
         )?,
     };
     Ok(())
+}
+
+fn full_key(account_id: &str) -> String {
+    format!("wealthfolio_full:{account_id}")
 }
 
 pub fn link(
@@ -200,6 +207,8 @@ pub fn link(
             )));
         }
     }
+    let tx = conn.unchecked_transaction()?;
+    let conn = &tx;
     let previous: Option<String> = conn
         .query_row(
             "SELECT account_id FROM account_sources WHERE connection_id = ?1 AND remote_id = ?2",
@@ -229,7 +238,9 @@ pub fn link(
             "UPDATE accounts SET connection_id = ?2 WHERE id = ?1",
             params![account_id, wf.id],
         )?;
+        crate::settings::set(conn, &full_key(account_id), "1")?;
     }
+    tx.commit()?;
     Ok(())
 }
 
@@ -387,7 +398,8 @@ struct Target {
 fn targets(conn: &Connection) -> AppResult<Vec<Target>> {
     let mut stmt = conn.prepare(
         "SELECT a.id, a.name, a.kind, a.currency, group_concat(s.remote_id, char(31)),
-                (SELECT max(t.date) FROM transactions t WHERE t.account_id = a.id),
+                (SELECT max(t.date) FROM transactions t WHERE t.account_id = a.id
+                   AND NOT EXISTS (SELECT 1 FROM settings WHERE key = 'wealthfolio_full:' || a.id)),
                 (SELECT max(h.date) FROM account_history h WHERE h.account_id = a.id)
          FROM accounts a
          JOIN account_sources s ON s.account_id = a.id
@@ -621,6 +633,10 @@ fn store(
             }
             None => {
                 let done = ingest_synced(conn, &t.account_id, SOURCE, parsed)?;
+                conn.execute(
+                    "DELETE FROM settings WHERE key = ?1",
+                    params![full_key(&t.account_id)],
+                )?;
                 AccountSync {
                     added: done.imported,
                     skipped: done.skipped + done.other_currency,
@@ -684,6 +700,15 @@ pub(crate) fn run(state: &AppState, url: &str, key: &str) -> AppResult<SyncSumma
     client.close();
     result?;
     let conn = state.conn()?;
+    let current: HashMap<String, Vec<String>> = self::targets(&conn)?
+        .into_iter()
+        .map(|t| (t.account_id, t.remotes))
+        .collect();
+    let (targets, fetched): (Vec<Target>, Vec<Fetched>) = targets
+        .into_iter()
+        .zip(fetched)
+        .filter(|(t, _)| current.get(&t.account_id) == Some(&t.remotes))
+        .unzip();
     let summary = store(&conn, &targets, fetched, &securities)?;
     let classes_error = store_classes(&conn, &securities, &classes).err().map(|e| {
         tr!(

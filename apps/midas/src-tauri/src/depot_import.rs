@@ -26,6 +26,8 @@ pub struct TradeMapping {
     pub fees_col: Option<usize>,
     pub taxes_col: Option<usize>,
     #[serde(default)]
+    pub currency_col: Option<usize>,
+    #[serde(default)]
     pub format: Option<String>,
 }
 
@@ -120,6 +122,12 @@ const NAME: Field = Field {
     not: &["nick", "typ", "type", "isin", "wkn"],
 };
 
+const CURRENCY: Field = Field {
+    words: &["währung", "waehrung", "currency"],
+    not: &[],
+};
+const DEPOT_CURRENCY: &str = "EUR";
+
 const SELL: &[&str] = &["verkauf", "sell", "sale"];
 const DIVIDEND: &[&str] = &["dividend", "ausschüttung", "ausschuettung", "distribution"];
 const BUY: &[&str] = &[
@@ -199,7 +207,7 @@ pub(crate) fn guess_mapping(rows: &[Vec<String>]) -> TradeMapping {
     if let Some(h) = header {
         let cells = lower(&rows[h]);
         let mut used = HashSet::new();
-        let slots: [(&mut Option<usize>, &Field); 9] = [
+        let slots: [(&mut Option<usize>, &Field); 10] = [
             (&mut m.date_col, &DATE),
             (&mut m.isin_col, &ISIN),
             (&mut m.kind_col, &KIND),
@@ -209,6 +217,7 @@ pub(crate) fn guess_mapping(rows: &[Vec<String>]) -> TradeMapping {
             (&mut m.taxes_col, &TAXES),
             (&mut m.amount_col, &AMOUNT),
             (&mut m.name_col, &NAME),
+            (&mut m.currency_col, &CURRENCY),
         ];
         for (slot, field) in slots {
             *slot = find(&cells, &used, field);
@@ -363,6 +372,10 @@ pub fn parse_with(
             });
             continue;
         };
+        if cell(r, m.currency_col).is_some_and(|c| !c.eq_ignore_ascii_case(DEPOT_CURRENCY)) {
+            skip(tr!("Other currency", "Andere Währung"));
+            continue;
+        }
         if isin.is_none() && name.is_none() {
             skip(tr!("No ISIN or security", "Keine ISIN und kein Wertpapier"));
             continue;
@@ -443,19 +456,17 @@ fn display_name(t: &RawTrade) -> String {
         .unwrap_or_default()
 }
 
-fn find_security(conn: &Connection, t: &RawTrade) -> AppResult<Option<String>> {
-    Ok(match &t.isin {
-        Some(isin) => conn
-            .query_row("SELECT id FROM securities WHERE isin = ?1", params![isin], |r| r.get(0))
-            .optional()?,
-        None => conn
-            .query_row(
-                "SELECT id FROM securities WHERE name = ?1 COLLATE NOCASE ORDER BY created_at LIMIT 1",
-                params![display_name(t)],
-                |r| r.get(0),
-            )
-            .optional()?,
-    })
+fn find_security(conn: &Connection, isin: Option<&str>, name: &str) -> AppResult<Option<String>> {
+    let (query, value) = match isin {
+        Some(isin) => ("SELECT id FROM securities WHERE isin = ?1", isin),
+        None => (
+            "SELECT id FROM securities WHERE name = ?1 COLLATE NOCASE ORDER BY created_at LIMIT 1",
+            name,
+        ),
+    };
+    Ok(conn
+        .query_row(query, params![value], |r| r.get(0))
+        .optional()?)
 }
 
 fn resolve(
@@ -472,7 +483,7 @@ fn resolve(
     if let Some(id) = cache.get(&key) {
         return Ok(id.clone());
     }
-    let id = match find_security(conn, t)? {
+    let id = match find_security(conn, t.isin.as_deref(), &display_name(t))? {
         Some(id) => id,
         None => save_security(
             conn,
@@ -685,7 +696,7 @@ pub fn trade_csv_draft(
     let (parsed, skipped) = parse(&rows_of(&bytes, &mapping.delimiter)?, &mapping)?;
     let securities = parsed
         .iter()
-        .map(|t| find_security(conn, t))
+        .map(|t| find_security(conn, t.isin.as_deref(), &display_name(t)))
         .collect::<AppResult<Vec<_>>>()?;
     let known = duplicates(conn, &account_id, &parsed, &securities)?;
     let rows = parsed
@@ -743,22 +754,7 @@ pub struct MirrorResult {
 }
 
 pub fn security_id_of(conn: &Connection, security: &SecurityRef) -> AppResult<Option<String>> {
-    Ok(match &security.isin {
-        Some(isin) => conn
-            .query_row(
-                "SELECT id FROM securities WHERE isin = ?1",
-                params![isin],
-                |r| r.get(0),
-            )
-            .optional()?,
-        None => conn
-            .query_row(
-                "SELECT id FROM securities WHERE name = ?1 COLLATE NOCASE ORDER BY created_at LIMIT 1",
-                params![security.name],
-                |r| r.get(0),
-            )
-            .optional()?,
-    })
+    find_security(conn, security.isin.as_deref(), &security.name)
 }
 
 fn security_for(
@@ -774,30 +770,12 @@ fn security_for(
     if let Some(id) = cache.get(&key) {
         return Ok(id.clone());
     }
-    let found: Option<(String, Option<String>)> = match &security.isin {
-        Some(isin) => conn
-            .query_row(
-                "SELECT id, symbol FROM securities WHERE isin = ?1",
-                params![isin],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?,
-        None => conn
-            .query_row(
-                "SELECT id, symbol FROM securities WHERE name = ?1 COLLATE NOCASE ORDER BY created_at LIMIT 1",
-                params![security.name],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?,
-    };
-    let id = match found {
-        Some((id, symbol)) => {
-            if symbol.is_none() && security.symbol.is_some() {
-                conn.execute(
-                    "UPDATE securities SET symbol = ?2 WHERE id = ?1",
-                    params![id, security.symbol],
-                )?;
-            }
+    let id = match security_id_of(conn, security)? {
+        Some(id) => {
+            conn.execute(
+                "UPDATE securities SET symbol = ?2 WHERE id = ?1 AND symbol IS NULL",
+                params![id, security.symbol],
+            )?;
             id
         }
         None => save_security(
