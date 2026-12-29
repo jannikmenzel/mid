@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-29
+
 ### Changed
 
 - Sync between devices also runs shortly after changes and when you return to the app. Notifications no longer cause a sync conflict
