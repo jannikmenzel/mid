@@ -21,6 +21,7 @@ pub struct RawTransaction {
     pub creditor: Option<String>,
     pub mandate: Option<String>,
     pub order: bool,
+    pub share_of: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -132,6 +133,25 @@ fn fingerprint(t: &RawTransaction, n: usize) -> String {
         .take(16)
         .map(|b| format!("{b:02x}"))
         .collect()
+}
+
+fn share_fingerprint(t: &RawTransaction, code: &str) -> String {
+    let marked = RawTransaction {
+        purpose: Some(format!(
+            "{} {code}",
+            t.purpose.as_deref().unwrap_or_default()
+        )),
+        ..t.clone()
+    };
+    fingerprint(&marked, 0)
+}
+
+fn booked(conn: &Connection, account_id: &str, source: &str, external: &str) -> AppResult<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM transactions WHERE account_id = ?1 AND source = ?2 AND external_id = ?3)",
+        params![account_id, source, external],
+        |r| r.get(0),
+    )?)
 }
 
 fn normalized(text: &str) -> String {
@@ -302,11 +322,28 @@ fn ingest_besides(
     let mut seen: HashMap<String, usize> = HashMap::new();
     let mut inserted = Vec::new();
     let mut duplicates = 0;
+    let mut newest: Option<&str> = None;
     for (row, known) in rows.iter().zip(known) {
-        let base = fingerprint(row, 0);
-        let n = seen.entry(base).or_insert(0);
-        let external = fingerprint(row, *n);
-        *n += 1;
+        let whole_is_new = row
+            .share_of
+            .as_deref()
+            .is_some_and(|code| newest.is_some_and(|purpose| purpose.ends_with(code)));
+        let share = row
+            .share_of
+            .as_deref()
+            .map(|code| share_fingerprint(row, code));
+        let external = match share {
+            Some(own) if whole_is_new || booked(&tx, account_id, source, &own)? => own,
+            share => {
+                let n = seen.entry(fingerprint(row, 0)).or_insert(0);
+                let plain = fingerprint(row, *n);
+                *n += 1;
+                match share {
+                    Some(own) if !booked(&tx, account_id, source, &plain)? => own,
+                    _ => plain,
+                }
+            }
+        };
         if known {
             duplicates += 1;
             continue;
@@ -322,6 +359,7 @@ fn ingest_besides(
         if changed == 0 {
             duplicates += 1;
         } else {
+            newest = row.purpose.as_deref();
             inserted.push(id);
         }
     }
@@ -850,6 +888,7 @@ pub fn parse_with(rows: &[Vec<String>], m: &CsvMapping, currency: &str) -> AppRe
             creditor: cell(r, m.creditor_col).filter(|c| c.chars().any(|ch| ch.is_ascii_digit())),
             mandate: cell(r, m.mandate_col),
             order: false,
+            share_of: None,
         });
     }
     out.balance = latest(&balances).map(|(date, cents)| (date, cents - held));
@@ -1191,6 +1230,7 @@ mod tests {
             creditor: None,
             mandate: None,
             order: false,
+            share_of: None,
         };
         assert_eq!(
             duplicates(&conn, "giro", &[row.clone(), row]).unwrap(),
@@ -1227,6 +1267,7 @@ mod tests {
             creditor: None,
             mandate: None,
             order: false,
+            share_of: None,
         };
         assert_eq!(
             duplicates(&conn, "giro", &[row("4711 KIOSK SONNE//BERLIN/DE", "")]).unwrap(),
@@ -1262,6 +1303,7 @@ mod tests {
             creditor: None,
             mandate: None,
             order: false,
+            share_of: None,
         };
         assert_eq!(duplicates(&conn, "giro", &[row]).unwrap(), vec![true]);
     }
@@ -1613,6 +1655,7 @@ mod regression {
             creditor: None,
             mandate: None,
             order: false,
+            share_of: None,
         }
     }
 
@@ -1627,6 +1670,7 @@ mod regression {
             creditor: None,
             mandate: None,
             order: false,
+            share_of: None,
         }
     }
 
@@ -1648,6 +1692,7 @@ mod regression {
         crate::transactions::save_transaction(&conn, plan).unwrap();
         let order = RawTransaction {
             order: true,
+            share_of: None,
             ..raw("2026-03-03", -5100, Some("Core MSCI EM"), "Savings plan")
         };
         let rows = [
@@ -1661,6 +1706,7 @@ mod regression {
             order.clone(),
             RawTransaction {
                 order: false,
+                share_of: None,
                 ..order
             },
         ];
@@ -1792,6 +1838,7 @@ mod regression {
             creditor: None,
             mandate: None,
             order: false,
+            share_of: None,
         };
         let parsed = Parsed {
             rows: vec![row],

@@ -23,6 +23,7 @@ pub struct Booking {
     pub purpose: Option<String>,
     pub creditor: Option<String>,
     pub mandate: Option<String>,
+    pub share_of: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -235,6 +236,7 @@ pub fn store_as(
                 creditor: clean(b.creditor),
                 mandate: clean(b.mandate),
                 order: false,
+                share_of: b.share_of,
             })
             .collect(),
         skipped: 0,
@@ -284,6 +286,7 @@ mod tests {
             purpose: Some(format!("Einkauf {date}")),
             creditor: None,
             mandate: None,
+            share_of: None,
         }
     }
 

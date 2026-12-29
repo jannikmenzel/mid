@@ -52,6 +52,7 @@ pub fn booking(tx: &Transaction) -> Option<Booking> {
         purpose: tx.purpose.clone().or_else(|| tx.posting_text.clone()),
         creditor: tx.creditor_id.clone(),
         mandate: tx.mandate_id.clone(),
+        share_of: None,
     })
 }
 

@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- PayPal: a second payment of the same amount on one day keeps its top-up when the first mail is gone
 - Escape closes only the search, not the window below it
 - Statistics and the emergency fund show an error instead of loading forever
 - Rolling back an import or resetting a transfer no longer leaves half a transfer behind

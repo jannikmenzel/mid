@@ -284,6 +284,7 @@ pub fn bookings(activities: &[Value], currency: &str, trades: &[Activity]) -> Pa
             creditor: None,
             mandate: None,
             order: false,
+            share_of: None,
         });
         if let Some(b) = number("cashBalance").filter(|_| text("cashBalanceScope") == Some("ROW")) {
             let cents = (b * 100.0).round() as i64;

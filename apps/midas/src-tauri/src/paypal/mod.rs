@@ -335,6 +335,11 @@ fn rows(m: Mail) -> Vec<Booking> {
         purpose,
         creditor: None,
         mandate: None,
+        share_of: None,
+    };
+    let share = |cents: i64, purpose: String| Booking {
+        share_of: m.code.clone(),
+        ..row(cents, None, Some(purpose))
     };
     let code = m.code.as_ref().map(|c| format!("Transaktionscode {c}"));
     let to_bank = |text: &str| match &m.bank {
@@ -346,7 +351,7 @@ fn rows(m: Mail) -> Vec<Booking> {
         Kind::Payment | Kind::Authorization => {
             let mut out = vec![row(-cents, m.counterparty.clone(), code)];
             if m.bank_cents > 0 {
-                out.push(row(m.bank_cents, None, Some(TOP_UP.to_string())));
+                out.push(share(m.bank_cents, TOP_UP.to_string()));
             }
             out
         }
@@ -354,7 +359,7 @@ fn rows(m: Mail) -> Vec<Booking> {
         Kind::Refund => {
             let mut out = vec![row(cents, m.counterparty.clone(), code)];
             if m.bank_cents > 0 {
-                out.push(row(-m.bank_cents, None, Some(to_bank(REFUND_TO_BANK))));
+                out.push(share(-m.bank_cents, to_bank(REFUND_TO_BANK)));
             }
             out
         }
@@ -741,6 +746,69 @@ pub(crate) mod tests {
             (0, 1),
             "a booking entered by hand or from a CSV is the same payment"
         );
+    }
+
+    fn from_bank(code: &str) -> Vec<u8> {
+        eml(
+            "Beleg für Ihre Zahlung an Automat Beispiel",
+            PASS,
+            &[
+                "Sie haben 2,40 € EUR an Automat Beispiel gezahlt",
+                "Transaktionsdatum",
+                "07.12.2026",
+                "Automat Beispiel bezahlt mit",
+                "Beispielbank x-1234",
+                "2,40 € EUR",
+                &format!("Transaktionscode: {code}"),
+            ],
+        )
+    }
+
+    #[test]
+    fn a_second_top_up_counts_even_when_the_first_mail_is_gone() {
+        let conn = open_in_memory();
+        account(&conn, "paypal");
+        let (a, b) = (
+            from_bank("5AB23456CD7890123"),
+            from_bank("6AB23456CD7890123"),
+        );
+        let sync = |raw: &[Vec<u8>]| {
+            store_mails(&conn, "paypal", raw, day("2026-12-31"))
+                .unwrap()
+                .imported
+        };
+        assert_eq!(sync(std::slice::from_ref(&a)), 2);
+        assert_eq!(sync(std::slice::from_ref(&b)), 2);
+        assert_eq!(sync(&[a, b]), 0);
+    }
+
+    #[test]
+    fn a_top_up_from_before_the_codes_is_not_booked_again() {
+        let conn = open_in_memory();
+        account(&conn, "paypal");
+        let (a, b) = (
+            from_bank("5AB23456CD7890123"),
+            from_bank("6AB23456CD7890123"),
+        );
+        let mut m = mail(
+            Kind::Payment,
+            "2026-12-07",
+            240,
+            "Automat Beispiel",
+            "5AB23456CD7890123",
+        );
+        m.bank_cents = 240;
+        let mut old = bookings(vec![m], day("2026-12-31"));
+        old[1].share_of = None;
+        store_as(&conn, "paypal", SOURCE, old, None, true).unwrap();
+        let sync = |raw: &[Vec<u8>]| {
+            store_mails(&conn, "paypal", raw, day("2026-12-31"))
+                .unwrap()
+                .imported
+        };
+        assert_eq!(sync(std::slice::from_ref(&a)), 0);
+        assert_eq!(sync(&[b.clone(), a.clone()]), 2);
+        assert_eq!(sync(&[b, a]), 0);
     }
 
     fn input(account_id: &str, password: Option<&str>) -> PaypalInput {

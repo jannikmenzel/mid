@@ -194,6 +194,7 @@ fn bookings(rows: &[Vec<String>], currency: &str) -> Parsed {
             purpose,
             creditor: None,
             mandate: None,
+            share_of: None,
         });
     }
     out
@@ -360,6 +361,7 @@ fn activity(cash: &Activity, trades: &[Activity]) -> Option<RawTransaction> {
         creditor: None,
         mandate: None,
         order,
+        share_of: None,
     })
 }
 
