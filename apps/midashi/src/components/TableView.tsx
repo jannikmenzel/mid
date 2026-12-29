@@ -9,7 +9,7 @@ import { useBeforeLeave } from "../lib/leave";
 import type { Columns } from "../lib/formula";
 import { opsOf, TITLE, titleOf } from "../lib/labels";
 import { moved } from "../lib/order";
-import { GROUPS, groupProperty, groupsOf, ordered, visible } from "../lib/rows";
+import { GROUPS, groupProperty, ordered, sectionsOf, visible } from "../lib/rows";
 import { usePageMenu } from "./ContextMenu";
 import { PageIcon } from "./PageIcon";
 import { PopList, type PopItem } from "./PopList";
@@ -227,7 +227,7 @@ export function TableView(props: ViewProps) {
   const { widths } = view.config;
   const total = columns.reduce((sum, property) => sum + widthOf(property, widths), 0);
   const group = groupProperty(type.properties, view);
-  const groups = group ? groupsOf(group, rows, pages).filter((g) => g.rows.length) : null;
+  const groups = group ? sectionsOf(group, view, rows, pages) : null;
   const span = columns.length + 1;
   const freshPart = groups?.find((part) => !folded.has(part.id) && part.rows.some((row) => row.id === fresh))?.id ?? "";
   const stretch = (property: Property, width: number) => {

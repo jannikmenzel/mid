@@ -2,7 +2,7 @@ import { todayIso } from "@mid/ui";
 import { expect, it } from "vitest";
 import type { Filter, PageRow, Property, Value, View } from "./api";
 import { EMPTY_CONFIG } from "./labels";
-import { defaultsOf, groupsOf, monthOf, ordered, regroup, shiftMonth, visible } from "./rows";
+import { defaultsOf, groupsOf, monthOf, ordered, regroup, sectionsOf, shiftMonth, visible } from "./rows";
 
 const property = (id: string, kind: Property["kind"]): Property => ({ id, name: id, kind, target: null, options: kind.includes("select") ? [{ id: "a", name: "A", color: "" }, { id: "b", name: "B", color: "" }] : [] });
 const row = (id: string, values: Record<string, Value>): PageRow => ({ id, title: id, icon: null, type_id: "t", space_id: "s", created_at: "", changed_at: "", trashed_at: null, unlisted: false, narrow: false, values });
@@ -15,6 +15,14 @@ it("groups rows by every kind that can group", () => {
   expect(shape(property("c", "checkbox"), [row("1", { c: true }), row("2", {})])).toEqual([":2", "true:1"]);
   const pages = new Map([["x", row("x", {})], ["y", row("y", {})]]);
   expect(shape(property("r", "relation"), [row("1", { r: ["y"] }), row("2", { r: ["x", "gone"] })], pages)).toEqual(["x:2", "y:1"]);
+});
+
+it("orders the groups by a sort on their property, rows without a value last", () => {
+  const ids = (kind: Property["kind"], rows: PageRow[], descending: boolean) => sectionsOf(property("p", kind), view({ sorts: [{ property: "p", descending }] }), rows, new Map()).map((group) => group.id);
+  const rows = [row("1", { p: "b" }), row("2", {}), row("3", { p: "a" })];
+  expect(ids("select", rows, false)).toEqual(["a", "b", ""]);
+  expect(ids("select", rows, true)).toEqual(["b", "a", ""]);
+  expect(ids("checkbox", [row("1", { p: true }), row("2", {})], true)).toEqual(["true", ""]);
 });
 
 it("changes only the value a card was moved by", () => {

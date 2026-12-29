@@ -62,6 +62,12 @@ describe("formulas", () => {
     close("SUMIF([Credits]; \">5\")", 15);
   });
 
+  it("leaves out rows without a grade and weights one of them differently", () => {
+    close('FLOOR(WAVG(IF([Note] >= 1.5; [Note]); IF([Status] = "Offen"; 30; [Credits])); 1)', 2.1);
+    close('FLOOR(WAVG(IF([Note] >= 1; [Note]); IF([Status] = "Offen"; 30; [Credits])); 1)', 2);
+    close("WAVG(IF([Note] >= 1.5; [Note]); [Credits])", (18 + 3.7 * 3) / 12);
+  });
+
   it("knows dates", () => {
     expect(run("MIN([Datum])")).toBe("2025-12-24");
     expect(run("MAX([Datum])")).toBe("2026-03-01T10:00");

@@ -4,7 +4,7 @@ import type { PageRow, Property, Value } from "../lib/api";
 import { useApp } from "../lib/app";
 import { addDays, days, spanOf } from "../lib/chart";
 import { colorOf, titleOf } from "../lib/labels";
-import { dateProperty, endProperty, groupProperty, groupsOf } from "../lib/rows";
+import { dateProperty, endProperty, groupProperty, sectionsOf } from "../lib/rows";
 import { formatDay } from "../lib/text";
 import { usePageMenu } from "./ContextMenu";
 import { PageIcon } from "./PageIcon";
@@ -157,7 +157,7 @@ export function TimelineView({ type, view, rows, pages, onSet, onNew }: ViewProp
       </div>
     );
   };
-  const groups = group ? groupsOf(group, shown, pages).filter((part) => part.rows.length) : null;
+  const groups = group ? sectionsOf(group, view, shown, pages) : null;
   return (
     <div className="flex flex-col gap-2 pt-2">
       <header className="flex items-center justify-end gap-2">

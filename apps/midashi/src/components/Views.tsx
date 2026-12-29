@@ -4,7 +4,7 @@ import { Button, cx, Empty, IconButton, isTouch, PickSelect, relativeTime, t } f
 import { api, type Filter, type Kind, type PageRow, type PageType, type Property, type Size, type Value, type View, type ViewConfig } from "../lib/api";
 import { useApp } from "../lib/app";
 import { titleOf } from "../lib/labels";
-import { groupProperty, groupsOf, regroup, visible } from "../lib/rows";
+import { groupProperty, groupsOf, regroup, sectionsOf, visible } from "../lib/rows";
 import { usePageMenu } from "./ContextMenu";
 import { PageIcon } from "./PageIcon";
 import { PageItem } from "./PageList";
@@ -68,17 +68,15 @@ export function ListView({ type, view, rows, pages, onNew }: ViewProps) {
     );
   return (
     <div className="pane border-t border-line">
-      {groupsOf(group, rows, pages)
-        .filter((part) => part.rows.length)
-        .map((part) => (
-          <section key={part.id}>
-            <header className="flex h-8 items-center gap-2 border-b border-line bg-subtle/60 px-4 text-xs">
-              <GroupLabel property={group} id={part.id} label={part.label} />
-              <span className="tabular text-muted">{part.rows.length}</span>
-            </header>
-            {list(part.rows)}
-          </section>
-        ))}
+      {sectionsOf(group, view, rows, pages).map((part) => (
+        <section key={part.id}>
+          <header className="flex h-8 items-center gap-2 border-b border-line bg-subtle/60 px-4 text-xs">
+            <GroupLabel property={group} id={part.id} label={part.label} />
+            <span className="tabular text-muted">{part.rows.length}</span>
+          </header>
+          {list(part.rows)}
+        </section>
+      ))}
       <NewRow onNew={() => onNew()} />
     </div>
   );

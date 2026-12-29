@@ -48,6 +48,13 @@ export function groupsOf(property: Property, rows: PageRow[], pages: PageMap): G
   return [...known.map((group) => ({ ...group, rows: rows.filter((row) => listOf(row.values[property.id]).includes(group.id)) })), ...(rest.length ? [{ id: "", label: none, rows: rest }] : [])];
 }
 
+export function sectionsOf(property: Property, view: View, rows: PageRow[], pages: PageMap): Group[] {
+  const groups = groupsOf(property, rows, pages).filter((group) => group.rows.length);
+  if (!view.config.sorts.find((sort) => sort.property === property.id)?.descending) return groups;
+  const blank = (group: Group) => property.kind !== "checkbox" && !group.id;
+  return [...groups.filter((group) => !blank(group)).reverse(), ...groups.filter(blank)];
+}
+
 export function regroup(property: Property, value: Value | undefined, from: string, to: string): Value {
   if (property.kind === "checkbox") return to === "true" || null;
   if (property.kind === "select") return to || null;
