@@ -48,4 +48,16 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midori/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midori/"/>
   </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/midashi/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midashi/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midashi/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midashi/"/>
+  </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/en/midashi/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midashi/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midashi/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midashi/"/>
+  </url>
 </urlset>

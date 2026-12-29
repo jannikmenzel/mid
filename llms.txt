@@ -1,8 +1,8 @@
-# Midas, Midnight and Midori
+# Midas, Midnight, Midori and Midashi
 
-> Three local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany, Midori is a diary for nutrition, fitness and sleep.
+> Four local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany, Midori is a diary for nutrition, fitness and sleep, Midashi is for notes, tasks and projects as linked pages.
 
-None of the apps has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose, bank sync and prices in Midas and the product database in Midori. All are licensed under AGPL-3.0.
+None of the apps has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose, bank sync, Wealthfolio, PayPal receipts from your mailbox, prices and inflation in Midas and the product database in Midori. All are licensed under AGPL-3.0.
 
 ## Midas
 
@@ -123,4 +123,45 @@ Yes, on Android through Health Connect, if your watch's app shares its data ther
 ### Does Midori replace medical advice?
 
 No. Midori is a diary, not a medical device.
+
+## Midashi
+
+Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows, Linux and Android.
+
+Platforms: macOS, Windows, Linux and Android
+
+Status: in development, there is no download yet.
+
+- [Midashi](https://mid.jannikmenzel.me/en/midashi/): features
+- [Midashi auf Deutsch](https://mid.jannikmenzel.me/midashi/)
+- [Source code and README](https://github.com/jannikmenzel/mid/tree/main/apps/midashi)
+
+- Spaces: Separate areas with their own pages, types and a navigation you arrange yourself.
+- Editor: Blocks on the screen, Markdown in the database.
+- Links: Every page shows where it is linked from.
+- Types: With properties, files, relations and a template.
+- Views: Table, board, list, calendar or gallery with filters, sorting and groups.
+- History: Earlier texts of a page and a trash.
+- Encrypted sync: The server sees neither texts nor images.
+- Import and export: Markdown files, alone or as a ZIP with attachments.
+
+### What does Midashi cost?
+
+Nothing. Midashi is open source under the AGPL-3.0. You need no account, and there is no subscription and no advertising.
+
+### Where are my pages?
+
+In a database on your device. For sync you choose a WebDAV folder yourself. Texts and files are encrypted before the upload.
+
+### What happens if I forget the passphrase?
+
+Your pages stay on your devices, but nobody can read the data in the WebDAV folder anymore. You then set up sync with an empty folder and a new passphrase.
+
+### Can I move from Notion or Anytype?
+
+Yes, with an export as Markdown. Texts, links between pages and attached files are taken over. Databases and their properties are not.
+
+### Can several people write together?
+
+No. Midashi is made for one person with several devices.
 
