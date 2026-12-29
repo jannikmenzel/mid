@@ -1,0 +1,51 @@
+{
+  "version": "0.1.0",
+  "notes": "The first release of Midashi, for macOS, Windows and Linux.\n\n### Added\n\n- Spaces with their own pages, types, home page and a navigation you arrange yourself\n- Pages with a block editor: slash menu, checklists, tables, callouts, toggles, images and files. The handle beside a block moves it or changes its kind. Texts are stored as Markdown. Pages and tables can be shown in full width or narrower\n- Formulas in LaTeX, Mermaid diagrams, code in color, columns side by side and pictures in any width\n- The search also finds text on the open page and jumps to it, and long pages have a table of contents, which can also stand in the page as a block\n- Databases inside pages, shown as table, board, list, calendar, gallery, timeline or chart with filters, sorting and groups. Cells are edited in the table, and Tidy up fits the columns of a table to their content\n- Sum, average and other calculations below the columns of databases and simple tables, or own formulas such as SUM([Credits])\n- Types with properties, relations, files and templates. The properties of a page are in a side panel, empty ones folded away\n- Icons in eight colors for pages, types and spaces\n- Links between pages with backlinks, search in titles and texts. Hidden pages stay out of both and only show up in databases\n- Pages can be duplicated together with their databases\n- History of earlier texts and a trash\n- A right click on pages, navigation entries, types and rows, cards or columns of a database opens their menu\n- Encrypted sync over WebDAV, files included. If a page changed elsewhere, Midashi asks which text to keep\n- Import and export of Markdown, alone or as a ZIP with files\n- MCP server for AI assistants, app lock, light and dark theme, English and German",
+  "pub_date": "2026-12-29T22:03:16.696Z",
+  "platforms": {
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aUx3QUxxRnoyU0EvNUZRVE5jcUt0N3cvZjhhVDhHV2ppK2JqbUl6aEJ5dUVFZS9SM2JvMmdlSmlnQzNZRWtsTDBPY2FDdG91YVN4Sm9vVTBYNTI2QkFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxMTYzCWZpbGU6TWlkYXNoaV8wLjEuMF9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4wCk9IUVJuNFZXS1M4T2tjQ2VJdXFmTXdzK3JveEljSUhlaXZFUVpaQnZmTEM5Z2xQbzlqUldpSkVOUC9CWld5MTFyOWNXM0w2YkdtSC81bjQ5S295SkJ3PT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_0.1.0_amd64.AppImage"
+    },
+    "linux-x86_64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aUx3QUxxRnoyU0EvNUZRVE5jcUt0N3cvZjhhVDhHV2ppK2JqbUl6aEJ5dUVFZS9SM2JvMmdlSmlnQzNZRWtsTDBPY2FDdG91YVN4Sm9vVTBYNTI2QkFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxMTYzCWZpbGU6TWlkYXNoaV8wLjEuMF9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4wCk9IUVJuNFZXS1M4T2tjQ2VJdXFmTXdzK3JveEljSUhlaXZFUVpaQnZmTEM5Z2xQbzlqUldpSkVOUC9CWld5MTFyOWNXM0w2YkdtSC81bjQ5S295SkJ3PT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_0.1.0_amd64.AppImage"
+    },
+    "linux-x86_64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aUJUMmw4YStnRWNVWXltbUZZa29xSTl6amVIbVZUVjJ4OFpkUHZyTlRSRHNhYVl2UDc5WXF3VC9YU2tmc0pxeFZxMEhneTNTaHJjTlE3d20wVXI4ZFFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxMTYzCWZpbGU6TWlkYXNoaV8wLjEuMF9hbWQ2NC5kZWIJdmVyc2lvbjowLjEuMApVMlBJOGdMZjRLZVFIaUNuWmtvQm9BN1o0UkVhNUViMEJVbXpES3M5S0V1Vm5lT0lEamVNc0VpSCtNRnZ4N2FtTklWR2VleXFOL0hRS3BHNDhMdkhEZz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_0.1.0_amd64.deb"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aU45MGh6ZW9QTzI0K3VaVUFZdUk0MmYvZklvQTdpK3ZlTnBvdi9RazQ0M3l2S1grT0VINVg5RStXZzlGdTZkanpkd0duaWtodHgyM0VMdUZ2TDZqMmc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxMTYzCWZpbGU6TWlkYXNoaS0wLjEuMC0xLng4Nl82NC5ycG0JdmVyc2lvbjowLjEuMApoZzZleVpZMGM3SDJlVUdiY3BaQ09rTXVMeFBwa25TbVkyNU5namRZcFR3ZndudnNBOEM2UmJyQStlSERSNG9kWXkveEJIdG1la1htc3FQbnJXbkdBZz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi-0.1.0-1.x86_64.rpm"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aUtWd1VyT0hWUDVSWUlSZ0d0ZjkrVnZDdWhhdmM1bWUySDY0SXEwcmc4TmJMemRvWkRTaFllYWFlUHRZT3h5R0VWbEl0ZDBqUThlL1EreEpkTzB5dFF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxNDQ0CWZpbGU6TWlkYXNoaV8wLjEuMF94NjRfZW4tVVMubXNpCXZlcnNpb246MC4xLjAKWjFhY0dkcmFDdTI2OEhUSVFxbnBSKzRNVDBRSXVFL3VEM0NncTUxMjdMWHQ0TjZjb1AzMHBIc2s1eFNGRkpiNFZUR29nTVAvSHd0bWNXVS9NdVprQlE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_0.1.0_x64_en-US.msi"
+    },
+    "windows-x86_64-msi": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aUtWd1VyT0hWUDVSWUlSZ0d0ZjkrVnZDdWhhdmM1bWUySDY0SXEwcmc4TmJMemRvWkRTaFllYWFlUHRZT3h5R0VWbEl0ZDBqUThlL1EreEpkTzB5dFF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxNDQ0CWZpbGU6TWlkYXNoaV8wLjEuMF94NjRfZW4tVVMubXNpCXZlcnNpb246MC4xLjAKWjFhY0dkcmFDdTI2OEhUSVFxbnBSKzRNVDBRSXVFL3VEM0NncTUxMjdMWHQ0TjZjb1AzMHBIc2s1eFNGRkpiNFZUR29nTVAvSHd0bWNXVS9NdVprQlE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_0.1.0_x64_en-US.msi"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aU1sUWorQU9JVlppMFRVakhGa2xST2hLMTBPNWo3MHpBY1hZTEdnRXMwQncvVURaMm9iNzh0WDdUcG0zdmxrREZTU0tmZnRpTXR6UUJkWUg5QnIrWlE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxNDQ0CWZpbGU6TWlkYXNoaV8wLjEuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjAKZVQyMU5YU29kUEdubFM3c2RhRm41ZzZmNDJuZlQ2VG9XUmZiZWxzWHFaalh2dlhXMzBtL1NvdnlnRGVSQUhCUlRmUXN3b04yUDZieU14ZXRBbXlwRHc9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_0.1.0_x64-setup.exe"
+    },
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aUl0RGNKcmlVOURFNHZDUUo2UHhEQ08zbWlBbnpIMUlxbjJ2NE5tZVY5clhwU2hEbWQrc1FKeEViYk0ySHdyTGVJUElJeE5GcDRpTlZLZ0tOK1pzQUFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxNzI2CWZpbGU6TWlkYXNoaS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjAKV3lyQm5JNHF3bmpWNGUzMlRXMEszckgyTFBBUXNVNFBsUHkyLzVzN1ZZSXBkQ1VacWRQWXVXdmdzaWpjdnFtSTVDcmxZMlhkai81ZkdTV05YdGhEQXc9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_x64.app.tar.gz"
+    },
+    "darwin-x86_64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aUl0RGNKcmlVOURFNHZDUUo2UHhEQ08zbWlBbnpIMUlxbjJ2NE5tZVY5clhwU2hEbWQrc1FKeEViYk0ySHdyTGVJUElJeE5GcDRpTlZLZ0tOK1pzQUFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxNzI2CWZpbGU6TWlkYXNoaS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjAKV3lyQm5JNHF3bmpWNGUzMlRXMEszckgyTFBBUXNVNFBsUHkyLzVzN1ZZSXBkQ1VacWRQWXVXdmdzaWpjdnFtSTVDcmxZMlhkai81ZkdTV05YdGhEQXc9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_x64.app.tar.gz"
+    },
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aUVXRXlZcWpOcWFRTThCbWpMZHNUditwTjF0WDVZbWwvWFdOOWVPb0EwZ0ZaYzN3OXJXVjRLMnB5WmdJWGxGbW40aGZ2dzBOcEZ1OEdwNUhNVkN0WXdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxNzY3CWZpbGU6TWlkYXNoaS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjAKbmY5bEhCa0xqSDc4QTUzdUhsaEM4VTh1bUZ2WXFHTjBnbUlldWlxMngxWENKZW5INnBqenlJMjlyK1h1SUs3SUlWSDBGN0o4dnlwZk8yVEM0ZlVuQkE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_aarch64.app.tar.gz"
+    },
+    "darwin-aarch64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQnhpNHNuVTZ4aUVXRXlZcWpOcWFRTThCbWpMZHNUditwTjF0WDVZbWwvWFdOOWVPb0EwZ0ZaYzN3OXJXVjRLMnB5WmdJWGxGbW40aGZ2dzBOcEZ1OEdwNUhNVkN0WXdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxNzY3CWZpbGU6TWlkYXNoaS5hcHAudGFyLmd6CXZlcnNpb246MC4xLjAKbmY5bEhCa0xqSDc4QTUzdUhsaEM4VTh1bUZ2WXFHTjBnbUlldWlxMngxWENKZW5INnBqenlJMjlyK1h1SUs3SUlWSDBGN0o4dnlwZk8yVEM0ZlVuQkE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midashi-v0.1.0/Midashi_aarch64.app.tar.gz"
+    }
+  }
+}
