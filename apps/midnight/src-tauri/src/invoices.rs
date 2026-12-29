@@ -430,11 +430,13 @@ pub async fn save_invoice(state: &AppState, input: InvoiceInput) -> AppResult<In
         timesheet_after_create(&state.db, &files_dir, &id);
     }
     sync_vault(&state.db, &files_dir, &id, true);
-    let conn = state.conn()?;
-    let invoice = load_invoice(&conn, &id)?;
+    let invoice = load_invoice(&*state.conn()?, &id)?;
     if let Some(old) = old_number.filter(|old| *old != invoice.invoice_number) {
-        remove_timesheets(&files_dir, &old);
+        if remove_timesheets(&files_dir, &old) {
+            timesheet_after_create(&state.db, &files_dir, &id);
+        }
     }
+    let conn = state.conn()?;
     if is_new {
         activities::log(
             &conn,
@@ -568,14 +570,18 @@ pub async fn delete_invoice(state: &AppState, id: String) -> AppResult<()> {
     Ok(())
 }
 
-fn remove_timesheets(files_dir: &std::path::Path, number: &str) {
+fn remove_timesheets(files_dir: &std::path::Path, number: &str) -> bool {
     let number = safe_file_name(number);
+    let mut found = false;
     for name in [
         format!("{number}-Timesheet.pdf"),
         format!("{number}-Zeiterfassung.pdf"),
     ] {
-        remove_file_quietly(&files_dir.join("invoices").join(name).to_string_lossy());
+        let path = files_dir.join("invoices").join(name);
+        found |= path.exists();
+        remove_file_quietly(&path.to_string_lossy());
     }
+    found
 }
 
 pub fn payment_terms(customer: Option<&Customer>, settings: &Settings) -> i64 {

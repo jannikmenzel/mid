@@ -78,6 +78,7 @@ export function useFocusTrap(open: boolean, ref: RefObject<HTMLElement | null>) 
     const id = Symbol();
     trapStack.push(id);
     const back = opener.current;
+    const own = ref.current;
     const frame = requestAnimationFrame(() => {
       const el = ref.current;
       if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
@@ -103,7 +104,9 @@ export function useFocusTrap(open: boolean, ref: RefObject<HTMLElement | null>) 
       cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKey);
       trapStack.splice(trapStack.indexOf(id), 1);
-      if (back?.isConnected) back.focus({ preventScroll: true });
+      const at = document.activeElement;
+      const elsewhere = at && at !== document.body && at.isConnected && !own?.contains(at);
+      if (back?.isConnected && !elsewhere) back.focus({ preventScroll: true });
     };
   }, [open, ref]);
 }

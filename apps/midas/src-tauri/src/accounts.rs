@@ -179,7 +179,11 @@ pub fn save_account(conn: &Connection, input: AccountInput) -> AppResult<String>
 
 pub fn delete_account(conn: &Connection, id: String) -> AppResult<()> {
     let tx = conn.unchecked_transaction()?;
-    crate::transactions::delete_matching(&tx, "account_id = ?1", &id)?;
+    tx.execute(
+        "UPDATE transactions SET transfer_peer_id = NULL, mirror = 0
+         WHERE transfer_peer_id IN (SELECT id FROM transactions WHERE account_id = ?1)",
+        params![id],
+    )?;
     tx.execute("DELETE FROM accounts WHERE id = ?1", params![id])?;
     tx.commit()?;
     Ok(())

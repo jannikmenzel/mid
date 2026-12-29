@@ -96,18 +96,36 @@ impl Position {
     }
 }
 
+const SAME_SPLIT_DAYS: i64 = 7;
+
 #[derive(Debug, Default)]
 pub struct Splits(BTreeMap<String, i64>);
 
 impl Splits {
     pub fn of<'a>(trades: impl IntoIterator<Item = &'a TradeRow>) -> Self {
-        Self(
+        Self::once(
             trades
                 .into_iter()
                 .filter(|t| t.kind == "split" && t.quantity > 0)
                 .map(|t| (t.date.clone(), t.quantity))
                 .collect(),
         )
+    }
+
+    fn once(all: BTreeMap<String, i64>) -> Self {
+        let mut kept = BTreeMap::new();
+        let mut last: Option<(NaiveDate, i64)> = None;
+        for (date, quantity) in all {
+            let Ok(day) = date_arg(&date) else { continue };
+            let same = last.is_some_and(|(before, ratio)| {
+                ratio == quantity && (day - before).num_days() <= SAME_SPLIT_DAYS
+            });
+            if !same {
+                last = Some((day, quantity));
+                kept.insert(date, quantity);
+            }
+        }
+        Self(kept)
     }
 
     pub fn factor_after(&self, day: NaiveDate) -> f64 {
@@ -125,7 +143,7 @@ pub fn splits_of(conn: &Connection, security: &str) -> AppResult<Splits> {
         .prepare("SELECT date, quantity FROM trades WHERE security_id = ?1 AND kind = 'split' AND quantity > 0")?
         .query_map(params![security], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
-    Ok(Splits(splits))
+    Ok(Splits::once(splits))
 }
 
 pub fn positions(trades: &[TradeRow]) -> HashMap<(String, String), Position> {
@@ -404,6 +422,9 @@ pub fn save_trade(conn: &Connection, input: TradeInput) -> AppResult<String> {
         Some(id) => pair_of(&tx, id)?,
         None => None,
     };
+    if let Some(id) = &input.id {
+        refetch_split(&tx, id)?;
+    }
     let id = match &input.id {
         Some(id) => {
             let changed = tx.execute(
@@ -427,18 +448,22 @@ pub fn save_trade(conn: &Connection, input: TradeInput) -> AppResult<String> {
             id
         }
     };
-    if input.kind == "split" {
-        tx.execute(
-            "UPDATE securities SET dividends_checked_at = NULL WHERE id = ?1",
-            params![input.security_id],
-        )?;
-    }
+    refetch_split(&tx, &id)?;
     check_position(&tx, &input.account_id, &input.security_id)?;
     if let Some((account, security)) = previous {
         check_position(&tx, &account, &security)?;
     }
     tx.commit()?;
     Ok(id)
+}
+
+fn refetch_split(conn: &Connection, trade: &str) -> AppResult<()> {
+    conn.execute(
+        "UPDATE securities SET dividends_checked_at = NULL
+         WHERE id IN (SELECT security_id FROM trades WHERE id = ?1 AND kind = 'split')",
+        params![trade],
+    )?;
+    Ok(())
 }
 
 fn pair_of(conn: &Connection, id: &str) -> AppResult<Option<(String, String)>> {
@@ -465,6 +490,7 @@ pub(crate) fn check_position(conn: &Connection, account: &str, security: &str) -
 pub fn delete_trade(conn: &Connection, id: String) -> AppResult<()> {
     let tx = conn.unchecked_transaction()?;
     let pair = pair_of(&tx, &id)?;
+    refetch_split(&tx, &id)?;
     tx.execute("DELETE FROM trades WHERE id = ?1", params![id])?;
     if let Some((account, security)) = pair {
         check_position(&tx, &account, &security)?;
@@ -898,5 +924,40 @@ mod regression {
         let mut order = trade(&etf, "2026-01-01", "buy", 1.0, 1.0);
         order.id = Some("gone".into());
         assert!(save_trade(&conn, order).is_err());
+    }
+
+    #[test]
+    fn one_split_in_two_depots_counts_once() {
+        let day = |d: &str| NaiveDate::parse_from_str(d, "%Y-%m-%d").unwrap();
+        let splits = |list: &[(&str, i64)]| {
+            Splits::once(
+                list.iter()
+                    .map(|(d, q)| (d.to_string(), q * QTY as i64))
+                    .collect(),
+            )
+        };
+        let twice = splits(&[("2026-06-10", 4), ("2026-06-11", 4)]);
+        assert_eq!(twice.factor_after(day("2026-06-01")), 4.0);
+        let years = splits(&[("2024-06-10", 4), ("2026-06-11", 4)]);
+        assert_eq!(years.factor_after(day("2024-06-01")), 16.0);
+    }
+
+    #[test]
+    fn deleting_a_split_fetches_the_prices_again() {
+        let conn = open_in_memory();
+        let etf = depot(&conn);
+        save_trade(&conn, trade(&etf, "2026-01-10", "buy", 1.0, 400.0)).unwrap();
+        let split = save_trade(&conn, trade(&etf, "2026-06-10", "split", 4.0, 0.0)).unwrap();
+        conn.execute("UPDATE securities SET dividends_checked_at = 'x'", [])
+            .unwrap();
+        delete_trade(&conn, split).unwrap();
+        let checked: Option<String> = conn
+            .query_row(
+                "SELECT dividends_checked_at FROM securities WHERE id = ?1",
+                [&etf],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(checked, None);
     }
 }

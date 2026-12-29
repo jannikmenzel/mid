@@ -127,9 +127,6 @@ pub fn save_category(conn: &Connection, input: CategoryInput) -> AppResult<Strin
         if renamed.is_none() {
             return Err(msg(tr!("Category not found", "Kategorie nicht gefunden")));
         }
-        if renamed.is_none() {
-            return Err(msg(tr!("Category not found", "Kategorie nicht gefunden")));
-        }
         let builtin_kept = renamed.as_deref() == Some(name.as_str());
         conn.execute(
             "UPDATE categories SET parent_id = ?2, name = ?3, kind = ?4, color = ?5, builtin = builtin AND ?6 WHERE id = ?1",

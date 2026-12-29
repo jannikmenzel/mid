@@ -158,9 +158,14 @@ fn where_clause(f: &TransactionFilter) -> AppResult<(String, Vec<Value>)> {
         args.push(v);
         format!("?{}", args.len())
     };
-    let search = fold(f.search.trim());
-    if !search.is_empty() {
-        let p = arg(Value::Text(search), &mut args);
+    let typed = f.search.trim();
+    let search = fold(typed);
+    if !typed.is_empty() {
+        let symbols = search.is_empty();
+        let p = arg(
+            Value::Text(if symbols { typed.into() } else { search }),
+            &mut args,
+        );
         let hits = [
             "counterparty",
             "name",
@@ -168,7 +173,10 @@ fn where_clause(f: &TransactionFilter) -> AppResult<(String, Vec<Value>)> {
             "note",
             "counterparty_iban",
         ]
-        .map(|column| format!("instr(fold(t.{column}), {p}) > 0"));
+        .map(|column| match symbols {
+            true => format!("instr(t.{column}, {p}) > 0"),
+            false => format!("instr(fold(t.{column}), {p}) > 0"),
+        });
         parts.push(format!("({})", hits.join(" OR ")));
     }
     if !f.account_ids.is_empty() {
@@ -1483,6 +1491,29 @@ pub mod tests {
         let out = save_transaction(conn, linked).unwrap();
         let mirror = get_transaction(conn, out.transfer_peer_id.clone().unwrap()).unwrap();
         (out, mirror)
+    }
+
+    #[test]
+    fn deleting_an_account_keeps_the_money_of_the_others() {
+        let conn = open_in_memory();
+        let (_, mirror) = bank_transfer(&conn);
+        crate::accounts::delete_account(&conn, "giro".into()).unwrap();
+        let kept = get_transaction(&conn, mirror.id).unwrap();
+        assert_eq!(kept.amount_cents, 50000);
+        assert!(!kept.mirror && kept.transfer_peer_id.is_none());
+    }
+
+    #[test]
+    fn a_search_for_a_symbol_does_not_find_everything() {
+        let conn = open_in_memory();
+        account(&conn, "giro");
+        imported(&conn, input("giro", "2026-03-01", -100, "C&A"));
+        imported(&conn, input("giro", "2026-03-02", -200, "Rewe"));
+        let filter = TransactionFilter {
+            search: "&".into(),
+            ..Default::default()
+        };
+        assert_eq!(list_transactions(&conn, filter).unwrap().items.len(), 1);
     }
 
     #[test]
