@@ -34,7 +34,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "REPLACE_WITH_UPDATER_PUBLIC_KEY",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg4QjE0RTlEMkMyRUM2NDEKUldSQnhpNHNuVTZ4aUl6MFBsVVpnYmhPMWJZbGFmRVRqY29IN2RrRjdFbnJXanhmS1poODVpQXMK",
       "endpoints": [
         "https://mid.jannikmenzel.me/midashi/latest.json"
       ]
@@ -46,6 +46,7 @@
     "category": "Productivity",
     "shortDescription": "Pages, types and links in one local app",
     "copyright": "Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0.",
+    "homepage": "https://github.com/jannikmenzel/mid/tree/main/apps/midashi",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

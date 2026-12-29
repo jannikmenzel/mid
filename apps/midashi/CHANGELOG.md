@@ -1,6 +1,14 @@
 # Changelog
 
+All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/).
+
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-29
+
+The first release of Midashi, for macOS, Windows and Linux.
+
+### Added
 
 - Spaces with their own pages, types, home page and a navigation you arrange yourself
 - Pages with a block editor: slash menu, checklists, tables, callouts, toggles, images and files. The handle beside a block moves it or changes its kind. Texts are stored as Markdown. Pages and tables can be shown in full width or narrower
@@ -16,4 +24,4 @@
 - A right click on pages, navigation entries, types and rows, cards or columns of a database opens their menu
 - Encrypted sync over WebDAV, files included. If a page changed elsewhere, Midashi asks which text to keep
 - Import and export of Markdown, alone or as a ZIP with files
-- MCP server for AI assistants, app lock, light and dark theme, English and German, desktop and Android
+- MCP server for AI assistants, app lock, light and dark theme, English and German
