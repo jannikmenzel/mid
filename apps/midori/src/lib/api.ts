@@ -26,6 +26,13 @@ export interface DietCheck {
   suits: "yes" | "no" | "maybe" | null;
 }
 
+export interface ProductLabels {
+  diet: Diet | null;
+  allergens: string[];
+  traces: string[];
+  free_from: string[];
+}
+
 export interface FoodDetail extends Omit<FoodSummary, keyof Macros> {
   diet: Diet | null;
   nutrients: Record<string, number>;
@@ -60,6 +67,7 @@ export interface BarcodeMatch {
   food: FoodDetail | null;
   product: Product | null;
   diet_check: DietCheck | null;
+  labels: ProductLabels | null;
   database: boolean;
 }
 

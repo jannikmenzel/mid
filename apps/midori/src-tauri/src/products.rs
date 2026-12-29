@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -35,6 +36,23 @@ const NUTRIENTS: [&str; 8] = [
 
 static LOADING: Mutex<()> = Mutex::new(());
 
+const OPTIONAL: [&str; 6] = [
+    "vegan",
+    "vegetarian",
+    "pescetarian",
+    "allergens",
+    "traces",
+    "free_from",
+];
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Labels {
+    pub diet: Option<Diet>,
+    pub allergens: Vec<String>,
+    pub traces: Vec<String>,
+    pub free_from: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Product {
     pub barcode: String,
@@ -44,6 +62,8 @@ pub struct Product {
     pub diet: Option<Diet>,
     #[serde(skip)]
     pub suits: Suits,
+    #[serde(skip)]
+    pub labels: Labels,
     pub nutrients: Nutrients,
 }
 
@@ -53,6 +73,7 @@ pub struct BarcodeMatch {
     pub food: Option<FoodDetail>,
     pub product: Option<Product>,
     pub diet_check: Option<DietCheck>,
+    pub labels: Option<Labels>,
     pub database: bool,
 }
 
@@ -140,31 +161,33 @@ fn status(path: &Path) -> AppResult<Option<ProductDatabase>> {
     }))
 }
 
+fn columns(conn: &Connection) -> rusqlite::Result<HashSet<String>> {
+    conn.prepare("SELECT name FROM pragma_table_info('products')")?
+        .query_map([], |r| r.get(0))?
+        .collect()
+}
+
 fn find(conn: &Connection, barcode: &str) -> AppResult<Option<Product>> {
     let Ok(code) = barcode.parse::<i64>() else {
         return Ok(None);
     };
-    let has_diets: bool = conn
-        .query_row(
-            "SELECT COUNT(*) = 3 FROM pragma_table_info('products')
-             WHERE name IN ('vegan', 'vegetarian', 'pescetarian')",
-            [],
-            |r| r.get(0),
-        )
-        .map_err(|_| damaged())?;
-    let diets = if has_diets {
-        "vegan, vegetarian, pescetarian"
-    } else {
-        "NULL, NULL, NULL"
-    };
+    let columns = columns(conn).map_err(|_| damaged())?;
+    let optional = OPTIONAL.map(|name| if columns.contains(name) { name } else { "NULL" });
     let sql = format!(
-        "SELECT name, brand, portion_mg, {diets}, {} FROM products WHERE code = ?1",
+        "SELECT name, brand, portion_mg, {}, {} FROM products WHERE code = ?1",
+        optional.join(", "),
         NUTRIENTS.join(", ")
     );
+    let list = |text: Option<String>| -> Vec<String> {
+        text.iter()
+            .flat_map(|text| text.split(','))
+            .map(str::to_string)
+            .collect()
+    };
     conn.query_row(&sql, [code], |r| {
         let mut nutrients = Nutrients::new();
         for (i, key) in NUTRIENTS.iter().enumerate() {
-            if let Some(value) = r.get(i + 6)? {
+            if let Some(value) = r.get(i + 9)? {
                 nutrients.insert(key.to_string(), value);
             }
         }
@@ -179,6 +202,12 @@ fn find(conn: &Connection, barcode: &str) -> AppResult<Option<Product>> {
             brand: r.get(1)?,
             portion_mg: r.get(2)?,
             diet: suits.diet(),
+            labels: Labels {
+                diet: suits.label(),
+                allergens: list(r.get(6)?),
+                traces: list(r.get(7)?),
+                free_from: list(r.get(8)?),
+            },
             suits,
             nutrients,
         })
@@ -288,12 +317,16 @@ pub async fn find_barcode(state: &AppState, barcode: String) -> AppResult<Barcod
             Some(conn) => find(&conn, code)?,
             None => None,
         },
-        Some(code) if own_diet.is_none() && diet != Diet::Omnivore => open(&path(state))
+        Some(code) => open(&path(state))
             .ok()
             .flatten()
             .and_then(|conn| find(&conn, code).ok().flatten()),
-        _ => None,
+        None => None,
     };
+    let labels = found.as_ref().map(|product| Labels {
+        diet: own_diet.or(product.labels.diet),
+        ..product.labels.clone()
+    });
     let diet_check = match (own_diet, &found) {
         (Some(own), _) => diet.check(Some(own)),
         (None, Some(product)) => diet.answer(product.suits.answer(diet)),
@@ -306,6 +339,7 @@ pub async fn find_barcode(state: &AppState, barcode: String) -> AppResult<Barcod
         food,
         product,
         diet_check,
+        labels,
         database: path(state).exists(),
     })
 }
@@ -600,6 +634,47 @@ mod tests {
         save_food(&state.conn().unwrap(), known).unwrap();
         assert_eq!(suits(Diet::Vegan), Some(Answer::No));
         assert_eq!(suits(Diet::Vegetarian), Some(Answer::Yes));
+    }
+
+    #[test]
+    fn labels_belong_to_the_product_and_to_the_own_food() {
+        let folder = Folder::new();
+        let state = state(&folder);
+        put(&folder, "2026-03-01", &packed("2026-03-01", 1)).unwrap();
+        assert_eq!(lookup(&state, CODE).labels, Some(Labels::default()));
+        assert_eq!(lookup(&state, "96385074").labels, None);
+
+        Connection::open(folder.0.join(DATABASE))
+            .unwrap()
+            .execute_batch(
+                "ALTER TABLE products ADD COLUMN vegan INTEGER;
+                 ALTER TABLE products ADD COLUMN vegetarian INTEGER;
+                 ALTER TABLE products ADD COLUMN allergens TEXT;
+                 ALTER TABLE products ADD COLUMN traces TEXT;
+                 ALTER TABLE products ADD COLUMN free_from TEXT;
+                 UPDATE products SET vegan = 2, vegetarian = 1, allergens = 'gluten,milk', free_from = 'lactose';",
+            )
+            .unwrap();
+        let labels = lookup(&state, CODE).labels.unwrap();
+        assert_eq!(labels.diet, Some(Diet::Vegetarian));
+        assert_eq!(labels.allergens, ["gluten", "milk"]);
+        assert!(labels.traces.is_empty());
+        assert_eq!(labels.free_from, ["lactose"]);
+
+        let food = FoodInput {
+            id: None,
+            name: "Mein Riegel".into(),
+            brand: None,
+            barcode: Some(CODE.into()),
+            portion_name: None,
+            portion_mg: None,
+            diet: Some(Diet::Vegan),
+            nutrients: Default::default(),
+        };
+        save_food(&state.conn().unwrap(), food).unwrap();
+        let own = lookup(&state, CODE).labels.unwrap();
+        assert_eq!(own.diet, Some(Diet::Vegan));
+        assert_eq!(own.allergens, labels.allergens);
     }
 
     #[test]

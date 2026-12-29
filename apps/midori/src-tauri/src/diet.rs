@@ -94,6 +94,16 @@ impl Suits {
         }
     }
 
+    pub fn label(&self) -> Option<Diet> {
+        match (self.vegan, self.vegetarian, self.pescetarian) {
+            (Some(Answer::Yes), _, _) => Some(Diet::Vegan),
+            (_, Some(Answer::Yes), _) => Some(Diet::Vegetarian),
+            (_, Some(Answer::No), Some(Answer::Yes)) => Some(Diet::Pescetarian),
+            (_, Some(Answer::No), _) => Some(Diet::Omnivore),
+            _ => None,
+        }
+    }
+
     pub fn diet(&self) -> Option<Diet> {
         match (self.vegan, self.vegetarian, self.pescetarian) {
             (Some(Answer::Yes), _, _) => Some(Diet::Vegan),
@@ -128,6 +138,24 @@ mod tests {
         assert_eq!(suits(Some(Diet::Vegan)), Some(Answer::Yes));
         assert_eq!(suits(Some(Diet::Vegetarian)), Some(Answer::No));
         assert_eq!(suits(None), None);
+    }
+
+    #[test]
+    fn a_label_names_what_is_certain() {
+        let label = |vegan, vegetarian, pescetarian| {
+            Suits {
+                vegan: Answer::of(vegan),
+                vegetarian: Answer::of(vegetarian),
+                pescetarian: Answer::of(pescetarian),
+            }
+            .label()
+        };
+        assert_eq!(label(Some(1), Some(1), Some(1)), Some(Diet::Vegan));
+        assert_eq!(label(Some(2), Some(1), Some(1)), Some(Diet::Vegetarian));
+        assert_eq!(label(Some(0), Some(0), Some(1)), Some(Diet::Pescetarian));
+        assert_eq!(label(Some(0), Some(0), Some(2)), Some(Diet::Omnivore));
+        assert_eq!(label(Some(0), Some(2), Some(2)), None);
+        assert_eq!(label(None, None, None), None);
     }
 
     #[test]

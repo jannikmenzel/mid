@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Size
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
@@ -68,6 +69,13 @@ class ScanActivity : AppCompatActivity() {
       textSize = 16f
       setPadding(space, space, space, space)
     }
+    val frame = View(this).apply {
+      background = GradientDrawable().apply {
+        cornerRadius = 16 * unit
+        setStroke((3 * unit).toInt(), Color.WHITE)
+      }
+    }
+    val frameWidth = minOf((320 * unit).toInt(), resources.displayMetrics.widthPixels * 4 / 5)
     val close = ImageButton(this).apply {
       setImageResource(androidx.appcompat.R.drawable.abc_ic_clear_material)
       setColorFilter(Color.WHITE)
@@ -81,6 +89,7 @@ class ScanActivity : AppCompatActivity() {
     return FrameLayout(this).apply {
       setBackgroundColor(Color.BLACK)
       addView(preview, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+      addView(frame, FrameLayout.LayoutParams(frameWidth, frameWidth * 9 / 16, Gravity.CENTER))
       addView(hint, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
       addView(close, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.END))
       ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->

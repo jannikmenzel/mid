@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { ScanBarcode } from "lucide-react";
 import { Button, Field, IS_ANDROID, IconButton, Input, errorMessage, isTouch, showKeyboard, t, useToast } from "@mid/ui";
-import { api, type BarcodeMatch, type FoodSummary, type Meal, type UsualFood } from "../lib/api";
+import { api, type BarcodeMatch, type FoodSummary, type Meal, type ProductLabels, type UsualFood } from "../lib/api";
 import { fromDetail, looksLikeBarcode, macrosOf } from "../lib/barcode";
 import { dietHint } from "../lib/diet";
 import { FoodResults, useFoodSearch } from "./FoodSearch";
 import { FoodSheet, type FoodTarget } from "./FoodSheet";
+
+export type PickedFood = FoodSummary & { labels?: ProductLabels | null };
 
 interface Options {
   active: boolean;
@@ -13,7 +15,7 @@ interface Options {
   scanAtOnce?: boolean;
   usual?: { date: string; meal: Meal };
   taken?: string[];
-  onPick: (food: FoodSummary, amount_mg?: number) => void;
+  onPick: (food: PickedFood, amount_mg?: number) => void;
 }
 
 function useUsualFoods(active: boolean, usual: Options["usual"]) {
@@ -81,14 +83,14 @@ export function useFoodPicker({ active, target, scanAtOnce = false, usual, taken
       .catch((e) => {
         if (!live) return;
         toast.error(errorMessage(e));
-        setMatch({ barcode: typed.replace(/\s/g, ""), food: null, product: null, diet_check: null, database: true, typed });
+        setMatch({ barcode: typed.replace(/\s/g, ""), food: null, product: null, diet_check: null, labels: null, database: true, typed });
       });
     return () => {
       live = false;
     };
   }, [unknownCode, typed]);
 
-  const pick = (food: FoodSummary, amount_mg?: number) => {
+  const pick = (food: PickedFood, amount_mg?: number) => {
     setQuery("");
     if (!isTouch()) search.current?.focus();
     onPick(food, amount_mg);
@@ -98,7 +100,7 @@ export function useFoodPicker({ active, target, scanAtOnce = false, usual, taken
     if (found?.barcode && !found.product) {
       toast.warn(found.database ? t("Unknown product. Enter the values from the package.") : t("Load the product database in the settings to recognise products."));
     }
-    setCreating({ new: true, name: found?.barcode ? "" : typed, barcode: found?.barcode, product: found?.product, dietCheck: found?.diet_check });
+    setCreating({ new: true, name: found?.barcode ? "" : typed, barcode: found?.barcode, product: found?.product, dietCheck: found?.diet_check, labels: found?.labels });
   };
 
   const scan = async () => {
@@ -109,7 +111,7 @@ export function useFoodPicker({ active, target, scanAtOnce = false, usual, taken
       const found = await api.findBarcode(code);
       const hint = dietHint(found.diet_check);
       if (found.food && hint) toast.warn(hint);
-      if (found.food) pick(fromDetail(found.food));
+      if (found.food) pick({ ...fromDetail(found.food), labels: found.labels });
       else create(found);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -124,11 +126,13 @@ export function useFoodPicker({ active, target, scanAtOnce = false, usual, taken
     void scan();
   }, [target, scanAtOnce]);
 
-  const pickCreated = (id: string) =>
-    api
+  const pickCreated = (id: string) => {
+    const labels = creating && "new" in creating ? creating.labels : null;
+    return api
       .getFood(`own:${id}`)
-      .then((f) => pick(fromDetail(f)))
+      .then((f) => pick({ ...fromDetail(f), labels: labels && { ...labels, diet: f.diet ?? labels.diet } }))
       .catch((e) => toast.error(errorMessage(e)));
+  };
 
   const free = <T extends FoodSummary>(foods: T[]) => foods.filter((f) => !taken.includes(f.food_ref));
   const suggested = typed ? [] : free(often ?? []);

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button, DeleteButton, Field, Input, PickSelect, Sheet, dataChanged, errorMessage, t, useToast } from "@mid/ui";
-import { api, type Diet, type DietCheck, type OwnFood, type Product } from "../lib/api";
+import { api, type Diet, type DietCheck, type OwnFood, type Product, type ProductLabels } from "../lib/api";
 import { energyDiffers } from "../lib/barcode";
+import { ProductBadges } from "./ProductBadges";
 import { DIETS, dietHint } from "../lib/diet";
 import { numberText, parseValue, toInput, toMg } from "../lib/format";
 
-export type FoodTarget = OwnFood | { new: true; name: string; barcode?: string | null; product?: Product | null; dietCheck?: DietCheck | null } | null;
+export type FoodTarget = OwnFood | { new: true; name: string; barcode?: string | null; product?: Product | null; dietCheck?: DietCheck | null; labels?: ProductLabels | null } | null;
 
 const FIELDS: { key: string; label: string }[] = [
   { key: "energy_kcal", label: t("Calories (kcal)") },
@@ -40,13 +41,25 @@ export function FoodSheet({ target, onClose, onSaved }: { target: FoodTarget; on
   const toast = useToast();
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [labels, setLabels] = useState<ProductLabels | null>(null);
   const existing = target && !("new" in target) ? target : null;
   const product = target && "new" in target ? target.product : null;
   const hint = target && "new" in target && form.diet === (product?.diet ?? "") ? dietHint(target.dietCheck) : null;
   const differs = energyDiffers(Object.fromEntries(FIELDS.map(({ key }) => [key, parseValue(form.values[key] ?? "")])));
 
   useEffect(() => {
-    if (target) setForm(toForm(target));
+    if (!target) return;
+    setForm(toForm(target));
+    setLabels("new" in target ? (target.labels ?? null) : null);
+    if ("new" in target || !target.barcode) return;
+    let live = true;
+    api
+      .findBarcode(target.barcode)
+      .then((found) => live && setLabels(found.labels))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, [target]);
 
   const set = (patch: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...patch }));
@@ -116,6 +129,7 @@ export function FoodSheet({ target, onClose, onSaved }: { target: FoodTarget; on
     >
       <div className="flex flex-col gap-4">
         {hint && <p className="text-body text-warn">{hint}</p>}
+        {labels && <ProductBadges labels={labels} diet={hint === t("Not vegetarian") ? null : ((form.diet || labels.diet) as Diet | null)} />}
         <Field label={t("Name")}>
           <Input autoFocus value={form.name} onChange={(e) => set({ name: e.target.value })} />
         </Field>

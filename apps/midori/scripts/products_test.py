@@ -89,6 +89,29 @@ class Products(unittest.TestCase):
             found = products.product(ROW | tags)
             self.assertEqual((found["vegan"], found["vegetarian"], found["pescetarian"]), expected, tags)
 
+    def test_allergens_come_from_declaration_and_ingredients(self):
+        for tags, expected in (
+            ({}, (None, None, None)),
+            ({"allergens": "en:none"}, (None, None, None)),
+            ({"allergens": "en:milk,en:gluten,de:Weizenprotein"}, ("gluten,milk", None, None)),
+            ({"ingredients_tags": "en:cereal,en:wheat,en:dairy,en:milk,en:soya-lecithin"}, ("gluten,milk,soy", None, None)),
+            ({"ingredients_tags": "en:coconut-milk,en:buckwheat,en:cocoa-butter,en:nutmeg,en:soya-oil"}, (None, None, None)),
+            ({"allergens": "en:milk", "traces_tags": "en:milk,en:nuts"}, ("milk", "nuts", None)),
+            ({"labels_tags": "en:no-gluten,en:no-lactose", "allergens": "en:milk"}, ("milk", None, "gluten,lactose")),
+            ({"labels_tags": "en:no-gluten", "ingredients_tags": "en:wheat"}, ("gluten", None, None)),
+            ({"ingredients_tags": "en:tree-nut"}, ("nuts", None, None)),
+            ({"ingredients_tags": "en:tree-nut,en:chestnut"}, (None, None, None)),
+            ({"ingredients_tags": "en:oat"}, ("gluten", None, None)),
+            ({"labels_tags": "en:no-gluten", "ingredients_tags": "en:oat"}, (None, None, "gluten")),
+            ({"labels_tags": "en:no-gluten", "traces_tags": "en:gluten"}, (None, "gluten", None)),
+        ):
+            found = products.product(ROW | tags)
+            self.assertEqual((found["allergens"], found["traces"], found["free_from"]), expected, tags)
+
+    def test_a_vegan_label_with_declared_milk_is_uncertain(self):
+        found = products.product(ROW | {"labels_tags": "en:vegan", "allergens": "en:milk"})
+        self.assertEqual((found["vegan"], found["vegetarian"]), (products.MAYBE, products.YES))
+
     def test_the_file_matches_its_manifest(self):
         lines = ["\t".join(ROW), "\t".join(ROW.values()), "\t".join(row(product_name='5" Pizza', code="96385074").values())]
         with tempfile.TemporaryDirectory() as folder:

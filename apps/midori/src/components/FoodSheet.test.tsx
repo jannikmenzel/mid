@@ -4,11 +4,11 @@ import { ToastProvider } from "@mid/ui";
 import { type OwnFood } from "../lib/api";
 import { FoodSheet, type FoodTarget } from "./FoodSheet";
 
-const { saveFood, deleteFood } = vi.hoisted(() => ({ saveFood: vi.fn(), deleteFood: vi.fn() }));
+const { saveFood, deleteFood, findBarcode } = vi.hoisted(() => ({ saveFood: vi.fn(), deleteFood: vi.fn(), findBarcode: vi.fn() }));
 
 vi.mock("../lib/api", async (original) => {
   const mod = await original<typeof import("../lib/api")>();
-  return { ...mod, api: { ...mod.api, saveFood, deleteFood } };
+  return { ...mod, api: { ...mod.api, saveFood, deleteFood, findBarcode } };
 });
 
 const skyr: OwnFood = { id: "f1", name: "Skyr", brand: "Hofgut", barcode: null, portion_name: "Becher", portion_mg: 150000, diet: null, nutrients: { energy_kcal: 60, protein: 10.5, iron: 0.1 } };
@@ -75,6 +75,29 @@ describe("FoodSheet", () => {
     expect(screen.queryByText("Maybe not vegan")).toBeNull();
     await save();
     expect(saveFood).toHaveBeenCalledWith(expect.objectContaining({ diet: "vegan" }));
+  });
+
+  it("labels a product with its diet and allergens", () => {
+    const labels = { diet: "vegetarian" as const, allergens: ["gluten", "milk"], traces: ["nuts"], free_from: ["lactose"] };
+    show({ new: true, name: "Riegel", labels });
+    expect(screen.getByText("Vegetarian")).toBeTruthy();
+    expect(screen.getByText("Lactose-free")).toBeTruthy();
+    expect(screen.getByText("Contains Gluten, Milk")).toBeTruthy();
+    expect(screen.getByText("May contain traces: Nuts")).toBeTruthy();
+    expect(screen.queryByText("Allergens unknown")).toBeNull();
+  });
+
+  it("does not call all allergens unknown when it is free of one", () => {
+    show({ new: true, name: "Haferdrink", labels: { diet: "vegan", allergens: [], traces: [], free_from: ["gluten"] } });
+    expect(screen.getByText("Gluten-free")).toBeTruthy();
+    expect(screen.getByText("Other allergens unknown")).toBeTruthy();
+  });
+
+  it("looks up the labels of a saved product and says when allergens are unknown", async () => {
+    findBarcode.mockResolvedValue({ labels: { diet: "vegan", allergens: [], traces: [], free_from: [] } });
+    show({ ...skyr, barcode: "4006381333931" });
+    expect(await screen.findByText("Allergens unknown")).toBeTruthy();
+    expect(findBarcode).toHaveBeenCalledWith("4006381333931");
   });
 
   it("does not save a value that is no number", async () => {

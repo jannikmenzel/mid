@@ -3,19 +3,20 @@ import { X } from "lucide-react";
 import { Button, DateInput, Field, IconButton, Input, PickSelect, Sheet, dataChanged, errorMessage, prefersReducedMotion, t, useToast } from "@mid/ui";
 import { MacroRow } from "./MacroRow";
 import { StarButton } from "./StarButton";
-import { api, type FoodSummary, type Meal } from "../lib/api";
+import { api, type Meal } from "../lib/api";
 import { MEALS, grams, kcal, scale, sumMacros } from "../lib/format";
 import { useProteinGoal } from "../lib/goals";
 import { amountMg, amountOf, firstAmount, inUnit, type AmountInput, type Unit } from "../lib/portion";
 import { CHECK_MS, DrawnCheck } from "./DrawnCheck";
-import { useFoodPicker } from "./FoodPicker";
+import { useFoodPicker, type PickedFood } from "./FoodPicker";
+import { ProductBadges } from "./ProductBadges";
 import { RecipeSheet, type RecipeTarget } from "./RecipeSheet";
 
 export type AddTarget = { new: true; meal: Meal; scan?: boolean } | null;
 
 interface Item {
   key: number;
-  food: FoodSummary;
+  food: PickedFood;
   amount: AmountInput;
 }
 
@@ -33,6 +34,7 @@ function ItemRow({ item, onChange, onEnter, onStar, onRemove }: { item: Item; on
           <X className="size-4" />
         </IconButton>
       </div>
+      {food.labels && <ProductBadges labels={food.labels} />}
       <div className="flex items-center gap-2">
         <Input
           aria-label={t("Amount of {name}", { name: food.name })}
@@ -86,7 +88,7 @@ export function AddSheet({ target, date, onClose }: { target: AddTarget; date: s
 
   useEffect(() => () => clearTimeout(closing.current), []);
 
-  const add = (food: FoodSummary, amount_mg?: number) => {
+  const add = (food: PickedFood, amount_mg?: number) => {
     const amount = amount_mg ? amountOf(amount_mg, food.portion_mg) : firstAmount(food.portion_mg);
     setItems((all) => [...all, { key: nextKey.current++, food, amount }]);
   };

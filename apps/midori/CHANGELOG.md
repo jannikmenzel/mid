@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Scanned products show whether they are vegan or vegetarian and which allergens they contain. Update the product database in the settings once for the allergens
+- The barcode scanner shows a frame for the barcode
+
 ### Changed
 
 - Sync is encrypted, the server can no longer read your data. Set the same passphrase on every device in the sync settings
