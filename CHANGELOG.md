@@ -7,6 +7,7 @@
 - `@mid/ui`: `useRemembered` keeps a choice on the device, `daysBetween` counts days and `smoothSpread` gives the spread for `smoothValues`
 - `@mid/ui`: Escape in the command palette closes only the palette, `Facts` and `isDesktop` are gone
 - `@mid/ui`: `TrendLine` is the trend chart of Midas and Midori, `TrendArea` its line with the gradient
+- `@mid/ui`: `Tabs` takes a `lead` in front of the tabs
 
 ## 2026-12-28
 

@@ -82,7 +82,7 @@ export function ListView({ type, view, rows, pages, onNew }: ViewProps) {
   );
 }
 
-const STEP = 10;
+const STEP = 8;
 
 export function BoardView({ type, view, rows, pages, onSet, onNew }: ViewProps) {
   const { openPage } = useApp();

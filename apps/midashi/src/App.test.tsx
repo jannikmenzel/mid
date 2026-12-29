@@ -249,16 +249,16 @@ describe("Midashi", () => {
     expect(sheet.queryByRole("table")).toBeNull();
   });
 
-  it("shows ten cards per board column and more on request", async () => {
+  it("shows eight cards per board column and more on request", async () => {
     for (let n = 1; n <= 23; n++) backend.add(`Dig ${n}`, "", { type_id: "task", values: { status: "todo" } });
     show();
     await openTypes();
     await press("Task");
     const column = within(await screen.findByRole("region", { name: "To do" }));
-    expect(column.getAllByRole("article")).toHaveLength(10);
+    expect(column.getAllByRole("article")).toHaveLength(8);
     expect(column.getByText("23")).toBeTruthy();
     await press("Load more");
-    expect(column.getAllByRole("article")).toHaveLength(20);
+    expect(column.getAllByRole("article")).toHaveLength(16);
     await press("Load more");
     expect(column.getAllByRole("article")).toHaveLength(23);
     expect(column.queryByRole("button", { name: "Load more" })).toBeNull();

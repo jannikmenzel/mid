@@ -140,13 +140,15 @@ export function DataView({ typeId = null, blockId = null, pageId = null, first, 
   };
   return (
     <div ref={root} className="flex min-w-0 flex-col">
-      {inBlock && (
-        <button type="button" onClick={() => go("type", { id: type.id })} className="flex h-7 max-w-full items-center gap-2 self-start rounded-md px-1.5 text-body font-medium hover:bg-hover touch:h-10">
-          <PageIcon icon={type.icon} />
-          <span className="truncate">{type.name}</span>
-        </button>
-      )}
       <Tabs
+        lead={
+          inBlock && (
+            <button type="button" onClick={() => go("type", { id: type.id })} className="flex h-7 max-w-52 items-center gap-2 rounded-md px-1.5 text-body font-medium hover:bg-hover touch:h-10">
+              <PageIcon icon={type.icon} />
+              <span className="truncate">{type.name}</span>
+            </button>
+          )
+        }
         value={view.id}
         onChange={choose}
         items={known.map((v) => ({ value: v.id, label: v.name }))}

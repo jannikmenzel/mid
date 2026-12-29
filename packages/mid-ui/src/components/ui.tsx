@@ -461,16 +461,19 @@ export function Tabs<T extends string>({
   items,
   value,
   onChange,
+  lead,
   actions,
 }: {
   items: { value: T; label: string; count?: number }[];
   value: T;
   onChange: (v: T) => void;
+  lead?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
     <div className="no-scrollbar overflow-x-auto">
     <div className="flex min-h-9 w-max min-w-full items-end gap-1 border-b border-line">
+      {lead && <div className="flex shrink-0 items-center pr-1 pb-1">{lead}</div>}
       {items.map((it) => (
         <button
           key={it.value}
