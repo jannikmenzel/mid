@@ -183,6 +183,7 @@ export const de: Record<string, string> = {
   "Unpin": "Lösen",
   "Load more": "Mehr laden",
   "Tidy up": "Aufräumen",
+  "No headings yet": "Noch keine Überschriften",
   "No properties yet": "Noch keine Eigenschaften",
   "File": "Datei",
   "Files": "Dateien",

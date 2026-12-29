@@ -7,9 +7,8 @@ import { PopList } from "./PopList";
 
 const same = (a: Heading[], b: Heading[]) => a.length === b.length && a.every((heading, i) => heading.pos === b[i].pos && heading.level === b[i].level && heading.text === b[i].text);
 
-export function Contents({ editor }: { editor: Editor }) {
+export function useHeadings(editor: Editor): Heading[] {
   const [headings, setHeadings] = useState(() => headingsOf(editor.state.doc));
-  const popover = useFloatingPanel(330, 260, t("Contents"));
   useEffect(() => {
     let timer = 0;
     const read = () => {
@@ -27,6 +26,12 @@ export function Contents({ editor }: { editor: Editor }) {
       editor.off("update", later);
     };
   }, [editor]);
+  return headings;
+}
+
+export function Contents({ editor }: { editor: Editor }) {
+  const headings = useHeadings(editor);
+  const popover = useFloatingPanel(330, 260, t("Contents"));
   if (headings.length < 2) return null;
   return (
     <div ref={popover.anchor}>

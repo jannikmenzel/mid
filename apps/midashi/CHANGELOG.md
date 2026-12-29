@@ -5,7 +5,7 @@
 - Spaces with their own pages, types, home page and a navigation you arrange yourself
 - Pages with a block editor: slash menu, checklists, tables, callouts, toggles, images and files. The handle beside a block moves it or changes its kind. Texts are stored as Markdown. Pages and tables can be shown in full width or narrower
 - Formulas in LaTeX, Mermaid diagrams, code in color, columns side by side and pictures in any width
-- The search also finds text on the open page and jumps to it, and long pages have a table of contents
+- The search also finds text on the open page and jumps to it, and long pages have a table of contents, which can also stand in the page as a block
 - Databases inside pages, shown as table, board, list, calendar, gallery, timeline or chart with filters, sorting and groups. Cells are edited in the table, and Tidy up fits the columns of a table to their content
 - Sum, average and other calculations below the columns of databases and simple tables, or own formulas such as SUM([Credits])
 - Types with properties, relations, files and templates. The properties of a page are in a side panel, empty ones folded away

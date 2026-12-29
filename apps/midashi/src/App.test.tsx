@@ -351,6 +351,18 @@ describe("Midashi", () => {
     expect(await screen.findByRole("button", { name: "Beds" })).toBeTruthy();
   });
 
+  it("shows the headings of the page in a contents block", async () => {
+    const id = backend.add("Garden", "[TOC]\n\n# Spring\n\nSow\n\n## Beds\n\nMore\n");
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await editor();
+    const list = within(await screen.findByRole("navigation", { name: "Contents" }));
+    expect(list.getAllByRole("button").map((button) => button.textContent)).toEqual(["Spring", "Beds"]);
+    await act(async () => fireEvent.click(list.getByRole("button", { name: "Beds" })));
+    expect(bodyOf(id)).toContain("[TOC]");
+  });
+
   it("calculates below a simple table", async () => {
     const id = backend.add("Grades", '<!-- totals: ["","SUM([])"] -->\n\n| Course | Credits |\n| - | - |\n| Logic | 6 |\n| Optics | 9 |\n');
     show();

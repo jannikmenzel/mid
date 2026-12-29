@@ -24,6 +24,7 @@ Find pages with search_pages or query_pages and read them with get_page before y
 Link to a page with [Title](midashi://page/<id>), use the title of the page as link text. \
 Files and images are midashi://file/<id>, keep such links as they are. \
 A line with only [Name](midashi://database/<block_id>) shows a database with views, list_views with this block_id lists them and query_view reads their pages. Keep such lines word for word. \
+A line with only [TOC] shows the table of contents of the page. \
 Checklists are - [ ] and - [x], callouts are > [!note], > [!tip], > [!important], > [!warning] or > [!caution], collapsed parts are <details><summary>. \
 Formulas are LaTeX as $x^2$ in the text or between $$ lines, write a plain dollar sign as \\$. Code blocks with the language mermaid are shown as diagrams. \
 A picture with a width in pixels is ![Name|400](midashi://file/<id>). \

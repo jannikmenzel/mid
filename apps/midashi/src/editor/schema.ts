@@ -113,6 +113,14 @@ export const Database = Node.create({
   renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes],
 });
 
+export const ContentsList = Node.create({
+  name: "contents",
+  group: "block",
+  atom: true,
+  parseHTML: () => [{ tag: "div[data-contents]" }],
+  renderHTML: () => ["div", { "data-contents": "" }],
+});
+
 const alignment = {
   align: {
     default: null,
@@ -249,6 +257,7 @@ export const schemaExtensions: Extensions = [
   Callout,
   Raw,
   Database,
+  ContentsList,
   Columns,
   Column,
   Tex,
