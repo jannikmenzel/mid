@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   saveInvoice: vi.fn(),
   setInvoiceStatus: vi.fn(),
   listCategories: vi.fn(),
+  renderInvoicePdf: vi.fn(async () => ({ path: "/a.pdf", e_invoice_warning: null })),
   listCustomers: vi.fn(async (): Promise<unknown[]> => []),
 }));
 
@@ -209,5 +210,13 @@ describe("an invoice from tracked time", () => {
     expect(mocks.listCustomers.mock.calls.length).toBeGreaterThan(loads);
     expect(due.value).toBe("01/06/2099");
     mocks.listCustomers.mockImplementation(async () => []);
+  });
+
+  it("opens the PDF of a paid invoice without saving it again", async () => {
+    mocks.getInvoice.mockResolvedValue({ ...draft, status: "paid", paid_at: "2026-10-25" });
+    await openInvoice();
+    fireEvent.click(await screen.findByRole("button", { name: "PDF" }));
+    await waitFor(() => expect(mocks.renderInvoicePdf).toHaveBeenCalledWith("a"));
+    expect(mocks.saveInvoice).not.toHaveBeenCalled();
   });
 });

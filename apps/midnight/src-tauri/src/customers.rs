@@ -250,7 +250,9 @@ pub async fn save_customer(state: &AppState, customer: Customer) -> AppResult<Cu
         c.phone = primary.and_then(|k| clean(k.phone.as_deref()));
     }
     c.country = crate::places::parse_country(c.country.as_deref())?;
-    let conn = state.conn()?;
+    let guard = state.conn()?;
+    let conn = guard.unchecked_transaction()?;
+    crate::db::ensure_exists(&conn, "customers", c.id.as_deref())?;
     let id = c.id.clone().unwrap_or_else(new_id);
     let is_new = c.id.is_none();
     let number = if is_new {
@@ -310,7 +312,9 @@ pub async fn save_customer(state: &AppState, customer: Customer) -> AppResult<Cu
             None,
         )?;
     }
-    get_customer(&conn, &id)
+    let saved = get_customer(&conn, &id)?;
+    conn.commit()?;
+    Ok(saved)
 }
 
 pub async fn delete_customer(state: &AppState, id: String) -> AppResult<()> {

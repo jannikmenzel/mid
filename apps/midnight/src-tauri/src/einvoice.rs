@@ -65,7 +65,7 @@ fn line_period(name: &str) -> Option<Period> {
     (start <= end).then_some((start, end))
 }
 
-fn decimal(value: f64) -> String {
+pub(crate) fn decimal(value: f64) -> String {
     let s = format!("{value:.4}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" {

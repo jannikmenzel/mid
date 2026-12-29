@@ -54,7 +54,7 @@ mid_core::commands! {
     #[state] read tracker::list_projects(include_completed: Option<bool>) -> Vec<Project>, "Lists time tracking projects.";
     #[state] write tracker::save_project(project: ProjectInput) -> String, "Creates or updates a project. start_date/end_date (YYYY-MM-DD) are the approximate duration used by the tax forecast and stay unchanged by billing or completing; a completed project reports its end as finished_date, the last billed day or else the last tracked day. Returns the id.";
     #[state] delete tracker::delete_project(id: String) -> (), "Deletes a project including its time entries.";
-    #[state] read tracker::list_entries(project_id: Option<String>, from: Option<String>, to: Option<String>) -> Vec<Entry>, "Lists time entries, optionally by project and period (YYYY-MM-DD).";
+    #[state] read tracker::list_entries(project_id: Option<String>, from: Option<String>, to: Option<String>, invoice_id: Option<String>) -> Vec<Entry>, "Lists time entries, optionally by project, period (YYYY-MM-DD) and invoice. Without a filter only the 1000 newest.";
     #[state] read tracker::running_timer() -> Option<Entry>, "Returns the running timer, if any.";
     #[state] read tracker::weekly_hours() -> WeeklyHours, "Returns the hours tracked in the current week (closed entries, in seconds) and the weekly limit from the settings (limit_hours, 0 = no limit), plus all past weeks that exceeded the limit (past_exceeded, newest first).";
     #[state] write tracker::start_timer(project_id: String, description: Option<String>) -> Entry, "Starts a timer for a project.";

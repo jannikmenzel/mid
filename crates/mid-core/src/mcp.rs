@@ -155,6 +155,24 @@ fn incomplete_update(name: &str, args: &Value) -> Option<String> {
     })
 }
 
+fn list_for_record(schema: &Value, value: &Value) -> bool {
+    if let Some(options) = schema["anyOf"].as_array() {
+        return options.iter().any(|option| list_for_record(option, value));
+    }
+    match value {
+        Value::Array(items) => {
+            schema.get("properties").is_some()
+                || items
+                    .iter()
+                    .any(|item| list_for_record(&schema["items"], item))
+        }
+        Value::Object(map) => map
+            .iter()
+            .any(|(key, field)| list_for_record(&schema["properties"][key], field)),
+        _ => false,
+    }
+}
+
 fn run_tool(state: &AppState, name: &str, args: Value) -> Result<Value, String> {
     let hooks = &config().mcp.hooks;
     let tool = tools()
@@ -162,6 +180,13 @@ fn run_tool(state: &AppState, name: &str, args: Value) -> Result<Value, String> 
         .find(|t| t.name == name && t.access != Access::AppOnly)
         .ok_or_else(|| crate::commands::unknown_tool(name))?;
     let mut args = args;
+    let parsed = unstring_json_args(args.clone());
+    if !parsed.is_object() || list_for_record(&(tool.input_schema)(), &parsed) {
+        return Err(tr!(
+            "Arguments and records must be objects with named fields, not lists.",
+            "Argumente und Datensätze müssen Objekte mit benannten Feldern sein, keine Listen."
+        ));
+    }
     if let Some(reason) = blocked(state, tool)
         .or_else(|| {
             hooks

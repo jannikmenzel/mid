@@ -1,11 +1,12 @@
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
 
 use chrono::Datelike;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::customers::{address_block, get_customer, Customer};
-use crate::db::{load_settings, AppState, Settings};
+use crate::db::{ensure_exists, load_settings, lock, AppState, Db, Settings};
 use crate::einvoice::{self, Profile};
 use crate::error::{msg, AppResult};
 use crate::files::remove_file_quietly;
@@ -187,6 +188,7 @@ pub fn upsert_invoice(
     settings: &Settings,
     input: &InvoiceInput,
 ) -> AppResult<String> {
+    ensure_exists(conn, "invoices", input.id.as_deref())?;
     let issue = parse_date(&input.issue_date)
         .ok_or_else(|| msg(tr!("Invalid invoice date", "Ungültiges Rechnungsdatum")))?;
     let due = parse_date(&input.due_date)
@@ -219,7 +221,17 @@ pub fn upsert_invoice(
             let c = get_customer(conn, cid)?;
             (Some(c.name.clone()), Some(address_block(&c, settings)))
         }
-        None => (None, None),
+        None => match &input.id {
+            Some(id) => conn
+                .query_row(
+                    "SELECT customer_name, customer_details FROM invoices WHERE id = ?1 AND customer_id IS NULL",
+                    params![id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?
+                .unwrap_or_default(),
+            None => (None, None),
+        },
     };
     let order_number = input
         .order_number
@@ -288,6 +300,11 @@ pub fn upsert_invoice(
         }
         (None, Some((_, status, paid_at))) => (status, paid_at),
         (None, None) => ("draft".to_string(), None),
+    };
+    let status = if status == "overdue" && due >= crate::util::today() {
+        "unpaid".to_string()
+    } else {
+        status
     };
     conn.execute(
         "INSERT INTO invoices (id, invoice_number, customer_id, customer_name, customer_details, status, issue_date,
@@ -392,15 +409,32 @@ pub async fn next_invoice_number(
 }
 
 pub async fn save_invoice(state: &AppState, input: InvoiceInput) -> AppResult<Invoice> {
-    let conn = state.conn()?;
-    let settings = load_settings(&conn)?;
     let is_new = input.id.is_none();
-    let id = upsert_invoice(&conn, &settings, &input)?;
+    let files_dir = state.files_dir();
+    let (id, old_number) = {
+        let conn = state.conn()?;
+        let settings = load_settings(&conn)?;
+        let old_number: Option<String> = conn
+            .query_row(
+                "SELECT invoice_number FROM invoices WHERE id = ?1",
+                params![input.id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let tx = conn.unchecked_transaction()?;
+        let id = upsert_invoice(&tx, &settings, &input)?;
+        tx.commit()?;
+        (id, old_number)
+    };
     if is_new && !input.tracker_entry_ids.is_empty() {
-        timesheet_after_create(&conn, &state.files_dir(), &id);
+        timesheet_after_create(&state.db, &files_dir, &id);
     }
-    sync_vault(&conn, &state.files_dir(), &id, true);
+    sync_vault(&state.db, &files_dir, &id, true);
+    let conn = state.conn()?;
     let invoice = load_invoice(&conn, &id)?;
+    if let Some(old) = old_number.filter(|old| *old != invoice.invoice_number) {
+        remove_timesheets(&files_dir, &old);
+    }
     if is_new {
         activities::log(
             &conn,
@@ -484,10 +518,16 @@ pub async fn set_invoice_status(
         })?)),
         None => None,
     };
+    {
+        let conn = state.conn()?;
+        apply_status(&conn, &id, &status, paid_at.as_deref())?;
+        conn.execute(
+            "UPDATE invoices SET status = 'overdue' WHERE id = ?1 AND status = 'unpaid' AND due_date < ?2",
+            params![id, today_iso()],
+        )?;
+    }
+    sync_vault(&state.db, &state.files_dir(), &id, false);
     let conn = state.conn()?;
-    apply_status(&conn, &id, &status, paid_at.as_deref())?;
-    mark_overdue(&conn)?;
-    sync_vault(&conn, &state.files_dir(), &id, false);
     let invoice = load_invoice(&conn, &id)?;
     let number = &invoice.invoice_number;
     let message = match status.as_str() {
@@ -513,29 +553,36 @@ pub async fn set_invoice_status(
 pub async fn delete_invoice(state: &AppState, id: String) -> AppResult<()> {
     let conn = state.conn()?;
     let invoice = load_invoice(&conn, &id)?;
-    conn.execute(
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
         "UPDATE tracker_entries SET billed = 0, invoice_id = NULL WHERE invoice_id = ?1",
         params![id],
     )?;
-    conn.execute("DELETE FROM invoices WHERE id = ?1", params![id])?;
-    vault::prune_tags(&conn)?;
+    tx.execute("DELETE FROM invoices WHERE id = ?1", params![id])?;
+    vault::prune_tags(&tx)?;
+    tx.commit()?;
     if let Some(path) = invoice.file_path {
         remove_file_quietly(&path);
     }
-    let number = safe_file_name(&invoice.invoice_number);
+    remove_timesheets(&state.files_dir(), &invoice.invoice_number);
+    Ok(())
+}
+
+fn remove_timesheets(files_dir: &std::path::Path, number: &str) {
+    let number = safe_file_name(number);
     for name in [
         format!("{number}-Timesheet.pdf"),
         format!("{number}-Zeiterfassung.pdf"),
     ] {
-        remove_file_quietly(
-            &state
-                .files_dir()
-                .join("invoices")
-                .join(name)
-                .to_string_lossy(),
-        );
+        remove_file_quietly(&files_dir.join("invoices").join(name).to_string_lossy());
     }
-    Ok(())
+}
+
+pub fn payment_terms(customer: Option<&Customer>, settings: &Settings) -> i64 {
+    customer
+        .and_then(|c| c.default_payment_terms)
+        .unwrap_or(settings.default_payment_terms)
+        .max(0)
 }
 
 pub async fn duplicate_invoice(state: &AppState, id: String) -> AppResult<Invoice> {
@@ -543,10 +590,16 @@ pub async fn duplicate_invoice(state: &AppState, id: String) -> AppResult<Invoic
     let settings = load_settings(&conn)?;
     let src = load_invoice(&conn, &id)?;
     let issue = crate::util::today();
+    let customer = src
+        .customer_id
+        .as_deref()
+        .map(|id| get_customer(&conn, id))
+        .transpose()?;
+    let terms = payment_terms(customer.as_ref(), &settings);
     let input = InvoiceInput {
         customer_id: src.customer_id,
         issue_date: crate::util::iso(issue),
-        due_date: crate::util::iso(issue + chrono::Duration::days(settings.default_payment_terms)),
+        due_date: crate::util::iso(issue + chrono::Duration::days(terms)),
         currency: src.currency,
         line_items: src.line_items,
         vat_rate: src.vat_rate,
@@ -580,12 +633,15 @@ fn invoice_context(
     Ok((settings, invoice, customer))
 }
 
-pub fn render_pdf_for(
-    conn: &Connection,
-    files_dir: &std::path::Path,
-    id: &str,
-) -> AppResult<RenderedPdf> {
-    let (settings, invoice, customer) = invoice_context(conn, id)?;
+static RENDERING: Mutex<()> = Mutex::new(());
+
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    RENDERING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn render_pdf_for(db: &Db, files_dir: &std::path::Path, id: &str) -> AppResult<RenderedPdf> {
+    let _rendering = one_at_a_time();
+    let (settings, invoice, customer) = invoice_context(&*lock(db)?, id)?;
     let path = files_dir
         .join("invoices")
         .join(format!("{}.pdf", safe_file_name(&invoice.invoice_number)));
@@ -609,22 +665,28 @@ pub fn render_pdf_for(
             )
         });
     let new_path = path.to_string_lossy().to_string();
-    conn.execute(
+    let conn = lock(db)?;
+    let stored = conn.execute(
         "UPDATE invoices SET file_path = ?2 WHERE id = ?1",
         params![id, new_path],
     )?;
+    if stored == 0 {
+        remove_file_quietly(&new_path);
+        return Err(msg(tr!("Invoice not found", "Rechnung nicht gefunden")));
+    }
     if let Some(old) = invoice.file_path.filter(|old| *old != new_path) {
         remove_file_quietly(&old);
     }
-    vault::sync_invoice(conn, id)?;
+    vault::sync_invoice(&conn, id)?;
     Ok(RenderedPdf {
         path: new_path,
         e_invoice_warning,
     })
 }
 
-pub fn sync_vault(conn: &Connection, files_dir: &std::path::Path, id: &str, rerender: bool) {
+pub fn sync_vault(db: &Db, files_dir: &std::path::Path, id: &str, rerender: bool) {
     let result = (|| -> AppResult<()> {
+        let conn = lock(db)?;
         let row: Option<(String, Option<String>)> = conn
             .query_row(
                 "SELECT status, file_path FROM invoices WHERE id = ?1",
@@ -636,10 +698,12 @@ pub fn sync_vault(conn: &Connection, files_dir: &std::path::Path, id: &str, rere
             return Ok(());
         };
         let has_pdf = file_path.is_some_and(|p| std::path::Path::new(&p).is_file());
-        if vault::is_issued(&status) && (rerender || (!has_pdf && !vault::has_invoice(conn, id)?)) {
-            render_pdf_for(conn, files_dir, id).map(|_| ())
+        if vault::is_issued(&status) && (rerender || (!has_pdf && !vault::has_invoice(&conn, id)?))
+        {
+            drop(conn);
+            render_pdf_for(db, files_dir, id).map(|_| ())
         } else {
-            vault::sync_invoice(conn, id)
+            vault::sync_invoice(&conn, id)
         }
     })();
     if let Err(e) = result {
@@ -648,16 +712,22 @@ pub fn sync_vault(conn: &Connection, files_dir: &std::path::Path, id: &str, rere
 }
 
 pub fn render_timesheet_for(
-    conn: &Connection,
+    db: &Db,
     files_dir: &std::path::Path,
     id: &str,
 ) -> AppResult<Option<PathBuf>> {
-    let entries = crate::tracker::timesheet_of_invoice(conn, id)?;
+    let _rendering = one_at_a_time();
+    let (entries, settings, invoice) = {
+        let conn = lock(db)?;
+        (
+            crate::tracker::timesheet_of_invoice(&conn, id)?,
+            load_settings(&conn)?,
+            load_invoice(&conn, id)?,
+        )
+    };
     let Some(first) = entries.iter().filter_map(|e| parse_date(&e.date)).min() else {
         return Ok(None);
     };
-    let settings = load_settings(conn)?;
-    let invoice = load_invoice(conn, id)?;
     let tc = latex::toolchain(files_dir).map_err(msg)?;
     let path = files_dir.join("invoices").join(tr!(
         "{}-Timesheet.pdf",
@@ -679,21 +749,19 @@ pub fn render_timesheet_for(
     Ok(Some(path))
 }
 
-pub fn timesheet_after_create(conn: &Connection, files_dir: &std::path::Path, id: &str) {
-    if let Err(e) = render_timesheet_for(conn, files_dir, id) {
+pub fn timesheet_after_create(db: &Db, files_dir: &std::path::Path, id: &str) {
+    if let Err(e) = render_timesheet_for(db, files_dir, id) {
         eprintln!("[timesheet] Timesheet for the invoice was not created: {e}");
     }
 }
 
 pub async fn render_invoice_timesheet(state: &AppState, id: String) -> AppResult<Option<String>> {
-    let conn = state.conn()?;
-    Ok(render_timesheet_for(&conn, &state.files_dir(), &id)?
+    Ok(render_timesheet_for(&state.db, &state.files_dir(), &id)?
         .map(|p| p.to_string_lossy().to_string()))
 }
 
 pub async fn render_invoice_pdf(state: &AppState, id: String) -> AppResult<RenderedPdf> {
-    let conn = state.conn()?;
-    render_pdf_for(&conn, &state.files_dir(), &id)
+    render_pdf_for(&state.db, &state.files_dir(), &id)
 }
 
 pub async fn export_invoice_pdf(
@@ -701,8 +769,7 @@ pub async fn export_invoice_pdf(
     id: String,
     target: String,
 ) -> AppResult<Option<String>> {
-    let conn = state.conn()?;
-    let rendered = render_pdf_for(&conn, &state.files_dir(), &id)?;
+    let rendered = render_pdf_for(&state.db, &state.files_dir(), &id)?;
     std::fs::copy(&rendered.path, target)?;
     Ok(rendered.e_invoice_warning)
 }
@@ -958,5 +1025,110 @@ mod tests {
         };
         assert_eq!(copy(&licences).as_deref(), Some("income-licences"));
         assert_eq!(copy(&none), None);
+    }
+
+    fn dated(due: &str) -> InvoiceInput {
+        InvoiceInput {
+            issue_date: "2026-09-01".into(),
+            due_date: due.into(),
+            currency: "EUR".into(),
+            line_items: vec![line(1.0, 10000)],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_deleted_customer_stays_on_the_invoice() {
+        let conn = crate::db::open_in_memory().unwrap();
+        let settings = Settings::default();
+        conn.execute(
+            "INSERT INTO customers (id, name) VALUES ('c1', 'Acme GmbH')",
+            [],
+        )
+        .unwrap();
+        let mut input = InvoiceInput {
+            customer_id: Some("c1".into()),
+            ..dated("2026-09-15")
+        };
+        let id = upsert_invoice(&conn, &settings, &input).unwrap();
+        conn.execute("DELETE FROM customers", []).unwrap();
+        input.id = Some(id.clone());
+        input.customer_id = None;
+        upsert_invoice(&conn, &settings, &input).unwrap();
+        let stored = load_invoice(&conn, &id).unwrap();
+        assert_eq!(stored.customer_name.as_deref(), Some("Acme GmbH"));
+        assert!(stored.customer_details.is_some());
+    }
+
+    #[test]
+    fn a_later_due_date_clears_the_overdue_status() {
+        let conn = crate::db::open_in_memory().unwrap();
+        let settings = Settings::default();
+        let id = upsert_invoice(&conn, &settings, &dated("2026-09-15")).unwrap();
+        for (due, status) in [("2026-09-16", "overdue"), ("2999-01-01", "unpaid")] {
+            let input = InvoiceInput {
+                id: Some(id.clone()),
+                status: Some("overdue".into()),
+                ..dated(due)
+            };
+            upsert_invoice(&conn, &settings, &input).unwrap();
+            assert_eq!(load_invoice(&conn, &id).unwrap().status, status);
+        }
+    }
+
+    #[test]
+    fn an_unknown_id_is_not_created() {
+        let conn = crate::db::open_in_memory().unwrap();
+        let input = InvoiceInput {
+            id: Some("missing".into()),
+            ..dated("2026-09-15")
+        };
+        assert!(upsert_invoice(&conn, &Settings::default(), &input).is_err());
+    }
+
+    #[test]
+    fn changing_one_status_leaves_other_overdue_invoices_to_the_job() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::db::state(dir.path());
+        state
+            .conn()
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO invoices (id, invoice_number, status, issue_date, due_date) VALUES
+                   ('a', 'A', 'unpaid', '2026-01-01', '2026-01-02'), ('b', 'B', 'unpaid', '2026-01-01', '2026-01-02');",
+            )
+            .unwrap();
+        tauri::async_runtime::block_on(set_invoice_status(
+            &state,
+            "a".into(),
+            "paid".into(),
+            Some("2026-01-02".into()),
+        ))
+        .unwrap();
+        let conn = state.conn().unwrap();
+        assert_eq!(load_invoice(&conn, "b").unwrap().status, "unpaid");
+        assert_eq!(mark_overdue(&conn).unwrap(), ["B"]);
+    }
+
+    #[test]
+    fn a_duplicate_uses_the_payment_terms_of_the_customer() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::db::state(dir.path());
+        let id = {
+            let conn = state.conn().unwrap();
+            conn.execute(
+                "INSERT INTO customers (id, name, default_payment_terms) VALUES ('c1', 'Acme GmbH', 30)",
+                [],
+            )
+            .unwrap();
+            let input = InvoiceInput {
+                customer_id: Some("c1".into()),
+                ..dated("2026-09-15")
+            };
+            upsert_invoice(&conn, &Settings::default(), &input).unwrap()
+        };
+        let copy = tauri::async_runtime::block_on(duplicate_invoice(&state, id)).unwrap();
+        let days = parse_date(&copy.due_date).unwrap() - parse_date(&copy.issue_date).unwrap();
+        assert_eq!(days.num_days(), 30);
     }
 }

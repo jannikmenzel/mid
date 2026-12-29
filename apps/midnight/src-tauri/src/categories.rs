@@ -77,25 +77,6 @@ pub fn check_kind(conn: &Connection, slug: Option<&str>, kind: &str) -> AppResul
     }
 }
 
-pub fn slugify(name: &str) -> String {
-    let mut out = String::new();
-    for c in name.to_lowercase().chars() {
-        match c {
-            'ä' => out.push_str("ae"),
-            'ö' => out.push_str("oe"),
-            'ü' => out.push_str("ue"),
-            'ß' => out.push_str("ss"),
-            c if c.is_ascii_alphanumeric() => out.push(c),
-            _ => {
-                if !out.ends_with('-') {
-                    out.push('-')
-                }
-            }
-        }
-    }
-    out.trim_matches('-').to_string()
-}
-
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct CategoryInput {
     pub slug: Option<String>,
@@ -120,13 +101,16 @@ pub fn upsert_category(conn: &Connection, input: CategoryInput) -> AppResult<Str
     }
     let description = input.description.filter(|d| !d.trim().is_empty());
     if let Some(slug) = input.slug {
-        conn.execute(
+        let changed = conn.execute(
             "UPDATE categories SET name = ?2, color = ?3, description = ?4 WHERE slug = ?1",
             params![slug, name, input.color, description],
         )?;
+        if changed == 0 {
+            return Err(msg(tr!("Category not found", "Kategorie nicht gefunden")));
+        }
         return Ok(slug);
     }
-    let base = Some(slugify(name))
+    let base = Some(crate::util::slugify(name))
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "kategorie".into());
     let mut slug = base.clone();

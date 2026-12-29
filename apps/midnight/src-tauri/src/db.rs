@@ -4,9 +4,26 @@ use std::path::{Path, PathBuf};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-use crate::error::AppResult;
+use crate::error::{msg, AppResult};
+use crate::i18n::tr;
 
 pub use mid_core::db::*;
+
+pub fn ensure_exists(conn: &Connection, table: &str, id: Option<&str>) -> AppResult<()> {
+    let Some(id) = id else {
+        return Ok(());
+    };
+    let known: bool = conn.query_row(
+        &format!("SELECT EXISTS (SELECT 1 FROM {table} WHERE id = ?1)"),
+        [id],
+        |r| r.get(0),
+    )?;
+    if known {
+        Ok(())
+    } else {
+        Err(msg(tr!("Record not found", "Eintrag nicht gefunden")))
+    }
+}
 
 #[cfg(test)]
 pub fn open_in_memory() -> AppResult<Connection> {

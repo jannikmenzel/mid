@@ -316,6 +316,7 @@ pub fn esc(s: &str) -> String {
             }
             '~' => out.push_str("\\textasciitilde{}"),
             '^' => out.push_str("\\textasciicircum{}"),
+            '"' => out.push_str("\\textquotedbl{}"),
             _ => out.push(c),
         }
     }
@@ -331,8 +332,7 @@ fn short_amount(cents: i64) -> String {
 }
 
 fn qty(q: f64) -> String {
-    let s = format!("{q:.2}");
-    s.trim_end_matches('0').trim_end_matches('.').to_string()
+    crate::einvoice::decimal(q)
 }
 
 pub fn hm(secs: i64) -> String {
@@ -540,7 +540,7 @@ pub fn invoice_tex(
             let unit = li.unit.as_deref().map(|u| format!("~{}", esc(crate::units::label(u)))).unwrap_or_default();
             let period = period.map(|p| esc(&p).split('–').map(str::trim).collect::<Vec<_>>().join("~–~")).unwrap_or_default();
             format!(
-                "{} &\n{}~{cur} &\n{}{unit} &\n{period} &\n{}~{cur}~({rate_txt}\\%) &\n{}~{cur} \\\\\n",
+                "{{}}{} &\n{}~{cur} &\n{}{unit} &\n{period} &\n{}~{cur}~({rate_txt}\\%) &\n{}~{cur} \\\\\n",
                 esc(&name),
                 short_amount(li.price_cents),
                 if li.is_hours() { fmt_hours(li.quantity) } else { qty(li.quantity) },
@@ -550,21 +550,25 @@ pub fn invoice_tex(
         })
         .collect();
     let mut sums = String::new();
-    if inv.discount_cents > 0 || inv.vat_cents > 0 {
+    if inv.discount_cents != 0 || inv.vat_cents != 0 {
         sums.push_str(&tr!(
             "\\multicolumn{{5}}{{r}}{{Subtotal:}} & {}~{cur} \\\\\n",
             "\\multicolumn{{5}}{{r}}{{Zwischensumme:}} & {}~{cur} \\\\\n",
             amount(inv.subtotal_cents)
         ));
     }
-    if inv.discount_cents > 0 {
-        sums.push_str(&tr!(
-            "\\multicolumn{{5}}{{r}}{{Discount:}} & -{}~{cur} \\\\\n",
-            "\\multicolumn{{5}}{{r}}{{Rabatt:}} & -{}~{cur} \\\\\n",
-            amount(inv.discount_cents)
+    if inv.discount_cents != 0 {
+        let label = if inv.discount_cents > 0 {
+            pick("Discount", "Rabatt")
+        } else {
+            pick("Surcharge", "Zuschlag")
+        };
+        sums.push_str(&format!(
+            "\\multicolumn{{5}}{{r}}{{{label}:}} & {}~{cur} \\\\\n",
+            amount(-inv.discount_cents)
         ));
     }
-    if inv.vat_cents > 0 {
+    if inv.vat_cents != 0 {
         sums.push_str(&tr!(
             "\\multicolumn{{5}}{{r}}{{VAT ({rate_txt}\\%):}} & {}~{cur} \\\\\n",
             "\\multicolumn{{5}}{{r}}{{MwSt. ({rate_txt}\\%):}} & {}~{cur} \\\\\n",
@@ -580,7 +584,11 @@ pub fn invoice_tex(
         .map(|n| {
             format!(
                 "{}\n\n\\vspace{{4.5mm}}\n\n",
-                n.lines().map(esc).collect::<Vec<_>>().join("\\\\\n")
+                n.trim()
+                    .lines()
+                    .map(esc)
+                    .collect::<Vec<_>>()
+                    .join("\\\\\\relax\n")
             )
         })
         .unwrap_or_default();
@@ -981,5 +989,16 @@ mod tests {
                 .all(|l| !l.contains("<<")),
             "every placeholder is filled"
         );
+    }
+
+    #[test]
+    fn quotes_and_quantities_print_as_typed() {
+        assert_eq!(
+            esc("Workshop \"Agile\""),
+            "Workshop \\textquotedbl{}Agile\\textquotedbl{}"
+        );
+        assert_eq!(qty(1.125), "1.125");
+        assert_eq!(qty(2.5), "2.5");
+        assert_eq!(qty(3.0), "3");
     }
 }

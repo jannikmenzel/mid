@@ -2,7 +2,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::activities;
-use crate::db::{load_settings, AppState};
+use crate::db::{load_settings, lock, AppState, Db};
 use crate::error::{msg, AppResult, Context};
 use crate::extract::extract;
 use crate::files::{extract_text, remove_file_quietly, store_file};
@@ -99,9 +99,9 @@ pub async fn vault_upload(state: &AppState, paths: Vec<String>) -> AppResult<usi
         .iter()
         .map(|p| store_file(&state.files_dir(), "vault", p))
         .collect::<AppResult<Vec<_>>>()?;
+    let texts: Vec<Option<String>> = stored.iter().map(|f| extract_text(&f.path)).collect();
     let conn = state.conn()?;
-    for f in &stored {
-        let content = extract_text(&f.path);
+    for (f, content) in stored.iter().zip(texts) {
         let date = content.as_deref().and_then(|t| extract(t).date);
         conn.execute(
             "INSERT INTO documents (id, name, path, content_type, size, content, date) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -163,7 +163,7 @@ pub async fn list_documents(
     tag: Option<String>,
 ) -> AppResult<Vec<Document>> {
     let conn = state.conn()?;
-    search_documents(&conn, search.as_deref(), tag.as_deref(), 500)
+    search_documents(&conn, search.as_deref(), tag.as_deref(), -1)
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -377,16 +377,19 @@ fn ids(conn: &Connection, sql: &str) -> AppResult<Vec<String>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub fn backfill(conn: &Connection, files_dir: &std::path::Path) -> AppResult<()> {
-    for id in ids(conn, "SELECT r.id FROM receipts r WHERE NOT EXISTS (SELECT 1 FROM documents d WHERE d.receipt_id = r.id)")? {
-        sync_receipt(conn, &id)?;
+pub fn backfill(db: &Db, files_dir: &std::path::Path) -> AppResult<()> {
+    let conn = lock(db)?;
+    for id in ids(&conn, "SELECT r.id FROM receipts r WHERE NOT EXISTS (SELECT 1 FROM documents d WHERE d.receipt_id = r.id)")? {
+        sync_receipt(&conn, &id)?;
     }
-    for id in ids(
-        conn,
+    let missing = ids(
+        &conn,
         "SELECT i.id FROM invoices i WHERE i.status NOT IN ('draft', 'scheduled')
            AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.invoice_id = i.id)",
-    )? {
-        crate::invoices::sync_vault(conn, files_dir, &id, false);
+    )?;
+    drop(conn);
+    for id in missing {
+        crate::invoices::sync_vault(db, files_dir, &id, false);
     }
     Ok(())
 }
@@ -585,7 +588,9 @@ mod tests {
             params![receipt.to_string_lossy()],
         )
         .unwrap();
-        backfill(&conn, &dir).unwrap();
+        let db: Db = std::sync::Arc::new(std::sync::Mutex::new(conn));
+        backfill(&db, &dir).unwrap();
+        let conn = lock(&db).unwrap();
         let docs = search_documents(&conn, None, None, 10).unwrap();
         assert_eq!(docs.len(), 2);
         let inv = docs.iter().find(|d| d.invoice_id.is_some()).unwrap();

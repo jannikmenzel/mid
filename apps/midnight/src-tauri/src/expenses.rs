@@ -1,10 +1,10 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-use crate::db::{load_settings, AppState};
+use crate::db::{ensure_exists, load_settings, AppState};
 use crate::error::{msg, AppResult};
 use crate::extract::extract;
-use crate::files::{extract_text, remove_file_quietly, store_file};
+use crate::files::{extract_text, remove_file_quietly, store_file, StoredFile};
 use crate::i18n::tr;
 use crate::util::{fmt_money, new_id, now_ts, parse_date};
 use crate::{activities, vault};
@@ -146,6 +146,7 @@ pub fn upsert_expense(conn: &Connection, input: &ExpenseInput) -> AppResult<Stri
             "Der abziehbare Anteil muss zwischen 0 und 100 liegen"
         )));
     }
+    ensure_exists(conn, "expenses", input.id.as_deref())?;
     let id = input.id.clone().unwrap_or_else(new_id);
     let currency = currency
         .filter(|c| c.len() == 3)
@@ -183,12 +184,14 @@ pub fn upsert_expense(conn: &Connection, input: &ExpenseInput) -> AppResult<Stri
 pub async fn save_expense(state: &AppState, input: ExpenseInput) -> AppResult<Expense> {
     let conn = state.conn()?;
     let is_new = input.id.is_none();
-    let id = upsert_expense(&conn, &input)?;
-    conn.execute(
+    let tx = conn.unchecked_transaction()?;
+    let id = upsert_expense(&tx, &input)?;
+    tx.execute(
         "UPDATE documents SET date = (SELECT date FROM expenses WHERE id = ?1)
          WHERE receipt_id IN (SELECT id FROM receipts WHERE expense_id = ?1)",
         params![id],
     )?;
+    tx.commit()?;
     let expense = load_expense(&conn, &id)?;
     if is_new {
         activities::log(
@@ -254,20 +257,32 @@ pub async fn add_receipts(
     expense_id: String,
     paths: Vec<String>,
 ) -> AppResult<usize> {
-    let stored = paths
+    ensure_exists(&*state.conn()?, "expenses", Some(&expense_id))?;
+    let mut stored = Vec::new();
+    let added = paths
         .iter()
-        .map(|p| store_file(&state.files_dir(), "receipts", p))
-        .collect::<AppResult<Vec<_>>>()?;
-    let conn = state.conn()?;
-    for f in &stored {
+        .try_for_each(|p| {
+            store_file(&state.files_dir(), "receipts", p).map(|file| stored.push(file))
+        })
+        .and_then(|_| insert_receipts(&*state.conn()?, &expense_id, &stored));
+    if added.is_err() {
+        stored.iter().for_each(|f| remove_file_quietly(&f.path));
+    }
+    added.map(|_| stored.len())
+}
+
+fn insert_receipts(conn: &Connection, expense_id: &str, files: &[StoredFile]) -> AppResult<()> {
+    let tx = conn.unchecked_transaction()?;
+    for f in files {
         let receipt_id = new_id();
-        conn.execute(
+        tx.execute(
             "INSERT INTO receipts (id, expense_id, name, path, content_type, size) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![receipt_id, expense_id, f.name, f.path, f.content_type, f.size],
         )?;
-        vault::sync_receipt(&conn, &receipt_id)?;
+        vault::sync_receipt(&tx, &receipt_id)?;
     }
-    Ok(stored.len())
+    tx.commit()?;
+    Ok(())
 }
 
 pub async fn delete_receipt(state: &AppState, id: String) -> AppResult<()> {

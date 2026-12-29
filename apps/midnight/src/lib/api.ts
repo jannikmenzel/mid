@@ -761,8 +761,8 @@ export const api = {
   listProjects: (includeCompleted = false) => invoke<Project[]>("list_projects", { includeCompleted }),
   saveProject: (project: ProjectInput) => invoke<string>("save_project", { project }),
   deleteProject: (id: string) => invoke<void>("delete_project", { id }),
-  listEntries: (projectId?: string | null, from?: string | null, to?: string | null) =>
-    invoke<Entry[]>("list_entries", { projectId: projectId ?? null, from: from ?? null, to: to ?? null }),
+  listEntries: (projectId?: string | null, from?: string | null, to?: string | null, invoiceId?: string | null) =>
+    invoke<Entry[]>("list_entries", { projectId: projectId ?? null, from: from ?? null, to: to ?? null, invoiceId: invoiceId ?? null }),
   runningTimer: () => invoke<Entry | null>("running_timer"),
   weeklyHours: () => invoke<WeeklyHours>("weekly_hours"),
   startTimer: (projectId: string, description?: string | null) =>

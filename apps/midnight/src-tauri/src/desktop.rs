@@ -45,7 +45,7 @@ pub fn settings_of(app: &AppHandle) -> Option<Settings> {
     load_settings(&conn).ok()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn refresh_menu_bar(app: AppHandle) {
     #[cfg(target_os = "macos")]
     crate::tray::refresh(&app);

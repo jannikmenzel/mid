@@ -13,7 +13,7 @@ use crate::db::AppState;
 use crate::error::{msg, AppResult, Context};
 use crate::files::remove_file_quietly;
 use crate::i18n::{is_de, tr};
-use crate::ledger::csv_amount;
+use crate::ledger::{csv_amount, csv_text};
 use crate::tax;
 use crate::util::{fmt_date_de, fmt_money, safe_file_name};
 
@@ -134,14 +134,6 @@ fn file_stem(s: &str) -> String {
         .to_string()
 }
 
-fn text(s: &str) -> String {
-    if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
-        format!("'{s}")
-    } else {
-        s.to_string()
-    }
-}
-
 pub fn collect(conn: &Connection, year: i32) -> AppResult<Bundle> {
     let report = tax::compute(conn, year)?;
     let (from, to) = (format!("{year}-01-01"), format!("{year}-12-31"));
@@ -170,9 +162,9 @@ pub fn collect(conn: &Connection, year: i32) -> AppResult<Bundle> {
         }
         income_rows.push(vec![
             date(&inv.paid_at),
-            text(&inv.number),
+            csv_text(&inv.number),
             date(&inv.issue_date),
-            text(&inv.customer),
+            csv_text(&inv.customer),
             csv_amount(inv.amount_cents - inv.vat_cents),
             csv_amount(inv.vat_cents),
             csv_amount(inv.amount_cents),
@@ -205,8 +197,8 @@ pub fn collect(conn: &Connection, year: i32) -> AppResult<Bundle> {
         receipt_count += names.len();
         expense_rows.push(vec![
             date(&e.date),
-            text(&e.name),
-            text(&e.category),
+            csv_text(&e.name),
+            csv_text(&e.category),
             e.euer_line.clone(),
             csv_amount(e.amount_cents),
             e.deductible_percent.to_string(),

@@ -159,6 +159,14 @@ fn redact(name: &str, args: &Value, result: &mut Value) {
             }
             result["customers"] = Value::Array(Vec::new());
         }
+        "report_categories" if args["kind"] == "income" => {
+            for row in result.as_array_mut().into_iter().flatten() {
+                if row["key"] == row["name"] {
+                    row["key"] = Value::Null;
+                }
+                row["name"] = Value::Null;
+            }
+        }
         _ => {}
     }
     hide_customer_fields(result);
@@ -212,7 +220,11 @@ fn mask_customer_terms(state: &AppState, value: &mut Value) -> Result<(), String
         .collect::<Vec<_>>()
         .join("|");
     let pattern = regex::Regex::new(&format!("(?i){alternation}")).map_err(|e| e.to_string())?;
-    mask_terms(value, &pattern, &tr!("[customer]", "[Kunde]"));
+    mask_terms(
+        value,
+        &pattern,
+        crate::i18n::pick(PLACEHOLDERS[0], PLACEHOLDERS[1]),
+    );
     Ok(())
 }
 
@@ -223,7 +235,33 @@ fn hide_customer_data(
     result: &mut Value,
 ) -> Result<(), String> {
     redact(name, args, result);
-    mask_customer_terms(state, result)
+    mask_customer_terms(state, result)?;
+    if name == "global_search" {
+        let query = args["query"]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_lowercase();
+        if let Some(hits) = result.as_array_mut() {
+            hits.retain(|hit| {
+                let text = format!("{} {}", hit["title"], hit["subtitle"]);
+                !PLACEHOLDERS.iter().any(|p| text.contains(p))
+                    || text.to_lowercase().contains(&query)
+            });
+        }
+    }
+    Ok(())
+}
+
+const PLACEHOLDERS: [&str; 2] = ["[customer]", "[Kunde]"];
+
+fn has_placeholder(value: &Value) -> bool {
+    match value {
+        Value::String(text) => PLACEHOLDERS.iter().any(|p| text.contains(p)),
+        Value::Array(items) => items.iter().any(has_placeholder),
+        Value::Object(map) => map.values().any(has_placeholder),
+        _ => false,
+    }
 }
 
 fn locked_invoice(state: &AppState, name: &str, args: &Value) -> Option<String> {
@@ -332,6 +370,12 @@ fn path_rule(name: &str, args: &Value) -> Option<String> {
 pub fn before(state: &AppState, name: &str, args: &mut Value) -> Option<String> {
     let mut parsed = unstring_json_args(args.clone());
     if private(state) {
+        if has_placeholder(&parsed) {
+            return Some(tr!(
+                "This record contains hidden customer data, saving it would replace the original text with the placeholder. The user has to change it in the app.",
+                "Dieser Datensatz enthält ausgeblendete Kundendaten, beim Speichern würde der Platzhalter den Originaltext ersetzen. Der Nutzer muss ihn in der App ändern."
+            ));
+        }
         private_args(name, &mut parsed);
         *args = parsed.clone();
     }
@@ -1162,5 +1206,59 @@ mod tests {
             run(&s, request("resources/list", json!({}))).unwrap()["error"]["code"],
             -32601
         );
+    }
+
+    #[test]
+    fn records_sent_as_lists_do_not_get_around_the_rules() {
+        let (_dir, s) = state();
+        let invoice = draft_invoice(&s);
+        call_json(
+            &s,
+            "set_invoice_status",
+            json!({ "id": invoice["id"], "status": "paid" }),
+        );
+        for (name, arguments) in [
+            ("delete_invoice", json!([invoice["id"]])),
+            (
+                "save_invoice",
+                json!({ "input": [invoice["id"], null, null, "2026-10-01", "2026-10-15", "EUR", [line_item()], 0.0, 0] }),
+            ),
+            ("save_settings", json!({ "settings": [] })),
+            ("list_invoices", json!({ "filter": [null, "Acme", null] })),
+            ("global_search", json!(["Acme"])),
+        ] {
+            assert_rejected(&s, name, arguments, "named fields");
+        }
+        let stored = call_json(&s, "get_invoice", json!({ "id": invoice["id"] }));
+        assert_eq!(stored["vat_rate"], 19.0);
+    }
+
+    #[test]
+    fn private_access_does_not_write_placeholders_or_confirm_names() {
+        let (_dir, s) = state();
+        s.conn()
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO customers (id, name) VALUES ('c1', 'HP'), ('c2', 'Acme');
+                 INSERT INTO tracker_projects (id, name) VALUES ('p1', 'Acme Relaunch');
+                 INSERT INTO invoices (id, invoice_number, customer_id, customer_name, status, issue_date, due_date, amount_cents, paid_at) VALUES
+                   ('i1', '1', 'c1', 'HP', 'paid', '2026-01-01', '2026-01-15', 100, '2026-01-10'),
+                   ('i2', '2', NULL, 'IG', 'paid', '2026-01-01', '2026-01-15', 100, '2026-01-10');",
+            )
+            .unwrap();
+        set_access(&s, false, true);
+        let project = call_json(&s, "list_projects", json!({}))[0].clone();
+        assert_eq!(project["name"], "[customer] Relaunch");
+        assert_rejected(&s, "save_project", json!({ "project": project }), "hidden");
+        let find = |q: &str| call_json(&s, "global_search", json!({ "query": q }));
+        assert_eq!(find("Acme"), json!([]));
+        assert_eq!(find("Relaunch").as_array().unwrap().len(), 1);
+        let shares = call_json(
+            &s,
+            "report_categories",
+            json!({ "from": "2026-01-01", "to": "2026-12-31", "kind": "income" }),
+        )
+        .to_string();
+        assert!(!shares.contains("HP") && !shares.contains("IG"), "{shares}");
     }
 }

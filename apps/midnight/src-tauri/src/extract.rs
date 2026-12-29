@@ -66,7 +66,7 @@ const NOT_TOTAL: &[&str] = &[
 
 fn amounts_in(line: &str) -> Vec<i64> {
     amount_re()
-        .find_iter(line)
+        .find_iter(&date_re().replace_all(line, " "))
         .filter_map(|m| parse_fixed(m.as_str(), 2))
         .collect()
 }
@@ -79,7 +79,7 @@ fn find_total(lines: &[&str]) -> Option<i64> {
                 continue;
             }
             let generic = matches!(*keyword, "gesamt" | "total" | "summe" | "betrag");
-            if generic && NOT_TOTAL.iter().any(|n| lower.contains(n)) {
+            if lower.contains("netto") || generic && NOT_TOTAL.iter().any(|n| lower.contains(n)) {
                 continue;
             }
             let mut found = amounts_in(line);
@@ -204,5 +204,23 @@ mod tests {
         assert_eq!(e.amount_cents, Some(100000));
         assert_eq!(e.currency.as_deref(), Some("USD"));
         assert_eq!(e.invoice_number.as_deref(), Some("INV-0042"));
+    }
+
+    #[test]
+    fn a_due_date_is_not_the_total() {
+        let total = |text: &str| extract(text).amount_cents;
+        assert_eq!(
+            total("Rechnungsbetrag 39,99 € zahlbar bis 15.10.2026"),
+            Some(3999)
+        );
+        assert_eq!(
+            total("Zu zahlen bis 15.10.2026\nGesamt 39,99 €"),
+            Some(3999)
+        );
+        assert_eq!(total("Kaffee 3,50\n28.12.2026"), Some(350));
+        assert_eq!(
+            total("Gesamtbetrag netto 100,00\nGesamtbetrag brutto 119,00"),
+            Some(11900)
+        );
     }
 }

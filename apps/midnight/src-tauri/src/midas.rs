@@ -47,7 +47,7 @@ pub struct MidasSynced {
     pub expenses: Vec<String>,
     pub invoices: Vec<String>,
     #[serde(skip)]
-    paid: Vec<String>,
+    pub(crate) paid: Vec<String>,
 }
 
 struct Booking {
@@ -660,9 +660,6 @@ pub fn sync_from(
 pub fn sync(conn: &Connection, own_dir: &Path) -> AppResult<MidasSynced> {
     let settings = load_settings(conn)?.midas;
     let synced = sync_from(conn, &midas_db(own_dir), &settings, today())?;
-    for id in &synced.paid {
-        crate::invoices::sync_vault(conn, &own_dir.join("files"), id, false);
-    }
     if !synced.expenses.is_empty() {
         let n = synced.expenses.len();
         let logged = activities::log(
@@ -694,8 +691,11 @@ pub async fn midas_status(state: &AppState) -> AppResult<MidasStatus> {
 }
 
 pub async fn sync_midas(state: &AppState) -> AppResult<MidasSynced> {
-    let conn = state.conn()?;
-    sync(&conn, &state.dir)
+    let synced = sync(&*state.conn()?, &state.dir)?;
+    for id in &synced.paid {
+        crate::invoices::sync_vault(&state.db, &state.files_dir(), id, false);
+    }
+    Ok(synced)
 }
 
 #[cfg(test)]

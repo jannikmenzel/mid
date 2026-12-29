@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::activities;
 use crate::customers::get_customer;
-use crate::db::{load_settings, AppState};
+use crate::db::{ensure_exists, load_settings, AppState};
 use crate::error::{msg, AppResult};
 use crate::i18n::tr;
 use crate::invoices::{load_invoice, upsert_invoice, Invoice, InvoiceInput, LineItem};
@@ -69,8 +69,10 @@ pub fn query_projects(conn: &Connection, include_completed: bool) -> AppResult<V
                 CASE WHEN p.fixed_price_cents IS NOT NULL THEN
                   CASE WHEN EXISTS (SELECT 1 FROM tracker_entries e WHERE e.project_id = p.id AND e.billed = 0 AND e.stop IS NOT NULL)
                        THEN p.fixed_price_cents ELSE 0 END
-                ELSE COALESCE((SELECT SUM(e.duration * COALESCE(e.rate_cents, p.rate_cents, 0) / 3600)
-                          FROM tracker_entries e WHERE e.project_id = p.id AND e.billed = 0 AND e.stop IS NOT NULL), 0) END,
+                ELSE COALESCE((SELECT CAST(SUM(cents) AS INTEGER) FROM (
+                          SELECT ROUND(SUM(e.duration) * COALESCE(e.rate_cents, p.rate_cents, 0) / 3600.0) AS cents
+                          FROM tracker_entries e WHERE e.project_id = p.id AND e.billed = 0 AND e.stop IS NOT NULL
+                          GROUP BY COALESCE(e.rate_cents, p.rate_cents, 0))), 0) END,
                 (SELECT MIN(e.date) FROM tracker_entries e WHERE e.project_id = p.id),
                 (SELECT MAX(e.date) FROM tracker_entries e WHERE e.project_id = p.id),
                 p.fixed_price_cents, p.start_date, p.end_date,
@@ -166,6 +168,7 @@ pub async fn save_project(state: &AppState, project: ProjectInput) -> AppResult<
         return Err(msg(tr!("Project name is missing", "Projektname fehlt")));
     }
     let conn = state.conn()?;
+    ensure_exists(&conn, "tracker_projects", p.id.as_deref())?;
     let customer = p.customer_id.filter(|s| !s.is_empty());
     let id = p.id.clone().unwrap_or_else(new_id);
     let rate = if p.fixed_price_cents.is_some() {
@@ -268,13 +271,27 @@ pub async fn list_entries(
     project_id: Option<String>,
     from: Option<String>,
     to: Option<String>,
+    invoice_id: Option<String>,
 ) -> AppResult<Vec<Entry>> {
     let conn = state.conn()?;
+    let filtered = [&project_id, &from, &to, &invoice_id]
+        .iter()
+        .any(|f| f.is_some());
     let mut stmt = conn.prepare(&format!(
         "{ENTRY_SELECT} WHERE (?1 IS NULL OR e.project_id = ?1) AND (?2 IS NULL OR e.date >= ?2) AND (?3 IS NULL OR e.date <= ?3)
-         ORDER BY e.start DESC LIMIT 1000"
+           AND (?4 IS NULL OR e.invoice_id = ?4)
+         ORDER BY e.start DESC LIMIT ?5"
     ))?;
-    let rows = stmt.query_map(params![project_id, from, to], map_entry)?;
+    let rows = stmt.query_map(
+        params![
+            project_id,
+            from,
+            to,
+            invoice_id,
+            if filtered { -1 } else { 1000 }
+        ],
+        map_entry,
+    )?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -359,7 +376,9 @@ pub async fn start_timer(
     description: Option<String>,
 ) -> AppResult<Entry> {
     let conn = state.conn()?;
-    stop_running(&conn)?;
+    ensure_exists(&conn, "tracker_projects", Some(&project_id))?;
+    let tx = conn.unchecked_transaction()?;
+    stop_running(&tx)?;
     let rate: Option<i64> = conn.query_row(
         "SELECT rate_cents FROM tracker_projects WHERE id = ?1",
         params![project_id],
@@ -371,6 +390,7 @@ pub async fn start_timer(
         "INSERT INTO tracker_entries (id, project_id, date, start, description, rate_cents) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![id, project_id, local_date_of(&start)?, start, description, rate],
     )?;
+    tx.commit()?;
     Ok(conn.query_row(
         &format!("{ENTRY_SELECT} WHERE e.id = ?1"),
         params![id],
@@ -406,6 +426,8 @@ pub async fn save_entry(state: &AppState, entry: EntryInput) -> AppResult<String
     let (stop, duration) = rounded_span(&entry.start, &entry.stop)?;
     let date = local_date_of(&entry.start)?;
     let conn = state.conn()?;
+    ensure_exists(&conn, "tracker_entries", entry.id.as_deref())?;
+    ensure_exists(&conn, "tracker_projects", Some(&entry.project_id))?;
     let rate: Option<i64> = conn.query_row(
         "SELECT rate_cents FROM tracker_projects WHERE id = ?1",
         params![entry.project_id],
@@ -416,7 +438,8 @@ pub async fn save_entry(state: &AppState, entry: EntryInput) -> AppResult<String
         "INSERT INTO tracker_entries (id, project_id, date, start, stop, duration, description, rate_cents)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
          ON CONFLICT(id) DO UPDATE SET project_id = excluded.project_id, date = excluded.date, start = excluded.start,
-            stop = excluded.stop, duration = excluded.duration, description = excluded.description",
+            stop = excluded.stop, duration = excluded.duration, description = excluded.description,
+            rate_cents = CASE WHEN tracker_entries.project_id <> excluded.project_id THEN excluded.rate_cents ELSE tracker_entries.rate_cents END",
         params![id, entry.project_id, date, entry.start, stop, duration, entry.description, rate],
     )?;
     check_weekly_limits(&conn)?;
@@ -497,16 +520,6 @@ fn hours_minutes(seconds: i64) -> String {
     format!("{}:{:02}", seconds / 3600, seconds % 3600 / 60)
 }
 
-fn week_label(start: NaiveDate) -> String {
-    start
-        .format(if crate::i18n::is_de() {
-            "%d.%m.%Y"
-        } else {
-            "%d/%m/%Y"
-        })
-        .to_string()
-}
-
 fn exceeded_weeks(
     conn: &Connection,
     limit_hours: f64,
@@ -574,7 +587,10 @@ pub fn check_weekly_limits(conn: &Connection) -> AppResult<()> {
     let message = match fresh.as_slice() {
         [] => return Ok(()),
         [(start, seconds)] => {
-            let (week, total) = (week_label(*start), hours_minutes(*seconds));
+            let (week, total) = (
+                crate::i18n::fmt_date(&crate::util::iso(*start)),
+                hours_minutes(*seconds),
+            );
             tr!(
                 "Weekly limit of {limit} h exceeded in the week of {week} ({total} h)",
                 "Wochenlimit von {limit} h in der Woche ab {week} überschritten ({total} h)"
@@ -586,7 +602,7 @@ pub fn check_weekly_limits(conn: &Connection) -> AppResult<()> {
                 .iter()
                 .rev()
                 .take(5)
-                .map(|(start, _)| week_label(*start))
+                .map(|(start, _)| crate::i18n::fmt_date(&crate::util::iso(*start)))
                 .collect::<Vec<_>>()
                 .join(", ");
             let more = if n > 5 { ", …" } else { "" };
@@ -872,10 +888,7 @@ pub fn invoice_unbilled(conn: &Connection, customer_id: &str) -> AppResult<Strin
     let settings = load_settings(conn)?;
     let customer = get_customer(conn, customer_id)?;
     let issue = today();
-    let terms = customer
-        .default_payment_terms
-        .unwrap_or(settings.default_payment_terms)
-        .max(0);
+    let terms = crate::invoices::payment_terms(Some(&customer), &settings);
     let input = InvoiceInput {
         customer_id: Some(customer_id.to_string()),
         issue_date: issue.format("%Y-%m-%d").to_string(),
@@ -918,10 +931,9 @@ pub async fn invoice_unbilled_for_customer(
     state: &AppState,
     customer_id: String,
 ) -> AppResult<Invoice> {
-    let conn = state.conn()?;
-    let id = invoice_unbilled(&conn, &customer_id)?;
-    crate::invoices::timesheet_after_create(&conn, &state.files_dir(), &id);
-    load_invoice(&conn, &id)
+    let id = invoice_unbilled(&*state.conn()?, &customer_id)?;
+    crate::invoices::timesheet_after_create(&state.db, &state.files_dir(), &id);
+    load_invoice(&*state.conn()?, &id)
 }
 
 #[cfg(test)]
@@ -1176,7 +1188,7 @@ mod tests {
             )
             .unwrap();
         let flag = || {
-            tauri::async_runtime::block_on(list_entries(&state, None, None, None)).unwrap()[0]
+            tauri::async_runtime::block_on(list_entries(&state, None, None, None, None)).unwrap()[0]
                 .home_office
         };
         assert!(flag(), "applies by default");
@@ -1218,9 +1230,9 @@ mod tests {
         state
             .conn()
             .unwrap()
-            .execute(
-                "INSERT INTO customers (id, name) VALUES ('c', 'Acme GmbH')",
-                [],
+            .execute_batch(
+                "INSERT INTO customers (id, name) VALUES ('c', 'Acme GmbH');
+                 INSERT INTO tracker_projects (id, name) VALUES ('p', 'Website');",
             )
             .unwrap();
         tauri::async_runtime::block_on(save_project(&state, input("in_progress"))).unwrap();
@@ -1375,5 +1387,70 @@ mod tests {
             invoice_unbilled(&conn, "c").is_err(),
             "nothing left to bill"
         );
+    }
+
+    #[test]
+    fn entries_take_the_rate_of_a_new_project_and_round_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::db::state(dir.path());
+        state
+            .conn()
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO tracker_projects (id, name, rate_cents) VALUES ('a', 'A', 8000), ('b', 'B', 9500);
+                 INSERT INTO tracker_entries (id, project_id, date, start, stop, duration, rate_cents) VALUES
+                   ('1', 'a', '2026-01-01', '2026-01-01T09:00:00Z', '2026-01-01T09:20:00Z', 1200, 8000),
+                   ('2', 'b', '2026-01-01', '2026-01-01T10:00:00Z', '2026-01-01T10:20:00Z', 1200, 9500),
+                   ('3', 'b', '2026-01-01', '2026-01-01T11:00:00Z', '2026-01-01T11:20:00Z', 1200, 9500),
+                   ('4', 'b', '2026-01-01', '2026-01-01T12:00:00Z', '2026-01-01T12:20:00Z', 1200, 9500);",
+            )
+            .unwrap();
+        let conn = state.conn().unwrap();
+        let unbilled = |conn: &Connection| {
+            query_projects(conn, true)
+                .unwrap()
+                .iter()
+                .find(|p| p.id == "b")
+                .unwrap()
+                .unbilled_cents
+        };
+        assert_eq!(unbilled(&conn), 9500, "three times 20 minutes are one hour");
+        drop(conn);
+        let moved = EntryInput {
+            id: Some("1".into()),
+            project_id: "b".into(),
+            start: "2026-01-01T09:00:00Z".into(),
+            stop: "2026-01-01T09:20:00Z".into(),
+            description: None,
+        };
+        tauri::async_runtime::block_on(save_entry(&state, moved)).unwrap();
+        let rate: i64 = state
+            .conn()
+            .unwrap()
+            .query_row(
+                "SELECT rate_cents FROM tracker_entries WHERE id = '1'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(rate, 9500);
+    }
+
+    #[test]
+    fn a_failed_start_keeps_the_timer_running() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::db::state(dir.path());
+        state
+            .conn()
+            .unwrap()
+            .execute(
+                "INSERT INTO tracker_projects (id, name) VALUES ('a', 'A')",
+                [],
+            )
+            .unwrap();
+        let start = |id: &str| tauri::async_runtime::block_on(start_timer(&state, id.into(), None));
+        start("a").unwrap();
+        assert!(start("missing").is_err());
+        assert!(running_entry(&state.conn().unwrap()).unwrap().is_some());
     }
 }

@@ -13,6 +13,14 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Invoices: the recipient stays after its customer was deleted, opening the PDF of a paid or canceled invoice no longer saves it, a later due date clears the overdue status, and duplicates use the payment terms of the customer
+- PDFs: straight quotes, lines starting with a bracket or star, quantities with more than two decimals, surcharges and negative invoices are printed correctly
+- Time tracking: removed line items leave their time unbilled, an entry moved to another project takes its rate, and open amounts match the invoice to the cent
+- MCP server: protected customer data and issued invoices can no longer be reached with unusual arguments, and hidden names are not written back into records
+- The app stays responsive while PDFs are created
+- Receipt recognition no longer takes a due date for the total
+- The vault shows all documents instead of the newest 500, the ledger search ignores technical fields, and the ledger CSV treats formulas as text
+- The note on the 5/6 rule counts a renamed customer once
 - Changes are also synced when you quit during a running sync, different data with the same version on the server is noticed, and resetting all data waits for a running sync
 - The menu bar on the Mac follows the language
 - A new invoice from tracked time keeps a changed due date and currency when the data reloads

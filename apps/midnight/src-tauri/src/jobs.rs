@@ -46,7 +46,11 @@ pub fn run_once(db: &Db, dir: &Path) -> AppResult<JobReport> {
         eprintln!("[jobs] midas: {e}");
         midas::MidasSynced::default()
     });
-    if let Err(e) = vault::backfill(&conn, &files_dir) {
+    drop(conn);
+    for id in &midas.paid {
+        invoices::sync_vault(db, &files_dir, id, false);
+    }
+    if let Err(e) = vault::backfill(db, &files_dir) {
         eprintln!("[jobs] vault sync: {e}");
     }
     Ok(JobReport {

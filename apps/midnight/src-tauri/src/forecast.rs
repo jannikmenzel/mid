@@ -17,6 +17,8 @@ pub struct ForecastItem {
     pub kind: &'static str,
     pub label: String,
     pub customer: String,
+    #[serde(skip)]
+    pub customer_key: Option<String>,
     pub date: String,
     pub amount_cents: i64,
     pub detail: String,
@@ -324,6 +326,7 @@ pub fn collect_items(conn: &Connection, today: NaiveDate) -> AppResult<Collected
             } else {
                 tr!("Invoice {number}", "Rechnung {number}")
             },
+            customer_key: customer_id.or_else(|| customer.clone()),
             customer: customer.unwrap_or_else(no_customer),
             date: iso(date),
             amount_cents: amount,
@@ -404,6 +407,7 @@ pub fn collect_items(conn: &Connection, today: NaiveDate) -> AppResult<Collected
                 kind: "project",
                 label: tr!("Project: {}", "Projekt: {}", p.name),
                 customer,
+                customer_key: p.customer_id.clone(),
                 date: iso(invoice + Duration::days(delay)),
                 amount_cents: gross(remaining as f64),
                 detail: if remaining < price {
@@ -445,6 +449,7 @@ pub fn collect_items(conn: &Connection, today: NaiveDate) -> AppResult<Collected
                     tr!("Unbilled time: {}", "Nicht abgerechnete Zeit: {}", p.name)
                 },
                 customer: customer.clone(),
+                customer_key: p.customer_id.clone(),
                 date: iso(invoice + Duration::days(delay)),
                 amount_cents: gross(net),
                 detail: tr!("{} hrs", "{} Std.", hrs(tracked_hours + hours)),
@@ -462,6 +467,7 @@ fn rows_for(items: &[ForecastItem]) -> Vec<IncomeRow> {
             number: i.label.clone(),
             issue_date: i.date.clone(),
             customer: i.customer.clone(),
+            customer_key: i.customer_key.clone(),
             paid_at: i.date.clone(),
             amount_cents: i.amount_cents,
         })
@@ -496,6 +502,7 @@ fn expected_expenses(
             kind: "recurring_expense",
             label: e.name,
             customer: category.unwrap_or_else(|| tr!("Uncategorised", "Ohne Kategorie")),
+            customer_key: None,
             date: iso(e.date),
             amount_cents: share,
             detail: if e.deductible_percent < 100 {

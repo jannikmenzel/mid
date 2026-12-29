@@ -257,6 +257,8 @@ pub struct IncomeRow {
     pub number: String,
     pub issue_date: String,
     pub customer: String,
+    #[serde(skip)]
+    pub customer_key: Option<String>,
     pub paid_at: String,
     pub amount_cents: i64,
 }
@@ -401,7 +403,8 @@ pub fn compute_with(conn: &Connection, year: i32, adj: &Adjust) -> AppResult<Tax
     let (from, to) = (format!("{year}-01-01"), format!("{year}-12-31"));
 
     let mut stmt = conn.prepare(
-        "SELECT invoice_number, issue_date, customer_name, substr(paid_at, 1, 10), amount_cents
+        "SELECT invoice_number, issue_date, customer_name, substr(paid_at, 1, 10), amount_cents,
+                COALESCE(customer_id, customer_name)
          FROM invoices WHERE status = 'paid' AND substr(paid_at, 1, 10) BETWEEN ?1 AND ?2 ORDER BY paid_at, invoice_number",
     )?;
     let mut income: Vec<IncomeRow> = stmt
@@ -414,6 +417,7 @@ pub fn compute_with(conn: &Connection, year: i32, adj: &Adjust) -> AppResult<Tax
                     .unwrap_or_else(|| tr!("No customer", "Ohne Kunde")),
                 paid_at: r.get(3)?,
                 amount_cents: r.get(4)?,
+                customer_key: r.get(5)?,
             })
         })?
         .collect::<Result<_, _>>()?;
@@ -535,15 +539,20 @@ pub fn compute_with(conn: &Connection, year: i32, adj: &Adjust) -> AppResult<Tax
         .map(|j| j.wage_tax_cents + j.soli_cents + j.church_tax_cents)
         .sum();
 
-    let mut per_customer: BTreeMap<&str, i64> = BTreeMap::new();
+    let mut per_customer: BTreeMap<&str, (&str, i64)> = BTreeMap::new();
     for i in &income {
-        *per_customer.entry(i.customer.as_str()).or_default() += i.amount_cents;
+        let Some(key) = i.customer_key.as_deref() else {
+            continue;
+        };
+        let (name, cents) = per_customer.entry(key).or_default();
+        *name = i.customer.as_str();
+        *cents += i.amount_cents;
     }
     let largest = per_customer
-        .iter()
-        .max_by_key(|(_, v)| **v)
+        .values()
+        .max_by_key(|(_, cents)| *cents)
         .filter(|_| income_cents > 0)
-        .map(|(k, v)| (k.to_string(), *v as f64 / income_cents as f64));
+        .map(|(name, cents)| (name.to_string(), *cents as f64 / income_cents as f64));
 
     let mut warnings = Vec::new();
     if input.health_status == "family" && total_income / 12 > p.family_insurance_limit {
@@ -894,6 +903,26 @@ mod tests {
         assert!(
             !small_business_warning(&compute(&conn, 2026).unwrap()),
             "irrelevant without the small business scheme"
+        );
+    }
+
+    #[test]
+    fn a_renamed_customer_counts_once_for_the_five_sixths_rule() {
+        let conn = crate::db::open_in_memory().unwrap();
+        conn.execute_batch(
+            "INSERT INTO customers (id, name) VALUES ('c1', 'Acme AG');
+             INSERT INTO invoices (id, invoice_number, customer_id, customer_name, status, issue_date, due_date, amount_cents, paid_at) VALUES
+               ('1', '1', 'c1', 'Acme GmbH', 'paid', '2026-01-01', '2026-01-15', 50000, '2026-01-10'),
+               ('2', '2', 'c1', 'Acme AG', 'paid', '2026-02-01', '2026-02-15', 50000, '2026-02-10');",
+        )
+        .unwrap();
+        let warnings = compute(&conn, 2026).unwrap().warnings;
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.level == "warn" && w.text.contains("Acme AG")),
+            "{:?}",
+            warnings.iter().map(|w| &w.text).collect::<Vec<_>>()
         );
     }
 }

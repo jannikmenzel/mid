@@ -18,6 +18,7 @@ interface LineDraft {
   quantity: string;
   price: string;
   unit: string;
+  entryIds?: string[];
 }
 
 const DEFAULT_CATEGORY = "income-services";
@@ -113,7 +114,6 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
   const [internalNote, setInternalNote] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
   const [category, setCategory] = useState(DEFAULT_CATEGORY);
-  const [entryIds, setEntryIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [paidOpen, setPaidOpen] = useState(false);
   const [adding, setAdding] = useState<"order" | "discount" | null>(null);
@@ -141,7 +141,6 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
     setInternalNote(inv.internal_note ?? "");
     setOrderNumber(inv.order_number ?? "");
     setCategory(inv.category_slug ?? "");
-    setEntryIds([]);
   };
 
   const suggestNumber = (issue: string) =>
@@ -170,8 +169,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
       setDueDate(addDays(today, settings.default_payment_terms));
       setCurrency(prefill?.currency || settings.base_currency);
       setCustomerId(prefill?.customer_id ?? "");
-      setLines(prefill?.lines.length ? prefill.lines.map(toLine) : [emptyLine()]);
-      setEntryIds(prefill?.entry_ids ?? []);
+      setLines(prefill?.lines.length ? prefill.lines.map((l) => ({ ...toLine(l), entryIds: prefill.entry_ids })) : [emptyLine()]);
       setVatRate(String(settings.small_business ? 0 : settings.default_vat_rate));
       setDiscount("");
       setNote(settings.invoice_note);
@@ -195,6 +193,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
     setIssueDate(value);
   };
 
+  const entryIds = useMemo(() => [...new Set(lines.flatMap((l) => l.entryIds ?? []))], [lines]);
   const rate = Number(vatRate.replace(",", ".")) || 0;
   const sum = useMemo(() => totals(lines, rate, parseMoney(discount) ?? 0), [lines, rate, discount]);
   const units = useUnits();
@@ -236,9 +235,8 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
     setTrackerProject(projectId);
     try {
       const draft = await api.invoiceFromTracker(projectId);
-      const newLines = draft.lines.map(toLine);
+      const newLines = draft.lines.map((l) => ({ ...toLine(l), entryIds: draft.entry_ids }));
       setLines(lines.length === 1 && !lines[0].name ? newLines : [...lines, ...newLines]);
-      setEntryIds([...new Set([...entryIds, ...draft.entry_ids])]);
       if (!customerId && draft.customer_id) onCustomer(draft.customer_id);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -248,7 +246,10 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
   const incomeCategories = (categories.data ?? []).filter((c) => c.kind === "income");
   const categoryValue = incomeCategories.some((c) => c.slug === category) ? category : "";
 
-  const persist = async (status?: InvoiceStatus): Promise<Invoice | null> => {
+  const status = invoice?.status ?? "draft";
+  const locked = status === "paid" || status === "canceled";
+
+  const persist = async (next?: InvoiceStatus): Promise<Invoice | null> => {
     const parsed = lines
       .filter((l) => l.name.trim() || l.price.trim())
       .map((l) => ({
@@ -277,7 +278,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
         internal_note: internalNote || null,
         order_number: orderNumber.trim() || null,
         category_slug: categories.data ? categoryValue : undefined,
-        status: status ?? invoice?.status ?? "draft",
+        status: next ?? invoice?.status ?? "draft",
         tracker_entry_ids: entryIds,
       });
       applyInvoice(saved);
@@ -292,7 +293,7 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
   };
 
   const withSaved = async (fn: (inv: Invoice) => Promise<void>) => {
-    const inv = await persist();
+    const inv = invoice && locked ? invoice : await persist();
     if (inv) {
       try {
         await fn(inv);
@@ -369,12 +370,10 @@ export function InvoiceEditor({ invoiceId, isNew, prefill, onClose }: { invoiceI
   };
 
   const openTracker = async () => {
-    const linked = invoice ? (await api.listEntries().catch(() => [])).find((e) => e.invoice_id === invoice.id) : undefined;
+    const linked = invoice ? (await api.listEntries(null, null, null, invoice.id).catch(() => []))[0] : undefined;
     leaveTo("tracker", linked?.project_id ?? trackerProject ?? undefined);
   };
 
-  const status = invoice?.status ?? "draft";
-  const locked = status === "paid" || status === "canceled";
   const customer = customers.data?.find((c) => c.id === customerId);
   const customerNumber = customer?.customer_number ?? invoice?.customer_number;
   const signer = text(settings.company_owner) || text(settings.company_name);

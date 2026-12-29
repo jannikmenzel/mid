@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29
+
+- `mid-core`: The SQL function `fold` compares text without case, umlauts included
+- `mid-core`: The MCP server rejects lists where a record is expected, they went around the rules of the apps
+
 ## 2026-12-28
 
 - `mid-core`: Every sync is encrypted, `encrypted` of `SyncKind::Records` is gone. The manifest is encrypted too. The first sync with a passphrase overwrites unencrypted data from an older version. An older version on the server is a conflict

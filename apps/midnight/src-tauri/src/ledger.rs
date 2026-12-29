@@ -57,15 +57,17 @@ fn income(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> {
     if f.kind.as_deref() == Some("expense") || f.missing_receipt {
         return Ok(Vec::new());
     }
+    let rules = crate::db::load_settings(conn)?.retention;
     let like = non_empty(&f.search).map(|s| format!("%{s}%"));
     let mut stmt = conn.prepare(
         "SELECT i.id, i.paid_at, COALESCE(i.customer_name, ?4), i.invoice_number, i.amount_cents, i.currency,
                 i.category_slug, c.name, c.color,
-                EXISTS (SELECT 1 FROM midas_payments m WHERE m.invoice_id = i.id)
+                EXISTS (SELECT 1 FROM midas_payments m WHERE m.invoice_id = i.id), i.issue_date
          FROM invoices i LEFT JOIN categories c ON c.slug = i.category_slug
          WHERE i.status = 'paid' AND i.paid_at IS NOT NULL
            AND (?1 IS NULL OR i.paid_at >= ?1) AND (?2 IS NULL OR i.paid_at <= ?2)
-           AND (?3 IS NULL OR i.invoice_number LIKE ?3 OR COALESCE(i.customer_name, '') LIKE ?3 OR i.line_items LIKE ?3)
+           AND (?3 IS NULL OR i.invoice_number LIKE ?3 OR COALESCE(i.customer_name, '') LIKE ?3 
+                OR EXISTS (SELECT 1 FROM json_each(i.line_items) l WHERE json_extract(l.value, '$.name') LIKE ?3))
            AND (?5 IS NULL OR (?5 = 'uncategorized' AND i.category_slug IS NULL) OR i.category_slug = ?5)",
     )?;
     let rows = stmt.query_map(
@@ -96,7 +98,12 @@ fn income(conn: &Connection, f: &LedgerFilter) -> AppResult<Vec<LedgerEntry>> {
                 receipt_count: 0,
                 recurring: false,
                 from_midas: r.get(9)?,
-                retention_until: None,
+                retention_until: crate::retention::invoice_until(
+                    &rules,
+                    "paid",
+                    &r.get::<_, String>(10)?,
+                    r.get::<_, Option<String>>(1)?.as_deref(),
+                ),
             })
         },
     )?;
@@ -170,7 +177,7 @@ pub fn query_ledger(conn: &Connection, f: &LedgerFilter) -> AppResult<LedgerPage
     let total = items.len();
     items.truncate(f.limit.unwrap_or(500));
     let rules = crate::db::load_settings(conn)?.retention;
-    for e in &mut items {
+    for e in items.iter_mut().filter(|e| e.kind == "expense") {
         e.retention_until = rules.until(crate::retention::Kind::Receipt, &e.date);
     }
     Ok(LedgerPage {
@@ -194,6 +201,14 @@ pub fn csv_amount(cents: i64) -> String {
         cents.unsigned_abs() / 100,
         cents.unsigned_abs() % 100
     )
+}
+
+pub fn csv_text(s: &str) -> String {
+    if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{s}")
+    } else {
+        s.to_string()
+    }
 }
 
 pub async fn export_ledger_csv(
@@ -273,16 +288,16 @@ fn ledger_csv(items: &[LedgerEntry]) -> AppResult<Vec<u8>> {
             } else {
                 tr!("Expense", "Ausgabe")
             },
-            e.name.clone(),
-            e.description.clone().unwrap_or_default(),
-            e.category_name.clone().unwrap_or_default(),
+            csv_text(&e.name),
+            csv_text(e.description.as_deref().unwrap_or_default()),
+            csv_text(e.category_name.as_deref().unwrap_or_default()),
             csv_amount(e.full_amount_cents),
             e.deductible_percent
                 .map(|p| p.to_string())
                 .unwrap_or_default(),
             csv_amount(e.amount_cents),
             e.currency.clone(),
-            e.invoice_number.clone().unwrap_or_default(),
+            csv_text(e.invoice_number.as_deref().unwrap_or_default()),
             receipts,
         ])
         .ctx(&tr!("Writing CSV", "CSV schreiben"))?;
@@ -455,5 +470,45 @@ mod tests {
         assert_eq!(ids("income-licences"), ["i1"]);
         assert_eq!(ids("software"), ["e1"]);
         assert_eq!(ids("uncategorized"), ["i3", "e2"]);
+    }
+
+    #[test]
+    fn search_reads_item_names_and_not_the_json() {
+        let conn = setup();
+        conn.execute(
+            r#"UPDATE invoices SET line_items = '[{"name":"Beratung","quantity":1.0,"price_cents":8500,"unit":null}]' WHERE id = 'i1'"#,
+            [],
+        )
+        .unwrap();
+        let found = |q: &str| {
+            let filter = LedgerFilter {
+                search: Some(q.into()),
+                ..Default::default()
+            };
+            query_ledger(&conn, &filter).unwrap().total
+        };
+        assert_eq!(found("beratung"), 1);
+        for key in ["price_cents", "8500", "null"] {
+            assert_eq!(found(key), 0, "{key}");
+        }
+    }
+
+    #[test]
+    fn income_is_kept_as_long_as_its_invoice() {
+        let conn = setup();
+        conn.execute(
+            "UPDATE invoices SET issue_date = '2027-01-05', paid_at = '2026-12-28' WHERE id = 'i1'",
+            [],
+        )
+        .unwrap();
+        let page = query_ledger(&conn, &LedgerFilter::default()).unwrap();
+        let entry = page.items.iter().find(|e| e.id == "i1").unwrap();
+        assert_eq!(entry.retention_until.as_deref(), Some("2035-12-31"));
+    }
+
+    #[test]
+    fn formulas_in_names_stay_text() {
+        assert_eq!(csv_text("=HYPERLINK(1)"), "'=HYPERLINK(1)");
+        assert_eq!(csv_text("Figma"), "Figma");
     }
 }

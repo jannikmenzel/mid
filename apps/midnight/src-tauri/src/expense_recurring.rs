@@ -187,7 +187,8 @@ pub fn create_series(conn: &Connection, input: &ExpenseRecurringInput) -> AppRes
         "UPDATE expenses SET expense_recurring_id = ?2 WHERE id = ?1",
         params![src.id, id],
     )?;
-    if input.end_type == "after_count" && input.end_count == Some(1) {
+    let end_date = input.end_date.as_deref().and_then(parse_date);
+    if series_finished(&input.end_type, input.end_count, end_date, 1, next) {
         conn.execute(
             "UPDATE expense_recurring SET status = 'completed' WHERE id = ?1",
             params![id],
@@ -535,7 +536,10 @@ pub(crate) fn run_due_on(conn: &Connection, today: NaiveDate) -> AppResult<Vec<S
 }
 
 pub fn run_due(conn: &Connection) -> AppResult<Vec<String>> {
-    run_due_on(conn, today())
+    let tx = conn.unchecked_transaction()?;
+    let created = run_due_on(&tx, today())?;
+    tx.commit()?;
+    Ok(created)
 }
 
 #[derive(Debug, Clone)]
@@ -987,5 +991,20 @@ mod tests {
         assert!(future
             .iter()
             .all(|e| e.amount_cents == 6599 && e.category_slug.as_deref() == Some("software")));
+    }
+
+    #[test]
+    fn a_series_that_ends_before_its_second_date_is_completed_at_once() {
+        let conn = setup("2026-12-01");
+        let mut yearly = input("yearly", "on_date");
+        yearly.end_date = Some("2027-01-31".into());
+        create_series(&conn, &yearly).unwrap();
+        assert_eq!(
+            count(
+                &conn,
+                "SELECT COUNT(*) FROM expense_recurring WHERE status = 'completed'"
+            ),
+            1
+        );
     }
 }
