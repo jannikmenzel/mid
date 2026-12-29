@@ -673,6 +673,7 @@ pub fn run(state: &AppState, mode: Mode) -> AppResult<SyncReport> {
     run_paused(state, mode)
 }
 
+#[cfg(desktop)]
 pub(crate) fn run_before_quit(state: &AppState) {
     let _running = pause();
     if has_changes(state) {
@@ -704,6 +705,7 @@ pub(crate) fn is_ready(dir: &Path) -> bool {
     load(dir).is_ok_and(|stored| stored.config.ready())
 }
 
+#[cfg(desktop)]
 fn has_changes(state: &AppState) -> bool {
     let Ok(stored) = load(&state.dir) else {
         return false;
