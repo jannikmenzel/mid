@@ -95,7 +95,7 @@ const cargoPath = join(mid, "Cargo.toml");
 const cargo = readFileSync(cargoPath, "utf8");
 writeFileSync(cargoPath, cargo.replace(/members = \[(.*)\]/, (_, list) => `members = [${list}, "${folder}/src-tauri"]`));
 
-writeFileSync(join(target, "CHANGELOG.md"), "# Changelog\n\n## Unreleased\n\n- First version, created from the Mid template\n");
+writeFileSync(join(target, "CHANGELOG.md"), "# Changelog\n\n## [Unreleased]\n\n- First version, created from the Mid template\n");
 writeFileSync(
   join(target, "README.md"),
   `# ${name}\n\n${description}.\n\n## Development\n\n\`\`\`sh\nnpm install\nnpm run tauri -w ${folder} -- dev\n\`\`\`\n`,

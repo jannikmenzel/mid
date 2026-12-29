@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
 
 - Spaces with their own pages, types, home page and a navigation you arrange yourself
 - Pages with a block editor: slash menu, checklists, tables, callouts, toggles, images and files. The handle beside a block moves it or changes its kind. Texts are stored as Markdown. Pages and tables can be shown in full width or narrower

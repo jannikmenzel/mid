@@ -100,6 +100,7 @@ pub fn parse_decimal(raw: &str, decimals: u32, sep: Option<char>) -> Option<i64>
         None => match s.rfind([',', '.']) {
             Some(i)
                 if s.len() - i - 1 != 3
+                    || matches!(&s[..i], "" | "0")
                     || s[..i].contains(if &s[i..=i] == "," { '.' } else { ',' }) =>
             {
                 (s[..i].to_string(), s[i + 1..].to_string())
@@ -317,6 +318,8 @@ mod tests {
         assert_eq!(parse_fixed("12,5", 2), Some(1250));
         assert_eq!(parse_fixed("12.5", 2), Some(1250));
         assert_eq!(parse_fixed("1.234", 2), Some(123400));
+        assert_eq!(parse_fixed("0,125", 3), Some(125));
+        assert_eq!(parse_fixed("-0.125", 2), Some(-12));
         assert_eq!(parse_fixed("23,45-", 2), Some(-2345));
         assert_eq!(parse_fixed("−7,00 €", 2), Some(-700));
         assert_eq!(parse_fixed("119,00 €", 2), Some(11900));

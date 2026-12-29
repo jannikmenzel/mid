@@ -128,6 +128,7 @@ fn restore_from(source: &Connection, conn: &mut Connection, files_dir: &Path) ->
     if let Some(after_restore) = config().hooks.after_restore {
         after_restore(conn, files_dir)?;
     }
+    crate::i18n::set_language(&crate::settings::language(conn)?);
     Ok(())
 }
 

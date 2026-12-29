@@ -2,8 +2,8 @@
 import { Image } from "astro:assets";
 import type { Shot } from "../data/apps";
 
-type Props = { image: Shot; alt: string; eager?: boolean; sizes?: string; class?: string };
-const { image, alt, eager = false, sizes = "(min-width: 72rem) 1104px, 100vw", class: className } = Astro.props;
+type Props = { image: Shot; alt: string; eager?: boolean; sizes?: string };
+const { image, alt, eager = false, sizes = "(min-width: 72rem) 1104px, 100vw" } = Astro.props;
 const variants = image.light
   ? [
       { src: image.light, theme: "dark:hidden" },
@@ -21,7 +21,7 @@ const variants = image.light
       sizes={sizes}
       loading={eager ? "eager" : "lazy"}
       fetchpriority={eager ? "high" : undefined}
-      class:list={["shot h-auto w-full", theme, className]}
+      class:list={["shot h-auto w-full", theme]}
     />
   ))
 }

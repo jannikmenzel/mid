@@ -48,13 +48,13 @@ pub fn on_event(app: &AppHandle, event: &RunEvent) {
         let Some(state) = app.try_state::<AppState>() else {
             return;
         };
-        if crate::sync::has_changes(&state) {
+        if crate::sync::is_ready(&state.dir) {
             SYNCING.store(true, Ordering::SeqCst);
             api.prevent_exit();
             let app = app.clone();
             let code = code.unwrap_or(0);
             std::thread::spawn(move || {
-                let _ = crate::sync::run(&app.state::<AppState>(), crate::sync::Mode::Auto);
+                crate::sync::run_before_quit(&app.state::<AppState>());
                 app.exit(code);
             });
         }

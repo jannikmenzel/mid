@@ -159,6 +159,12 @@ impl Remote for WebDav {
     }
 
     fn put(&self, name: &str, body: &[u8], if_match: Option<&str>) -> AppResult<bool> {
+        if body.len() as u64 > MAX_DOWNLOAD {
+            return Err(msg(tr!(
+                "The data is too large for the sync",
+                "Die Daten sind zu groß für die Synchronisation"
+            )));
+        }
         let mut req = self
             .agent
             .put(&self.url(name))

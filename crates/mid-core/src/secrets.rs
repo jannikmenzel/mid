@@ -57,6 +57,14 @@ fn persist(bundle: &Bundle) -> AppResult<()> {
     .map_err(unavailable)
 }
 
+fn change(bundle: &mut Bundle, edit: impl FnOnce(&mut Bundle)) -> AppResult<()> {
+    let mut next = bundle.clone();
+    edit(&mut next);
+    persist(&next)?;
+    *bundle = next;
+    Ok(())
+}
+
 pub fn read(key: &str) -> AppResult<Option<String>> {
     with_bundle(|bundle| {
         if let Some(value) = bundle.get(key) {
@@ -65,8 +73,9 @@ pub fn read(key: &str) -> AppResult<Option<String>> {
         let Some(value) = store::get(service(), key).map_err(unavailable)? else {
             return Ok(None);
         };
-        bundle.insert(key.into(), value.clone());
-        persist(bundle)?;
+        change(bundle, |next| {
+            next.insert(key.into(), value.clone());
+        })?;
         store::remove(service(), key).ok();
         Ok(Some(value))
     })
@@ -77,15 +86,18 @@ pub fn write(key: &str, value: &str) -> AppResult<()> {
         if bundle.get(key).map(String::as_str) == Some(value) {
             return Ok(());
         }
-        bundle.insert(key.into(), value.into());
-        persist(bundle)
+        change(bundle, |next| {
+            next.insert(key.into(), value.into());
+        })
     })
 }
 
 pub fn remove(key: &str) -> AppResult<()> {
     with_bundle(|bundle| {
-        if bundle.remove(key).is_some() {
-            persist(bundle)?;
+        if bundle.contains_key(key) {
+            change(bundle, |next| {
+                next.remove(key);
+            })?;
         }
         store::remove(service(), key).map_err(unavailable)
     })
@@ -255,6 +267,10 @@ mod store {
     }
 
     pub fn set(service: &str, key: &str, value: &str) -> Result<(), String> {
+        #[cfg(test)]
+        if value.contains("refused") {
+            return Err("locked".into());
+        }
         VALUES
             .lock()
             .unwrap()
@@ -284,6 +300,14 @@ mod tests {
         assert_eq!(read("legacy-key").unwrap().as_deref(), Some("old"));
         remove("legacy-key").unwrap();
         assert_eq!(read("legacy-key").unwrap(), None);
+    }
+
+    #[test]
+    fn a_refused_secret_is_not_taken_as_saved() {
+        crate::testing::init();
+        assert!(write("refused-key", "refused").is_err());
+        assert!(write("refused-key", "refused").is_err());
+        assert_eq!(read("refused-key").unwrap(), None);
     }
 
     #[test]

@@ -16,27 +16,27 @@ name = "midnight_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build.workspace = true
 
 [dependencies]
 mid-core.workspace = true
-tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
-tauri-plugin-dialog = "2"
-tauri-plugin-opener = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-rusqlite = { version = "0.43", features = ["bundled", "backup"] }
-uuid = { version = "1", features = ["v4"] }
-chrono = { version = "0.4", features = ["serde"] }
-csv = "1"
-regex = "1"
+tauri = { workspace = true, features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-dialog.workspace = true
+tauri-plugin-opener.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rusqlite.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+csv.workspace = true
+regex.workspace = true
 pdf-extract = "0.7"
 lopdf = { version = "0.34", default-features = false, features = ["nom_parser"] }
 quick-xml = "0.42"
-schemars = "1"
+schemars.workspace = true
 tauri-plugin-autostart = "2"
-zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs", "chrono"] }
-tauri-plugin-single-instance = "2"
+zip.workspace = true
+tauri-plugin-single-instance.workspace = true
 
 [dev-dependencies]
 mid-core = { workspace = true, features = ["memory-secrets", "thread-language"] }

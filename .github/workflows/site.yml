@@ -12,6 +12,7 @@ on:
       - apps/*/public/sky-*.webp
       - apps/*/src-tauri/icons/128x128@2x.png
       - app/src-tauri/app-icon.svg
+      - app/src-tauri/icons/icon.png
       - docs/hero.webp
       - package-lock.json
       - .github/workflows/site.yml

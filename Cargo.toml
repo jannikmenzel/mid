@@ -16,6 +16,8 @@ tauri = { version = "2", features = [] }
 tauri-build = { version = "2", features = [] }
 tauri-plugin = { version = "2", features = ["build"] }
 tauri-plugin-biometric = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
@@ -32,6 +34,8 @@ chacha20poly1305 = { version = "0.10", default-features = false, features = ["al
 base64 = "0.22"
 ureq = "2"
 flate2 = "1"
+csv = "1"
+regex = "1"
 schemars = "1"
 zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs", "chrono"] }
 keyring-core = "1"

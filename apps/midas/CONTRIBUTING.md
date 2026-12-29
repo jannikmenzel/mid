@@ -58,7 +58,7 @@ keyAlias=midas
 password=your-keystore-password
 ```
 
-The app needs only the internet permission. Android's cloud backup skips Midas data, a direct transfer to a new phone includes it.
+The app needs only the internet permission and the one to install updates. Android's cloud backup skips Midas data, a direct transfer to a new phone includes it.
 
 ## License
 

@@ -29,7 +29,7 @@ Midori keeps a food diary and shows it next to your weight, steps, workouts and 
 | Fitness | Steps and active calories from Health Connect, workouts from Health Connect or by hand, weight and body fat from Health Connect or by hand with a trend whose line follows both |
 | Sleep | Nights and naps with sleep phases from Health Connect or by hand |
 | Targets | Calories from your profile, own targets for macros, water and steps |
-| Other | App lock, encrypted sync over WebDAV, MCP server, search, hidden values, light and dark theme, English and German, Android |
+| Other | App lock, encrypted sync over WebDAV, MCP server, search, light and dark theme, English and German, Android |
 
 ## Screenshots
 

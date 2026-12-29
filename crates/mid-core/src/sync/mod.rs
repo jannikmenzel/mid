@@ -6,7 +6,7 @@ mod webdav;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Condvar, Mutex};
+use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -95,6 +95,8 @@ pub struct State {
     pub files: BTreeSet<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snapshot: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -123,8 +125,15 @@ fn sha256_hex(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-fn adopt(state: &mut State, version: u64, fingerprint: String, content: Option<String>) {
+fn adopt(
+    state: &mut State,
+    version: u64,
+    snapshot: &str,
+    fingerprint: String,
+    content: Option<String>,
+) {
     state.version = version;
+    state.snapshot = Some(snapshot.into());
     state.fingerprint = Some(fingerprint);
     state.content = content;
     state.synced_at = Some(now_ts());
@@ -179,13 +188,15 @@ pub fn sync(
 
     if mode == Mode::Auto {
         if let Some(m) = manifest.as_ref().filter(|m| m.fingerprint == fingerprint) {
-            adopt(state, m.version, fingerprint, content);
+            adopt(state, m.version, &m.file, fingerprint, content);
             return Ok(Outcome::UpToDate);
         }
     }
 
     let local_changed = state.fingerprint.as_deref() != Some(fingerprint.as_str());
-    let remote_changed = manifest.is_some() && remote_version != state.version;
+    let remote_changed = manifest.as_ref().is_some_and(|m| {
+        m.version != state.version || state.snapshot.as_ref().is_some_and(|file| *file != m.file)
+    });
     let rolled_back = manifest.is_some() && remote_version < state.version;
     let action = match (mode, &manifest) {
         (_, None) | (Mode::KeepLocal, _) => Action::Upload,
@@ -193,6 +204,7 @@ pub fn sync(
         (Mode::Auto, Some(_)) if rolled_back => return Ok(Outcome::Conflict),
         (Mode::Auto, Some(m)) => match (local_changed, remote_changed) {
             (false, false) => {
+                state.snapshot = Some(m.file.clone());
                 state.content = content;
                 state.synced_at = Some(now_ts());
                 return Ok(Outcome::UpToDate);
@@ -268,7 +280,7 @@ fn sync_records(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> Ap
         unsent = push_files(local, remote, state)?.or(unsent);
         let fingerprint = local.fingerprint()?;
         if let Some(m) = manifest.as_ref().filter(|m| m.fingerprint == fingerprint) {
-            adopt(state, m.version, fingerprint, None);
+            adopt(state, m.version, &m.file, fingerprint, None);
             return done(merged, state, unsent, Outcome::UpToDate);
         }
         let outcome = upload(
@@ -398,7 +410,7 @@ fn upload(
     let name = local.snapshot_name(version, &id[..12]);
     remote.put(&name, &body, None)?;
     let (latest, _) = read_manifest(remote)?;
-    if latest.map_or(0, |m| m.version) != remote_version {
+    if latest.map(|m| (m.version, m.file)) != current.map(|m| (m.version, m.file.clone())) {
         let _ = remote.delete(&name);
         return Ok(Outcome::Conflict);
     }
@@ -419,7 +431,7 @@ fn upload(
     if let Some(stale) = current.and_then(|m| m.previous.as_deref()) {
         let _ = remote.delete(stale);
     }
-    adopt(state, version, fingerprint, content);
+    adopt(state, version, &name, fingerprint, content);
     Ok(Outcome::Uploaded)
 }
 
@@ -450,7 +462,13 @@ fn download(
     let Some((fingerprint, content)) = local.import(&body, expected)? else {
         return Ok(Outcome::Conflict);
     };
-    adopt(state, manifest.version, fingerprint, content);
+    adopt(
+        state,
+        manifest.version,
+        &manifest.file,
+        fingerprint,
+        content,
+    );
     Ok(Outcome::Downloaded)
 }
 
@@ -573,7 +591,7 @@ fn info(stored: &Stored) -> SyncInfo {
 }
 
 fn save(dir: &Path, input: SyncInput) -> AppResult<SyncInfo> {
-    let _running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+    let _running = pause();
     let mut stored = load(dir)?;
     let url = input.url.trim().trim_end_matches('/').to_string();
     if !url.is_empty() {
@@ -623,6 +641,10 @@ pub(crate) fn remove_leftovers(dir: &Path, sync: &SyncKind) {
     let _ = std::fs::remove_dir_all(dir.join("sync-merge"));
 }
 
+pub fn pause() -> MutexGuard<'static, ()> {
+    RUNNING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub fn forget_state(dir: &Path) -> AppResult<()> {
     let Ok(bytes) = std::fs::read(dir.join(CONFIG_FILE)) else {
         return Ok(());
@@ -633,7 +655,7 @@ pub fn forget_state(dir: &Path) -> AppResult<()> {
 }
 
 pub fn wait_for_first_sync(dir: &Path) {
-    if !load(dir).is_ok_and(|stored| stored.config.ready()) {
+    if !is_ready(dir) {
         return;
     }
     let (done, signal) = &FIRST_SYNC;
@@ -648,6 +670,17 @@ pub fn run(state: &AppState, mode: Mode) -> AppResult<SyncReport> {
             "Es läuft schon eine Synchronisation"
         ))
     })?;
+    run_paused(state, mode)
+}
+
+pub(crate) fn run_before_quit(state: &AppState) {
+    let _running = pause();
+    if has_changes(state) {
+        let _ = run_paused(state, Mode::Auto);
+    }
+}
+
+fn run_paused(state: &AppState, mode: Mode) -> AppResult<SyncReport> {
     let result = (|| {
         let dir = &state.dir;
         let mut stored = load(dir)?;
@@ -667,13 +700,14 @@ pub fn run(state: &AppState, mode: Mode) -> AppResult<SyncReport> {
     result
 }
 
-pub fn has_changes(state: &AppState) -> bool {
+pub(crate) fn is_ready(dir: &Path) -> bool {
+    load(dir).is_ok_and(|stored| stored.config.ready())
+}
+
+fn has_changes(state: &AppState) -> bool {
     let Ok(stored) = load(&state.dir) else {
         return false;
     };
-    if !stored.config.ready() {
-        return false;
-    }
     let current = local(state).fingerprint().ok();
     current.is_some() && current != stored.state.fingerprint
 }

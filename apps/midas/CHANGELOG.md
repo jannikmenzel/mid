@@ -14,6 +14,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Changes are also synced when you quit with Cmd+Q or during a running sync, and different data with the same version on the server is noticed
+- Contracts that started long ago show the right next date
+- The menu bar on the Mac follows the language
 - On the phone the note above the statistics chart is on one line with income and expenses
 
 ## [1.5.1] - 2026-12-20

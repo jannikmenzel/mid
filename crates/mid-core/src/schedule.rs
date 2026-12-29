@@ -3,17 +3,6 @@ use chrono::{Datelike, Duration, Months, NaiveDate};
 use crate::error::{msg, AppResult};
 use crate::tr;
 
-pub const KEYS: &[&str] = &[
-    "weekly",
-    "biweekly",
-    "monthly",
-    "monthly_last_day",
-    "quarterly",
-    "half_yearly",
-    "yearly",
-    "custom",
-];
-
 pub const MAX_INTERVAL_DAYS: i64 = 3660;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,13 +55,6 @@ impl Frequency {
             Self::HalfYearly => "half_yearly",
             Self::Yearly => "yearly",
             Self::Custom(_) => "custom",
-        }
-    }
-
-    pub fn interval_days(self) -> Option<i64> {
-        match self {
-            Self::Custom(d) => Some(d),
-            _ => None,
         }
     }
 
@@ -145,7 +127,7 @@ impl Frequency {
         if first >= from {
             return first;
         }
-        let approx = ((from - first).num_days() / self.days()).max(0) as u32;
+        let approx = ((from - first).num_days() as f64 / self.mean_days()) as u32;
         let mut n = approx.saturating_sub(1);
         loop {
             let d = self.nth(first, n);
@@ -199,18 +181,25 @@ mod tests {
 
     #[test]
     fn keys_round_trip() {
-        for key in KEYS {
+        for key in [
+            "weekly",
+            "biweekly",
+            "monthly",
+            "monthly_last_day",
+            "quarterly",
+            "half_yearly",
+            "yearly",
+            "custom",
+        ] {
             let f = Frequency::parse(key, Some(10)).unwrap();
-            assert_eq!(f.key(), *key);
+            assert_eq!(f.key(), key);
         }
         assert!(Frequency::parse("hourly", None).is_err());
         assert!(Frequency::parse("custom", None).is_err());
         assert!(Frequency::parse("custom", Some(0)).is_err());
         assert_eq!(
-            Frequency::parse("custom", Some(10))
-                .unwrap()
-                .interval_days(),
-            Some(10)
+            Frequency::parse("custom", Some(10)).unwrap(),
+            Frequency::Custom(10)
         );
     }
 
@@ -229,6 +218,20 @@ mod tests {
         );
         assert_eq!(f.next(d("2026-01-31"), 31), d("2026-02-28"));
         assert_eq!(f.next(d("2026-02-28"), 31), d("2026-03-31"));
+    }
+
+    #[test]
+    fn finds_the_next_date_after_many_years() {
+        for (first, from, next) in [
+            ("2015-01-15", "2027-01-12", "2027-01-15"),
+            ("2012-01-01", "2027-01-01", "2027-01-01"),
+            ("2000-01-31", "2060-02-01", "2060-02-29"),
+        ] {
+            assert_eq!(
+                Frequency::Monthly.next_on_or_after(d(first), d(from)),
+                d(next)
+            );
+        }
     }
 
     #[test]

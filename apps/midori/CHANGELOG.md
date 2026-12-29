@@ -9,6 +9,12 @@ All notable changes to this project are documented in this file. The format is b
 - Sync is encrypted, the server can no longer read your data. Set the same passphrase on every device in the sync settings
 - The window opens with the size and in the place it had last
 
+### Fixed
+
+- No warning about page sizes on newer Android phones
+- Changes are also synced when you quit with Cmd+Q
+- The menu bar on the Mac follows the language
+
 ## [0.1.0] - 2026-12-25
 
 The first release of Midori, for macOS, Windows, Linux and Android.

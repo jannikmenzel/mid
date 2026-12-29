@@ -6,6 +6,9 @@
 - `@mid/ui`: `SyncCard` always has the passphrase field and syncs after it was entered
 - `@mid/ui`: `smoothValues` moved here from Midori
 - `mid-core`: The main window opens with the size and position it had last
+- `mid-core`: Sync notices other data with the same version on the server. Cmd+Q and a sync that is still running no longer skip the sync before quitting, and quitting no longer hashes the data on the main thread. `sync::pause` holds back the sync during a reset
+- `mid-core`: A password the system refused to store is reported again on the next try, monthly dates far in the past no longer skip a month, `parse_fixed` reads "0,125" as a decimal, and the macOS menu follows the language. `schedule::KEYS` and `Frequency::interval_days` are gone
+- `@mid/ui`: `mid-render-sky` no longer takes `bands`
 
 ## 2026-12-27
 

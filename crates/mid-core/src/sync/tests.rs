@@ -286,6 +286,23 @@ fn an_older_state_on_the_server_is_a_conflict() {
 }
 
 #[test]
+fn other_data_with_the_same_version_is_noticed() {
+    let nas = Nas::default();
+    let (mut mac, mut phone) = synced_pair(&nas);
+    let backup = nas.files.borrow().clone();
+    mac.add("Kasse");
+    mac.sync(&nas, Mode::Auto);
+    *nas.files.borrow_mut() = backup;
+    phone.add("Depot");
+    phone.sync(&nas, Mode::Auto);
+    assert_eq!(mac.state.version, phone.state.version);
+
+    mac.add("Tagesgeld");
+    assert_eq!(mac.sync(&nas, Mode::Auto), Outcome::Conflict);
+    assert_eq!(phone.sync(&nas, Mode::Auto), Outcome::UpToDate);
+}
+
+#[test]
 fn a_folder_that_was_emptied_keeps_counting() {
     let nas = Nas::default();
     let (mut mac, mut phone) = synced_pair(&nas);

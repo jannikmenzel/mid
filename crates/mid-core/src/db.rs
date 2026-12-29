@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use crate::config::config;
 use crate::error::{msg, AppResult};
@@ -197,7 +197,11 @@ pub fn migrate(conn: &Connection, migrations: &[Migration]) -> AppResult<()> {
     conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
     let result = (|| -> AppResult<()> {
         for (i, migration) in migrations.iter().enumerate().skip(version as usize) {
-            let tx = conn.unchecked_transaction()?;
+            let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+            let done: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+            if done as usize > i {
+                continue;
+            }
             tx.execute_batch(migration.sql)?;
             if let Some(data) = migration.data {
                 data(&tx)?;

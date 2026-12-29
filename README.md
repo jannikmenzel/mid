@@ -135,7 +135,7 @@ The apps only go online for:
 
 - **Updates:** a check on `mid.jannikmenzel.me`, the download from GitHub Releases.
 - **Sync:** the WebDAV folder you choose, off by default.
-- **Midas:** your bank's FinTS server, your own Wealthfolio server, prices from Yahoo Finance and inflation from Eurostat. Each is off until you use it.
+- **Midas:** your bank's FinTS server, your own Wealthfolio server, your mailbox for PayPal receipts, prices from Yahoo Finance and inflation from Eurostat. Each is off until you use it.
 - **Midori:** the product database for barcodes from GitHub Releases, only when you download it.
 
 What each app stores and where is listed in its README.

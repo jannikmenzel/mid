@@ -41,6 +41,17 @@ pub fn keep_hidden() {
 
 pub fn page_loaded(app: &AppHandle) {
     reveal(app, true, false);
+    #[cfg(target_os = "macos")]
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static MENU_IS_DE: AtomicBool = AtomicBool::new(false);
+        let german = crate::i18n::is_de();
+        if MENU_IS_DE.swap(german, Ordering::SeqCst) != german {
+            if let Ok(menu) = app_menu(app) {
+                let _ = app.set_menu(menu);
+            }
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -98,26 +109,22 @@ pub fn app_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>>
     };
     let name = config().name;
     let quit_label = tr!("Quit {name}", "{name} beenden");
-    let quit: Vec<Box<dyn IsMenuItem<tauri::Wry>>> = if config().hooks.quit.is_some() {
-        vec![
-            Box::new(MenuItem::with_id(
-                app,
-                QUIT,
-                quit_label,
-                true,
-                Some("CmdOrCtrl+Q"),
-            )?),
-            Box::new(MenuItem::with_id(
-                app,
-                QUIT_ALL,
-                tr!("Quit Completely", "Vollständig beenden"),
-                true,
-                Some("Alt+CmdOrCtrl+Q"),
-            )?),
-        ]
-    } else {
-        vec![Box::new(P::quit(app, Some(&quit_label))?)]
-    };
+    let mut quit = vec![MenuItem::with_id(
+        app,
+        QUIT,
+        quit_label,
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?];
+    if config().hooks.quit.is_some() {
+        quit.push(MenuItem::with_id(
+            app,
+            QUIT_ALL,
+            tr!("Quit Completely", "Vollständig beenden"),
+            true,
+            Some("Alt+CmdOrCtrl+Q"),
+        )?);
+    }
     let separator = P::separator(app)?;
     let about = P::about(app, None, Some(about))?;
     let services = P::services(app, None)?;
@@ -132,7 +139,7 @@ pub fn app_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>>
         &hide_others,
         &separator,
     ];
-    first.extend(quit.iter().map(|item| item.as_ref()));
+    first.extend(quit.iter().map(|item| item as &dyn IsMenuItem<tauri::Wry>));
     Menu::with_items(
         app,
         &[

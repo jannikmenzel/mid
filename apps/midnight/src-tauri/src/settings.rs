@@ -4,6 +4,7 @@ use crate::error::AppResult;
 pub use mid_core::settings::{get_mcp_access, save_mcp_access};
 
 pub async fn reset_all_data(state: &AppState) -> AppResult<()> {
+    let _sync = mid_core::sync::pause();
     let conn = state.conn()?;
     mid_core::sync::forget_state(&state.dir)?;
     let files_dir = state.files_dir();

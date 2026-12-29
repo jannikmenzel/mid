@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Changes are also synced when you quit during a running sync, different data with the same version on the server is noticed, and resetting all data waits for a running sync
+- The menu bar on the Mac follows the language
 - A new invoice from tracked time keeps a changed due date and currency when the data reloads
 
 ## [1.2.1] - 2026-12-16
