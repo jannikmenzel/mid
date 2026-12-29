@@ -1,7 +1,7 @@
 {
   "name": "midori",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Nutrition, fitness and sleep in one local app",
   "type": "module",
   "license": "AGPL-3.0-only",

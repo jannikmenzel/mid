@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - Scanned products show whether they are vegan or vegetarian and which allergens they contain. Update the product database in the settings once for the allergens
