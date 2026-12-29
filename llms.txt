@@ -30,7 +30,7 @@ Nothing. Midas is open source under the AGPL-3.0. You don't need an account, and
 
 ### Where is my data stored?
 
-In a database on your device. There is no server and no tracking. Midas syncs between your devices only through a WebDAV folder you choose.
+In a database on your device. There is no server and no tracking. Midas syncs between your devices encrypted and only through a WebDAV folder you choose.
 
 ### How do my transactions get into Midas?
 
@@ -70,7 +70,7 @@ Nothing. Midnight is open source under the AGPL-3.0. You don't need an account, 
 
 ### Where is my data stored?
 
-On your computer, in a database and a folder with receipts, invoices and documents. Midnight syncs between devices only through a WebDAV folder you choose, for example on your NAS.
+On your computer, in a database and a folder with receipts, invoices and documents. Midnight syncs between devices encrypted and only through a WebDAV folder you choose, for example on your NAS.
 
 ### Can Midnight create e-invoices?
 
@@ -110,7 +110,7 @@ Nothing. Midori is open source under the AGPL-3.0. You don't need an account, an
 
 ### Where is my health data stored?
 
-In a database on your device. There is no server and no tracking. Midori syncs between your devices only through a WebDAV folder you choose.
+In a database on your device. There is no server and no tracking. Midori syncs between your devices encrypted and only through a WebDAV folder you choose.
 
 ### Where do the nutrition facts come from?
 
@@ -126,15 +126,14 @@ No. Midori is a diary, not a medical device.
 
 ## Midashi
 
-Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows, Linux and Android.
+Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows and Linux.
 
-Platforms: macOS, Windows, Linux and Android
+Platforms: macOS, Windows and Linux
 
-Status: in development, there is no download yet.
-
-- [Midashi](https://mid.jannikmenzel.me/en/midashi/): features
+- [Midashi](https://mid.jannikmenzel.me/en/midashi/): features and download
 - [Midashi auf Deutsch](https://mid.jannikmenzel.me/midashi/)
 - [Source code and README](https://github.com/jannikmenzel/mid/tree/main/apps/midashi)
+- [Releases](https://github.com/jannikmenzel/mid/releases?q=midashi&expanded=true)
 
 - Spaces: Separate areas with their own pages, types and a navigation you arrange yourself.
 - Editor: Blocks on the screen, Markdown in the database.
