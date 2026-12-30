@@ -5,7 +5,8 @@ use rusqlite::Connection;
 use serde_json::{json, Value};
 
 use crate::formula::{checked, checked_text, Column};
-use crate::types::{self, Kind, Property};
+use crate::spaces::{self, NavInput, NavKind};
+use crate::types::{self, Choice, Kind, Property};
 use crate::values;
 use crate::views::{self, Filter, Op, ViewConfig, ViewInput, THIS};
 
@@ -17,19 +18,152 @@ const CHARTS: [&str; 4] = ["", "bar", "line", "donut"];
 const FORMATS: [&str; 3] = ["", "number", "percent"];
 
 pub fn before_call(state: &AppState, tool: &str, args: &mut Value) -> Option<String> {
-    if tool != "save_view" {
-        return None;
-    }
-    *args = unstring_json_args(args.take());
-    let input: ViewInput = serde_json::from_value(args["input"].clone()).ok()?;
-    let conn = match state.conn() {
-        Ok(conn) => conn,
-        Err(e) => return Some(e.to_string()),
+    let check = match tool {
+        "save_view" => save_view,
+        "save_type" => save_type,
+        "save_property" => save_property,
+        "save_nav" => save_nav,
+        _ => return None,
     };
-    check_view(&conn, input)
-        .and_then(|config| fill(&mut args["input"]["config"], &config))
+    *args = unstring_json_args(args.take());
+    state
+        .conn()
+        .and_then(|conn| check(&conn, &mut args["input"]))
         .err()
         .map(|e| e.to_string())
+}
+
+fn save_view(conn: &Connection, sent: &mut Value) -> AppResult<()> {
+    let Ok(input) = serde_json::from_value::<ViewInput>(sent.clone()) else {
+        return Ok(());
+    };
+    let config = check_view(conn, input)?;
+    fill(&mut sent["config"], &config)
+}
+
+fn save_type(conn: &Connection, sent: &mut Value) -> AppResult<()> {
+    let properties = sent.get_mut("properties").and_then(Value::as_array_mut);
+    for property in properties.into_iter().flatten() {
+        let known = property["id"].as_str().is_some_and(|id| !id.is_empty());
+        for field in ["options", "target"] {
+            if known && property.get(field).is_none() {
+                return Err(wrong(
+                    "properties",
+                    tr!(
+                        "{field} is missing. Read the type first and send every field of its properties.",
+                        "{field} fehlt. Den Typ zuerst lesen und alle Felder seiner Eigenschaften mitschicken."
+                    ),
+                ));
+            }
+        }
+        save_property(conn, property)?;
+    }
+    Ok(())
+}
+
+fn save_property(conn: &Connection, sent: &mut Value) -> AppResult<()> {
+    if let Some(target) = sent["target"].as_str().filter(|id| !id.is_empty()) {
+        types::space_of(conn, target).map_err(|e| wrong("target", e))?;
+    }
+    let Some(options) = sent.get("options").and_then(Value::as_array) else {
+        return Ok(());
+    };
+    let Ok(mut options) = options
+        .iter()
+        .map(|option| serde_json::from_value(option.clone()))
+        .collect::<Result<Vec<Choice>, _>>()
+    else {
+        return Ok(());
+    };
+    let current = match sent["id"].as_str().filter(|id| !id.is_empty()) {
+        Some(id) => types::property(conn, id)?.options,
+        None => Vec::new(),
+    };
+    let mut taken: Vec<String> = Vec::new();
+    for option in options.iter().filter(|option| !option.id.is_empty()) {
+        if taken.contains(&option.id) {
+            let id = &option.id;
+            return Err(wrong(
+                "options",
+                tr!("The id {id} is there twice", "Die id {id} ist doppelt"),
+            ));
+        }
+        taken.push(option.id.clone());
+    }
+    for option in &mut options {
+        one_of("color", &option.color, &COLORS)?;
+        let same = current
+            .iter()
+            .find(|known| known.name == option.name && !taken.contains(&known.id));
+        if let Some(known) = same.filter(|_| option.id.is_empty()) {
+            option.id = known.id.clone();
+            taken.push(known.id.clone());
+        }
+    }
+    for gone in &current {
+        if options.iter().any(|option| option.id == gone.id) {
+            continue;
+        }
+        let pages: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM page_values v JOIN pages p ON p.id = v.page_id AND p.deleted = 0
+             WHERE v.property_id = ?1 AND v.deleted = 0 AND json_valid(v.value)
+                AND EXISTS (SELECT 1 FROM json_each(v.value) j WHERE j.value = ?2)",
+            [sent["id"].as_str().unwrap_or_default(), &gone.id],
+            |r| r.get(0),
+        )?;
+        if pages > 0 {
+            let name = &gone.name;
+            return Err(wrong(
+                "options",
+                tr!(
+                    "{name} is still used by {pages} pages",
+                    "{name} steht noch auf {pages} Seiten"
+                ),
+            ));
+        }
+    }
+    sent["options"] = serde_json::to_value(options)?;
+    Ok(())
+}
+
+fn save_nav(conn: &Connection, sent: &mut Value) -> AppResult<()> {
+    let Ok(input) = serde_json::from_value::<NavInput>(sent.clone()) else {
+        return Ok(());
+    };
+    let target = clean(input.target).unwrap_or_default();
+    let space = match input.kind {
+        NavKind::Group => input.space_id.clone(),
+        NavKind::Type => types::space_of(conn, &target)?,
+        NavKind::View => types::space_of(conn, &views::view(conn, &target)?.type_id)?,
+        NavKind::Page => {
+            crate::pages::find(conn, &target)?
+                .filter(|page| page.trashed_at.is_none())
+                .ok_or_else(crate::rows::missing_page)?
+                .space_id
+        }
+    };
+    if space != input.space_id {
+        return Err(wrong(
+            "target",
+            tr!(
+                "This is in another space",
+                "Das liegt in einem anderen Space"
+            ),
+        ));
+    }
+    if let Some(parent) = clean(input.parent) {
+        let groups = spaces::list_nav(conn, input.space_id)?;
+        if !groups
+            .iter()
+            .any(|n| n.id == parent && n.kind == NavKind::Group)
+        {
+            return Err(wrong(
+                "parent",
+                tr!("This is not a group", "Das ist keine Gruppe"),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn fill(sent: &mut Value, config: &ViewConfig) -> AppResult<()> {
@@ -346,7 +480,7 @@ mod tests {
             .map(|v| &v["name"])
             .collect();
         assert_eq!(names, ["People", "List"]);
-        assert!(call(&s, "delete_view", json!({ "id": id })).is_err());
+        assert!(call(&s, "delete_view", json!({ "id": id })).is_ok());
     }
 
     #[test]
@@ -429,6 +563,128 @@ mod tests {
             call(&s, "list_views", json!({ "block_id": "kpi-1" })).unwrap(),
             json!([])
         );
+    }
+
+    #[test]
+    fn an_assistant_builds_a_space_with_types_navigation_and_files() {
+        let s = state();
+        let space = call(&s, "save_space", json!({ "input": { "name": "Study" } })).unwrap();
+        let input = json!({ "space_id": space, "name": "Course", "template": "", "properties": [
+            { "name": "State", "kind": "select", "options": [{ "name": "Open", "color": "info" }, { "name": "Done" }] }
+        ] });
+        let kind = call(&s, "save_type", json!({ "input": input })).unwrap();
+        let part = json!({ "name": "Part of", "kind": "relation", "target": kind });
+        let part = call(
+            &s,
+            "save_property",
+            json!({ "type_id": kind, "input": part }),
+        )
+        .unwrap();
+        let main = json!({ "title": "Maths", "type_id": kind });
+        let main = call(&s, "create_page", json!({ "input": main })).unwrap();
+        let sub = json!({ "title": "Algebra", "type_id": kind, "values": { part.as_str().unwrap(): [main] } });
+        call(&s, "create_page", json!({ "input": sub })).unwrap();
+        let group = json!({ "space_id": space, "kind": "group", "name": "Semester" });
+        let group = call(&s, "save_nav", json!({ "input": group })).unwrap();
+        let entry = json!({ "space_id": space, "kind": "type", "target": kind, "parent": group });
+        call(&s, "save_nav", json!({ "input": entry })).unwrap();
+        let nav = call(&s, "list_nav", json!({ "space_id": space })).unwrap();
+        assert_eq!(nav[1]["parent"], group);
+
+        let source = std::env::temp_dir().join(format!("{}.txt", mid_core::util::new_id()));
+        std::fs::write(&source, "notes").unwrap();
+        let file = call(&s, "import_file", json!({ "path": source })).unwrap();
+        std::fs::remove_file(&source).unwrap();
+        let copy = call(&s, "locate_file", json!({ "id": file["id"] })).unwrap();
+        assert_eq!(std::fs::read(copy.as_str().unwrap()).unwrap(), b"notes");
+        assert!(call(&s, "import_file", json!({ "path": "notes.txt" })).is_err());
+    }
+
+    #[test]
+    fn changing_a_property_keeps_the_options_pages_use() {
+        let s = state();
+        let task = json!({ "title": "Dig", "type_id": "task", "values": { "status": "done" } });
+        call(&s, "create_page", json!({ "input": task })).unwrap();
+        let change = |options: Value| {
+            let input = json!({ "id": "status", "name": "Status", "kind": "select", "target": null, "options": options });
+            call(
+                &s,
+                "save_property",
+                json!({ "type_id": null, "input": input }),
+            )
+        };
+        let error = change(json!([{ "name": "To do" }])).unwrap_err();
+        assert!(error.contains("Done is still used by 1 pages"), "{error}");
+        change(json!([{ "name": "Later" }, { "name": "Done", "color": "pos" }])).unwrap();
+        let status = types::property(&s.conn().unwrap(), "status").unwrap();
+        assert_eq!(status.options.len(), 2);
+        assert_eq!(status.options[1].id, "done");
+        assert!(change(json!([{ "name": "Done", "color": "gold" }])).is_err());
+        change(
+            json!([{ "id": "done", "name": "Finished" }, { "name": "Done" }, { "name": "Done" }]),
+        )
+        .unwrap();
+        let status = types::property(&s.conn().unwrap(), "status").unwrap();
+        let ids: std::collections::HashSet<_> = status.options.iter().map(|o| &o.id).collect();
+        assert_eq!(ids.len(), 3);
+        let twice = json!([{ "id": "done", "name": "Done" }, { "id": "done", "name": "Finished" }]);
+        assert!(change(twice).unwrap_err().contains("there twice"));
+        let lost = json!({ "id": "status", "name": "Status", "kind": "select" });
+        assert!(call(&s, "save_property", json!({ "input": lost })).is_err());
+
+        let mut task = call(&s, "list_types", json!({})).unwrap()[0].clone();
+        task["name"] = json!("Job");
+        call(&s, "save_type", json!({ "input": task })).unwrap();
+        let same = call(&s, "list_types", json!({})).unwrap()[0].clone();
+        assert_eq!(same["properties"], task["properties"]);
+        task["properties"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("options");
+        assert!(call(&s, "save_type", json!({ "input": task })).is_err());
+    }
+
+    #[test]
+    fn input_that_is_no_object_is_an_error() {
+        let s = state();
+        for tool in [
+            "save_view",
+            "save_type",
+            "save_property",
+            "save_space",
+            "save_nav",
+        ] {
+            assert!(
+                call(&s, tool, json!({ "input": "Course" })).is_err(),
+                "{tool}"
+            );
+        }
+        let gone = json!({ "type_id": "gone", "property_id": "status" });
+        assert!(call(&s, "unlink_property", gone).is_err());
+    }
+
+    #[test]
+    fn relations_and_navigation_need_something_that_exists() {
+        let s = state();
+        let relation = json!({ "name": "Part of", "kind": "relation", "target": "gone" });
+        assert!(call(
+            &s,
+            "save_property",
+            json!({ "type_id": "task", "input": relation })
+        )
+        .is_err());
+        for (kind, target, parent) in [
+            ("page", "gone", None),
+            ("type", "gone", None),
+            ("view", "gone", None),
+            ("type", "task", Some("gone")),
+        ] {
+            let input = json!({ "space_id": spaces::MAIN, "kind": kind, "target": target, "parent": parent });
+            assert!(
+                call(&s, "save_nav", json!({ "input": input })).is_err(),
+                "{kind}"
+            );
+        }
     }
 
     #[test]

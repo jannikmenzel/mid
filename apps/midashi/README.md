@@ -83,7 +83,7 @@ Other ZIPs and single `.md` files work too. Links between the files, `[[Wiki lin
 
 ## MCP server
 
-`midashi-mcp` lets Claude and other AI assistants search, read, create and change pages and views. They can move pages to the trash but not delete them for good, and views are only deleted in the app. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
+`midashi-mcp` lets Claude and other AI assistants search, read, create and change pages, types, views, spaces, navigation and files. They can move pages to the trash, but pages, types, properties and spaces are only deleted for good in the app. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
 
 ```bash
 claude mcp add midashi -- /Applications/Midashi.app/Contents/MacOS/midashi-mcp

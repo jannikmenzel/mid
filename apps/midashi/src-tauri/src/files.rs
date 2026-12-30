@@ -41,6 +41,20 @@ fn missing() -> AppError {
     msg(tr!("This file does not exist", "Diese Datei gibt es nicht"))
 }
 
+fn not_here() -> AppError {
+    msg(tr!(
+        "This file is not on this device yet. It arrives with the next sync.",
+        "Diese Datei ist noch nicht auf diesem Gerät. Sie kommt mit der nächsten Synchronisation."
+    ))
+}
+
+fn too_large() -> AppError {
+    msg(tr!(
+        "Files can be up to 100 MB",
+        "Dateien dürfen bis zu 100 MB groß sein"
+    ))
+}
+
 pub fn path(dir: &Path, id: &str) -> AppResult<PathBuf> {
     if safe(id) {
         Ok(dir.join(id))
@@ -102,10 +116,7 @@ pub fn store(dir: &Path, name: &str, bytes: &[u8]) -> AppResult<File> {
         return Err(msg(tr!("This file is empty", "Diese Datei ist leer")));
     }
     if bytes.len() > MAX_FILE {
-        return Err(msg(tr!(
-            "Files can be up to 100 MB",
-            "Dateien dürfen bis zu 100 MB groß sein"
-        )));
+        return Err(too_large());
     }
     let name = clean_name(name);
     let file = File {
@@ -157,12 +168,33 @@ pub fn get_file(conn: &Connection, id: String) -> AppResult<File> {
 }
 
 pub fn content(dir: &Path, id: &str) -> AppResult<Vec<u8>> {
-    std::fs::read(path(dir, id)?).map_err(|_| {
-        msg(tr!(
-            "This file is not on this device yet. It arrives with the next sync.",
-            "Diese Datei ist noch nicht auf diesem Gerät. Sie kommt mit der nächsten Synchronisation."
-        ))
-    })
+    std::fs::read(path(dir, id)?).map_err(|_| not_here())
+}
+
+pub async fn locate_file(state: &AppState, id: String) -> AppResult<String> {
+    let dir = state.files_dir();
+    let file = get_file(&*state.conn()?, id)?;
+    let path = path(&dir, &file.id)?;
+    if !path.is_file() {
+        return Err(not_here());
+    }
+    Ok(path.to_string_lossy().into_owned())
+}
+
+pub async fn import_file(state: &AppState, path: String) -> AppResult<File> {
+    let source = Path::new(&path);
+    if !source.is_absolute() || !source.is_file() {
+        return Err(msg(tr!(
+            "There is no file at {path}. The path has to be absolute.",
+            "Unter {path} liegt keine Datei. Der Pfad muss absolut sein."
+        )));
+    }
+    if source.metadata()?.len() > MAX_FILE as u64 {
+        return Err(too_large());
+    }
+    let bytes = std::fs::read(source)?;
+    let name = source.file_name().unwrap_or_default().to_string_lossy();
+    add(&*state.conn()?, &state.files_dir(), &name, &bytes)
 }
 
 fn column(conn: &Connection, sql: &str) -> AppResult<Vec<String>> {

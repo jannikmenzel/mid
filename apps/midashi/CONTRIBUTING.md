@@ -33,7 +33,7 @@ Paths below are relative to `apps/midashi`.
 - The filter value `this` stands for the page a database is in, `today`, `today+7` and `today-7` for days. `defaultsOf` in `src/lib/rows.ts` fills a new row so that it matches the filter.
 - `nest` in a table view is a relation to the same type. `treeOf` in `src/lib/rows.ts` builds the subrows. Filters, groups and totals apply to the main rows, subrows always come along, and a row whose parent is not shown is a main row.
 - `src/lib/formula.ts` calculates all formulas. `src-tauri/src/formula.rs` only checks what comes over MCP and turns names of columns into ids. A new function also goes into `src-tauri/data/functions.json`.
-- `src-tauri/src/checks.rs` checks views before `save_view` over MCP. The app itself is not checked, so views with deleted properties stay editable.
+- `src-tauri/src/checks.rs` checks views, types, properties and navigation before they are saved over MCP. The app itself is not checked, so views with deleted properties stay editable.
 - The line below a key figure (`note`) is text with formulas in braces, `of {SUM([<property id>])} credits`.
 - Icons are Lucide names, optionally with a color: `book-open:info`. `src/lib/icons.ts` loads them and holds the German search words.
 - `src/test-backend.ts` stands in for the Rust side in the frontend tests.

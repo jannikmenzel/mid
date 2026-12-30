@@ -27,27 +27,29 @@ mid_core::commands! {
     write values::set_value(page_id: String, property_id: String, value: Value) -> (), "Sets one property of a page, null clears it. text, url: string. number: number. date: YYYY-MM-DD or YYYY-MM-DDTHH:MM. checkbox: true or false. select: option id or name. multi_select: list of options. relation: list of page ids. files: list of file ids.";
     delete pages::trash_page(id: String) -> (), "Moves a page to the trash. The user can restore it in the app.";
     write pages::restore_page(id: String) -> (), "Takes a page back out of the trash.";
-    app pages::list_versions(page_id: String) -> Vec<Version>, "Lists earlier texts of a page.";
+    read pages::list_versions(page_id: String) -> Vec<Version>, "Lists earlier texts of a page kept on this device, newest first, with their id.";
     app pages::keep_version(page_id: String, markdown: String) -> (), "Keeps a text in the history of a page.";
-    app pages::restore_version(id: i64) -> (), "Restores an earlier text.";
+    write pages::restore_version(id: i64) -> (), "Makes an earlier text from list_versions the text of its page again. The current text is kept as a version.";
     #[state] app pages::delete_page(id: String) -> (), "Deletes a page in the trash for good.";
     #[state] app pages::empty_trash(space_id: String) -> (), "Deletes all pages in the trash of a space for good.";
-    app types::save_type(input: TypeInput) -> String, "Saves a type with its properties.";
+    write types::save_type(input: TypeInput) -> String, "Creates a type without id or changes the one with this id and returns its id. To change a type, read it with list_types and send it back in full. properties is the whole list in its order: with id a property is changed, without id created, and one that is left out is taken off the type but keeps its values. Existing properties need all fields. template is the Markdown new pages start with. For the fields of a property see save_property. A relation to the new type itself is added afterwards with save_property.";
     app types::delete_type(id: String) -> (), "Deletes a type, its pages stay.";
     app types::delete_property(id: String) -> (), "Deletes a property with all its values.";
-    app types::save_property(type_id: Option<String>, input: PropertyInput) -> String, "Saves a property and adds it to a type.";
-    app types::unlink_property(type_id: String, property_id: String) -> (), "Takes a property off a type, its values stay.";
-    app spaces::save_space(input: SpaceInput) -> String, "Saves a space.";
-    app spaces::arrange_spaces(ids: Vec<String>) -> (), "Sets the order of the spaces.";
+    write types::save_property(type_id: Option<String>, input: PropertyInput) -> String, "Creates a property without id or changes the one with this id, adds it to the type type_id and returns its id. A new property needs type_id. To change one, read it with list_properties and send it back in full. The kind cannot be changed later. options are only for select and multi_select, each with name and color, existing ones keep their id. An option that pages still use cannot be left out. target is only for a relation: the id of the type it leads to, null for any page. It may be the type itself, for example for Part of.";
+    delete types::unlink_property(type_id: String, property_id: String) -> (), "Takes a property off a type. The property and its values stay and are back once save_property adds it again.";
+    write spaces::save_space(input: SpaceInput) -> String, "Creates a space without id or changes the one with this id and returns its id. To change a space, read it with list_spaces and send it back in full. home is the id of a page in this space, null for none.";
+    write spaces::arrange_spaces(ids: Vec<String>) -> (), "Sets the order of the spaces. ids are all spaces in their new order.";
     #[state] app spaces::delete_space(id: String) -> (), "Deletes a space without pages.";
-    app spaces::list_nav(space_id: String) -> Vec<NavItem>, "Lists the navigation of a space.";
-    app spaces::save_nav(input: NavInput) -> String, "Adds or renames an entry of the navigation.";
-    app spaces::arrange_nav(space_id: String, items: Vec<NavSpot>) -> (), "Sets the order of the navigation.";
-    app spaces::delete_nav(id: String) -> (), "Removes an entry from the navigation.";
-    app views::arrange_views(ids: Vec<String>) -> (), "Sets the order of views.";
+    read spaces::list_nav(space_id: String) -> Vec<NavItem>, "Lists the navigation of a space in its order. parent is the id of the group an entry is in.";
+    write spaces::save_nav(input: NavInput) -> String, "Adds an entry to the navigation of a space and returns its id. kind is page, type, view or group, target is the id of the page, type or view. A group has a name and no target. parent is the id of a group. With id a group is renamed, send it in full then. Entries are moved with arrange_nav.";
+    write spaces::arrange_nav(space_id: String, items: Vec<NavSpot>) -> (), "Sets order and groups of the navigation. items are all entries of list_nav in their new order, parent is the id of a group or null.";
+    delete spaces::delete_nav(id: String) -> (), "Removes an entry from the navigation. The page, type or view stays.";
+    write views::arrange_views(ids: Vec<String>) -> (), "Sets the order of the views of a type or database block. ids are all of its views in their new order.";
     write views::save_view(input: ViewInput) -> String, "Creates a view without id or changes the one with this id and returns its id. A view belongs to a type, or with block_id to a database block on a page. To change a view, read it with list_views and send it back in full. filters and sorts take the form of query_pages, select options go by id or name. group, date, end, hidden, order, widths and totals use property ids. nest is a relation to the same type: a table then shows pages as subrows of the page they link to, filters and totals apply to the main rows. A chart groups by group, chart is bar, line or donut. The layout metric is a tile with name, one large value and a line below: measure is a formula over the filtered pages such as SUMIF([Status]; \"Done\"; [Credits]) / SUM([Credits]), note is a text that may hold formulas in braces such as of {SUM([Credits])} credits, format is number or percent, color is one of the colors for icons. Columns in formulas are [property id] or [name] and are stored as ids, options are compared by name, decimals have a point, values are separated by semicolons. Without measure the pages are counted.";
-    app views::delete_view(id: String) -> (), "Deletes a view.";
-    app files::get_file(id: String) -> File, "Returns name and size of a file.";
+    delete views::delete_view(id: String) -> (), "Deletes a saved view with its settings. The pages it shows stay.";
+    read files::get_file(id: String) -> File, "Returns name, kind and size of a file.";
+    #[state] read files::locate_file(id: String) -> String, "Returns the path of a file on this computer to read its content. Do not change it there.";
+    #[state] add files::import_file(path: String) -> File, "Copies a file from this computer into Midashi and returns its id. path is absolute. Use it in a text as ![name](midashi://file/<id>) for images or [name](midashi://file/<id>), or in a files property with set_value. Files that are not used anywhere are removed after a day.";
     app pages::data_version() -> i64, "Changes when another process wrote to the database.";
     read settings::get_settings() -> CoreSettings, "Returns the app settings: language, update checks and whether onboarding is done.";
     app settings::save_settings(settings: CoreSettings) -> CoreSettings, "Saves the app settings.";
@@ -124,11 +126,35 @@ mod tests {
                 "set_value",
                 "trash_page",
                 "restore_page",
+                "list_versions",
+                "restore_version",
+                "save_type",
+                "save_property",
+                "unlink_property",
+                "save_space",
+                "arrange_spaces",
+                "list_nav",
+                "save_nav",
+                "arrange_nav",
+                "delete_nav",
+                "arrange_views",
                 "save_view",
+                "delete_view",
+                "get_file",
+                "locate_file",
+                "import_file",
                 "get_settings"
             ]
         );
-        assert!(call(&s, "delete_page", json!({ "id": "a" })).is_err());
+        for name in [
+            "delete_page",
+            "empty_trash",
+            "delete_space",
+            "delete_type",
+            "delete_property",
+        ] {
+            assert!(call(&s, name, json!({ "id": "a", "space_id": "a" })).is_err());
+        }
     }
 
     #[test]

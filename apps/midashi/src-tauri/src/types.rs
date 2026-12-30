@@ -308,6 +308,7 @@ pub fn save_property(
 }
 
 pub fn unlink_property(conn: &Connection, type_id: String, property_id: String) -> AppResult<()> {
+    space_of(conn, &type_id)?;
     let tx = begin(conn)?;
     let mut kept = linked(&tx, &type_id)?;
     kept.retain(|id| *id != property_id);
