@@ -83,7 +83,7 @@ Each app has its own versions and tags: `midas-v0.9.0`, `midnight-v0.4.0`.
 1. Raise the version in `apps/<app>/package.json`, `apps/<app>/src-tauri/Cargo.toml` and `apps/<app>/src-tauri/tauri.conf.json`, then run `npm install` and `cargo check` to update the lock files.
 2. Turn `Unreleased` in the app's `CHANGELOG.md` into the new version with today's date.
 3. Commit as `chore(<app>/release): 0.9.0`, tag it as `<app>-v0.9.0` and push both.
-4. The release workflow builds macOS, Windows, Linux and, if the app has an Android project, Android (not yet for Midashi, see `desktopOnly` in `release.yml`), and creates a draft release with the changelog section as notes.
+4. The release workflow builds macOS, Windows, Linux and, if the app has an Android project, Android, and creates a draft release with the changelog section as notes.
 5. Check the draft and publish it. Its `latest.json` then goes to `https://mid.jannikmenzel.me/<app>/latest.json`, where installed apps look for updates.
 
 The keys live in a GitHub environment named after the app:

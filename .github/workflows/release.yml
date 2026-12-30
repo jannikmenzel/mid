@@ -45,8 +45,7 @@ jobs:
             })
             core.setOutput('slug', slug)
             core.setOutput('dir', dir)
-            const desktopOnly = ['midashi']
-            core.setOutput('android', String(!desktopOnly.includes(slug) && fs.existsSync(`${dir}/src-tauri/gen/android`)))
+            core.setOutput('android', String(fs.existsSync(`${dir}/src-tauri/gen/android`)))
             core.setOutput('id', data.id)
             core.setOutput('notes', notes)
 
