@@ -114,4 +114,4 @@ The script does this. Without it, change these places by hand.
 
 - Rust: `mid-core.workspace = true`. The crate is a member of the workspace in the root `Cargo.toml` and shares its `Cargo.lock`.
 - npm: `"@mid/ui": "*"` resolves to `packages/mid-ui` through the npm workspaces. There is one `package-lock.json` and one `node_modules` at the root.
-- CI checks every app on each push. A change to the kit and its use in the apps go into the same commit.
+- CI checks every app when the Rust code or the kit changed. A change to the kit and its use in the apps go into the same commit.

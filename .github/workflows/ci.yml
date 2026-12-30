@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,9 +14,69 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check (${{ matrix.name }})
+  scope:
+    name: Scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      frontend: ${{ steps.scope.outputs.frontend }}
+      rust: ${{ steps.scope.outputs.rust }}
+      einvoice: ${{ steps.scope.outputs.einvoice }}
+      android: ${{ steps.scope.outputs.android }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Find out what changed since the last green commit
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) base="$(git rev-parse HEAD^1)" ;;
+            push) base="$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty')" ;;
+            *) base="" ;;
+          esac
+          scripts/ci-scope.sh "$base" | tee -a "$GITHUB_OUTPUT"
+
+  frontend:
+    name: Frontend
+    needs: scope
+    if: needs.scope.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and build
+        run: |
+          npm run typecheck -w packages/mid-ui -w site
+          npm run build
+
+      - name: Test
+        run: npm test
+
+      - name: Test the app data scripts
+        run: for test in apps/*/scripts/*_test.py; do python3 "$test"; done
+
+  rust:
+    name: Rust (${{ matrix.name }})
+    needs: scope
+    if: needs.scope.outputs.rust == 'true'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -27,6 +88,7 @@ jobs:
       run:
         shell: bash
     env:
+      CARGO_PROFILE_DEV_DEBUG: 0
       SAMPLES: ${{ github.workspace }}/e-invoice-samples
       VALIDATORS: ${{ github.workspace }}/e-invoice-validators
     steps:
@@ -38,55 +100,41 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libxdo-dev libssl-dev
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install frontend dependencies
-        run: npm ci
-
-      - name: Typecheck and build frontend
-        run: |
-          npm run typecheck
-          npm run build
-
-      - name: Test frontend
-        if: runner.os == 'macOS'
-        run: npm test
-
-      - name: Test the app data scripts
-        if: runner.os == 'Linux'
-        run: for test in apps/*/scripts/*_test.py; do python3 "$test"; done
-
       - name: Install Rust toolchain
         run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Create the frontend folders Tauri expects
+        run: for dir in app apps/*; do mkdir -p "$dir/dist"; done
 
       - name: Rustfmt
+        if: runner.os == 'Linux'
         run: cargo fmt --all --check
 
       - name: Clippy
+        if: runner.os == 'Linux'
         run: cargo clippy --all-targets --locked -- -D warnings
 
-      - name: Tests
+      - name: Test
         run: cargo test --locked
 
       - uses: actions/setup-java@v5
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux' && needs.scope.outputs.einvoice == 'true'
         with:
           distribution: temurin
           java-version: 21
 
       - name: Write sample e-invoices
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux' && needs.scope.outputs.einvoice == 'true'
         env:
           EINVOICE_SAMPLES: ${{ env.SAMPLES }}
-        run: cargo test --locked -p midnight writes_validation_samples -- --ignored
+        run: cargo test --locked writes_validation_samples -- --ignored
 
       - name: Download validators
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux' && needs.scope.outputs.einvoice == 'true'
         run: |
           mkdir -p "$VALIDATORS/xrechnung"
           curl -fsSL -o "$VALIDATORS/kosit.jar" https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3-standalone.jar
@@ -95,11 +143,11 @@ jobs:
           curl -fsSL -o "$VALIDATORS/mustang.jar" https://github.com/ZUGFeRD/mustangproject/releases/download/core-2.26.0/Mustang-CLI-2.26.0.jar
 
       - name: Validate XRechnung (KoSIT, XRechnung 3.0.2)
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux' && needs.scope.outputs.einvoice == 'true'
         run: java -jar "$VALIDATORS/kosit.jar" -s "$VALIDATORS/xrechnung/scenarios.xml" -r "$VALIDATORS/xrechnung" -o "$VALIDATORS/reports" "$SAMPLES"/*-xrechnung.xml
 
       - name: Validate ZUGFeRD (Mustang, veraPDF)
-        if: runner.os == 'macOS'
+        if: runner.os == 'Linux' && needs.scope.outputs.einvoice == 'true'
         run: |
           for pdf in "$SAMPLES"/*-zugferd.pdf; do
             report="${pdf%.pdf}-report.xml"
@@ -107,16 +155,15 @@ jobs:
           done
 
   android:
-    name: Check (Android, ${{ matrix.name }})
+    name: Android (${{ matrix.dir }})
+    needs: scope
+    if: needs.scope.outputs.android != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Template, dir: app }
-          - { name: Midas, dir: apps/midas }
-          - { name: Midori, dir: apps/midori }
-          - { name: Midashi, dir: apps/midashi }
+        dir: ${{ fromJSON(needs.scope.outputs.android) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -151,10 +198,22 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: aarch64-linux-android
+          key: ${{ matrix.dir }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build APK
         env:
           NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
           RUSTFLAGS: -D warnings
         run: npm run tauri -w ${{ matrix.dir }} -- android build --apk --target aarch64
+
+  ci:
+    name: CI
+    needs: [scope, frontend, rust, android]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

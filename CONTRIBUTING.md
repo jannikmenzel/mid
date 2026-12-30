@@ -51,7 +51,7 @@ Types are `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `style`, `build`, `
 
 ## Checks
 
-Please make sure these pass before opening a pull request. CI runs the same checks, plus the e-invoice validation for Midnight and an Android build of Midas, Midori, Midashi and the template.
+Please make sure these pass before opening a pull request. CI runs the same checks, plus the e-invoice validation for Midnight and an Android build of Midas, Midori, Midashi and the template. It only runs what a change since the last green commit can affect, see `scripts/ci-scope.sh`.
 
 ```bash
 npm run typecheck
