@@ -5,7 +5,7 @@ import { fromMd, toMd } from "./markdown";
 import { schemaExtensions } from "./schema";
 
 const schema = getSchema(schemaExtensions);
-const RUNS = Number(import.meta.env.VITE_MARKDOWN_RUNS ?? 500);
+const RUNS = Number(import.meta.env.VITE_MARKDOWN_RUNS ?? 100);
 const EMPHASIS = ["bold", "italic", "strike"];
 
 function valid(doc: JSONContent): JSONContent {

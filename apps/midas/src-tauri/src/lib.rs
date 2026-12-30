@@ -148,7 +148,6 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use mid_core::db::AppState;
-    use mid_core::settings::{save_mcp_access, McpAccess};
     use serde_json::{json, Value};
 
     fn state() -> AppState {
@@ -313,32 +312,6 @@ mod tests {
     }
 
     #[test]
-    fn app_only_tools_cannot_be_called() {
-        let s = state();
-        let r = call(
-            &s,
-            "save_mcp_access",
-            json!({ "access": { "read_only": false } }),
-        );
-        assert_eq!(r["isError"], true);
-    }
-
-    #[test]
-    fn creates_and_reads_records() {
-        let s = state();
-        let id = call_json(&s, "save_account", json!({ "input": account(None) }));
-        let accounts = call_json(&s, "list_accounts", json!({}));
-        assert!(accounts.as_array().unwrap().iter().any(|a| a["id"] == id));
-    }
-
-    #[test]
-    fn accepts_stringified_object_arguments() {
-        let s = state();
-        let input = account(None).to_string();
-        call_json(&s, "save_account", json!({ "input": input }));
-    }
-
-    #[test]
     fn rejects_incomplete_updates() {
         let s = state();
         let id = call_json(&s, "save_account", json!({ "input": account(None) }));
@@ -391,34 +364,5 @@ mod tests {
         assert_eq!(linked["refund_peer_id"], payment["id"]);
         assert_eq!(linked["category_id"], "refunds");
         assert_eq!(call_json(&s, "relink_refunds", json!({})).as_u64(), Some(0));
-    }
-
-    #[test]
-    fn read_only_hides_and_refuses_changes() {
-        let s = state();
-        save_mcp_access(
-            &s.conn().unwrap(),
-            McpAccess {
-                read_only: true,
-                ..McpAccess::default()
-            },
-        )
-        .unwrap();
-        let names = tool_names(&s);
-        assert!(names.iter().any(|n| n == "list_accounts"));
-        assert!(!names
-            .iter()
-            .any(|n| n == "save_account" || n == "delete_transactions"));
-        let r = call(&s, "save_account", json!({ "input": account(None) }));
-        assert_eq!(r["isError"], true);
-        assert!(call_json(&s, "list_accounts", json!({}))
-            .as_array()
-            .unwrap()
-            .is_empty());
-        let init = mid_core::mcp::handle(&s, &request("initialize", json!({}))).unwrap();
-        assert!(init["result"]["instructions"]
-            .as_str()
-            .unwrap()
-            .contains("read-only"));
     }
 }

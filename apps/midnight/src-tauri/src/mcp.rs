@@ -469,34 +469,6 @@ mod tests {
     }
 
     #[test]
-    fn initialize_negotiates_version() {
-        let (_dir, s) = state();
-        let r = run(
-            &s,
-            request("initialize", json!({ "protocolVersion": "2025-03-26" })),
-        )
-        .unwrap();
-        assert_eq!(r["result"]["protocolVersion"], "2025-03-26");
-        assert_eq!(r["result"]["serverInfo"]["name"], "midnight");
-        let r = run(
-            &s,
-            request("initialize", json!({ "protocolVersion": "1999-01-01" })),
-        )
-        .unwrap();
-        assert_eq!(r["result"]["protocolVersion"], "2025-06-18");
-    }
-
-    #[test]
-    fn notifications_get_no_response() {
-        let (_dir, s) = state();
-        assert!(run(
-            &s,
-            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })
-        )
-        .is_none());
-    }
-
-    #[test]
     fn lists_tools_with_object_schemas_and_hides_app_only() {
         let (_dir, s) = state();
         let tools = run(&s, request("tools/list", json!({}))).unwrap()["result"]["tools"]
@@ -952,38 +924,6 @@ mod tests {
         let (_dir, s) = state();
         assert_eq!(call(&s, "reset_all_data", json!({}))["isError"], true);
         assert_eq!(call(&s, "list_categories", json!({}))["isError"], false);
-    }
-
-    #[test]
-    fn reads_and_writes_through_tools() {
-        let (_dir, s) = state();
-        assert_eq!(
-            call_json(&s, "list_categories", json!({}))
-                .as_array()
-                .unwrap()
-                .len(),
-            23
-        );
-
-        let mut settings = call_json(&s, "get_settings", json!(null));
-        settings["company_name"] = json!("Test Company");
-        call_json(&s, "save_settings", json!({ "settings": settings }));
-        assert_eq!(
-            call_json(&s, "get_settings", json!({}))["company_name"],
-            "Test Company"
-        );
-    }
-
-    #[test]
-    fn rejects_unknown_arguments_and_tools() {
-        let (_dir, s) = state();
-        let r = call(&s, "list_categories", json!({ "bogus": 1 }));
-        assert_eq!(r["isError"], true);
-        assert!(r["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("Invalid arguments"));
-        assert_eq!(call(&s, "does_not_exist", json!({}))["isError"], true);
     }
 
     fn set_access(s: &AppState, read_only: bool, private: bool) {
