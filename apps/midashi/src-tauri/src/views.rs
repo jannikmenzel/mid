@@ -86,6 +86,7 @@ pub struct ViewConfig {
     pub note: String,
     pub format: String,
     pub color: String,
+    pub nest: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

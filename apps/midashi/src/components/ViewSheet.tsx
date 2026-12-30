@@ -6,7 +6,7 @@ import { textToIds, textToNames, toIds, toNames } from "../lib/formula";
 import { BUILT_IN, CHARTS, EMPTY_CONFIG, FORMATS, LAYOUTS, opsOf, SIZES, TITLE, TONES } from "../lib/labels";
 import { noteError } from "../lib/metric";
 import { moved } from "../lib/order";
-import { dateProperty, endProperty, groupProperty, GROUPS, ordered } from "../lib/rows";
+import { dateProperty, endProperty, groupProperty, GROUPS, nestProperty, nests, ordered } from "../lib/rows";
 import { PageIcon } from "./PageIcon";
 import { failing, FormulaInput, type TotalInput } from "./Totals";
 import { presetsFor } from "../lib/totals";
@@ -32,6 +32,8 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
   const group = groupProperty(type.properties, now)?.id ?? null;
   const date = dateProperty(type.properties, now)?.id ?? null;
   const end = endProperty(type.properties, now)?.id ?? null;
+  const parents = type.properties.filter((p) => nests(p, type.id));
+  const nest = nestProperty(type.properties, now)?.id ?? null;
   const measures = [{ value: "", label: t("Entries") }, ...type.properties.filter((p) => p.kind === "number" || p.kind === "checkbox").flatMap((p) => presetsFor(p.kind === "number" ? "number" : "any", p.id).map((preset) => ({ value: preset.formula, label: `${preset.label}: ${p.name}` })))];
   const [formula, setFormula] = useState<string | null>(() => (measures.some((measure) => measure.value === config.measure) ? null : toNames(config.measure, [TITLE, ...type.properties])));
   const [note, setNote] = useState(() => textToNames(config.note, [TITLE, ...type.properties]));
@@ -60,7 +62,7 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
   };
   const save = () =>
     attempt(async () => {
-      const id = await api.saveView({ id: view?.id ?? null, type_id: type.id, block_id: blockId, name, layout, config: { ...config, group: layout === "calendar" ? config.group : group, date: DATED.includes(layout) ? date : config.date, measure: formula === null ? config.measure : toIds(formula.trim(), input.fields), note: storedNote } });
+      const id = await api.saveView({ id: view?.id ?? null, type_id: type.id, block_id: blockId, name, layout, config: { ...config, group: layout === "calendar" ? config.group : group, date: DATED.includes(layout) ? date : config.date, measure: formula === null ? config.measure : toIds(formula.trim(), input.fields), note: storedNote, nest: layout === "table" ? nest : config.nest } });
       if (order.some((other, at) => other !== views[at]?.id)) await api.arrangeViews(order);
       return id;
     });
@@ -150,6 +152,11 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
             ) : (
               (layout === "board" || layout === "chart") && <p className="text-body text-muted">{layout === "chart" ? t("A chart needs a property to group by.") : t("A board needs a property to group by.")}</p>
             ))}
+          {layout === "table" && parents.length > 0 && (
+            <Field label={t("Subrows by")}>
+              <PickSelect value={nest ?? ""} options={[{ value: "", label: t("Nothing") }, ...parents.map((p) => ({ value: p.id, label: p.name }))]} onChange={(id) => patch({ nest: id || null })} />
+            </Field>
+          )}
           {MEASURED.includes(layout) && (
             <Field label={t("Value")}>
               <PickSelect

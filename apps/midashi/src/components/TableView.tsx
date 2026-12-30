@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ArrowDownAZ, ArrowLeft, ArrowRight, ArrowUpAZ, ArrowUpRight, ChevronRight, EyeOff, ListFilter, Pencil, Plus, Rows3, Trash2, WandSparkles } from "lucide-react";
-import { Checkbox, cx, IconButton, Input, isTouch, t, useFloatingPanel } from "@mid/ui";
+import { ArrowDownAZ, ArrowLeft, ArrowRight, ArrowUpAZ, ArrowUpRight, ChevronRight, EyeOff, ListFilter, ListTree, Pencil, Plus, Rows3, Trash2, WandSparkles } from "lucide-react";
+import { Checkbox, cx, IconButton, Input, isTouch, t, useFloatingPanel, useRemembered } from "@mid/ui";
 import type { PageRow, PageType, Property, Value, View } from "../lib/api";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
@@ -9,7 +9,7 @@ import { useBeforeLeave } from "../lib/leave";
 import type { Columns } from "../lib/formula";
 import { opsOf, TITLE, titleOf } from "../lib/labels";
 import { moved } from "../lib/order";
-import { GROUPS, groupProperty, ordered, sectionsOf, visible } from "../lib/rows";
+import { GROUPS, groupProperty, nestProperty, ordered, sectionsOf, treeOf, visible } from "../lib/rows";
 import { usePageMenu } from "./ContextMenu";
 import { PageIcon } from "./PageIcon";
 import { PopList, type PopItem } from "./PopList";
@@ -27,6 +27,14 @@ const NARROW: Partial<Record<Property["kind"], number>> = { checkbox: 90, number
 const MIN = 72;
 const MAX = 800;
 const TIDY = 420;
+const INDENT = 20;
+
+interface Line {
+  row: PageRow;
+  key: string;
+  depth: number;
+  open: boolean | null;
+}
 
 const widthOf = (property: Property, widths: Record<string, number>) => widths[property.id] ?? (property.id === TITLE.id ? TITLE_WIDTH : (NARROW[property.kind] ?? WIDTH));
 
@@ -169,6 +177,19 @@ function Total({ property, formula, columns, rows, onChange, onEdit }: { propert
   );
 }
 
+function useKept(key: string) {
+  const [text, setText] = useRemembered<string>(key, "[]");
+  const kept = useMemo<ReadonlySet<string>>(() => {
+    try {
+      return new Set<string>(JSON.parse(text));
+    } catch {
+      return new Set();
+    }
+  }, [text]);
+  const keep = (id: string, on: boolean) => setText(JSON.stringify(on ? [...new Set([...kept, id])] : [...kept].filter((other) => other !== id)));
+  return [kept, keep] as const;
+}
+
 function TitleInput({ row, icon, onDone }: { row: PageRow; icon: string | null; onDone: () => void }) {
   const attempt = useAttempt();
   const [draft, setDraft] = useState(row.title);
@@ -211,15 +232,16 @@ function TitleInput({ row, icon, onDone }: { row: PageRow; icon: string | null; 
 }
 
 export function TableView(props: ViewProps) {
-  const { type, view, rows, pages, onSet, onNew, fresh, onNamed } = props;
+  const { type, view, rows, every, pages, onSet, onNew, fresh, onNamed } = props;
   const { openPage } = useApp();
   const menu = usePageMenu();
   const attempt = useAttempt();
-  const [editing, setEditing] = useState<{ row: string; property: string; part: string } | null>(null);
+  const [editing, setEditing] = useState<{ row: string; property: string; key: string } | null>(null);
   const opened = useRef<HTMLTableCellElement | null>(null);
   const table = useRef<HTMLTableElement>(null);
   const cols = useRef(new Map<string, HTMLTableColElement | null>());
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [folded, fold] = useKept(`midashi:folded:${view.id}`);
+  const [unfolded, unfold] = useKept(`midashi:unfolded:${view.id}`);
   const [adding, setAdding] = useState(false);
   const [formula, setFormula] = useState<Property | null>(null);
   const properties = visible(type.properties, view);
@@ -227,24 +249,34 @@ export function TableView(props: ViewProps) {
   const { widths } = view.config;
   const total = columns.reduce((sum, property) => sum + widthOf(property, widths), 0);
   const group = groupProperty(type.properties, view);
-  const groups = group ? sectionsOf(group, view, rows, pages) : null;
+  const nest = nestProperty(type.properties, view);
+  const { mains, children } = useMemo(() => (nest ? treeOf(nest, rows, every) : { mains: rows, children: new Map<string, PageRow[]>() }), [nest, rows, every]);
+  const linesOf = (list: PageRow[], part = "", path: string[] = []): Line[] =>
+    list.flatMap((row) => {
+      const key = `${part}/${row.id}`;
+      const own = [...path, row.id];
+      const below = (children.get(row.id) ?? []).filter((child) => !own.includes(child.id));
+      return [{ row, key, depth: path.length, open: below.length ? unfolded.has(key) : null }, ...(unfolded.has(key) ? linesOf(below, key, own) : [])];
+    });
+  const groups = group ? sectionsOf(group, view, mains, pages).map((part) => ({ ...part, lines: folded.has(part.id) ? [] : linesOf(part.rows, part.id) })) : null;
+  const lines = groups ? groups.flatMap((part) => part.lines) : linesOf(mains);
   const span = columns.length + 1;
-  const freshPart = groups?.find((part) => !folded.has(part.id) && part.rows.some((row) => row.id === fresh))?.id ?? "";
+  const freshKey = lines.find((line) => line.row.id === fresh)?.key;
   const stretch = (property: Property, width: number) => {
     const col = cols.current.get(property.id);
     if (col) col.style.width = `${width}px`;
     if (table.current) table.current.style.minWidth = `${total - widthOf(property, widths) + width + 40}px`;
   };
-  const edit = (cell: HTMLTableCellElement, row: string, property: string, part: string) => {
+  const edit = (cell: HTMLTableCellElement, row: string, property: string, key: string) => {
     opened.current = cell;
-    setEditing({ row, property, part });
+    setEditing({ row, property, key });
   };
   const close = (row: string, property: string) => {
     setEditing((now) => (now?.row === row && now.property === property ? null : now));
     setTimeout(() => document.activeElement === document.body && opened.current?.isConnected && opened.current.focus({ preventScroll: true }));
   };
 
-  const cell = (row: PageRow, property: Property, part: string) => {
+  const cell = (row: PageRow, property: Property, key: string) => {
     const value: Value = row.values[property.id] ?? null;
     if (property.kind === "checkbox")
       return (
@@ -252,7 +284,7 @@ export function TableView(props: ViewProps) {
           <Checkbox label={`${property.name}: ${titleOf(row)}`} checked={value === true} onChange={(on) => void onSet(row.id, property.id, on || null)} />
         </td>
       );
-    if (editing?.row === row.id && editing.property === property.id && editing.part === part)
+    if (editing?.row === row.id && editing.property === property.id && editing.key === key)
       return (
         <td key={property.id} className={cx("cell-edit bg-hover px-2.5", ["date", "number"].includes(property.kind) && "cell-figures")}>
           <PropertyField mode="cell" property={property} value={value} self={row.id} onChange={(next) => onSet(row.id, property.id, next)} onDone={() => close(row.id, property.id)} />
@@ -264,11 +296,11 @@ export function TableView(props: ViewProps) {
         key={property.id}
         tabIndex={0}
         aria-label={value === null ? `${property.name}: ${titleOf(row)}` : undefined}
-        onClick={(e) => edit(e.currentTarget, row.id, property.id, part)}
+        onClick={(e) => edit(e.currentTarget, row.id, property.id, key)}
         onKeyDown={(e) => {
           if (e.key !== "Enter" || e.target !== e.currentTarget) return;
           e.preventDefault();
-          edit(e.currentTarget, row.id, property.id, part);
+          edit(e.currentTarget, row.id, property.id, key);
         }}
         className={cx("group/cell relative cursor-default truncate px-2.5 hover:bg-hover focus-visible:bg-hover focus-visible:outline-none", linked && property.kind === "relation" && "hover:pr-8 focus-within:pr-8")}
       >
@@ -289,10 +321,10 @@ export function TableView(props: ViewProps) {
 
   const { totals } = view.config;
   const fields = useMemo(() => [TITLE, ...type.properties], [type]);
-  const all = useMemo(() => columnsOf(fields, rows, pages), [fields, rows, pages]);
+  const all = useMemo(() => columnsOf(fields, mains, pages), [fields, mains, pages]);
   const setTotal = (id: string) => (formula: string) => void props.onConfig({ totals: Object.fromEntries(Object.entries({ ...totals, [id]: formula }).filter(([, text]) => text)) });
-  const summary = (part: PageRow[] = rows) => {
-    const values = part === rows ? all : columnsOf(fields, part, pages);
+  const summary = (part: PageRow[] = mains) => {
+    const values = part === mains ? all : columnsOf(fields, part, pages);
     return (
       <tr className="border-b border-line last:border-b-0 [tfoot>&]:border-t">
         {columns.map((property) => (
@@ -304,13 +336,32 @@ export function TableView(props: ViewProps) {
   };
   const summed = columns.some((property) => totals[property.id]);
 
-  const line = (row: PageRow, part = "") => (
-    <tr key={row.id} onContextMenu={(e) => menu(e, row, [{ id: "rename", label: t("Rename"), icon: <Pencil className="size-3.5" />, run: () => onNamed(row.id) }])} className="group/line border-b border-line *:h-9 touch:*:h-12">
-      <td className={cx("relative px-2.5", fresh === row.id && part === freshPart ? "cell-edit bg-hover" : "hover:bg-hover has-[button:focus-visible]:bg-hover")}>
-        {fresh === row.id && part === freshPart ? (
+  const addBelow = (row: PageRow, key: string, property: Property) => {
+    unfold(key, true);
+    onNew({ [property.id]: [row.id] }, true);
+  };
+  const line = ({ row, key, depth, open }: Line) => (
+    <tr
+      key={key}
+      onContextMenu={(e) =>
+        menu(e, row, [
+          { id: "rename", label: t("Rename"), icon: <Pencil className="size-3.5" />, run: () => onNamed(row.id) },
+          ...(nest ? [{ id: "subrow", label: t("New subrow"), icon: <ListTree className="size-3.5" />, run: () => addBelow(row, key, nest) }] : []),
+        ])
+      }
+      className="group/line border-b border-line *:h-9 touch:*:h-12"
+    >
+      <td style={depth ? { paddingLeft: 10 + depth * INDENT } : undefined} className={cx("relative px-2.5", key === freshKey ? "cell-edit bg-hover" : "hover:bg-hover has-[button:focus-visible]:bg-hover")}>
+        {key === freshKey ? (
           <TitleInput row={row} icon={type.icon} onDone={() => onNamed(null)} />
         ) : (
           <div className="flex min-w-0 items-center gap-2 group-hover/line:pr-12 group-has-[:focus-visible]/line:pr-12">
+            {open !== null && (
+              <IconButton size="sm" label={`${t("Subrows")}: ${titleOf(row)}`} aria-expanded={open} className="relative z-10 -mx-1" onClick={() => unfold(key, !open)}>
+                <ChevronRight className={cx("size-3.5 transition-transform", open && "rotate-90")} />
+              </IconButton>
+            )}
+            {nest && open === null && <span aria-hidden className="w-4 shrink-0 touch:w-8" />}
             <PageIcon icon={row.icon} fallback={type.icon} />
             <button type="button" onClick={() => openPage(row.id)} className={cx("min-w-0 flex-1 truncate text-left after:absolute after:inset-0 focus-visible:outline-none", !row.title && "text-muted")}>
               {titleOf(row)}
@@ -328,7 +379,7 @@ export function TableView(props: ViewProps) {
           </div>
         )}
       </td>
-      {properties.map((property) => cell(row, property, part))}
+      {properties.map((property) => cell(row, property, key))}
       <td />
     </tr>
   );
@@ -375,7 +426,7 @@ export function TableView(props: ViewProps) {
                     <button
                       type="button"
                       aria-expanded={!shut}
-                      onClick={() => setFolded((now) => new Set(shut ? [...now].filter((id) => id !== part.id) : [...now, part.id]))}
+                      onClick={() => fold(part.id, !shut)}
                       className="flex h-8 w-full items-center gap-2 px-2.5 text-left text-xs touch:h-11"
                     >
                       <ChevronRight className={cx("size-3.5 text-muted transition-transform", !shut && "rotate-90")} />
@@ -384,7 +435,7 @@ export function TableView(props: ViewProps) {
                     </button>
                   </td>
                 </tr>
-                {!shut && part.rows.map((row) => line(row, part.id))}
+                {!shut && part.lines.map(line)}
                 {!shut && more({ [group.id]: startOf(group, part.id) })}
                 {!shut && summed && summary(part.rows)}
               </tbody>
@@ -392,7 +443,7 @@ export function TableView(props: ViewProps) {
           })
         ) : (
           <tbody>
-            {rows.map((row) => line(row))}
+            {lines.map(line)}
             {more()}
           </tbody>
         )}
@@ -402,7 +453,7 @@ export function TableView(props: ViewProps) {
       {formula && (
         <FormulaSheet
           title={`${t("Formula")}: ${formula.name}`}
-          input={{ formula: totals[formula.id] ?? "", sort: sortOf(formula.kind), own: formula, fields, columns: all, rows: rows.length }}
+          input={{ formula: totals[formula.id] ?? "", sort: sortOf(formula.kind), own: formula, fields, columns: all, rows: mains.length }}
           onSave={setTotal(formula.id)}
           onClose={() => setFormula(null)}
         />

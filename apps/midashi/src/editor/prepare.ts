@@ -17,7 +17,7 @@ async function loadDatabase(block: string, page: string) {
   await prefetch([{ key, fn: async () => (views = await fn()) }]);
   const shown = keptInEntry(`view:${block}`);
   const first = views.find((view) => view.id === shown) ?? views[0];
-  await prefetch([...new Set([first, ...views])].filter(Boolean).map((view): Query<unknown> => queries.rows(view, page)));
+  await prefetch([...new Set([first, ...views])].filter(Boolean).flatMap((view): Query<unknown>[] => [queries.rows(view, page), ...(view.config.nest ? [queries.every(view, page)] : [])]));
 }
 
 export function prepare(markdown: string, page: string): Promise<unknown> {

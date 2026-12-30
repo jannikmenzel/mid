@@ -20,6 +20,41 @@ export function groupProperty(properties: Property[], view: View): Property | nu
   return fits.find((p) => p.id === view.config.group) ?? (view.layout === "board" || chart ? (fits.find((p) => p.kind === "select") ?? fits[0] ?? null) : null);
 }
 
+export const nests = (property: Property, typeId: string) => property.kind === "relation" && property.target === typeId;
+export const nestProperty = (properties: Property[], view: View): Property | null => (view.layout === "table" && properties.find((p) => p.id === view.config.nest && nests(p, view.type_id))) || null;
+
+export interface Tree {
+  mains: PageRow[];
+  children: Map<string, PageRow[]>;
+}
+
+export function treeOf(property: Property, rows: PageRow[], every: PageRow[]): Tree {
+  const children = new Map<string, PageRow[]>();
+  for (const row of every) for (const parent of listOf(row.values[property.id])) if (parent !== row.id) children.set(parent, [...(children.get(parent) ?? []), row]);
+  const below = (id: string) => {
+    const found = new Set<string>();
+    const open = [id];
+    for (let next = open.pop(); next; next = open.pop())
+      for (const child of children.get(next) ?? [])
+        if (!found.has(child.id)) {
+          found.add(child.id);
+          open.push(child.id);
+        }
+    return found;
+  };
+  const reach = new Map(rows.map((row) => [row.id, below(row.id)]));
+  const covered = new Set<string>();
+  const mains = new Set<string>();
+  const add = (id: string) => {
+    mains.add(id);
+    reach.get(id)!.forEach((child) => covered.add(child));
+  };
+  const under = new Set([...reach.values()].flatMap((found) => [...found]));
+  for (const { id } of rows) if (!under.has(id)) add(id);
+  for (const { id } of rows) if (!mains.has(id) && !covered.has(id)) add(id);
+  return { mains: rows.filter((row) => mains.has(row.id)), children };
+}
+
 export const endProperty = (properties: Property[], view: View): Property | null => properties.find((p) => p.kind === "date" && p.id === view.config.end && p.id !== dateProperty(properties, view)?.id) ?? null;
 
 export function dateProperty(properties: Property[], view: View): Property | null {

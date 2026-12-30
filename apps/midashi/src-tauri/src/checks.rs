@@ -246,6 +246,18 @@ fn check_view(conn: &Connection, input: ViewInput) -> AppResult<ViewConfig> {
     )?;
     fields.of_kind("date", config.date.as_ref(), &[Kind::Date])?;
     fields.of_kind("end", config.end.as_ref(), &[Kind::Date])?;
+    fields.of_kind("nest", config.nest.as_ref(), &[Kind::Relation])?;
+    let own =
+        |p: &Property| config.nest.as_ref() != Some(&p.id) || p.target == Some(kind.id.clone());
+    if !fields.properties.iter().all(own) {
+        return Err(wrong(
+            "nest",
+            tr!(
+                "This relation does not lead to pages of the same type",
+                "Diese Verknüpfung führt nicht zu Seiten desselben Typs"
+            ),
+        ));
+    }
     one_of("chart", &config.chart, &CHARTS)?;
     one_of("format", &config.format, &FORMATS)?;
     one_of("color", &config.color, &COLORS)?;
@@ -393,6 +405,8 @@ mod tests {
             (json!({ "widths": { "nope": 100 } }), "widths"),
             (json!({ "group": "nope" }), "group"),
             (json!({ "date": "status" }), "Status has the wrong kind"),
+            (json!({ "nest": "status" }), "Status has the wrong kind"),
+            (json!({ "nest": "project" }), "pages of the same type"),
             (json!({ "totals": { "due": "MAX([nope])" } }), "[nope]"),
             (json!({ "measure": "SUM([nope])" }), "[nope]"),
             (json!({ "measure": "[status]" }), "Sum up"),
@@ -415,6 +429,28 @@ mod tests {
             call(&s, "list_views", json!({ "block_id": "kpi-1" })).unwrap(),
             json!([])
         );
+    }
+
+    #[test]
+    fn rows_may_nest_by_a_relation_to_the_same_type() {
+        let s = state();
+        let part = save_property(
+            &s.conn().unwrap(),
+            Some("task".into()),
+            PropertyInput {
+                id: None,
+                name: "Part of".into(),
+                kind: Kind::Relation,
+                options: Vec::new(),
+                target: Some("task".into()),
+            },
+        )
+        .unwrap();
+        let input = json!({ "type_id": "task", "name": "Tree", "layout": "table", "config": { "nest": part } });
+        let id = save(&s, input).unwrap();
+        let views = call(&s, "list_views", json!({ "type_id": "task" })).unwrap();
+        let view = views.as_array().unwrap().iter().find(|v| v["id"] == id);
+        assert_eq!(view.unwrap()["config"]["nest"], json!(part));
     }
 
     #[test]

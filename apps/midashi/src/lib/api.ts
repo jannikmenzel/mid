@@ -132,6 +132,7 @@ export interface ViewConfig {
   note: string;
   format: string;
   color: string;
+  nest: string | null;
 }
 
 export interface View {

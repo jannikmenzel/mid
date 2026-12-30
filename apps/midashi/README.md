@@ -23,7 +23,7 @@ Midashi keeps notes, tasks and projects as linked pages in a database on your de
 | Databases | Inside any page, each with its own views. Rows are pages, cells are edited in place |
 | Links | `@` or `[[` links a page or creates one. Every page shows what links to it |
 | Types | Own types with properties and a template: text, number, date with time, checkbox, select, web address, files and relations to other pages |
-| Views | Table, list, board, calendar, gallery, timeline, chart or key figure, with saved filters, sorting, groups, calculations and visible properties. The filter "This page" shows only what belongs to the open page |
+| Views | Table, list, board, calendar, gallery, timeline, chart or key figure, with saved filters, sorting, groups, subrows, calculations and visible properties. The filter "This page" shows only what belongs to the open page |
 | Icons | All Lucide icons in eight colors |
 | Search | Titles and texts of all pages with ⌘K / Ctrl+K |
 | History | Up to 50 earlier texts per page, kept on the device, and a trash |

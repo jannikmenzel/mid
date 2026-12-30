@@ -635,6 +635,121 @@ describe("Midashi", () => {
     await waitFor(() => expect(window.history.state.params.id).toBe("task"));
   });
 
+  it("shows subrows below their row, leaves them out of the sum and adds new ones", async () => {
+    backend.types[0].properties.push({ id: "part", name: "Part of", kind: "relation", options: [], target: "task" });
+    const main = backend.add("Degree", "", { type_id: "task", values: { status: "doing", effort: 24 } });
+    backend.add("Coding", "", { type_id: "task", values: { status: "done", effort: 6, part: [main] } });
+    backend.add("Garden", "[Task](midashi://database/tree)");
+    backend.views.push({ ...backend.views[1], id: "tree-1", block_id: "tree", config: { ...backend.views[1].config, filters: [{ property: "status", op: "is", value: ["doing"] }], totals: { effort: "SUM([effort])" } } });
+    show();
+    await nav("All pages");
+    await press("Garden");
+    const table = await screen.findByRole("table");
+    expect(within(table).queryByRole("button", { name: "Subrows: Degree" })).toBeNull();
+    await press("Edit view");
+    await press(/^Subrows by/);
+    await act(async () => fireEvent.click(within(await screen.findByRole("option", { name: "Part of" })).getByRole("button")));
+    await press("Save");
+    const toggle = await screen.findByRole("button", { name: "Subrows: Degree" });
+    expect(screen.queryByRole("button", { name: "Coding" })).toBeNull();
+    await act(async () => fireEvent.click(toggle));
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await screen.findByRole("button", { name: "Coding" });
+    const sum = () => screen.getByRole("table").querySelector("tfoot")!.textContent;
+    expect(sum()).toContain("24");
+    await act(async () => fireEvent.click(toggle));
+    expect(screen.queryByRole("button", { name: "Coding" })).toBeNull();
+    fireEvent.contextMenu(toggle.closest("tr")!);
+    await press("New subrow");
+    const title = await within(screen.getByRole("table")).findByRole("textbox", { name: "Title" });
+    fireEvent.change(title, { target: { value: "Theory" } });
+    await act(async () => fireEvent.keyDown(title, { key: "Enter" }));
+    await screen.findByRole("button", { name: "Theory" });
+    expect([...backend.pages.values()].find((page) => page.title === "Theory")?.values.part).toEqual([main]);
+    expect(sum()).toContain("24");
+  });
+
+  it("remembers what is folded in a table after a restart", async () => {
+    backend.types[0].properties.push({ id: "part", name: "Part of", kind: "relation", options: [], target: "task" });
+    const main = backend.add("Degree", "", { type_id: "task", values: { status: "doing" } });
+    backend.add("Coding", "", { type_id: "task", values: { status: "doing", part: [main] } });
+    backend.add("Dig", "", { type_id: "task", values: { status: "todo" } });
+    backend.add("Garden", "[Task](midashi://database/tree)");
+    backend.views.push({ ...backend.views[1], id: "tree-1", block_id: "tree", config: { ...backend.views[1].config, nest: "part", group: "status" } });
+    const open = () => {
+      window.history.replaceState(null, "");
+      return show();
+    };
+    const first = open();
+    await nav("All pages");
+    await press("Garden");
+    await press("Subrows: Degree");
+    await press(/^To do/);
+    expect(screen.queryByRole("button", { name: "Dig" })).toBeNull();
+    first.unmount();
+    open();
+    await nav("All pages");
+    await press("Garden");
+    await screen.findByRole("button", { name: "Coding" });
+    expect(screen.queryByRole("button", { name: "Dig" })).toBeNull();
+    await press("Subrows: Degree");
+    expect(screen.queryByRole("button", { name: "Coding" })).toBeNull();
+  });
+
+  it("knows all subrows as soon as they are switched on", async () => {
+    backend.types[0].properties.push({ id: "part", name: "Part of", kind: "relation", options: [], target: "task" });
+    const main = backend.add("Degree", "", { type_id: "task" });
+    backend.add("Garden", "[Task](midashi://database/tree)");
+    backend.views.push({ ...backend.views[1], id: "tree-1", block_id: "tree" });
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await screen.findByRole("button", { name: "Degree" });
+    backend.add("Coding", "", { type_id: "task", values: { part: [main] } });
+    await act(async () => dataChanged());
+    await screen.findByRole("button", { name: "Coding" });
+    await press("Edit view");
+    await press(/^Subrows by/);
+    await act(async () => fireEvent.click(within(await screen.findByRole("option", { name: "Part of" })).getByRole("button")));
+    await press("Save");
+    await screen.findByRole("button", { name: "Subrows: Degree" });
+    expect(screen.queryByRole("button", { name: "Coding" })).toBeNull();
+  });
+
+  it("opens a new row that would be hidden below another one", async () => {
+    backend.types[0].properties.push({ id: "part", name: "Part of", kind: "relation", options: [], target: "task" });
+    const main = backend.add("Degree", "", { type_id: "task", values: { status: "todo" } });
+    backend.add("Coding", "", { type_id: "task", values: { status: "doing", part: [main] } });
+    backend.add("Garden", "[Task](midashi://database/tree)");
+    backend.views.push({ ...backend.views[1], id: "tree-1", block_id: "tree", config: { ...backend.views[1].config, nest: "part", group: "part", filters: [{ property: "status", op: "is", value: ["doing"] }] } });
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await screen.findByRole("button", { name: "Coding" });
+    await press("New");
+    expect(await editor()).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("names a subrow only once when it is shown below two rows", async () => {
+    backend.types[0].properties.push({ id: "part", name: "Part of", kind: "relation", options: [], target: "task" });
+    const parents = ["Degree", "Minor"].map((title) => backend.add(title, "", { type_id: "task" }));
+    backend.add("Coding", "", { type_id: "task", values: { part: parents } });
+    backend.add("Garden", "[Task](midashi://database/tree)");
+    backend.views.push({ ...backend.views[1], id: "tree-1", block_id: "tree", config: { ...backend.views[1].config, nest: "part" } });
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await press("Subrows: Degree");
+    await press("Subrows: Minor");
+    const table = screen.getByRole("table");
+    const rows = within(table).getAllByRole("button", { name: "Coding" });
+    expect(rows).toHaveLength(2);
+    fireEvent.contextMenu(rows[0].closest("tr")!);
+    await press("Rename");
+    expect(within(table).getAllByRole("textbox", { name: "Title" })).toHaveLength(1);
+  });
+
   it("sets up a key figure", async () => {
     backend.add("Dig", "", { type_id: "task", values: { effort: 3 } });
     backend.add("Garden", "[Task](midashi://database/kpi)");

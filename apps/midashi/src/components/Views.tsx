@@ -15,11 +15,12 @@ export interface ViewProps {
   type: PageType;
   view: View;
   rows: PageRow[];
+  every: PageRow[];
   pages: PageMap;
   fresh: string | null;
   onNamed: (id: string | null) => void;
   onSet: (page: string, property: string, value: Value) => Promise<unknown>;
-  onNew: (values?: Record<string, Value>) => void;
+  onNew: (values?: Record<string, Value>, below?: boolean) => void;
   onConfig: (patch: Partial<ViewConfig>) => unknown;
   onFilter: (filter: Filter) => void;
   onOpen: (() => void) | null;

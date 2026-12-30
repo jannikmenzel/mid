@@ -6,7 +6,7 @@ import { useApp, useTypes } from "../lib/app";
 import { useAttempt } from "../lib/attempt";
 import { EMPTY_CONFIG } from "../lib/labels";
 import { queries } from "../lib/queries";
-import { defaultsOf } from "../lib/rows";
+import { defaultsOf, nestProperty } from "../lib/rows";
 import { CalendarView } from "./CalendarView";
 import { ChartView } from "./ChartView";
 import { MetricView } from "./MetricView";
@@ -21,34 +21,40 @@ const SHOWN = { table: TableView, list: ListView, board: BoardView, calendar: Ca
 function Rows({ type, view, pageId, onConfig, onFilter, onOpen }: { type: PageType; view: View; pageId: string | null; onConfig: (patch: Partial<ViewConfig>) => unknown; onFilter: (filter: Filter) => void; onOpen: (() => void) | null }) {
   const { openPage } = useApp();
   const attempt = useAttempt();
+  const nest = nestProperty(type.properties, view);
   const rows = useQuery(queries.rows(view, pageId));
+  const every = useQuery(nest ? queries.every(view, pageId) : queries.none());
   const pages = useQuery(queries.pages());
   const [fresh, setFresh] = useState<string | null>(null);
   useDataChanged(() => {
     void rows.reload();
+    if (nest) void every.reload();
     void pages.reload();
   });
   const byId = useMemo(() => new Map((pages.data ?? []).map((page) => [page.id, page])), [pages.data]);
-  const create = async (values: Record<string, Value> = {}) => {
+  const create = async (values: Record<string, Value> = {}, below = false) => {
     const all = Object.entries({ ...defaultsOf(view, type.properties, pageId), ...values }).filter(([, value]) => value !== null);
     const id = await attempt(() => api.createPage({ title: "", type_id: type.id, space_id: type.space_id, values: Object.fromEntries(all) }));
     if (!id) return;
+    if (below) return setFresh(id);
+    if (nest && values[nest.id]) return openPage(id);
     const shown = view.layout === "table" ? await attempt(() => api.queryPages(type.id, view.config, pageId)) : null;
     if (shown?.some((row) => row.id === id)) setFresh(id);
     else openPage(id);
   };
-  if (rows.error) return <ErrorNote message={rows.error} />;
-  if (!rows.data) return <Skeleton rows={3} />;
+  if (rows.error || every.error) return <ErrorNote message={(rows.error ?? every.error)!} />;
+  if (!rows.data || (nest && !every.data)) return <Skeleton rows={3} />;
   const Shown = SHOWN[view.layout] ?? TableView;
   return (
     <Shown
       type={type}
       view={view}
       rows={rows.data}
+      every={every.data ?? rows.data}
       pages={byId}
       fresh={fresh}
       onNamed={setFresh}
-      onNew={(values) => void create(values)}
+      onNew={(values, below) => void create(values, below)}
       onSet={(page, property, value) => attempt(() => api.setValue(page, property, value))}
       onConfig={onConfig}
       onFilter={onFilter}

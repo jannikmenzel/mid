@@ -2,7 +2,7 @@ import { todayIso } from "@mid/ui";
 import { expect, it } from "vitest";
 import type { Filter, PageRow, Property, Value, View } from "./api";
 import { EMPTY_CONFIG } from "./labels";
-import { defaultsOf, groupsOf, monthOf, ordered, regroup, sectionsOf, shiftMonth, visible } from "./rows";
+import { defaultsOf, groupsOf, monthOf, nestProperty, ordered, regroup, sectionsOf, shiftMonth, treeOf, visible } from "./rows";
 
 const property = (id: string, kind: Property["kind"]): Property => ({ id, name: id, kind, target: null, options: kind.includes("select") ? [{ id: "a", name: "A", color: "" }, { id: "b", name: "B", color: "" }] : [] });
 const row = (id: string, values: Record<string, Value>): PageRow => ({ id, title: id, icon: null, type_id: "t", space_id: "s", created_at: "", changed_at: "", trashed_at: null, unlisted: false, narrow: false, values });
@@ -51,4 +51,31 @@ it("lays out months from Monday to Sunday", () => {
   const march = monthOf("2026-03-15");
   expect([march.length, march[0], march[march.length - 1]]).toEqual([42, "2026-02-23", "2026-04-05"]);
   expect([shiftMonth("2026-01-31", -1), shiftMonth("2026-12-01", 1)]).toEqual(["2025-12-01", "2027-01-01"]);
+});
+
+const part: Property = { ...property("part", "relation"), target: "t" };
+const nested = (shown: string[], links: Record<string, string[]>) => {
+  const every = Object.entries(links).map(([id, parents]) => row(id, { part: parents }));
+  const { mains, children } = treeOf(part, shown.map((id) => every.find((r) => r.id === id)!), every);
+  return { mains: mains.map((r) => r.id).join(""), children: Object.fromEntries([...children].map(([id, rows]) => [id, rows.map((r) => r.id).join("")])) };
+};
+
+it("puts rows below the one they belong to, whether the filter shows them or not", () => {
+  const links = { a: [], b: ["a"], c: ["b"], d: [], e: ["d", "a"] };
+  expect(nested(["a", "b", "c", "d", "e"], links)).toEqual({ mains: "ad", children: { a: "be", b: "c", d: "e" } });
+  expect(nested(["a", "d"], links).mains).toBe("ad");
+  expect(nested(["c", "d"], links).mains).toBe("cd");
+  expect(nested(["a", "c"], links).mains).toBe("a");
+  expect(nested(["b"], { b: ["gone"] })).toEqual({ mains: "b", children: { gone: "b" } });
+});
+
+it("keeps every row when they belong to each other in a circle", () => {
+  expect(nested(["a", "b", "c"], { a: ["b"], b: ["a"], c: ["a"] }).mains).toBe("a");
+  expect(nested(["b", "s"], { a: ["b"], b: ["a"], s: ["s"] })).toEqual({ mains: "bs", children: { a: "b", b: "a" } });
+});
+
+it("nests tables only, and only by a relation to the same type", () => {
+  const props = [part, { ...part, id: "other", target: "x" }, property("s", "select")];
+  const of = (nest: string | null, layout: View["layout"] = "table") => nestProperty(props, { ...view({ nest }), layout })?.id;
+  expect([of("part"), of("other"), of("s"), of("gone"), of(null), of("part", "list")]).toEqual(["part", undefined, undefined, undefined, undefined, undefined]);
 });
