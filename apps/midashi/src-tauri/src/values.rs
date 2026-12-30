@@ -97,7 +97,7 @@ fn items(value: &Value) -> Option<Vec<String>> {
     (seen.len() <= MAX_ITEMS).then_some(seen)
 }
 
-fn option_id(property: &Property, wanted: &str) -> Option<String> {
+pub fn option_id(property: &Property, wanted: &str) -> Option<String> {
     property
         .options
         .iter()

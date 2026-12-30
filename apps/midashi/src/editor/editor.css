@@ -16,7 +16,7 @@ img.ProseMirror-separator { display: inline !important; width: 0 !important; hei
 .drag-ghost { border: 1px solid color-mix(in srgb, var(--fg) 30%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--fg) 12%, transparent); }
 .drag-line { border-radius: 2px; background: color-mix(in srgb, var(--fg) 45%, transparent); }
 .drag-shield { position: fixed; inset: 0; z-index: 59; cursor: grabbing; }
-html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pane) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], [data-metric], .pane) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 .page, .databases {
   --block: color-mix(in srgb, var(--glass) 50%, transparent);
@@ -72,14 +72,15 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], .pan
 .page [data-type="taskList"] input:focus-visible { outline: 3px solid color-mix(in srgb, var(--fg) 10%, transparent); }
 .page [data-type="taskList"] li[data-checked="true"] > div > p { color: var(--muted); text-decoration: line-through; }
 .page a:not(:where(.database *)) { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
-.page :where(.tableWrapper, blockquote, pre, [data-callout], .pane, .database .surface), .databases :where(.pane, .surface) { --line: var(--block-line); --subtle: color-mix(in srgb, var(--fg) 9%, transparent); border: 1px solid var(--line); border-radius: 10px; background: var(--block); box-shadow: none; }
-.page :is(.tableWrapper, blockquote, pre, [data-callout], .pane), .databases .pane { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.page :where(.tableWrapper, blockquote, pre, [data-callout], [data-metric], .pane, .database .surface), .databases :where(.pane, .surface, [data-metric]) { --line: var(--block-line); --subtle: color-mix(in srgb, var(--fg) 9%, transparent); border: 1px solid var(--line); border-radius: 10px; background: var(--block); box-shadow: none; }
+.page :is(.tableWrapper, blockquote, pre, [data-callout], [data-metric], .pane), .databases :is(.pane, [data-metric]) { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .page .database .surface:hover, .databases .surface:hover { background: linear-gradient(var(--hover), var(--hover)), var(--block); }
 .page .pane, .databases .pane { margin-top: 10px; overflow: auto hidden; }
 .page .pane thead tr, .databases .pane thead tr { border-top: 0; }
 .page blockquote { position: relative; width: fit-content; min-width: 8em; max-width: 100%; padding: 0.6em 1.1em 0.6em 2.3em; }
 .page blockquote::before { content: "\201C"; position: absolute; top: 0.32em; left: 0.42em; color: var(--muted); font-family: var(--font-serif); font-size: 1.9em; line-height: 1; pointer-events: none; }
-.page [data-callout] { --tone: var(--muted); border-color: color-mix(in srgb, var(--tone) 24%, var(--block-line)); background: color-mix(in srgb, var(--tone) 9%, var(--block)); padding: 0.75em 1em; }
+.page [data-callout], :is(.page, .databases) [data-metric] { --tone: var(--muted); border-color: color-mix(in srgb, var(--tone) 24%, var(--block-line)); background: color-mix(in srgb, var(--tone) 9%, var(--block)); padding: 0.75em 1em; }
+:is(.page, .databases) button[data-metric]:hover { background: linear-gradient(var(--hover), var(--hover)), color-mix(in srgb, var(--tone) 9%, var(--block)); }
 .page [data-callout="tip"] { --tone: var(--pos); }
 .page [data-callout="important"] { --tone: var(--info); }
 .page [data-callout="warning"] { --tone: var(--warn); }

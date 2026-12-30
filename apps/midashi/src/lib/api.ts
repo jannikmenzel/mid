@@ -99,7 +99,7 @@ export interface TypeInput {
   properties: PropertyInput[];
 }
 
-export type Layout = "table" | "list" | "board" | "calendar" | "gallery" | "timeline" | "chart";
+export type Layout = "table" | "list" | "board" | "calendar" | "gallery" | "timeline" | "chart" | "metric";
 export type Op = "is" | "is_not" | "contains" | "less" | "greater" | "empty" | "not_empty";
 
 export interface Filter {
@@ -129,6 +129,9 @@ export interface ViewConfig {
   end: string | null;
   chart: string;
   measure: string;
+  note: string;
+  format: string;
+  color: string;
 }
 
 export interface View {

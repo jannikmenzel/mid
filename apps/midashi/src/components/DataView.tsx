@@ -9,15 +9,16 @@ import { queries } from "../lib/queries";
 import { defaultsOf } from "../lib/rows";
 import { CalendarView } from "./CalendarView";
 import { ChartView } from "./ChartView";
+import { MetricView } from "./MetricView";
 import { PageIcon } from "./PageIcon";
 import { TableView, tidyWidths } from "./TableView";
 import { TimelineView } from "./TimelineView";
 import { BoardView, GalleryView, ListView } from "./Views";
 import { ViewSheet } from "./ViewSheet";
 
-const SHOWN = { table: TableView, list: ListView, board: BoardView, calendar: CalendarView, gallery: GalleryView, timeline: TimelineView, chart: ChartView };
+const SHOWN = { table: TableView, list: ListView, board: BoardView, calendar: CalendarView, gallery: GalleryView, timeline: TimelineView, chart: ChartView, metric: MetricView };
 
-function Rows({ type, view, pageId, onConfig, onFilter }: { type: PageType; view: View; pageId: string | null; onConfig: (patch: Partial<ViewConfig>) => unknown; onFilter: (filter: Filter) => void }) {
+function Rows({ type, view, pageId, onConfig, onFilter, onOpen }: { type: PageType; view: View; pageId: string | null; onConfig: (patch: Partial<ViewConfig>) => unknown; onFilter: (filter: Filter) => void; onOpen: (() => void) | null }) {
   const { openPage } = useApp();
   const attempt = useAttempt();
   const rows = useQuery(queries.rows(view, pageId));
@@ -51,6 +52,7 @@ function Rows({ type, view, pageId, onConfig, onFilter }: { type: PageType; view
       onSet={(page, property, value) => attempt(() => api.setValue(page, property, value))}
       onConfig={onConfig}
       onFilter={onFilter}
+      onOpen={onOpen}
     />
   );
 }
@@ -138,37 +140,44 @@ export function DataView({ typeId = null, blockId = null, pageId = null, first, 
     const table = root.current?.querySelector("table");
     if (table) void config({ widths: tidyWidths(table, type, view) });
   };
+  const other = known.find((v) => v.layout !== "metric");
+  const open = inBlock ? () => go("type", { id: type.id }) : other ? () => choose(other.id) : null;
+  const actions = (
+    <>
+      {view.layout === "table" && (
+        <IconButton label={t("Tidy up")} onClick={tidy}>
+          <WandSparkles className="size-3.5" />
+        </IconButton>
+      )}
+      <IconButton label={t("Edit view")} active={view.config.filters.length > 0} onClick={() => setEditing({ view })}>
+        <SlidersHorizontal className="size-3.5" />
+      </IconButton>
+      <IconButton label={t("New view")} onClick={() => setEditing({ view: null })}>
+        <Plus className="size-3.5" />
+      </IconButton>
+    </>
+  );
+  const alone = inBlock && known.length === 1 && view.layout === "metric";
   return (
-    <div ref={root} className="flex min-w-0 flex-col">
-      <Tabs
-        lead={
-          inBlock && (
-            <button type="button" onClick={() => go("type", { id: type.id })} className="flex h-7 max-w-52 items-center gap-2 rounded-md px-1.5 text-body font-medium hover:bg-hover touch:h-10">
-              <PageIcon icon={type.icon} />
-              <span className="truncate">{type.name}</span>
-            </button>
-          )
-        }
-        value={view.id}
-        onChange={choose}
-        items={known.map((v) => ({ value: v.id, label: v.name }))}
-        actions={
-          <>
-            {view.layout === "table" && (
-              <IconButton label={t("Tidy up")} onClick={tidy}>
-                <WandSparkles className="size-3.5" />
-              </IconButton>
-            )}
-            <IconButton label={t("Edit view")} active={view.config.filters.length > 0} onClick={() => setEditing({ view })}>
-              <SlidersHorizontal className="size-3.5" />
-            </IconButton>
-            <IconButton label={t("New view")} onClick={() => setEditing({ view: null })}>
-              <Plus className="size-3.5" />
-            </IconButton>
-          </>
-        }
-      />
-      <Rows key={view.id} type={type} view={view} pageId={pageId} onConfig={config} onFilter={filter} />
+    <div ref={root} className="group/data relative flex min-w-0 flex-col">
+      {!alone && (
+        <Tabs
+          lead={
+            inBlock && (
+              <button type="button" onClick={() => go("type", { id: type.id })} className="flex h-7 max-w-52 items-center gap-2 rounded-md px-1.5 text-body font-medium hover:bg-hover touch:h-10">
+                <PageIcon icon={type.icon} />
+                <span className="truncate">{type.name}</span>
+              </button>
+            )
+          }
+          value={view.id}
+          onChange={choose}
+          items={known.map((v) => ({ value: v.id, label: v.name }))}
+          actions={actions}
+        />
+      )}
+      <Rows key={view.id} type={type} view={view} pageId={pageId} onConfig={config} onFilter={filter} onOpen={open} />
+      {alone && <div className="absolute top-1.5 right-1.5 z-10 flex gap-1 rounded-md bg-panel opacity-0 group-focus-within/data:opacity-100 group-hover/data:opacity-100 touch:bg-transparent touch:opacity-100">{actions}</div>}
       {editing && (
         <ViewSheet
           type={type}

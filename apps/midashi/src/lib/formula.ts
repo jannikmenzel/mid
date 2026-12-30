@@ -363,9 +363,51 @@ function swap(text: string, from: string[], to: (name: string) => string, write:
   return out;
 }
 
+export interface TextPart {
+  text: string;
+  formula: boolean;
+  open?: boolean;
+}
+
+function closing(text: string, from: number, names: string[]): number {
+  for (let i = from; i < text.length; i++) {
+    if (text[i] === "}") return i;
+    if (text[i] === '"') {
+      i = text.indexOf('"', i + 1);
+      if (i < 0) return -1;
+    } else if (text[i] === "[") i += (known(text, i + 1, names)?.length ?? -1) + 1;
+  }
+  return -1;
+}
+
+function split(text: string, names: string[]): TextPart[] {
+  const found: TextPart[] = [];
+  for (let i = 0; i < text.length; ) {
+    const start = text.indexOf("{", i);
+    if (start !== i) found.push({ text: text.slice(i, start < 0 ? undefined : start), formula: false });
+    if (start < 0) break;
+    const end = closing(text, start + 1, names);
+    found.push({ text: text.slice(start + 1, end < 0 ? undefined : end), formula: true, open: end < 0 });
+    i = end < 0 ? text.length : end + 1;
+  }
+  return found;
+}
+
+export const parts = (text: string, names: string[]): TextPart[] => split(text, names).map((part) => (part.open ? fail(t("The formula is not finished")) : part));
+
+const swapParts = (text: string, names: string[], write: (formula: string) => string) =>
+  split(text, names)
+    .map((part) => (part.formula ? `{${write(part.text)}${part.open ? "" : "}"}` : part.text))
+    .join("");
+
 type Named = { id: string; name: string };
 export const toIds = (text: string, fields: Named[]) => swap(text, fields.map((field) => field.name), (name) => fields.find((field) => field.name === name)!.id, stored);
 export const toNames = (text: string, fields: Named[]) => swap(text, fields.map((field) => field.id), (id) => fields.find((field) => field.id === id)!.name, readable);
+
+export const textToIds = (text: string, fields: Named[]) => swapParts(text, fields.map((field) => field.name), (formula) => toIds(formula, fields));
+export const textToNames = (text: string, fields: Named[]) => swapParts(text, fields.map((field) => field.id), (formula) => toNames(formula, fields));
+
+export const SIGNATURES = FUNCTIONS.map(({ names, args }) => ({ names, args }));
 
 export interface FunctionInfo {
   name: string;

@@ -2,8 +2,9 @@ import { useState } from "react";
 import { ArrowLeft, ArrowRight, Plus, X } from "lucide-react";
 import { Button, dataChanged, DeleteButton, Disclosure, errorMessage, Field, IconButton, Input, PickSelect, Segmented, Sheet, t, Toggle, useToast } from "@mid/ui";
 import { api, type Filter, type Op, type PageType, type Sort, type View, type ViewConfig } from "../lib/api";
-import { toIds, toNames } from "../lib/formula";
-import { BUILT_IN, CHARTS, EMPTY_CONFIG, LAYOUTS, opsOf, SIZES, TITLE } from "../lib/labels";
+import { textToIds, textToNames, toIds, toNames } from "../lib/formula";
+import { BUILT_IN, CHARTS, EMPTY_CONFIG, FORMATS, LAYOUTS, opsOf, SIZES, TITLE, TONES } from "../lib/labels";
+import { noteError } from "../lib/metric";
 import { moved } from "../lib/order";
 import { dateProperty, endProperty, groupProperty, GROUPS, ordered } from "../lib/rows";
 import { PageIcon } from "./PageIcon";
@@ -12,6 +13,7 @@ import { presetsFor } from "../lib/totals";
 import { PropertyField } from "./PropertyField";
 
 const DATED = ["calendar", "timeline"];
+const MEASURED = ["chart", "metric"];
 
 export function ViewSheet({ type: start, types, blockId, view, views, onClose, onSaved }: { type: PageType; types: PageType[]; blockId: string | null; view: View | null; views: View[]; onClose: () => void; onSaved: (id: string | null) => void }) {
   const toast = useToast();
@@ -32,8 +34,11 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
   const end = endProperty(type.properties, now)?.id ?? null;
   const measures = [{ value: "", label: t("Entries") }, ...type.properties.filter((p) => p.kind === "number" || p.kind === "checkbox").flatMap((p) => presetsFor(p.kind === "number" ? "number" : "any", p.id).map((preset) => ({ value: preset.formula, label: `${preset.label}: ${p.name}` })))];
   const [formula, setFormula] = useState<string | null>(() => (measures.some((measure) => measure.value === config.measure) ? null : toNames(config.measure, [TITLE, ...type.properties])));
+  const [note, setNote] = useState(() => textToNames(config.note, [TITLE, ...type.properties]));
   const input: TotalInput = { formula: "", sort: "number", own: TITLE, fields: [TITLE, ...type.properties], columns: new Map([TITLE, ...type.properties].map((p) => [p.id, []])), rows: 0 };
-  const wrong = layout === "chart" && formula !== null && (!formula.trim() || Boolean(failing(formula.trim(), input)));
+  const storedNote = textToIds(note.trim(), input.fields);
+  const badNote = layout === "metric" ? noteError(storedNote, input.columns) : null;
+  const wrong = (MEASURED.includes(layout) && formula !== null && (!formula.trim() || Boolean(failing(formula.trim(), input)))) || Boolean(badNote);
   const patch = (next: Partial<ViewConfig>) => setConfig((c) => ({ ...c, ...next }));
   const setFilter = (at: number, next: Partial<Filter>) => patch({ filters: config.filters.map((f, i) => (i === at ? { ...f, ...next } : f)) });
   const setSort = (at: number, next: Partial<Sort>) => patch({ sorts: config.sorts.map((s, i) => (i === at ? { ...s, ...next } : s)) });
@@ -55,7 +60,7 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
   };
   const save = () =>
     attempt(async () => {
-      const id = await api.saveView({ id: view?.id ?? null, type_id: type.id, block_id: blockId, name, layout, config: { ...config, group: layout === "calendar" ? config.group : group, date: DATED.includes(layout) ? date : config.date, measure: formula === null ? config.measure : toIds(formula.trim(), input.fields) } });
+      const id = await api.saveView({ id: view?.id ?? null, type_id: type.id, block_id: blockId, name, layout, config: { ...config, group: layout === "calendar" ? config.group : group, date: DATED.includes(layout) ? date : config.date, measure: formula === null ? config.measure : toIds(formula.trim(), input.fields), note: storedNote } });
       if (order.some((other, at) => other !== views[at]?.id)) await api.arrangeViews(order);
       return id;
     });
@@ -100,6 +105,7 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
                   setType(types.find((kind) => kind.id === id) ?? type);
                   setConfig(EMPTY_CONFIG);
                   setFormula(null);
+                  setNote("");
                 }}
               />
             </Field>
@@ -144,7 +150,7 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
             ) : (
               (layout === "board" || layout === "chart") && <p className="text-body text-muted">{layout === "chart" ? t("A chart needs a property to group by.") : t("A board needs a property to group by.")}</p>
             ))}
-          {layout === "chart" && (
+          {MEASURED.includes(layout) && (
             <Field label={t("Value")}>
               <PickSelect
                 value={formula === null ? config.measure : "formula"}
@@ -157,7 +163,18 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
               />
             </Field>
           )}
-          {layout === "chart" && formula !== null && <FormulaInput input={input} value={formula} onChange={setFormula} preview={false} />}
+          {MEASURED.includes(layout) && formula !== null && <FormulaInput input={input} value={formula} onChange={setFormula} preview={false} />}
+          {layout === "metric" && (
+            <>
+              <Field label={t("Line below")} hint={badNote && <span className="text-neg">{badNote}</span>}>
+                <Input value={note} placeholder={t("of {ROWS()} entries")} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+              <Field label={t("Color")}>
+                <PickSelect value={config.color || "neutral"} aria-label={t("Color")} options={TONES} onChange={(color) => patch({ color })} />
+              </Field>
+              <Segmented items={FORMATS} value={config.format || "number"} onChange={(format) => patch({ format })} />
+            </>
+          )}
           {layout === "board" && (
             <Field label={t("Column width")}>
               <Segmented items={SIZES} value={config.size} onChange={(size) => patch({ size })} />
@@ -208,30 +225,32 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
             {t("Add filter")}
           </Button>
         </Disclosure>
-        <Disclosure title={t("Sort")} parts={orNone(config.sorts.map((sort) => nameOf(sort.property) && `${nameOf(sort.property)} ${sort.descending ? "↓" : "↑"}`))} {...section("sort")}>
-          {config.sorts.map((sort, at) => (
-            <div key={at} className="flex items-center gap-1.5">
-              <PickSelect value={sort.property} aria-label={t("Sort")} options={fieldOptions} onChange={(property) => setSort(at, { property })} className="min-w-0 flex-1" />
-              <PickSelect
-                value={sort.descending ? "down" : "up"}
-                aria-label={t("Direction")}
-                options={[
-                  { value: "up", label: t("Ascending") },
-                  { value: "down", label: t("Descending") },
-                ]}
-                onChange={(way) => setSort(at, { descending: way === "down" })}
-                className="w-36"
-              />
-              <IconButton label={t("Remove")} onClick={() => patch({ sorts: config.sorts.filter((_, i) => i !== at) })}>
-                <X className="size-3.5" />
-              </IconButton>
-            </div>
-          ))}
-          <Button size="sm" className="self-start" icon={<Plus className="size-3.5" />} onClick={() => patch({ sorts: [...config.sorts, { property: (fields.find((p) => !config.sorts.some((s) => s.property === p.id)) ?? TITLE).id, descending: false }] })}>
-            {t("Add sorting")}
-          </Button>
-        </Disclosure>
-        {properties.length > 0 && (
+        {layout !== "metric" && (
+          <Disclosure title={t("Sort")} parts={orNone(config.sorts.map((sort) => nameOf(sort.property) && `${nameOf(sort.property)} ${sort.descending ? "↓" : "↑"}`))} {...section("sort")}>
+            {config.sorts.map((sort, at) => (
+              <div key={at} className="flex items-center gap-1.5">
+                <PickSelect value={sort.property} aria-label={t("Sort")} options={fieldOptions} onChange={(property) => setSort(at, { property })} className="min-w-0 flex-1" />
+                <PickSelect
+                  value={sort.descending ? "down" : "up"}
+                  aria-label={t("Direction")}
+                  options={[
+                    { value: "up", label: t("Ascending") },
+                    { value: "down", label: t("Descending") },
+                  ]}
+                  onChange={(way) => setSort(at, { descending: way === "down" })}
+                  className="w-36"
+                />
+                <IconButton label={t("Remove")} onClick={() => patch({ sorts: config.sorts.filter((_, i) => i !== at) })}>
+                  <X className="size-3.5" />
+                </IconButton>
+              </div>
+            ))}
+            <Button size="sm" className="self-start" icon={<Plus className="size-3.5" />} onClick={() => patch({ sorts: [...config.sorts, { property: (fields.find((p) => !config.sorts.some((s) => s.property === p.id)) ?? TITLE).id, descending: false }] })}>
+              {t("Add sorting")}
+            </Button>
+          </Disclosure>
+        )}
+        {layout !== "metric" && properties.length > 0 && (
           <Disclosure title={t("Visible properties")} parts={[t("{n} of {total}", { n: properties.filter((p) => !config.hidden.includes(p.id)).length, total: properties.length })]} {...section("properties")}>
             {properties.map((property) => (
               <Toggle

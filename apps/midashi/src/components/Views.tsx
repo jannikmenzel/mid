@@ -22,6 +22,7 @@ export interface ViewProps {
   onNew: (values?: Record<string, Value>) => void;
   onConfig: (patch: Partial<ViewConfig>) => unknown;
   onFilter: (filter: Filter) => void;
+  onOpen: (() => void) | null;
 }
 
 const COLUMN: Record<Size, string> = { small: "w-52 shrink-0", medium: "w-64 shrink-0", large: "w-88 shrink-0", auto: "min-w-40 flex-1" };

@@ -27,6 +27,7 @@ pub enum Layout {
     Gallery,
     Timeline,
     Chart,
+    Metric,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -82,6 +83,9 @@ pub struct ViewConfig {
     pub end: Option<String>,
     pub chart: String,
     pub measure: String,
+    pub note: String,
+    pub format: String,
+    pub color: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -158,15 +162,18 @@ pub fn list_views(
     })
 }
 
+pub fn view(conn: &Connection, id: &str) -> AppResult<View> {
+    conn.query_row(&format!("{VIEW} AND v.id = ?1"), [id], to_view)
+        .optional()?
+        .ok_or_else(missing_view)
+}
+
 pub fn query_view(
     conn: &Connection,
     id: String,
     page_id: Option<String>,
 ) -> AppResult<Vec<PageRow>> {
-    let view = conn
-        .query_row(&format!("{VIEW} AND v.id = ?1"), [&id], to_view)
-        .optional()?
-        .ok_or_else(missing_view)?;
+    let view = view(conn, &id)?;
     let ViewConfig {
         filters,
         any,
@@ -431,7 +438,7 @@ fn is_day(text: &str) -> bool {
         })
 }
 
-fn day(text: &str) -> Option<String> {
+pub fn day(text: &str) -> Option<String> {
     let days = match text.strip_prefix("today")? {
         "" => 0,
         shift => shift
@@ -759,6 +766,27 @@ mod tests {
             list_views(&conn, Some("task".into()), None).unwrap()[0].id,
             "task/all"
         );
+    }
+
+    #[test]
+    fn an_older_view_still_loads() {
+        let conn = conn();
+        let config = r#"{"filters":[],"any":false,"sorts":[],"group":"status","chart":"line","measure":"SUM([pages])"}"#;
+        conn.execute(
+            "INSERT INTO views (id, type_id, name, layout, config, position, updated_at)
+             VALUES ('old', 'task', 'Old', 'chart', ?1, 0, '2026-01-01T00:00:00.000Z')",
+            [config],
+        )
+        .unwrap();
+        let old = view(&conn, "old").unwrap();
+        assert_eq!(old.layout, Layout::Chart);
+        let expected = ViewConfig {
+            group: Some("status".into()),
+            chart: "line".into(),
+            measure: "SUM([pages])".into(),
+            ..Default::default()
+        };
+        assert_eq!(old.config, expected);
     }
 
     #[test]

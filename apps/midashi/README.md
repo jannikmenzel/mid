@@ -23,7 +23,7 @@ Midashi keeps notes, tasks and projects as linked pages in a database on your de
 | Databases | Inside any page, each with its own views. Rows are pages, cells are edited in place |
 | Links | `@` or `[[` links a page or creates one. Every page shows what links to it |
 | Types | Own types with properties and a template: text, number, date with time, checkbox, select, web address, files and relations to other pages |
-| Views | Table, list, board, calendar, gallery, timeline or chart, with saved filters, sorting, groups, calculations and visible properties. The filter "This page" shows only what belongs to the open page |
+| Views | Table, list, board, calendar, gallery, timeline, chart or key figure, with saved filters, sorting, groups, calculations and visible properties. The filter "This page" shows only what belongs to the open page |
 | Icons | All Lucide icons in eight colors |
 | Search | Titles and texts of all pages with ⌘K / Ctrl+K |
 | History | Up to 50 earlier texts per page, kept on the device, and a trash |
@@ -83,7 +83,7 @@ Other ZIPs and single `.md` files work too. Links between the files, `[[Wiki lin
 
 ## MCP server
 
-`midashi-mcp` lets Claude and other AI assistants search, read, create and change pages. They can move pages to the trash but not delete them for good. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
+`midashi-mcp` lets Claude and other AI assistants search, read, create and change pages and views. They can move pages to the trash but not delete them for good, and views are only deleted in the app. **Settings / General / MCP server** shows the path and can limit access to reading. On macOS:
 
 ```bash
 claude mcp add midashi -- /Applications/Midashi.app/Contents/MacOS/midashi-mcp

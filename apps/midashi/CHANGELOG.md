@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Key figures: a view can be a tile with one large value, calculated with a formula over its pages, with a line below, percent and color
+- AI assistants can create and change views and put databases into pages
+
 ## [0.1.0] - 2026-12-29
 
 The first release of Midashi, for macOS, Windows and Linux.

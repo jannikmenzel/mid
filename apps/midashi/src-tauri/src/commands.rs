@@ -45,7 +45,7 @@ mid_core::commands! {
     app spaces::arrange_nav(space_id: String, items: Vec<NavSpot>) -> (), "Sets the order of the navigation.";
     app spaces::delete_nav(id: String) -> (), "Removes an entry from the navigation.";
     app views::arrange_views(ids: Vec<String>) -> (), "Sets the order of views.";
-    app views::save_view(input: ViewInput) -> String, "Saves a view.";
+    write views::save_view(input: ViewInput) -> String, "Creates a view without id or changes the one with this id and returns its id. A view belongs to a type, or with block_id to a database block on a page. To change a view, read it with list_views and send it back in full. filters and sorts take the form of query_pages, select options go by id or name. group, date, end, hidden, order, widths and totals use property ids. A chart groups by group, chart is bar, line or donut. The layout metric is a tile with name, one large value and a line below: measure is a formula over the filtered pages such as SUMIF([Status]; \"Done\"; [Credits]) / SUM([Credits]), note is a text that may hold formulas in braces such as of {SUM([Credits])} credits, format is number or percent, color is one of the colors for icons. Columns in formulas are [property id] or [name] and are stored as ids, options are compared by name, decimals have a point, values are separated by semicolons. Without measure the pages are counted.";
     app views::delete_view(id: String) -> (), "Deletes a view.";
     app files::get_file(id: String) -> File, "Returns name and size of a file.";
     app pages::data_version() -> i64, "Changes when another process wrote to the database.";
@@ -124,6 +124,7 @@ mod tests {
                 "set_value",
                 "trash_page",
                 "restore_page",
+                "save_view",
                 "get_settings"
             ]
         );

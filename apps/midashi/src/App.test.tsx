@@ -619,6 +619,42 @@ describe("Midashi", () => {
     await waitFor(() => expect([...backend.pages.values()].filter((page) => String(page.values.project) === garden)).toHaveLength(2));
   });
 
+  it("shows a key figure in a page that follows the data and opens the database", async () => {
+    const id = backend.add("Dig", "", { type_id: "task", values: { status: "done", effort: 3 } });
+    backend.add("Water", "", { type_id: "task", values: { status: "todo", effort: 1 } });
+    backend.add("Garden", "[Task](midashi://database/kpi)");
+    backend.views.push({ ...backend.views[1], id: "kpi-1", block_id: "kpi", name: "Progress", layout: "metric", config: { ...backend.views[1].config, measure: 'SUMIF([status]; "Done"; [effort]) / SUM([effort])', note: "of {SUM([effort])} hours", format: "percent" } });
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await screen.findByRole("button", { name: /^Progress ?75% ?of 4 hours$/ });
+    expect(screen.queryByRole("button", { name: "Progress" })).toBeNull();
+    backend.get(id).values.effort = 1;
+    await act(async () => dataChanged());
+    await press(/^Progress ?50% ?of 2 hours$/);
+    await waitFor(() => expect(window.history.state.params.id).toBe("task"));
+  });
+
+  it("sets up a key figure", async () => {
+    backend.add("Dig", "", { type_id: "task", values: { effort: 3 } });
+    backend.add("Garden", "[Task](midashi://database/kpi)");
+    backend.views.push({ ...backend.views[1], id: "kpi-1", block_id: "kpi", name: "Hours", layout: "metric" });
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await screen.findByRole("button", { name: /^Hours ?1$/ });
+    await press("Edit view");
+    const line = await screen.findByRole("textbox", { name: /^Line below/ });
+    fireEvent.change(line, { target: { value: "of {SUM([Nope])}" } });
+    expect(await screen.findByText("There is no column [Nope]")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(line, { target: { value: "{SUM([Effort])} hours" } });
+    await press("Percent");
+    await press("Save");
+    await screen.findByRole("button", { name: /^Hours ?100% ?3 hours$/ });
+    expect(backend.views.find((view) => view.id === "kpi-1")?.config).toMatchObject({ note: "{SUM([effort])} hours", format: "percent" });
+  });
+
   it("reads numbers the way they are shown", () => {
     expect(["1,500", "1,501.5", "1.5", "-2", "1,5", "x", ""].map(parseNumber)).toEqual([1500, 1501.5, 1.5, -2, 1.5, null, null]);
   });
