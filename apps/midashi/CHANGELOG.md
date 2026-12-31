@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Changed
 
 - On narrow screens the page title has its own line, and the buttons below the properties fit
+- The table of contents opens below the page title instead of in a popup. The contents block is gone
 - Formulas suggest columns and functions while you type
 
 ## [0.1.0] - 2026-12-29

@@ -8,7 +8,6 @@ import { useApp } from "../lib/app";
 import { BlockHandle } from "./BlockHandle";
 import { CodeColors, codeView } from "./code";
 import { CodeLanguage } from "./CodeLanguage";
-import { contentsView } from "./ContentsBlock";
 import { ColumnKeys, columnView } from "./columns";
 import { databaseView, PageContext } from "./DatabaseBlock";
 import { addFiles, filesChanged, pickers, pictureView, targetOf } from "./files";
@@ -45,7 +44,7 @@ const Move = Extension.create({
   },
 });
 
-const VIEWS: Record<string, () => NodeViewRenderer> = { image: () => pictureView, database: () => databaseView, contents: () => contentsView, tex: () => texView, texBlock: () => texView, codeBlock: () => codeView, column: () => columnView };
+const VIEWS: Record<string, () => NodeViewRenderer> = { image: () => pictureView, database: () => databaseView, tex: () => texView, texBlock: () => texView, codeBlock: () => codeView, column: () => columnView };
 const shown = schemaExtensions.map((extension) => (extension.name in VIEWS ? (extension as Node).extend({ addNodeView: VIEWS[extension.name] }) : extension));
 
 export function Editor({ initial, onChange, pageId, compact = false, autoFocus = false, onReady }: EditorProps) {

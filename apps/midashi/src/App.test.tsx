@@ -332,7 +332,7 @@ describe("Midashi", () => {
     await waitFor(async () => expect(((await screen.findByRole("textbox", { name: "Title" })) as HTMLTextAreaElement).value).toBe("Garden (copy)"));
   });
 
-  it("finds words of the open page in the main search and lists its headings", async () => {
+  it("finds words of the open page in the main search", async () => {
     backend.add("Garden", "# Spring\n\nSow the seeds\n\n## Beds\n\nMore");
     backend.add("Shed", "Old seeds");
     show();
@@ -347,20 +347,26 @@ describe("Midashi", () => {
     await act(async () => fireEvent.click(screen.getAllByRole("option")[0]));
     expect(page.querySelector(".hit")?.textContent).toBe("seeds");
     expect(screen.queryByRole("button", { name: "Find in this page" })).toBeNull();
-    await press("Contents");
-    expect(await screen.findByRole("button", { name: "Beds" })).toBeTruthy();
   });
 
-  it("shows the headings of the page in a contents block", async () => {
-    const id = backend.add("Garden", "[TOC]\n\n# Spring\n\nSow\n\n## Beds\n\nMore\n");
-    show();
+  it("shows the headings below the title and remembers it", async () => {
+    backend.add("Garden", "# Spring\n\nSow\n\n## Beds\n\nMore\n");
+    const view = show();
     await nav("All pages");
     await press("Garden");
     await editor();
-    const list = within(await screen.findByRole("navigation", { name: "Contents" }));
+    expect(screen.queryByRole("navigation", { name: "Contents" })).toBeNull();
+    await press("Contents");
+    const list = within(screen.getByRole("navigation", { name: "Contents" }));
     expect(list.getAllByRole("button").map((button) => button.textContent)).toEqual(["Spring", "Beds"]);
     await act(async () => fireEvent.click(list.getByRole("button", { name: "Beds" })));
-    expect(bodyOf(id)).toContain("[TOC]");
+    view.unmount();
+    show();
+    await nav("All pages");
+    await press("Garden");
+    await screen.findByRole("navigation", { name: "Contents" });
+    await press("Contents");
+    expect(screen.queryByRole("navigation", { name: "Contents" })).toBeNull();
   });
 
   it("calculates below a simple table", async () => {

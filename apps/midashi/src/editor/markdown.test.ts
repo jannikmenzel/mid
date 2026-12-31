@@ -76,7 +76,6 @@ describe("Markdown stays as it is", () => {
     "math with a dollar": "a $$ x = 5\\$ $$ b\n",
     columns: "<!-- columns: 60 40 -->\n\n# A\n\n- b\n\n<!-- column -->\n\n<!-- /columns -->\n\nend\n\n<!-- columns -->\n\na\n\n<!-- column -->\n\n<details>\n<summary>T</summary>\n\nb\n\n</details>\n\n<!-- column -->\n\n<!-- totals: [\"\"] -->\n\n| a |\n| - |\n\n<!-- /columns -->\n",
     rule: "a\n\n---\n\nb\n",
-    contents: "[TOC]\n\n# One\n\n> [TOC]\n\n\\[TOC]\n",
     database: "a\n\n[Tasks \\[old\\]](midashi://database/a-1)\n\n[](midashi://database/b)\n",
     "blank lines": "a\n\n&nbsp;\n\nb\n",
   };
@@ -286,7 +285,6 @@ const { blocks } = fc.letrec<{ blocks: JSONContent[]; block: JSONContent; list: 
     fc.record({ level: fc.integer({ min: 1, max: 6 }), content: line }).map(({ level, content }) => node("heading", content, { level })),
     code,
     fc.constant(node("horizontalRule", [])),
-    fc.constant(node("contents", [])),
     fc.constantFrom("x", "a\n\nb", "", "$$", "\\frac{1}{2}\n# a").map((source) => node("texBlock", [], { source })),
     word.map((name): JSONContent => ({ type: "database", attrs: { block: "b-1", name: clean(name).replace(/\s+/g, " ").trim() } })),
     tie("list") as fc.Arbitrary<JSONContent>,
@@ -305,14 +303,6 @@ const { blocks } = fc.letrec<{ blocks: JSONContent[]; block: JSONContent; list: 
 }));
 
 const columns = fc.record({ parts: fc.array(blocks, { minLength: 2, maxLength: 4 }), sized: fc.boolean() }).map(({ parts, sized }) => node("columns", parts.map((content) => node("column", content, { share: sized ? 25 : null }))));
-
-describe("a table of contents", () => {
-  it("is a line with only [TOC], in any case", () => {
-    expect(fromMd("[toc]\n").content).toEqual([{ type: "contents" }]);
-    expect(fromMd("[TOC] a\n").content?.[0].type).toBe("paragraph");
-    expect(fromMd("- [TOC]\n").content?.[0].type).toBe("bulletList");
-  });
-});
 
 describe("anything written in the editor survives", () => {
   it("columns", async () => {

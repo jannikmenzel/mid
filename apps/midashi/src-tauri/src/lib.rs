@@ -29,7 +29,6 @@ A line with only [Name](midashi://database/<block_id>) shows a database with vie
 save_view creates and changes views, of a type or of such a block, delete_view deletes them. \
 To put a new database into a page, make up a new block_id (a UUID), save at least one view with this block_id and the type_id of an existing type, then add the line [Name](midashi://database/<block_id>) as its own paragraph with append_page or save_body. \
 Never reuse a block_id, blocks with the same one share their views. Without its line in any page a block loses its views. \
-A line with only [TOC] shows the table of contents of the page. \
 Checklists are - [ ] and - [x], callouts are > [!note], > [!tip], > [!important], > [!warning] or > [!caution], collapsed parts are <details><summary>. \
 Formulas are LaTeX as $x^2$ in the text or between $$ lines, write a plain dollar sign as \\$. Code blocks with the language mermaid are shown as diagrams. \
 A picture with a width in pixels is ![Name|400](midashi://file/<id>). \

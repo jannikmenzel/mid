@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, PanelRight, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
-import { Button, dataChanged, DeleteButton, errorMessage, ErrorNote, IconButton, Sheet, Skeleton, t, Textarea, useDataChanged, useQuery, useToast } from "@mid/ui";
+import { Copy, List, PanelRight, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
+import { Button, dataChanged, DeleteButton, errorMessage, ErrorNote, IconButton, Sheet, Skeleton, t, Textarea, useDataChanged, useQuery, useRemembered, useToast } from "@mid/ui";
 import type { Editor as LiveEditor } from "@tiptap/core";
 import { Editor } from "../editor/Editor";
 import { api, type Page, type PageChange, type Value } from "../lib/api";
@@ -8,7 +8,7 @@ import { useApp } from "../lib/app";
 import { useDocument } from "../lib/document";
 import { useBeforeLeave } from "../lib/leave";
 import { queries } from "../lib/queries";
-import { Contents } from "./Contents";
+import { Contents, useHeadings } from "./Contents";
 import { IconPicker } from "./IconPicker";
 import { PagePanel } from "./PagePanel";
 import { Versions } from "./Versions";
@@ -83,6 +83,9 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
     return () => showEditor(null);
   }, [id, live]);
 
+  const headings = useHeadings(live);
+  const [listed, setListed] = useRemembered<"" | "open">(`midashi:contents:${id}`, "");
+
   const home = page?.space_id;
   useEffect(() => {
     if (home) followSpace(home);
@@ -150,12 +153,17 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
         <IconPicker size="lg" icon={page.icon} fallback={types?.find((type) => type.id === page.type_id)?.icon} onChange={(icon) => change({ icon })} />
         <Title page={page} focus={focusTitle} onSave={(title) => change({ title })} onEnter={focusText} />
         <div className="ml-auto flex items-center gap-1">
-          {live && <Contents key={editorKey} editor={live} />}
+          {headings.length > 1 && (
+            <IconButton label={t("Contents")} aria-expanded={listed === "open"} active={listed === "open"} onClick={() => setListed(listed ? "" : "open")}>
+              <List className="size-4 touch:size-5" />
+            </IconButton>
+          )}
           <IconButton label={t("Properties")} onClick={openDetails}>
             <PanelRight className="size-4 touch:size-5" />
           </IconButton>
         </div>
       </div>
+      {live && listed && headings.length > 1 && <Contents editor={live} headings={headings} />}
       <div ref={body}>
         {long ? (
           <div className="flex flex-col gap-2">

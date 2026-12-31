@@ -72,7 +72,6 @@ pub fn plain(markdown: &str) -> String {
         .filter(|line| {
             let line = line.trim_start_matches(['>', ' ']);
             !HIDDEN.iter().any(|mark| line.starts_with(mark))
-                && !line.trim_end().eq_ignore_ascii_case("[TOC]")
         })
         .map(|line| {
             let line = line
@@ -336,7 +335,6 @@ mod tests {
         assert_eq!(targets(text, PAGE), ["day:2026-03-01", "x-1"]);
         assert_eq!(plain("# A [b](midashi://page/x) **c**\n- d"), "A b c d");
         assert_eq!(plain("[b](https://a.b)"), "b https://a.b)");
-        assert_eq!(plain("[TOC]\n\n# A\n\n[TOC] b"), "A TOC b");
         assert_eq!(plain("<!-- widths: 120 auto -->\n\n| a |"), "a");
         assert_eq!(
             plain("<!-- totals: [\"SUM([a])\"] -->\n\n| a |\n\n<!-- columns: 60 40 -->\n\nb\n\n<!-- column -->\n\nc\n\n<!-- /columns -->"),

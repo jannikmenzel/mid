@@ -1,5 +1,5 @@
 import type { ChainedCommands } from "@tiptap/core";
-import { AtSign, ChevronRight, Code, Columns2, Columns3, Database, Heading1, Heading2, Heading3, Info, List, ListChecks, ListOrdered, Minus, Paperclip, Pilcrow, Radical, Sigma, Table, TableOfContents, TextQuote, Workflow, type LucideIcon } from "lucide-react";
+import { AtSign, ChevronRight, Code, Columns2, Columns3, Database, Heading1, Heading2, Heading3, Info, List, ListChecks, ListOrdered, Minus, Paperclip, Pilcrow, Radical, Sigma, Table, TextQuote, Workflow, type LucideIcon } from "lucide-react";
 import { t } from "@mid/ui";
 import { insertColumns } from "./columns";
 import { pickers } from "./files";
@@ -33,7 +33,6 @@ export const BLOCKS: Block[] = [
   { id: "columns-2", label: t("2 columns"), words: "columns beside spalten nebeneinander", icon: Columns2, insert: (c) => c.command(insertColumns(2)) },
   { id: "columns-3", label: t("3 columns"), words: "columns beside spalten nebeneinander", icon: Columns3, insert: (c) => c.command(insertColumns(3)) },
   { id: "database", label: t("Database"), words: "table board list calendar gallery timeline chart tabelle datenbank board liste kalender galerie", icon: Database, insert: (c) => c.insertContent([{ type: "database", attrs: { block: crypto.randomUUID(), name: "" } }, paragraph]) },
-  { id: "contents", label: t("Contents"), words: "toc table of contents headings inhaltsverzeichnis gliederung", icon: TableOfContents, insert: (c) => c.insertContent([{ type: "contents" }, paragraph]) },
   { id: "table", label: t("Simple table"), words: "grid einfache tabelle", icon: Table, insert: (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }) },
   { id: "page", label: t("Link a page"), words: "seite link mention", icon: AtSign, insert: (c) => c.insertContent("@") },
   {

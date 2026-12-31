@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
-import { List } from "lucide-react";
-import { IconButton, t, useFloatingPanel } from "@mid/ui";
+import { cx, t } from "@mid/ui";
 import { headingsOf, jumpTo, type Heading } from "../editor/contents";
-import { PopList } from "./PopList";
 
 const same = (a: Heading[], b: Heading[]) => a.length === b.length && a.every((heading, i) => heading.pos === b[i].pos && heading.level === b[i].level && heading.text === b[i].text);
 
-export function useHeadings(editor: Editor): Heading[] {
-  const [headings, setHeadings] = useState(() => headingsOf(editor.state.doc));
+export function useHeadings(editor: Editor | null): Heading[] {
+  const [headings, setHeadings] = useState<Heading[]>([]);
   useEffect(() => {
+    if (!editor) return setHeadings([]);
     let timer = 0;
     const read = () => {
       const next = headingsOf(editor.state.doc);
@@ -29,29 +28,17 @@ export function useHeadings(editor: Editor): Heading[] {
   return headings;
 }
 
-export function Contents({ editor }: { editor: Editor }) {
-  const headings = useHeadings(editor);
-  const popover = useFloatingPanel(330, 260, t("Contents"));
-  if (headings.length < 2) return null;
+export function Contents({ editor, headings }: { editor: Editor; headings: Heading[] }) {
   return (
-    <div ref={popover.anchor}>
-      <IconButton label={t("Contents")} aria-haspopup="menu" aria-expanded={popover.open} active={popover.open} onClick={() => (popover.open ? popover.hide() : popover.show())}>
-        <List className="size-4 touch:size-5" />
-      </IconButton>
-      {popover.panel(
-        <PopList
-          search={false}
-          items={headings.slice(0, 400).map(({ pos, level, text }) => ({
-            id: String(pos),
-            label: text,
-            content: <span style={{ paddingLeft: Math.min(level, 4) * 14 }}>{text}</span>,
-            run: () => {
-              popover.hide();
-              jumpTo(editor, pos);
-            },
-          }))}
-        />,
-      )}
-    </div>
+    <nav aria-label={t("Contents")} className="flex flex-col border-y border-fg/12 py-2">
+      {headings.map(({ pos, level, text }) => (
+        <button key={pos} type="button" onClick={() => jumpTo(editor, pos)} className={cx("-mx-2 flex items-stretch rounded-md px-2 text-left text-body hover:bg-hover hover:text-fg", level ? "text-muted" : "font-medium")}>
+          {Array.from({ length: Math.min(level, 4) }, (_, step) => (
+            <span key={step} aria-hidden className="ml-1 w-4 shrink-0 border-l border-fg/12" />
+          ))}
+          <span className="min-w-0 flex-1 py-1 wrap-anywhere touch:py-2">{text}</span>
+        </button>
+      ))}
+    </nav>
   );
 }

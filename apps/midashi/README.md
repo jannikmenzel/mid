@@ -65,7 +65,7 @@ Everything is in the database `midashi.db` and the folder `files` next to it:
 | Windows | `%APPDATA%\app.midashi\` |
 | Linux | `~/.local/share/app.midashi/` |
 
-Texts are plain Markdown. Links to pages are `[Title](midashi://page/<id>)`, files are `![Name](midashi://file/<id>)`. A database in a page is a line with `[Name](midashi://database/<id>)`, a table of contents is a line with `[TOC]`. The text of a link does not follow when a page is renamed. Images from the web are not loaded, their address is shown instead.
+Texts are plain Markdown. Links to pages are `[Title](midashi://page/<id>)`, files are `![Name](midashi://file/<id>)`. A database in a page is a line with `[Name](midashi://database/<id>)`. The text of a link does not follow when a page is renamed. Images from the web are not loaded, their address is shown instead.
 
 ## Sync
 

@@ -19,7 +19,6 @@ const SIZED = /^([^]*)\|(\d{2,4})$/;
 const COLUMNS = /^<!-- columns(?:: ([1-9]\d?(?: [1-9]\d?){1,3}))? -->$/;
 const COLUMN = "<!-- column -->";
 const COLUMNS_END = "<!-- /columns -->";
-const CONTENTS = "[TOC]";
 const DETAILS_START = /^<details[\s>]/i;
 const DETAILS_END = /^<\/details>$/i;
 const CONTROLS = /[\u0000-\u0008\u000b\u000e-\u001f\u007f-\u009f]/g;
@@ -96,7 +95,6 @@ function readList(list: List, reader: Reader): JSONContent[] {
     if (task && list.ordered) throw new Unsupported();
     const content = readBlocks(item.children, reader, true);
     if (!content.length) content.push(paragraph());
-    if (content[0].type === "contents") content[0] = paragraph([text(CONTENTS, [])]);
     if (content[0].type !== "paragraph") throw new Unsupported();
     const type = task ? "taskList" : list.ordered ? "orderedList" : "bulletList";
     if (last(lists)?.type !== type) lists.push({ type, ...(list.ordered && { attrs: { start: (list.start ?? 1) + index } }), content: [] });
@@ -158,7 +156,6 @@ function readBlock(node: RootContent, reader: Reader): JSONContent[] {
     case "paragraph": {
       const database = readDatabase(node.children);
       if (database) return [database];
-      if (reader.source.slice(node.position!.start.offset, node.position!.end.offset).trim().toUpperCase() === CONTENTS && node.children[0].type === "text") return [{ type: "contents" }];
       const [only] = node.children;
       if (node.children.length === 1 && only.type === "inlineMath" && only.value.trim() && !only.value.includes("$") && reader.source.startsWith("$$", only.position!.start.offset)) return [{ type: "texBlock", attrs: { source: only.value.trim() } }];
       const content = readInline(node.children, reader);
@@ -571,8 +568,6 @@ function writeBlock(node: JSONContent): RootContent[] {
       const name = String(node.attrs?.name ?? "").replace(/\s+/g, " ").trim();
       return [{ type: "paragraph", children: [{ type: "link", url: `${DATABASE_LINK}${node.attrs?.block}`, title: null, children: name ? [{ type: "text", value: name }] : [] }] }];
     }
-    case "contents":
-      return [{ type: "html", value: CONTENTS }];
     case "texBlock":
       return [{ type: "math", value: String(node.attrs?.source ?? "") }];
     case "columns": {
