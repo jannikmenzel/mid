@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { setLang } from "@mid/ui";
 import signatures from "../../src-tauri/data/functions.json";
 import type { PageRow, Property, View, ViewConfig } from "./api";
-import { calculate, SIGNATURES, textToIds, textToNames } from "./formula";
+import { calculate, completionsAt, SIGNATURES, textToIds, textToNames } from "./formula";
 import { EMPTY_CONFIG } from "./labels";
 import { metricOf, noteError } from "./metric";
 
@@ -47,6 +47,25 @@ describe("key figures", () => {
     expect(textToNames("{SUM([p3]", fields)).toBe("{SUM([LP]");
     expect([noteError(stored, new Map(fields.map(({ id }) => [id, []]))), noteError("{}", new Map())]).toEqual([null, "The formula is not finished"]);
   });
+});
+
+it("suggests columns and functions for the word at the caret", () => {
+  const labels = (text: string, braces = false, caret = text.length) => completionsAt(text, caret, properties, braces).map((entry) => entry.label);
+  const apply = (text: string, label: string, caret = text.length) => {
+    const entry = completionsAt(text, caret, properties).find((found) => found.label === label)!;
+    const written = text.slice(0, entry.from) + entry.text + text.slice(entry.to);
+    return `${written.slice(0, entry.caret)}|${written.slice(entry.caret)}`;
+  };
+  expect(labels("SUM([LP]) / st")).toEqual(["Status", "STDEV"]);
+  expect(labels("[")).toEqual(["Bewertung", "Kürzel", "LP", "Status"]);
+  expect(labels("[tu")).toEqual(["Bewertung", "Status"]);
+  expect([labels(""), labels("SUM("), labels("[LP]"), labels('"st'), labels("12")]).toEqual([[], [], [], [], []]);
+  expect([labels("st", true), labels("of {SUM([LP])} st", true), labels("of {st", true)]).toEqual([[], [], ["Status", "STDEV"]]);
+  expect(apply("SUM(l", "LP")).toBe("SUM([LP]|");
+  expect(apply("SUM([l])", "LP", 6)).toBe("SUM([LP]|)");
+  expect(apply("1 + su", "SUM")).toBe("1 + SUM(|)");
+  expect(apply("row", "ROWS")).toBe("ROWS()|");
+  expect(apply("av([LP])", "AVG", 2)).toBe("AVG(|[LP])");
 });
 
 it("the MCP server knows the same functions", () => {

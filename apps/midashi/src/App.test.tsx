@@ -765,6 +765,13 @@ describe("Midashi", () => {
     await press("Cancel");
     await press("Edit view");
     const line = await screen.findByRole("textbox", { name: /^Line below/ });
+    fireEvent.change(line, { target: { value: "{su" } });
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toContain("SUM(column)");
+    fireEvent.keyDown(line, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.change(line, { target: { value: "{SUM([eff" } });
+    fireEvent.keyDown(line, { key: "Enter" });
+    expect((line as HTMLInputElement).value).toBe("{SUM([Effort]");
     fireEvent.change(line, { target: { value: "of {SUM([Nope])}" } });
     expect(await screen.findByText("There is no column [Nope]")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);

@@ -7,6 +7,7 @@ import { BUILT_IN, CHARTS, EMPTY_CONFIG, FORMATS, LAYOUTS, opsOf, SIZES, TITLE }
 import { noteError } from "../lib/metric";
 import { moved } from "../lib/order";
 import { dateProperty, endProperty, groupProperty, GROUPS, nestProperty, nests, ordered } from "../lib/rows";
+import { FormulaField } from "./FormulaField";
 import { PageIcon } from "./PageIcon";
 import { failing, FormulaInput, type TotalInput } from "./Totals";
 import { presetsFor } from "../lib/totals";
@@ -174,7 +175,7 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
           {layout === "metric" && (
             <>
               <Field label={t("Line below")} hint={badNote && <span className="text-neg">{badNote}</span>}>
-                <Input value={note} placeholder={t("of {ROWS()} entries")} onChange={(e) => setNote(e.target.value)} />
+                <FormulaField line value={note} fields={input.fields} label={t("Line below")} placeholder={t("of {ROWS()} entries")} onChange={setNote} />
               </Field>
               <Segmented items={FORMATS} value={config.format || "number"} onChange={(format) => patch({ format })} />
             </>

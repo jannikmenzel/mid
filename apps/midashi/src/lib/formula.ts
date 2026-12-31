@@ -447,3 +447,46 @@ export function functionAt(text: string, caret: number): FunctionInfo | null {
   }
   return null;
 }
+
+export interface Completion {
+  id: string;
+  label: string;
+  values: string | null;
+  text: string;
+  from: number;
+  to: number;
+  caret: number;
+}
+
+const openBrace = (text: string) => {
+  const start = text.lastIndexOf("{");
+  return start > text.lastIndexOf("}") ? start + 1 : -1;
+};
+
+export function completionsAt(text: string, caret: number, fields: Named[], braces = false): Completion[] {
+  const start = braces ? openBrace(text.slice(0, caret)) : 0;
+  if (start < 0) return [];
+  const before = text.slice(start, caret);
+  if ((before.match(/"/g)?.length ?? 0) % 2) return [];
+  const bracket = /\[([^[\]]*)$/.exec(before);
+  const word = bracket ? bracket[1] : (/(?<![\p{L}\d_\]])\p{L}[\p{L}\d_]*$/u.exec(before)?.[0] ?? "");
+  if (!bracket && !word) return [];
+  const from = caret - (bracket?.[0] ?? word).length;
+  const wanted = fold(word);
+  const ranked = <T>(list: T[], names: (entry: T) => string[]) => {
+    const starts = (entry: T) => names(entry).some((name) => fold(name).startsWith(wanted));
+    return [...list.filter(starts), ...list.filter((entry) => !starts(entry) && fold(names(entry)[0]).includes(wanted))];
+  };
+  const columns = ranked(fields, (field) => [field.name]).map((field): Completion => {
+    const written = `[${field.name}]`;
+    return { id: `column ${field.id}`, label: field.name, values: null, text: written, from, to: caret + (bracket && text[caret] === "]" ? 1 : 0), caret: from + written.length };
+  });
+  if (bracket) return columns;
+  const infos = functions();
+  const calls = ranked(FUNCTIONS.map((entry, at) => ({ names: entry.names, info: infos[at] })), ({ names, info }) => [info.name, ...names]).map(({ info }): Completion => {
+    const called = text[caret] === "(";
+    return { id: `function ${info.name}`, label: info.name, values: info.values, text: info.name + (called ? "" : "()"), from, to: caret, caret: from + info.name.length + (info.values || called ? 1 : 2) };
+  });
+  const first = (entry: Completion) => (fold(entry.label).startsWith(wanted) ? 0 : 1);
+  return [...columns, ...calls].sort((a, b) => first(a) - first(b));
+}
