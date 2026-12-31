@@ -4,8 +4,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
 ### Added
 
+- Midashi for Android
 - Key figures: a view can be a tile with one large value, calculated with a formula over its pages, with a line below and a bar for percent
 - Subrows: a table can show pages below the page they belong to, for example the parts of a course. Totals only count the main rows
 - Tables remember which groups and subrows are open
