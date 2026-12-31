@@ -125,9 +125,9 @@
       }
     },
     "midashi": {
-      "tagline": "Notes, tasks and projects as linked pages, local on the desktop.",
+      "tagline": "Notes, tasks and projects as linked pages, local on phone and desktop.",
       "title": "Midashi: Pages, types and links, local and open source",
-      "description": "Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows and Linux.",
+      "description": "Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows, Linux and Android.",
       "highlights": {
         "page": { "title": "Databases in every page", "text": "Text, checklists and databases in one editor. Press / to insert blocks and @ to link other pages." },
         "board": { "title": "Tasks on a board", "text": "Drag a task to the next column and its status changes with it." },
@@ -139,12 +139,12 @@
         "editor": { "title": "Editor", "text": "Blocks on the screen, Markdown in the database." },
         "links": { "title": "Links", "text": "Every page shows where it is linked from." },
         "types": { "title": "Types", "text": "With properties, files, relations and a template." },
-        "views": { "title": "Views", "text": "Table, board, list, calendar or gallery with filters, sorting and groups." },
+        "views": { "title": "Views", "text": "Table, board, list, calendar, gallery, timeline, chart or key figure with filters, sorting and groups." },
         "history": { "title": "History", "text": "Earlier texts of a page and a trash." },
         "sync": { "title": "Encrypted sync", "text": "The server sees neither texts nor images." },
         "transfer": { "title": "Import and export", "text": "Markdown files, alone or as a ZIP with attachments." }
       },
-      "platforms": "macOS, Windows and Linux",
+      "platforms": "macOS, Windows, Linux and Android",
       "faq": {
         "free": { "q": "What does Midashi cost?", "a": "Nothing. Midashi is open source under the AGPL-3.0. You need no account, and there is no subscription and no advertising." },
         "data": { "q": "Where are my pages?", "a": "In a database on your device. For sync you choose a WebDAV folder yourself. Texts and files are encrypted before the upload." },

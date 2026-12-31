@@ -125,9 +125,9 @@
       }
     },
     "midashi": {
-      "tagline": "Notizen, Aufgaben und Projekte als verknüpfte Seiten, lokal auf dem Desktop.",
+      "tagline": "Notizen, Aufgaben und Projekte als verknüpfte Seiten, lokal auf Handy und Desktop.",
       "title": "Midashi: Seiten, Typen und Links, lokal und Open Source",
-      "description": "Midashi verbindet Notizen, Aufgaben und Projekte als Seiten mit Eigenschaften und Links. Ohne Cloud-Konto, mit verschlüsseltem Sync, für macOS, Windows und Linux.",
+      "description": "Midashi verbindet Notizen, Aufgaben und Projekte als Seiten mit Eigenschaften und Links. Ohne Cloud-Konto, mit verschlüsseltem Sync, für macOS, Windows, Linux und Android.",
       "highlights": {
         "page": { "title": "Datenbanken in jeder Seite", "text": "Text, Checklisten und Datenbanken in einem Editor. Mit / fügst du Blöcke ein, mit @ verlinkst du andere Seiten." },
         "board": { "title": "Aufgaben als Board", "text": "Zieh eine Aufgabe in die nächste Spalte, und ihr Status ändert sich mit." },
@@ -139,12 +139,12 @@
         "editor": { "title": "Editor", "text": "Blöcke auf dem Bildschirm, Markdown in der Datenbank." },
         "links": { "title": "Links", "text": "Jede Seite zeigt, von wo sie verlinkt ist." },
         "types": { "title": "Typen", "text": "Mit Eigenschaften, Dateien, Verknüpfungen und Vorlage." },
-        "views": { "title": "Ansichten", "text": "Tabelle, Board, Liste, Kalender oder Galerie mit Filter, Sortierung und Gruppen." },
+        "views": { "title": "Ansichten", "text": "Tabelle, Board, Liste, Kalender, Galerie, Zeitleiste, Diagramm oder Kennzahl mit Filter, Sortierung und Gruppen." },
         "history": { "title": "Verlauf", "text": "Frühere Texte einer Seite und ein Papierkorb." },
         "sync": { "title": "Verschlüsselter Sync", "text": "Der Server sieht weder Texte noch Bilder." },
         "transfer": { "title": "Import und Export", "text": "Markdown-Dateien, einzeln oder als ZIP mit Anhängen." }
       },
-      "platforms": "macOS, Windows und Linux",
+      "platforms": "macOS, Windows, Linux und Android",
       "faq": {
         "free": { "q": "Was kostet Midashi?", "a": "Nichts. Midashi ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
         "data": { "q": "Wo liegen meine Seiten?", "a": "In einer Datenbank auf deinem Gerät. Für den Sync wählst du selbst einen WebDAV-Ordner. Texte und Dateien werden vor dem Hochladen verschlüsselt." },

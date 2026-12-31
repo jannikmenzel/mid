@@ -189,6 +189,7 @@ export const apps: Record<Slug, App> = {
       ["macos", ["apple", "intel"]],
       ["windows", ["setup", "msi"]],
       ["linux", ["appimage", "deb", "rpm"]],
+      ["android", ["apk"]],
     ],
   },
 };

@@ -93,7 +93,7 @@ The calorie target, Health Connect, the product database and the data folder are
 
 ## <img src="apps/midashi/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midashi
 
-**Pages, types and links in one local app for the desktop.**
+**Pages, types and links in one local app for phone and desktop.**
 
 <img src="apps/midashi/docs/screenshots/overview.webp" alt="Midashi home page of a space with its navigation, open tasks in a table and books on shelves" />
 
@@ -104,7 +104,7 @@ The calorie target, Health Connect, the product database and the data folder are
 | Databases | Inside any page. Rows are pages, cells are edited in place, with sums, averages and own formulas below the columns |
 | Links | Links between pages with backlinks, search in all titles and texts |
 | Types | Own types with properties, relations, files and templates |
-| Views | Table, list, board, calendar, gallery, timeline or chart with saved filters, sorting and groups |
+| Views | Table, list, board, calendar, gallery, timeline, chart or key figure with saved filters, sorting, groups and subrows |
 | Data | Encrypted sync, history and trash, import and export of Markdown |
 
 | | |
@@ -133,7 +133,7 @@ Downloads are on [Releases](https://github.com/jannikmenzel/mid/releases), filte
 - **macOS:** open the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag the app into **Applications**. The apps are not notarized, so allow them once under **System Settings / Privacy & Security / Open Anyway**.
 - **Windows:** run the `x64-setup.exe`. The installer is not signed, so click **More info / Run anyway** if SmartScreen warns.
 - **Linux:** make the `.AppImage` executable with `chmod +x`, or install the `.deb` with `sudo apt install ./<App>_*_amd64.deb`.
-- **Android (Midas, Midori):** open the `android_aarch64.apk` on the phone and allow installs from your browser or file manager once.
+- **Android (Midas, Midori, Midashi):** open the `android_aarch64.apk` on the phone and allow installs from your browser or file manager once.
 
 ## Privacy
 

@@ -4,9 +4,9 @@
 
 # Midashi
 
-**Pages, types and links in one local app for the desktop.**
+**Pages, types and links in one local app for phone and desktop.**
 
-[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../../LICENSE)
+[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midashi-v*)](https://github.com/jannikmenzel/mid/releases?q=midashi&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../../LICENSE) [![Platform: macOS, Windows, Linux, Android](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-lightgrey.svg)](#installation) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jannikmenzel)
 
 </div>
 
@@ -28,7 +28,7 @@ Midashi keeps notes, tasks and projects as linked pages in a database on your de
 | Search | Titles and texts of all pages with ⌘K / Ctrl+K |
 | History | Up to 50 earlier texts per page, kept on the device, and a trash |
 | Import and export | Markdown files, ZIPs from other apps and Midashi's own ZIP |
-| Other | App lock, encrypted sync over WebDAV, MCP server, light and dark theme, English and German |
+| Other | App lock, encrypted sync over WebDAV, MCP server, light and dark theme, English and German, Android |
 
 ## Screenshots
 
@@ -52,6 +52,7 @@ All downloads are on [Releases](https://github.com/jannikmenzel/mid/releases?q=m
 - **macOS:** open the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag Midashi into **Applications**. The app is not notarized, so allow it once under **System Settings / Privacy & Security / Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/Midashi.app`.
 - **Windows:** run the `x64-setup.exe` or the `.msi`. The installer is not signed, so click **More info / Run anyway** if SmartScreen warns.
 - **Linux:** make the `.AppImage` executable with `chmod +x`, or install the `.deb` with `sudo apt install ./Midashi_*_amd64.deb`.
+- **Android:** open the `android_aarch64.apk` on the phone and allow installs from your browser or file manager once.
 
 Midashi offers new versions by itself. This can be turned off in **Settings / General / Updates**.
 
