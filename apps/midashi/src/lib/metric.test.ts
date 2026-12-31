@@ -24,15 +24,15 @@ describe("key figures", () => {
 
   it("calculate grade, progress and open credits", () => {
     expect(metric({ measure: GRADE }).value).toBe("1.8");
-    expect(metric({ measure: PROGRESS, format: "percent" }).value).toBe("75%");
-    expect(metric({ measure: OPEN, note: "of {SUM([LP])} LP, {ROWS()} courses" })).toEqual({ value: "10", note: "of 40 LP, 4 courses", error: null });
+    expect(metric({ measure: PROGRESS, format: "percent" })).toMatchObject({ value: "75%", share: 0.75 });
+    expect(metric({ measure: OPEN, note: "of {SUM([LP])} LP, {ROWS()} courses" })).toEqual({ value: "10", share: null, note: "of 40 LP, 4 courses", error: null });
     setLang("de");
     expect(metric({ measure: GRADE }).value).toBe("1,8");
     expect(metric({ measure: "1 / 3", format: "percent" }).value).toBe("33,3\u00a0%");
   });
 
   it("stay calm without rows and say what is wrong", () => {
-    expect(metric({ measure: PROGRESS, format: "percent" }, [])).toEqual({ value: "-", note: "", error: null });
+    expect(metric({ measure: PROGRESS, format: "percent" }, [])).toEqual({ value: "-", share: null, note: "", error: null });
     expect(metric({}).value).toBe("4");
     expect(metric({ measure: "SUM([gone])" })).toMatchObject({ value: "Error", error: "There is no column [gone]" });
     expect(metric({ note: "{ROWS()" })).toMatchObject({ value: "4", error: "The formula is not finished" });

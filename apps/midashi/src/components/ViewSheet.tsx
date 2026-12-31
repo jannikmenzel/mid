@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Plus, X } from "lucide-react";
 import { Button, dataChanged, DeleteButton, Disclosure, errorMessage, Field, IconButton, Input, PickSelect, Segmented, Sheet, t, Toggle, useToast } from "@mid/ui";
 import { api, type Filter, type Op, type PageType, type Sort, type View, type ViewConfig } from "../lib/api";
 import { textToIds, textToNames, toIds, toNames } from "../lib/formula";
-import { BUILT_IN, CHARTS, EMPTY_CONFIG, FORMATS, LAYOUTS, opsOf, SIZES, TITLE, TONES } from "../lib/labels";
+import { BUILT_IN, CHARTS, EMPTY_CONFIG, FORMATS, LAYOUTS, opsOf, SIZES, TITLE } from "../lib/labels";
 import { noteError } from "../lib/metric";
 import { moved } from "../lib/order";
 import { dateProperty, endProperty, groupProperty, GROUPS, nestProperty, nests, ordered } from "../lib/rows";
@@ -175,9 +175,6 @@ export function ViewSheet({ type: start, types, blockId, view, views, onClose, o
             <>
               <Field label={t("Line below")} hint={badNote && <span className="text-neg">{badNote}</span>}>
                 <Input value={note} placeholder={t("of {ROWS()} entries")} onChange={(e) => setNote(e.target.value)} />
-              </Field>
-              <Field label={t("Color")}>
-                <PickSelect value={config.color || "neutral"} aria-label={t("Color")} options={TONES} onChange={(color) => patch({ color })} />
               </Field>
               <Segmented items={FORMATS} value={config.format || "number"} onChange={(format) => patch({ format })} />
             </>

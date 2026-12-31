@@ -79,8 +79,9 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], [dat
 .page .pane thead tr, .databases .pane thead tr { border-top: 0; }
 .page blockquote { position: relative; width: fit-content; min-width: 8em; max-width: 100%; padding: 0.6em 1.1em 0.6em 2.3em; }
 .page blockquote::before { content: "\201C"; position: absolute; top: 0.32em; left: 0.42em; color: var(--muted); font-family: var(--font-serif); font-size: 1.9em; line-height: 1; pointer-events: none; }
-.page [data-callout], :is(.page, .databases) [data-metric] { --tone: var(--muted); border-color: color-mix(in srgb, var(--tone) 24%, var(--block-line)); background: color-mix(in srgb, var(--tone) 9%, var(--block)); padding: 0.75em 1em; }
-:is(.page, .databases) button[data-metric]:hover { background: linear-gradient(var(--hover), var(--hover)), color-mix(in srgb, var(--tone) 9%, var(--block)); }
+.page [data-callout] { --tone: var(--muted); border-color: color-mix(in srgb, var(--tone) 24%, var(--block-line)); background: color-mix(in srgb, var(--tone) 9%, var(--block)); padding: 0.75em 1em; }
+:is(.page, .databases) [data-metric] { padding: 0.85em 1em; }
+:is(.page, .databases) button[data-metric]:hover { background: linear-gradient(var(--hover), var(--hover)), var(--block); }
 .page [data-callout="tip"] { --tone: var(--pos); }
 .page [data-callout="important"] { --tone: var(--info); }
 .page [data-callout="warning"] { --tone: var(--warn); }
@@ -99,6 +100,9 @@ html[data-moving] .page :is(.tableWrapper, blockquote, pre, [data-callout], [dat
 .page .picture-shown:hover > .picture-grip, .page .picture-grip:active { opacity: 1; }
 @media (hover: none) { .page .picture-grip { opacity: 1; } }
 .page [data-columns] { display: flex; align-items: flex-start; gap: 40px; }
+.page [data-columns]:has([data-tile="true"]):not(:has([data-tile="false"], .column-body > :not(.database, .ProseMirror-gapcursor))) { align-items: stretch; gap: 16px; margin-top: 16px; }
+.page [data-columns]:has([data-tile="true"]):not(:has([data-tile="false"], .column-body > :not(.database, .ProseMirror-gapcursor))) :is(.column, .column-body, .database, .database > div, [data-tile]) { display: flex; flex-direction: column; }
+.page [data-columns]:has([data-tile="true"]):not(:has([data-tile="false"], .column-body > :not(.database, .ProseMirror-gapcursor))) :is(.column-body, .database, .database > div, [data-tile], [data-metric]) { flex: 1 0 auto; }
 .page .column { position: relative; flex: 25 1 0; min-width: 0; }
 .page .column-grip { position: absolute; inset: 0 -14px 0 auto; width: 9px; cursor: col-resize; touch-action: none; }
 .page .column-grip::after { content: ""; position: absolute; inset: 0 4px; border-radius: 1px; background: color-mix(in srgb, var(--fg) 30%, transparent); opacity: 0; transition: opacity 120ms; }

@@ -394,7 +394,6 @@ fn check_view(conn: &Connection, input: ViewInput) -> AppResult<ViewConfig> {
     }
     one_of("chart", &config.chart, &CHARTS)?;
     one_of("format", &config.format, &FORMATS)?;
-    one_of("color", &config.color, &COLORS)?;
     let mut columns = vec![Column {
         id: "title".into(),
         name: tr!("Title", "Titel"),
@@ -449,8 +448,7 @@ mod tests {
                 "filters": [{ "property": "status", "op": "is_not", "value": ["Done"] }],
                 "measure": "COUNTIF([Status]; \"To do\") / ROWS()",
                 "note": "of {ROWS()} tasks, {COUNT([due])} dated",
-                "format": "percent",
-                "color": "info"
+                "format": "percent"
             })),
         )
         .unwrap();
@@ -462,7 +460,7 @@ mod tests {
             "COUNTIF([status]; \"To do\") / ROWS()"
         );
         view["name"] = json!("Still open");
-        view["config"]["color"] = json!("warn");
+        view["config"]["format"] = json!("number");
         assert_eq!(save(&s, view.clone()).unwrap(), id);
         let views = call(&s, "list_views", json!({ "block_id": "kpi-1" })).unwrap();
         assert_eq!(views, json!([view]));
@@ -546,7 +544,7 @@ mod tests {
             (json!({ "measure": "[status]" }), "Sum up"),
             (json!({ "note": "of {ROWS(}" }), "note"),
             (json!({ "format": "euro" }), "number, percent"),
-            (json!({ "color": "red" }), "neutral, info"),
+            (json!({ "color": "info" }), "no field color"),
             (json!({ "chart": "pie" }), "bar, line, donut"),
             (json!({ "formula": "ROWS()" }), "no field formula"),
         ] {

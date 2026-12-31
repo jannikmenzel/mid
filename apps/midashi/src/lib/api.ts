@@ -131,7 +131,6 @@ export interface ViewConfig {
   measure: string;
   note: string;
   format: string;
-  color: string;
   nest: string | null;
 }
 

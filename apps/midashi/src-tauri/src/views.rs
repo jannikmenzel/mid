@@ -85,7 +85,6 @@ pub struct ViewConfig {
     pub measure: String,
     pub note: String,
     pub format: String,
-    pub color: String,
     pub nest: Option<String>,
 }
 

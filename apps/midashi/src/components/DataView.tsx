@@ -9,6 +9,7 @@ import { queries } from "../lib/queries";
 import { defaultsOf, nestProperty } from "../lib/rows";
 import { CalendarView } from "./CalendarView";
 import { ChartView } from "./ChartView";
+import { useContextMenu } from "./ContextMenu";
 import { MetricView } from "./MetricView";
 import { PageIcon } from "./PageIcon";
 import { TableView, tidyWidths } from "./TableView";
@@ -103,6 +104,7 @@ function Start({ onType }: { onType: (id: string, name: string) => void }) {
 
 export function DataView({ typeId = null, blockId = null, pageId = null, first, onName }: { typeId?: string | null; blockId?: string | null; pageId?: string | null; first?: string; onName?: (name: string) => void }) {
   const { go } = useApp();
+  const menu = useContextMenu();
   const attempt = useAttempt();
   const types = useQuery(queries.types());
   const views = useQuery(queries.views(typeId, blockId));
@@ -148,6 +150,14 @@ export function DataView({ typeId = null, blockId = null, pageId = null, first, 
   };
   const other = known.find((v) => v.layout !== "metric");
   const open = inBlock ? () => go("type", { id: type.id }) : other ? () => choose(other.id) : null;
+  const alone = inBlock && known.length === 1 && view.layout === "metric";
+  const edit = () => setEditing({ view });
+  const create = () => setEditing({ view: null });
+  const settings = (
+    <IconButton label={t("Edit view")} active={!alone && view.config.filters.length > 0} onClick={edit}>
+      <SlidersHorizontal className="size-3.5" />
+    </IconButton>
+  );
   const actions = (
     <>
       {view.layout === "table" && (
@@ -155,17 +165,27 @@ export function DataView({ typeId = null, blockId = null, pageId = null, first, 
           <WandSparkles className="size-3.5" />
         </IconButton>
       )}
-      <IconButton label={t("Edit view")} active={view.config.filters.length > 0} onClick={() => setEditing({ view })}>
-        <SlidersHorizontal className="size-3.5" />
-      </IconButton>
-      <IconButton label={t("New view")} onClick={() => setEditing({ view: null })}>
+      {settings}
+      <IconButton label={t("New view")} onClick={create}>
         <Plus className="size-3.5" />
       </IconButton>
     </>
   );
-  const alone = inBlock && known.length === 1 && view.layout === "metric";
   return (
-    <div ref={root} className="group/data relative flex min-w-0 flex-col">
+    <div
+      ref={root}
+      data-tile={alone}
+      onContextMenu={
+        alone
+          ? (e) =>
+              menu(e, view.name, [
+                { id: "edit", label: t("Edit view"), icon: <SlidersHorizontal className="size-3.5" />, run: edit },
+                { id: "new", label: t("New view"), icon: <Plus className="size-3.5" />, run: create },
+              ])
+          : undefined
+      }
+      className="group/data relative flex min-w-0 flex-col"
+    >
       {!alone && (
         <Tabs
           lead={
@@ -183,7 +203,7 @@ export function DataView({ typeId = null, blockId = null, pageId = null, first, 
         />
       )}
       <Rows key={view.id} type={type} view={view} pageId={pageId} onConfig={config} onFilter={filter} onOpen={open} />
-      {alone && <div className="absolute top-1.5 right-1.5 z-10 flex gap-1 rounded-md bg-panel opacity-0 group-focus-within/data:opacity-100 group-hover/data:opacity-100 touch:bg-transparent touch:opacity-100">{actions}</div>}
+      {alone && <div className="absolute top-2.5 right-2 z-10 flex opacity-0 transition-opacity group-focus-within/data:opacity-100 group-hover/data:opacity-100 touch:top-1 touch:right-1 touch:opacity-100">{settings}</div>}
       {editing && (
         <ViewSheet
           type={type}

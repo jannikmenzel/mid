@@ -757,7 +757,12 @@ describe("Midashi", () => {
     show();
     await nav("All pages");
     await press("Garden");
-    await screen.findByRole("button", { name: /^Hours ?1$/ });
+    const tile = await screen.findByRole("button", { name: /^Hours ?1$/ });
+    expect(screen.queryByRole("button", { name: "New view" })).toBeNull();
+    fireEvent.contextMenu(tile);
+    await press("New view");
+    expect(await screen.findByRole("dialog", { name: "New view" })).toBeTruthy();
+    await press("Cancel");
     await press("Edit view");
     const line = await screen.findByRole("textbox", { name: /^Line below/ });
     fireEvent.change(line, { target: { value: "of {SUM([Nope])}" } });

@@ -7,6 +7,7 @@ import type { PageMap } from "../components/ValueText";
 
 export interface Metric {
   value: string;
+  share: number | null;
   note: string;
   error: string | null;
 }
@@ -20,10 +21,7 @@ const attempt = (work: () => string): { text: string; error: string | null } => 
   }
 };
 
-function valueText(value: Cell, format: string): string {
-  const number = format === "percent" ? numberOf(value) : null;
-  return number === null ? cellText(value) : number.toLocaleString(locale(), { style: "percent", maximumFractionDigits: 1 });
-}
+const valueText = (value: Cell, share: number | null): string => (share === null ? cellText(value) : share.toLocaleString(locale(), { style: "percent", maximumFractionDigits: 1 }));
 
 export const noteText = (note: string, columns: Columns, rows: number): string =>
   parts(note, [...columns.keys()])
@@ -34,7 +32,12 @@ export const noteError = (note: string, columns: Columns): string | null => atte
 
 export function metricOf(properties: Property[], { config }: View, rows: PageRow[], pages: PageMap): Metric {
   const columns = columnsOf([TITLE, ...properties], rows, pages);
-  const value = attempt(() => valueText(calculate(config.measure || "ROWS()", columns, rows.length, true), config.format));
+  let share: number | null = null;
+  const value = attempt(() => {
+    const result = calculate(config.measure || "ROWS()", columns, rows.length, true);
+    share = config.format === "percent" ? numberOf(result) : null;
+    return valueText(result, share);
+  });
   const note = attempt(() => noteText(config.note, columns, rows.length));
-  return { value: value.text, note: note.text, error: value.error ?? note.error };
+  return { value: value.text, share, note: note.text, error: value.error ?? note.error };
 }
