@@ -126,9 +126,9 @@ No. Midori is a diary, not a medical device.
 
 ## Midashi
 
-Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows and Linux.
+Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows, Linux and Android.
 
-Platforms: macOS, Windows and Linux
+Platforms: macOS, Windows, Linux and Android
 
 - [Midashi](https://mid.jannikmenzel.me/en/midashi/): features and download
 - [Midashi auf Deutsch](https://mid.jannikmenzel.me/midashi/)
@@ -139,7 +139,7 @@ Platforms: macOS, Windows and Linux
 - Editor: Blocks on the screen, Markdown in the database.
 - Links: Every page shows where it is linked from.
 - Types: With properties, files, relations and a template.
-- Views: Table, board, list, calendar or gallery with filters, sorting and groups.
+- Views: Table, board, list, calendar, gallery, timeline, chart or key figure with filters, sorting and groups.
 - History: Earlier texts of a page and a trash.
 - Encrypted sync: The server sees neither texts nor images.
 - Import and export: Markdown files, alone or as a ZIP with attachments.
