@@ -45,7 +45,7 @@ function Title({ page, onSave, onEnter, focus }: { page: Page; onSave: (title: s
   }, []);
   useBeforeLeave(commit);
   return (
-    <div ref={area} className="min-w-0 flex-1">
+    <div ref={area} className="min-w-0 flex-1 max-md:order-last max-md:basis-full max-md:pl-1.5">
       <Textarea
         rows={1}
         value={draft}
@@ -146,10 +146,10 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
           </Button>
         </div>
       )}
-      <div className="-ml-1.5 flex items-start gap-1">
+      <div className="-ml-1.5 flex items-start gap-1 max-md:flex-wrap max-md:items-center">
         <IconPicker size="lg" icon={page.icon} fallback={types?.find((type) => type.id === page.type_id)?.icon} onChange={(icon) => change({ icon })} />
         <Title page={page} focus={focusTitle} onSave={(title) => change({ title })} onEnter={focusText} />
-        <div className="flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1">
           {live && <Contents key={editorKey} editor={live} />}
           <IconButton label={t("Properties")} onClick={openDetails}>
             <PanelRight className="size-4 touch:size-5" />
@@ -181,7 +181,7 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
         footer={
           <>
             {!trashed && (
-              <Button className="mr-auto text-neg!" icon={<Trash2 className="size-3.5" />} onClick={leaveFor(() => void run(() => api.trashPage(id), () => toast.success(t("Moved to the trash"))))}>
+              <Button collapse title={t("Move to trash")} className="mr-auto text-neg!" icon={<Trash2 className="size-3.5" />} onClick={leaveFor(() => void run(() => api.trashPage(id), () => toast.success(t("Moved to the trash"))))}>
                 {t("Move to trash")}
               </Button>
             )}

@@ -11,6 +11,10 @@ All notable changes to this project are documented in this file. The format is b
 - Tables remember which groups and subrows are open
 - AI assistants can build whole spaces: types with properties, views, databases in pages, navigation and files
 
+### Changed
+
+- On narrow screens the page title has its own line, and the buttons below the properties fit
+
 ## [0.1.0] - 2026-12-29
 
 The first release of Midashi, for macOS, Windows and Linux.
