@@ -291,7 +291,9 @@ function DateValue({ property, value, onChange, mode, onDone }: FieldProps) {
   const time = text.slice(11, 16);
   const cell = mode === "cell";
   useEffect(() => {
-    if (cell) root.current?.querySelector("input")?.focus();
+    if (!cell) return;
+    root.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    root.current?.querySelector("input")?.focus({ preventScroll: true });
   }, []);
   const leave = () => {
     root.current?.querySelector("input")?.blur();

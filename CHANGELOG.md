@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31
+
+- `@mid/ui`: Floating panels such as the calendar of `DateInput` only close on scrolling when their field moves
+
 ## 2026-12-29
 
 - `mid-core`: The SQL function `fold` compares text without case, umlauts included

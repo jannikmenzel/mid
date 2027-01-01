@@ -36,11 +36,13 @@ export function useFloatingPanel(height: number, width: number, title?: string) 
   const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; width: number } | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const origin = useRef<DOMRect | null>(null);
   const compact = useCompact();
   const [heading, setHeading] = useState(title);
   const open = pos !== null;
 
   const show = (at?: { x: number; y: number; height?: number; title?: string }) => {
+    origin.current = null;
     if (at) {
       setHeading(at.title ?? title);
       if (compact) return setPos({ left: 0, width: 0 });
@@ -54,6 +56,7 @@ export function useFloatingPanel(height: number, width: number, title?: string) 
       return setPos({ left: 0, width: 0 });
     }
     const r = anchor.current.getBoundingClientRect();
+    origin.current = r;
     const w = Math.max(width, r.width);
     const alignRight = r.left + r.width / 2 > window.innerWidth / 2;
     const left = Math.max(8, Math.min(alignRight ? r.right - w : r.left, window.innerWidth - w - 8));
@@ -72,7 +75,13 @@ export function useFloatingPanel(height: number, width: number, title?: string) 
       e.stopPropagation();
       hide();
     };
-    const onScroll = (e: Event) => !popup.current?.contains(e.target as Node) && hide();
+    const onScroll = (e: Event) => {
+      if (popup.current?.contains(e.target as Node)) return;
+      const from = origin.current;
+      const now = anchor.current?.getBoundingClientRect();
+      if (from && now && Math.abs(now.left - from.left) < 1 && Math.abs(now.top - from.top) < 1) return;
+      hide();
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey, true);
     window.addEventListener("scroll", onScroll, true);
