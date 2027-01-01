@@ -52,6 +52,27 @@ export function gridOf(table: SyntaxNode, text: string, base = table.from, whole
 export const readCells = (grid: Grid, text: string, base: number): string[][] =>
   grid.rows.map((row) => Array.from({ length: grid.aligns.length }, (_, i) => (row[i] ? text.slice(row[i].from - base, row[i].to - base) : "")));
 
+const SHORT = 170;
+const LONG_WORD = 220;
+const sum = (values: number[]) => values.reduce((all, value) => all + value, 0);
+
+export function spread(full: number[], words: number[], room: number): number[] {
+  const total = sum(full);
+  if (total <= room) return full.map((width) => width + ((room - total) * width) / total);
+  const narrow = full.map((width, i) => Math.min(width, words[i], LONG_WORD));
+  const whole = full.map((width, i) => (width <= SHORT ? width : narrow[i]));
+  const least = sum(whole) <= room ? whole : narrow;
+  if (sum(least) >= room) return least;
+  const widthsAt = (share: number) => full.map((width, i) => Math.max(least[i], Math.min(width, share * Math.sqrt(width))));
+  let [low, high] = [0, room];
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2;
+    if (sum(widthsAt(middle)) > room) high = middle;
+    else low = middle;
+  }
+  return widthsAt(low);
+}
+
 const RULE: Record<Align, string> = { "": "---", left: ":--", center: ":-:", right: "--:" };
 
 export function writeTable(cells: string[][], aligns: Align[], prefix = ""): string {

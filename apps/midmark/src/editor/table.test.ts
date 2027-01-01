@@ -1,7 +1,7 @@
 import { GFM, parser } from "@lezer/markdown";
 import { describe, expect, it } from "vitest";
 import { notesSyntax } from "./syntax";
-import { cleanCell, gridOf, readCells, stepTable, writeTable } from "./table";
+import { cleanCell, gridOf, readCells, stepTable, writeTable, spread } from "./table";
 
 const notes = parser.configure([GFM, notesSyntax]);
 function table(text: string) {
@@ -43,5 +43,24 @@ describe("tables", () => {
     expect(stepTable(cells, ["", ""], 1, 0, "delete-column")).toEqual({ cells: [["b"], ["2"]], aligns: [""] });
     expect(stepTable(cells, ["", ""], 1, 0, "right").aligns).toEqual(["right", ""]);
     expect(stepTable([["a"]], [""], 0, 0, "delete-row").cells).toEqual([["a"]]);
+  });
+});
+
+describe("column widths", () => {
+  const room = 800;
+  const total = (widths: number[]) => Math.round(widths.reduce((all, width) => all + width, 0));
+
+  it("keeps short columns whole and lets long ones share the rest", () => {
+    const widths = spread([130, 280, 950, 120], [120, 90, 140, 60], room);
+    expect(total(widths)).toBe(room);
+    expect([widths[0], widths[3]]).toEqual([130, 120]);
+    expect(widths[1]).toBeGreaterThan(160);
+    expect(widths[2]).toBeGreaterThan(widths[1]);
+  });
+
+  it("fills the page and scrolls when the words do not fit", () => {
+    expect(total(spread([100, 300], [50, 60], room))).toBe(room);
+    expect(spread([160, 160, 160], [90, 90, 90], 300)).toEqual([100, 100, 100].map(() => expect.closeTo(100, 0)));
+    expect(spread([500, 500], [400, 150], 300)).toEqual([220, 150]);
   });
 });

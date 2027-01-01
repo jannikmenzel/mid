@@ -3,7 +3,7 @@ import { type EditorView, WidgetType } from "@codemirror/view";
 import { t } from "@mid/ui";
 import { noteContext, noteMode } from "./context";
 import { renderInline } from "./inline";
-import { cleanCell, gridOf, readCells, stepTable, writeTable, type TableStep } from "./table";
+import { cleanCell, gridOf, readCells, spread, stepTable, writeTable, type TableStep } from "./table";
 
 export interface TableSpot {
   event: MouseEvent;
@@ -14,7 +14,39 @@ export interface TableSpot {
 
 export const tableMenu: { open: ((spot: TableSpot) => void) | null } = { open: null };
 
-type Host = HTMLElement & { widget?: TableWidget };
+type Host = HTMLElement & { widget?: TableWidget; watcher?: ResizeObserver };
+
+const WHOLE_CODE = 24;
+
+function balance(view: EditorView, dom: Host) {
+  const table = dom.querySelector("table")!;
+  const room = dom.clientWidth - 2;
+  const first = table.rows[0];
+  if (room <= 0 || !first || dom.querySelector(".is-editing")) return;
+  const group = table.querySelector("colgroup") ?? document.createElement("colgroup");
+  const before = table.style.width + [...group.children].map((col) => (col as HTMLElement).style.width).join();
+  const scrolled = dom.scrollLeft;
+  const measure = (mode: string) => {
+    table.className = mode;
+    return [...first.cells].map((cell) => Math.ceil(cell.getBoundingClientRect().width));
+  };
+  group.remove();
+  table.style.width = "";
+  const widths = spread(measure("is-full"), measure("is-narrow"), room);
+  table.className = "is-spread";
+  group.replaceChildren(
+    ...widths.map((width) => {
+      const col = document.createElement("col");
+      col.style.width = `${width.toFixed(1)}px`;
+      return col;
+    }),
+  );
+  table.prepend(group);
+  table.style.width = `${(widths.reduce((all, width) => all + width, 0) + 2).toFixed(1)}px`;
+  dom.scrollLeft = scrolled;
+  if (before !== table.style.width + [...group.children].map((col) => (col as HTMLElement).style.width).join()) view.requestMeasure();
+  if (document.fonts?.status === "loading") void document.fonts.ready.then(() => dom.isConnected && balance(view, dom));
+}
 
 function tableAt(view: EditorView, dom: HTMLElement) {
   const pos = view.posAtDOM(dom);
@@ -46,6 +78,11 @@ export class TableWidget extends WidgetType {
     requestAnimationFrame(() => dom.isConnected && this.fill(view, dom));
     this.fill(view, dom);
     this.listen(view, dom);
+    if (typeof ResizeObserver !== "undefined") {
+      dom.watcher = new ResizeObserver(() => balance(view, dom));
+      dom.watcher.observe(dom);
+      dom.watcher.observe(dom.firstElementChild!);
+    }
     return dom;
   }
   updateDOM(dom: HTMLElement, view: EditorView) {
@@ -54,6 +91,9 @@ export class TableWidget extends WidgetType {
     host.widget = this;
     requestAnimationFrame(() => host.isConnected && host.widget === this && this.fill(view, host));
     return true;
+  }
+  destroy(dom: HTMLElement) {
+    (dom as Host).watcher?.disconnect();
   }
   ignoreEvent() {
     return true;
@@ -86,12 +126,14 @@ export class TableWidget extends WidgetType {
         cell.replaceChildren();
         const line = range && node.node.getChildren(y ? "TableRow" : "TableHeader")[y ? y - 1 : 0];
         if (line) renderInline(cell, this.source, inside(line, range.from, range.to), range.from, range.to, node.from, context);
+        for (const code of cell.querySelectorAll("code, .code-inline")) code.classList.toggle("is-whole", code.textContent!.length <= WHOLE_CODE);
         return cell;
       });
       if (next.length !== old.length || next.some((cell, i) => cell !== old[i])) row.replaceChildren(...next);
       body.push(row);
     });
     if (body.length !== rows.length || body.some((row, i) => row !== rows[i])) table.replaceChildren(...body);
+    if (dom.isConnected) balance(view, dom);
   }
 
   private find(view: EditorView) {

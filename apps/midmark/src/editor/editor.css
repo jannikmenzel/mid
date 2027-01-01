@@ -97,6 +97,12 @@
 .note .note-table { overflow-x: auto; }
 .note .note-table table { min-width: 100%; border: 1px solid var(--block-line); border-radius: 10px; border-spacing: 0; border-collapse: separate; background: var(--block); overflow: hidden; }
 .note .note-table :is(th, td) { min-width: 4em; padding: 0.45em 0.75em; border: solid var(--block-line); border-width: 0 1px 1px 0; vertical-align: top; white-space: pre-wrap; line-height: 1.5; outline: none; }
+.note .note-table table.is-full { width: max-content; min-width: 0; }
+.note .note-table .is-full :is(th, td) { white-space: pre; }
+.note .note-table table.is-narrow { width: min-content; min-width: 0; }
+.note .note-table .is-narrow :is(th, td) { overflow-wrap: normal; word-break: normal; }
+.note .note-table .is-whole { white-space: nowrap; }
+.note .note-table table.is-spread { table-layout: fixed; min-width: 0; }
 .note .note-table :is(th, td):last-child { border-right: 0; }
 .note .note-table tr:last-child > :is(th, td) { border-bottom: 0; }
 .note .note-table th { font-weight: 600; background: color-mix(in srgb, var(--fg) 4%, transparent); }
