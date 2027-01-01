@@ -2,15 +2,13 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use mid_core::{msg, settings, tr, AppError, AppResult, AppState};
-use rusqlite::Connection;
+use mid_core::{msg, tr, AppError, AppResult, AppState};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::{mirror, vault};
 
 const COMMITS: &str = "10";
-const MESSAGE: &str = "commit_message";
 const OWN_COMMANDS: &str = r"^filter\..*\.(clean|smudge|process)$";
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -287,14 +285,6 @@ fn message_of(message: &str) -> AppResult<&str> {
         "" => Err(msg(tr!("A message is missing", "Es fehlt eine Nachricht"))),
         message => Ok(message),
     }
-}
-
-pub fn get_commit_message(conn: &Connection) -> AppResult<String> {
-    Ok(settings::get(conn, MESSAGE)?.unwrap_or_default())
-}
-
-pub fn save_commit_message(conn: &Connection, message: String) -> AppResult<()> {
-    settings::set(conn, MESSAGE, message.trim())
 }
 
 pub async fn git_status(state: &AppState) -> AppResult<Option<Git>> {

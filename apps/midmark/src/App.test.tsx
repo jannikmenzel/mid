@@ -333,20 +333,20 @@ describe("Midmark", () => {
     expect(screen.getByTitle("Yard.md")).toBeTruthy();
   });
 
-  it("commits with the default message of the settings", async () => {
+  it("has the usual commit message in the field", async () => {
     start({ "Garden.md": "a" });
     backend.track({ upstream: true, ahead: 0, behind: 0, staged: [], changes: [{ path: "Garden.md", kind: "changed" }], commits: [] });
     await open("Garden");
     await view("a");
-    await press("Settings");
-    const field = await screen.findByRole("textbox", { name: /^Default message/ });
-    fireEvent.change(field, { target: { value: "backup {{date:YYYY}}" } });
-    const year = `backup ${new Date().getFullYear()}`;
-    expect(screen.getByText(year)).toBeTruthy();
-    await open("Garden");
-    await waitFor(() => expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Commit message" }).placeholder).toBe(year));
+    const field = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Commit message" });
+    const usual = field.value;
+    expect(usual).toMatch(/^vault backup: .*\d{4}$/);
+    fireEvent.change(field, { target: { value: "" } });
+    expect(field.value).toBe("");
+    fireEvent.blur(field);
+    expect(field.value).toBe(usual);
     await press("Commit");
-    expect(backend.calls.find((call) => call.command === "git_commit")?.args).toEqual({ message: year });
+    expect(backend.calls.find((call) => call.command === "git_commit")?.args).toEqual({ message: usual });
   });
 
   it("lists tags in the sidebar and opens the last note on the next start", async () => {

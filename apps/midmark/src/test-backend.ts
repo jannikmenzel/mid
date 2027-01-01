@@ -6,7 +6,6 @@ export function createBackend(notes: Record<string, string> = {}) {
   const files = new Map(Object.entries(notes));
   const calls: { command: string; args: Record<string, unknown> }[] = [];
   const versions: Version[] = [];
-  let commitMessage = "";
   let folders: Folders = { notes: "", media: "", templates: "Templates" };
   let settings = { language: "en", onboarded: true, check_updates: false };
   let open = true;
@@ -35,8 +34,6 @@ export function createBackend(notes: Record<string, string> = {}) {
     get_folders: () => folders,
     save_folders: ({ folders: next }: { folders: Folders }) => (folders = next),
     git_status: () => git,
-    get_commit_message: () => commitMessage,
-    save_commit_message: ({ message }: { message: string }) => void (commitMessage = message),
     git_stage: ({ paths }: { paths: string[] }) => {
       const moved = git!.changes.filter(({ path }) => !paths.length || paths.includes(path));
       git = { ...git!, staged: [...git!.staged, ...moved], changes: git!.changes.filter((change) => !moved.includes(change)) };

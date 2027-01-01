@@ -104,7 +104,5 @@ export const de: Record<string, string> = {
   "Already formatted": "Schon formatiert",
   "Format note": "Notiz formatieren",
   "Note formatted": "Notiz formatiert",
-  "Default message": "Standardnachricht",
-  "With {{date}} and {{time}}, other formats like {{date:DD.MM.YYYY}}": "Mit {{date}} und {{time}}, andere Formate wie {{date:DD.MM.YYYY}}",
   "Yesterday": "Gestern",
 };

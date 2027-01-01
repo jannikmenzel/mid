@@ -1,10 +1,10 @@
 import { type ReactNode, useState } from "react";
 import { Check, ChevronRight, CircleArrowUp, CircleMinus, CirclePlus, Download, FileText, Minus, Plus, RefreshCw, Undo2, Upload } from "lucide-react";
-import { afterBack, Button, cx, dataChanged, ErrorNote, errorMessage, IconButton, IS_MAC, Meta, relativeTime, saveAll, Sheet, Skeleton, t, Textarea, useDataChanged, useQuery, useRemembered } from "@mid/ui";
+import { afterBack, Button, cx, dataChanged, ErrorNote, errorMessage, IconButton, IS_MAC, Meta, relativeTime, saveAll, Sheet, Skeleton, t, Textarea, useQuery, useRemembered } from "@mid/ui";
 import { api, type Change, type Git } from "../lib/api";
 import { useApp } from "../lib/app";
 import { readDiff } from "../lib/diff";
-import { commitMessage } from "../lib/message";
+import { usualMessage } from "../lib/message";
 import { isNote, nameOf, titleOf } from "../lib/places";
 import { queries } from "../lib/queries";
 
@@ -68,9 +68,7 @@ function Discard({ onConfirm }: { onConfirm: () => void }) {
 
 export function Repository({ git, error, reload }: { git: Git | null; error: string | null; reload: () => Promise<unknown> }) {
   const { vault, openPath } = useApp();
-  const template = useQuery(queries.commitMessage());
-  useDataChanged(template.reload);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -90,14 +88,14 @@ export function Repository({ git, error, reload }: { git: Git | null; error: str
     setBusy(null);
     dataChanged();
   };
-  const usual = commitMessage(template.data ?? "", vault!.name);
-  const text = message.trim() || usual;
-  const commit = () => run("commit", () => api.gitCommit(text).then(() => setMessage("")));
+  const usual = usualMessage();
+  const text = message?.trim() || usual;
+  const commit = () => run("commit", () => api.gitCommit(text).then(() => setMessage(null)));
   const { staged, changes, upstream, ahead, behind } = git;
   const dirty = staged.length + changes.length > 0;
   const files = new Set([...vault!.notes, ...vault!.files]);
   const actions = [
-    { id: "sync", label: t("Commit, pull and push"), icon: CircleArrowUp, off: !upstream, run: () => run("sync", () => api.gitSync(text).then(() => setMessage(""))) },
+    { id: "sync", label: t("Commit, pull and push"), icon: CircleArrowUp, off: !upstream, run: () => run("sync", () => api.gitSync(text).then(() => setMessage(null))) },
     { id: "commit", label: t("Commit"), icon: Check, off: !dirty, run: commit },
     { id: "stage", label: t("Stage all"), icon: CirclePlus, off: !changes.length, run: () => run("stage", () => api.gitStage([])) },
     { id: "unstage", label: t("Unstage all"), icon: CircleMinus, off: !staged.length, run: () => run("unstage", () => api.gitUnstage([])) },
@@ -150,10 +148,10 @@ export function Repository({ git, error, reload }: { git: Git | null; error: str
       <Textarea
         rows={2}
         className="shrink-0 border-fg/20! bg-fg/6! shadow-none! focus:border-fg/40!"
-        value={message}
+        value={message ?? usual}
         aria-label={t("Commit message")}
-        placeholder={usual}
         onChange={(e) => setMessage(e.target.value)}
+        onBlur={() => !message?.trim() && setMessage(null)}
         onKeyDown={(e) => {
           if (e.key !== "Enter" || !(IS_MAC ? e.metaKey : e.ctrlKey)) return;
           e.preventDefault();

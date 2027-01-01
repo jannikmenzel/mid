@@ -28,7 +28,7 @@ Midmark reads and writes the `.md` files in a folder you choose. It understands 
 | Templates | Notes from a folder, with `{{title}}`, `{{date}}` and `{{time}}` |
 | Search | Titles and texts of all notes with ⌘K / Ctrl+K, the open note first |
 | History | Up to 50 earlier texts per note, also of changes made by other programs |
-| Version control | If the folder is a Git repository: stage, compare and discard changes, commit, pull and push. The default message is in the settings. Needs Git on your computer |
+| Version control | If the folder is a Git repository: stage, compare and discard changes, commit, pull and push. Needs Git on your computer |
 | Other | Tabs, back and forward between notes, app lock, encrypted sync over WebDAV, MCP server, light and dark theme, English and German |
 
 ## Screenshots

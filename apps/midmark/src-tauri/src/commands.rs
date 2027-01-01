@@ -37,8 +37,6 @@ mid_core::commands! {
     write notes::move_path(from: String, to: String) -> String, "Renames or moves a note, file or folder. Both are full paths within the vault. Links to it are updated.";
     delete notes::trash_path(path: String) -> (), "Moves a note, file or folder to the trash of the system.";
 
-    app git::get_commit_message() -> String, "Returns the text used when a commit has no message. Empty means the usual one.";
-    app git::save_commit_message(message: String) -> (), "Saves the text used when a commit has no message.";
     #[state] app git::git_status() -> Option<Git>, "Returns changes and the last commits if the folder is a Git repository.";
     #[state] app git::git_stage(paths: Vec<String>) -> (), "Stages files, without paths all of them.";
     #[state] app git::git_unstage(paths: Vec<String>) -> (), "Takes files out of the next commit, without paths all of them.";
