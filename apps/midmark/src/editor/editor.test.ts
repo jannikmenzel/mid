@@ -52,6 +52,18 @@ describe("the editor", () => {
     expect([...view.dom.querySelectorAll(".quote .note-table td")].map((cell) => cell.textContent)).toEqual(["1", "2"]);
   });
 
+  it("hangs a preview on the next line so that typing keeps the line break", () => {
+    const { view } = make("$$g$$\n\n### A\n");
+    view.dispatch({ selection: { anchor: 3 }, effects: setFocus.of(true) });
+    const shown = view.dom.querySelector<HTMLElement>(".cm-content > .tex-block")!;
+    expect(view.posAtDOM(shown)).toBe(6);
+    shown.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+    expect(view.state.selection.main.head).toBe(5);
+    view.dispatch({ selection: { anchor: 7 } });
+    const drawn = view.dom.querySelector<HTMLElement>(".cm-content > .tex-block")!;
+    expect(view.posAtDOM(drawn)).toBe(0);
+  });
+
   it("edits a table inside a quote", () => {
     const { view } = make("> | a | b |\n> | --- | --- |\n> | 1 | 2 |\n");
     const cell = view.dom.querySelector<HTMLElement>("td")!;

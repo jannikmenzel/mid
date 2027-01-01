@@ -50,6 +50,14 @@ function followCursor(view: EditorView): boolean {
   return Boolean(place) || editTable(view);
 }
 
+function endAbove(view: EditorView, target: HTMLElement): number | null {
+  let block = target;
+  while (block.parentElement && block.parentElement !== view.contentDOM) block = block.parentElement;
+  if (!block.parentElement || block.classList.contains("cm-line")) return null;
+  const at = view.posAtDOM(block);
+  return at > 0 && block.nextElementSibling && view.posAtDOM(block.nextElementSibling) === at ? at - 1 : null;
+}
+
 const pointer = EditorView.domEventHandlers({
   mousedown(event, view) {
     const place = (event.target as HTMLElement).closest?.(LINKS);
@@ -58,6 +66,13 @@ const pointer = EditorView.domEventHandlers({
       return true;
     }
     if (event.button !== 0) return false;
+    const above = endAbove(view, event.target as HTMLElement);
+    if (above !== null) {
+      event.preventDefault();
+      view.focus();
+      view.dispatch({ selection: { anchor: above } });
+      return true;
+    }
     view.dispatch({ effects: setPressed.of(true) });
     window.addEventListener("mouseup", () => setTimeout(() => view.dispatch({ effects: setPressed.of(false) })), { once: true });
     return false;

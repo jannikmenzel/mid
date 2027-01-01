@@ -62,7 +62,9 @@ export function decorate(state: EditorState): DecorationSet {
   };
   const below = (to: number, widget: WidgetType) => {
     const line = doc.lineAt(to);
-    ranges.push(Decoration.widget({ widget, block: !/^\s*>/.test(line.text), side: 1 }).range(line.to));
+    const quoted = /^\s*>/.test(line.text);
+    const next = !quoted && line.to < doc.length;
+    ranges.push(Decoration.widget({ widget, block: !quoted, side: next ? -1 : 1 }).range(next ? line.to + 1 : line.to));
   };
   const style = (from: number, to: number, name: string, attributes?: Record<string, string>) => void (to > from && ranges.push(Decoration.mark({ class: name, attributes }).range(from, to)));
   const alone = (from: number, to: number) => {
