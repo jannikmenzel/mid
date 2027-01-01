@@ -3,6 +3,7 @@ import { type EditorState, type Range, StateEffect, StateField, type Transaction
 import { Decoration, type DecorationSet, EditorView, type WidgetType } from "@codemirror/view";
 import { decodeTarget, isNote, readTarget } from "../lib/places";
 import { proseOf } from "../lib/prose";
+import { boxesAt } from "./boxes";
 import { decodeEntity } from "./inline";
 import { focusField, noteContext, noteMode } from "./context";
 import { TableWidget } from "./tableWidget";
@@ -317,10 +318,19 @@ export function decorate(state: EditorState): DecorationSet {
           marker(from, to, ref.node.nextSibling?.name === "Task");
           return;
         }
+        case "Box":
         case "TaskMarker": {
-          const checked = /x/i.test(doc.sliceString(from, to));
-          if (!active(from, to)) swap(from, to, new CheckWidget(checked));
-          if (checked) style(Math.min(to + 1, doc.lineAt(to).to), doc.lineAt(to).to, "is-done");
+          const line = doc.lineAt(from);
+          const { boxes, bars } = boxesAt(state, from);
+          const box = boxes.find((other) => other.from === from)!;
+          if (!active(from, to)) swap(from, to, new CheckWidget(box.checked, box.radio, box.label));
+          if (name === "TaskMarker" && box.checked && !box.radio) style(Math.min(to + 1, line.to), line.to, "is-done");
+          if (box !== boxes[0]) return;
+          for (const bar of bars) {
+            if (active(line.from, line.to)) style(bar.from, bar.to, "syntax");
+            else if (bar.last) conceal(bar.from, bar.to);
+            else swap(bar.from, bar.to, new TextWidget("", "option-gap"));
+          }
           return;
         }
         case "FencedCode": {

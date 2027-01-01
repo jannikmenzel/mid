@@ -5,6 +5,7 @@ import { t } from "@mid/ui";
 import { drawMermaid } from "@mid/ui/mermaid";
 import { FileView, kindOf } from "../components/FileView";
 import { titleOf } from "../lib/places";
+import { press } from "./boxes";
 import { noteContext } from "./context";
 import { drawTex } from "./tex";
 import { drawTikz } from "./tikz";
@@ -54,22 +55,25 @@ export class TextWidget extends WidgetType {
 }
 
 export class CheckWidget extends WidgetType {
-  constructor(readonly checked: boolean) {
+  constructor(
+    readonly checked: boolean,
+    readonly radio: boolean,
+    readonly label: string,
+  ) {
     super();
   }
   eq(other: CheckWidget) {
-    return other.checked === this.checked;
+    return other.checked === this.checked && other.radio === this.radio && other.label === this.label;
   }
   toDOM(view: EditorView) {
     const box = document.createElement("input");
-    box.type = "checkbox";
+    box.type = this.radio ? "radio" : "checkbox";
     box.checked = this.checked;
-    box.setAttribute("aria-label", t("Done"));
+    box.setAttribute("aria-label", this.label || t("Done"));
     box.addEventListener("mousedown", (e) => e.preventDefault());
     box.addEventListener("click", (e) => {
       e.preventDefault();
-      const at = view.posAtDOM(box);
-      if (/^\[[ xX]\]$/.test(view.state.sliceDoc(at, at + 3))) view.dispatch({ changes: { from: at + 1, to: at + 2, insert: this.checked ? " " : "x" }, userEvent: "input" });
+      view.dispatch({ changes: press(view.state, view.posAtDOM(box)), userEvent: "input" });
     });
     return box;
   }

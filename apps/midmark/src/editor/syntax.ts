@@ -36,6 +36,12 @@ function parseWiki(cx: InlineContext, next: number, pos: number): number {
   return cx.addElement(cx.elt(embed ? "Embed" : "WikiLink", pos, start + end + 4));
 }
 
+function parseBox(cx: InlineContext, next: number, pos: number): number {
+  if (next !== 91 || (pos > cx.offset && !/[\s|]/.test(cx.slice(pos - 1, pos)))) return -1;
+  const found = /^\[ *(?:[xX] *)?\](?=\s|\||$)/.exec(cx.slice(pos, cx.end));
+  return found ? cx.addElement(cx.elt("Box", pos, pos + found[0].length)) : -1;
+}
+
 function parseTag(cx: InlineContext, next: number, pos: number): number {
   if (next !== 35 || (pos > cx.offset && !SPACE.test(cx.slice(pos - 1, pos)))) return -1;
   const text = cx.slice(pos + 1, cx.end);
@@ -96,7 +102,7 @@ function parseFront(cx: BlockContext, line: Line): boolean {
 }
 
 export const notesSyntax: MarkdownConfig = {
-  defineNodes: [{ name: "BlockMath", block: true }, "InlineMath", "WikiLink", "Embed", "Tag", "Aside", "Highlight", "HighlightMark", { name: "FrontMatter", block: true }],
+  defineNodes: [{ name: "BlockMath", block: true }, "InlineMath", "WikiLink", "Embed", "Box", "Tag", "Aside", "Highlight", "HighlightMark", { name: "FrontMatter", block: true }],
   props: [styleTags({ FrontMatter: tags.content })],
   parseBlock: [
     { name: "FrontMatter", parse: parseFront, before: "HorizontalRule" },
@@ -105,6 +111,7 @@ export const notesSyntax: MarkdownConfig = {
   parseInline: [
     { name: "InlineMath", parse: parseMath, before: "Escape" },
     { name: "WikiLink", parse: parseWiki, before: "Link" },
+    { name: "Box", parse: parseBox, before: "Link" },
     { name: "Aside", parse: parseComment, before: "Emphasis" },
     { name: "Tag", parse: parseTag, before: "Emphasis" },
     {

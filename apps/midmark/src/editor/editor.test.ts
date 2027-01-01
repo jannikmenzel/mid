@@ -190,6 +190,33 @@ describe("the editor", () => {
     expect(changes).toEqual([]);
   });
 
+  it("checks boxes inside a line and picks one of several options", () => {
+    const shown = (text: string) => {
+      const { view } = make(text);
+      const inputs = () => [...view.contentDOM.querySelectorAll<HTMLInputElement>("input")];
+      return { view, inputs, look: () => inputs().map(({ type, checked }) => `${type}${checked ? " on" : ""}`) };
+    };
+    const marks = shown("[ ] bad|[ x ] good|[] fine\n\nA [ ] b and [x] c");
+    expect(marks.look()).toEqual(["radio", "radio on", "radio", "checkbox", "checkbox on"]);
+    expect(marks.inputs().map((box) => box.getAttribute("aria-label"))).toEqual(["bad", "good", "fine", "b and", "c"]);
+    expect(marks.view.contentDOM.textContent).not.toContain("|");
+    marks.inputs()[2].click();
+    marks.inputs()[3].click();
+    marks.inputs()[4].click();
+    expect(marks.view.state.doc.toString()).toBe("[ ] bad|[ ] good|[x] fine\n\nA [x] b and [ ] c");
+    marks.inputs()[2].click();
+    expect(marks.view.state.doc.toString()).toBe("[ ] bad|[ ] good|[ ] fine\n\nA [x] b and [ ] c");
+
+    const mixed = shown("> Mood: [x] a | [ ] b | and [x] c\n\n- [x] d | [ ] e |\n- [x] f");
+    expect(mixed.look()).toEqual(["radio on", "radio", "checkbox on", "radio on", "radio", "checkbox on"]);
+    mixed.inputs()[1].click();
+    mixed.inputs()[4].click();
+    expect(mixed.view.state.doc.toString()).toBe("> Mood: [ ] a | [x] b | and [x] c\n\n- [ ] d | [x] e |\n- [x] f");
+    expect(mixed.view.contentDOM.querySelectorAll(".is-done")).toHaveLength(1);
+
+    expect(shown("`[ ]` a[] [x](b) [[x]] [x]y \\[ ] [xy] \n\n```\n[ ] a | [ ] b\n```").look()).toEqual([]);
+  });
+
   it("checks a task", () => {
     const { view, changes } = make(TEXT);
     view.contentDOM.querySelector<HTMLElement>('input[type="checkbox"]')!.click();
