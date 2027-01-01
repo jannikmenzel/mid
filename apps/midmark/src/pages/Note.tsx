@@ -6,6 +6,7 @@ import { Button, Contents, ErrorNote, IconButton, sameHeadings, Skeleton, t, Tit
 import { Backlinks } from "../components/Backlinks";
 import { Editor } from "../components/Editor";
 import { useFileMenu } from "../components/FileTree";
+import { TemplateTitle } from "../components/TemplateTitle";
 import { NoteVersions } from "../components/NoteVersions";
 import type { Mode, NoteContext } from "../editor/context";
 import { jumpTo } from "../editor/create";
@@ -60,7 +61,7 @@ function Title({ path, focus, onEnter }: { path: string; focus: boolean; onEnter
 }
 
 export default function NotePage({ path, heading, fresh }: { path: string; heading?: string; fresh: boolean }) {
-  const { vault, places, tags, openPath, go, showEditor, side } = useApp();
+  const { vault, places, tags, openPath, go, showEditor, side, isTemplate } = useApp();
   const { ready, error, conflict, resolve, edit, replace, recreate, attach, initial } = useDocument(path);
   const attempt = useAttempt();
   const toast = useToast();
@@ -191,6 +192,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
           </IconButton>
         </div>
       </div>
+      {isTemplate(path) && <TemplateTitle key={path} template={path} />}
       {view && listed && headings.length > 1 && <Contents headings={headings} onJump={(pos) => jumpTo(view, pos)} />}
       <Editor initial={initial} mode={mode} context={context} names={names} help={help} onChange={change} onReady={opened} />
       <Backlinks path={path} />

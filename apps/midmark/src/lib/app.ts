@@ -15,8 +15,9 @@ export interface AppContextValue {
   tags: readonly string[];
   openVault: () => Promise<void>;
   openPath: (path: string, options?: { heading?: string | null; tab?: boolean; fresh?: boolean }) => void;
-  newNote: (folder?: string | null) => Promise<void>;
+  newNote: (folder?: string | null, template?: string) => Promise<void>;
   rename: (from: string, to: string) => Promise<string | undefined>;
+  isTemplate: (path: string) => boolean;
   trash: (path: string) => Promise<void>;
   showEditor: (open: { path: string; view: EditorView } | null) => void;
   side: HTMLElement | null;

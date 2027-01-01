@@ -1,4 +1,4 @@
-import type { Folders, FolderTag, Formulas, Git, Version } from "./lib/api";
+import type { Folders, FolderTag, Formulas, Git, TemplateTitle, Version } from "./lib/api";
 
 const hash = (text: string) => `v${[...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7)}`;
 
@@ -8,6 +8,7 @@ export function createBackend(notes: Record<string, string> = {}) {
   const versions: Version[] = [];
   let folders: Folders = { notes: "", media: "", templates: "Templates" };
   let rules: FolderTag[] = [];
+  let titles: TemplateTitle[] = [];
   let formulas: Formulas = { on: true, shortcuts: "" };
   const wanted = (path: string, text: string, known: string[] = []) => {
     const tags = [...text.matchAll(/#(\w+)/g)].map(([, tag]) => tag);
@@ -44,6 +45,8 @@ export function createBackend(notes: Record<string, string> = {}) {
     save_folder_tags: ({ rules: next }: { rules: FolderTag[] }) => (rules = next),
     sort_note: ({ path, text, known }: { path: string; text: string; known: string[] }) => wanted(path, text, known),
     stray_notes: () => [...files].map(([from, text]) => ({ from, to: wanted(from, text).to })).filter(({ to }) => to),
+    get_template_titles: () => titles,
+    save_template_title: ({ template, title }: TemplateTitle) => (titles = [...titles.filter((entry) => entry.template !== template), ...(title ? [{ template, title }] : [])]),
     get_formulas: () => formulas,
     save_formulas: ({ formulas: next }: { formulas: Formulas }) => (formulas = next),
     git_status: () => git,
@@ -89,6 +92,7 @@ export function createBackend(notes: Record<string, string> = {}) {
     versions,
     close: () => (open = false),
     sortBy: (next: FolderTag[]) => (rules = next),
+    nameBy: (next: TemplateTitle[]) => void (titles = next),
     track: (next: Git) => (git = next),
     lose: (count: number) => (missing = count),
     start: () => (settings = { ...settings, onboarded: false }),

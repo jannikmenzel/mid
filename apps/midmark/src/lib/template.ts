@@ -1,4 +1,4 @@
-import { locale } from "@mid/ui";
+import { locale, t } from "@mid/ui";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -27,3 +27,11 @@ export const fillTemplate = (text: string, title: string, now = new Date()) =>
     if (kind.toLowerCase() === "title") return title;
     return formatDate(now, format?.trim() || (kind.toLowerCase() === "date" ? "YYYY-MM-DD" : "HH:mm"));
   });
+
+export const titleFrom = (pattern: string, now = new Date()) =>
+  fillTemplate(pattern, t("Untitled"), now)
+    .replace(/\s*[/\\|<>"?*]\s*/g, "-")
+    .replace(/:/g, ".")
+    .trim();
+
+export const isDated = (pattern: string) => /\{\{\s*(?:date|time)\b/i.test(pattern);

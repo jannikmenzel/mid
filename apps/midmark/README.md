@@ -26,7 +26,7 @@ Midmark reads and writes the `.md` files in a folder you choose. It understands 
 | Embeds | Other notes or a single section, pictures, sound, video and PDFs with `![[...]]` |
 | Tags | `#tag` and nested `#tag/part`, at least two characters and a letter first, also from the properties at the top of a note. All of them are in the sidebar. Right-click a folder to give it a tag, then the notes with the tag move there |
 | Formatting | One click lines up tables, evens out lists and headings, puts embeds below each other and sets the empty lines between all of them. The words stay the same. The search bar also formats a folder or all notes at once |
-| Templates | Notes from a folder, with `{{title}}`, `{{date}}` and `{{time}}` |
+| Templates | Notes from a folder, for a new note or into the open one, with `{{title}}`, `{{date}}` and `{{time}}`. Below its name a template has the title of its new notes, for example `{{date}}` |
 | Search | Titles and texts of all notes with ⌘K / Ctrl+K, the open note first |
 | History | Up to 50 earlier texts per note, also of changes made by other programs |
 | Version control | If the folder is a Git repository: stage, compare and discard changes, commit, pull and push. Needs Git on your computer |

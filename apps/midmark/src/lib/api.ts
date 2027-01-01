@@ -73,6 +73,11 @@ export interface Stray {
   to: string;
 }
 
+export interface TemplateTitle {
+  template: string;
+  title: string;
+}
+
 export interface Formulas {
   on: boolean;
   shortcuts: string;
@@ -94,6 +99,8 @@ export const api = {
   saveFolderTags: (rules: FolderTag[]) => invoke<FolderTag[]>("save_folder_tags", { rules }),
   sortNote: (path: string, text: string, known: string[]) => invoke<Tagged>("sort_note", { path, text, known }),
   strayNotes: () => invoke<Stray[]>("stray_notes"),
+  getTemplateTitles: () => invoke<TemplateTitle[]>("get_template_titles"),
+  saveTemplateTitle: (template: string, title: string) => invoke<TemplateTitle[]>("save_template_title", { template, title }),
   getFormulas: () => invoke<Formulas>("get_formulas"),
   saveFormulas: (formulas: Formulas) => invoke<Formulas>("save_formulas", { formulas }),
   readNote: (path: string) => invoke<Note>("read_note", { path }),

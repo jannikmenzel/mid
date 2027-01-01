@@ -109,6 +109,7 @@ pub async fn open_vault(state: &AppState, path: String) -> AppResult<Option<Vaul
             settings::set(&tx, setting, &folder)?;
         }
         settings::set(&tx, folders::TAGS, "")?;
+        settings::set(&tx, folders::TITLES, "")?;
         tx.commit()?;
         sync::forget_state(&state.dir)?;
     }

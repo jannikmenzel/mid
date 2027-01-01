@@ -13,6 +13,7 @@ pub const NOTES: &str = "folder_notes";
 pub const MEDIA: &str = "folder_media";
 pub const TEMPLATES: &str = "folder_templates";
 pub const TAGS: &str = "folder_tags";
+pub const TITLES: &str = "template_titles";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Folders {
@@ -64,6 +65,12 @@ pub struct Tagged {
 pub struct Stray {
     pub from: String,
     pub to: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct TemplateTitle {
+    pub template: String,
+    pub title: String,
 }
 
 fn within(path: &str, top: &str) -> bool {
@@ -143,6 +150,13 @@ pub fn follow(conn: &Connection, from: &str, to: &str) -> AppResult<()> {
     if next != rules {
         store(conn, &next)?;
     }
+    let mut titles = get_template_titles(conn)?;
+    for entry in &mut titles {
+        if let Some(next) = links::moved_path(&entry.template, from, to) {
+            entry.template = next;
+        }
+    }
+    settings::set(conn, TITLES, &serde_json::to_string(&titles)?)?;
     Ok(())
 }
 
@@ -204,6 +218,25 @@ pub fn stray_notes(conn: &Connection) -> AppResult<Vec<Stray>> {
             Some(Stray { from, to })
         })
         .collect())
+}
+
+pub fn get_template_titles(conn: &Connection) -> AppResult<Vec<TemplateTitle>> {
+    Ok(serde_json::from_str(&get(conn, TITLES)?).unwrap_or_default())
+}
+
+pub fn save_template_title(
+    conn: &Connection,
+    template: String,
+    title: String,
+) -> AppResult<Vec<TemplateTitle>> {
+    let mut titles = get_template_titles(conn)?;
+    titles.retain(|entry| entry.template != template);
+    let title = title.trim().to_string();
+    if !title.is_empty() {
+        titles.push(TemplateTitle { template, title });
+    }
+    settings::set(conn, TITLES, &serde_json::to_string(&titles)?)?;
+    Ok(titles)
 }
 
 #[cfg(test)]
@@ -278,6 +311,20 @@ mod tests {
             to: "Talks/a.md".into(),
         };
         assert_eq!(strays, [expected]);
+    }
+
+    #[test]
+    fn a_template_keeps_its_title_when_it_is_renamed() {
+        let (_folder, conn) = opened();
+        save_template_title(&conn, "Forms/z.md".into(), " {{date}} ".into()).unwrap();
+        move_path(&conn, "Forms".into(), "Papers".into()).unwrap();
+        let titles = get_template_titles(&conn).unwrap();
+        assert_eq!(
+            (&*titles[0].template, &*titles[0].title),
+            ("Papers/z.md", "{{date}}")
+        );
+        let cleared = save_template_title(&conn, "Papers/z.md".into(), String::new()).unwrap();
+        assert!(cleared.is_empty());
     }
 
     #[test]

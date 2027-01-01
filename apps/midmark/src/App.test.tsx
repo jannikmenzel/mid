@@ -476,6 +476,58 @@ describe("Midmark", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("names new notes from a template after the day and opens the one of today", async () => {
+    start({ "Garden.md": "Seeds", "Templates/Daily.md": "# {{title}}" });
+    await open("Garden");
+    await view("Seeds");
+    expect(screen.queryByLabelText("Title of new notes")).toBeNull();
+    fireEvent.click(await within(await files()).findByRole("button", { name: "Templates" }));
+    await open("Daily");
+    const field = await screen.findByLabelText(/^Title of new notes/);
+    fireEvent.change(field, { target: { value: "{{date}}" } });
+    await act(async () => fireEvent.blur(field));
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    for (const from of ["Garden", today]) {
+      await open(from);
+      await act(async () => void fireEvent.keyDown(window, { key: "k", metaKey: true }));
+      const option = await screen.findByText("New note with Daily");
+      await act(async () => fireEvent.click(option));
+      await view(`# ${today}`);
+    }
+    expect([...backend.files.keys()].sort()).toEqual([`${today}.md`, "Garden.md", "Templates/Daily.md"]);
+  });
+
+  it("starts a new note from a template", async () => {
+    start({ "Garden.md": "Seeds", "Templates/Talk.md": "# {{title}}\n#talk" });
+    await open("Garden");
+    await act(async () => void fireEvent.keyDown(window, { key: "k", metaKey: true }));
+    const option = await screen.findByText("New note with Talk");
+    await act(async () => fireEvent.click(option));
+    await waitFor(() => expect(backend.files.get("Untitled.md")).toBe("# Untitled\n#talk"));
+    await view("# Untitled\n#talk");
+  });
+
+  it("numbers new notes when the title of the template has no date", async () => {
+    start({ "Garden.md": "Seeds", "Call.md": "old", "Templates/Call.md": "# {{title}}" });
+    backend.nameBy([{ template: "Templates/Call.md", title: "Call" }]);
+    await open("Garden");
+    await act(async () => void fireEvent.keyDown(window, { key: "k", metaKey: true }));
+    const option = await screen.findByText("New note with Call");
+    await act(async () => fireEvent.click(option));
+    await waitFor(() => expect(backend.files.get("Call 2.md")).toBe("# Call 2"));
+  });
+
+  it("puts a new note into the folder of the tag in its template", async () => {
+    start({ "Garden.md": "Seeds", "Talks/Untitled.md": "", "Templates/Talk.md": "#talk" });
+    backend.sortBy([{ tag: "talk", folder: "Talks" }]);
+    await open("Garden");
+    await act(async () => void fireEvent.keyDown(window, { key: "k", metaKey: true }));
+    const option = await screen.findByText("New note with Talk");
+    await act(async () => fireEvent.click(option));
+    await waitFor(() => expect(backend.files.get("Talks/Untitled 2.md")).toBe("#talk"));
+  });
+
   it("has an own tab for LaTeX in the settings", async () => {
     start({ "Garden.md": "Seeds" });
     await press("Settings");

@@ -51,11 +51,11 @@ import { FormatDialog, type FormatScope } from "./components/FormatDialog";
 import { Side } from "./components/Side";
 import { api } from "./lib/api";
 import { AppContext, type AppContextValue, type Route } from "./lib/app";
-import { folderOf, isNote, nameOf, Places, titleOf } from "./lib/places";
+import { folderOf, isNote, join, nameOf, Places, titleOf } from "./lib/places";
 import { queries } from "./lib/queries";
 import { closeBelow, closeTab, movedPath, moveTabs, readTabs, showTab, type TabState } from "./lib/tabs";
 import { noteMode } from "./editor/context";
-import { fillTemplate } from "./lib/template";
+import { fillTemplate, isDated, titleFrom } from "./lib/template";
 import { carryTags, forgetTags } from "./lib/folderTags";
 import { useFolderWatch } from "./lib/watch";
 import FilePage from "./pages/File";
@@ -211,15 +211,26 @@ export default function App() {
     dataChanged();
   }, [attempt, go, hold, setTabs]);
   const newNote = useCallback<AppContextValue["newNote"]>(
-    async (folder = null) => {
-      const into = folder ?? (await attempt(() => api.getFolders()))?.notes ?? "";
-      const taken = new Set((latest.current.vault?.notes ?? []).filter((path) => folderOf(path) === into).map((path) => titleOf(path).toLowerCase()));
-      let title = t("Untitled");
-      for (let n = 2; taken.has(title.toLowerCase()); n++) title = `${t("Untitled")} ${n}`;
-      const path = await attempt(() => api.createNote(title, into));
+    async (folder = null, template) => {
+      let named = false;
+      const path = await attempt(async () => {
+        const text = template ? (await api.readNote(template)).text : null;
+        let into = folder ?? (await api.getFolders()).notes;
+        const sorted = text && folder === null ? await api.sortNote(join(into, "new.md"), text, []) : null;
+        if (sorted?.to) into = folderOf(sorted.to);
+        const taken = new Set((latest.current.vault?.notes ?? []).filter((path) => folderOf(path) === into).map((path) => titleOf(path).toLowerCase()));
+        const pattern = template && (await api.getTemplateTitles()).find((entry) => entry.template === template)?.title;
+        const base = (pattern && titleFrom(pattern)) || t("Untitled");
+        named = Boolean(pattern && isDated(pattern));
+        const there = named && latest.current.vault?.notes.find((path) => folderOf(path) === into && titleOf(path).toLowerCase() === base.toLowerCase());
+        if (there) return there;
+        let title = base;
+        for (let n = 2; taken.has(title.toLowerCase()); n++) title = `${base} ${n}`;
+        return api.createNote(title, into, text && fillTemplate(text, title));
+      });
       if (!path) return;
       await reloadVault();
-      openPath(path, { fresh: true });
+      openPath(path, { fresh: !named });
       dataChanged();
     },
     [attempt, openPath, reloadVault],
@@ -339,15 +350,17 @@ export default function App() {
     setScope({ folder, paths: (vault?.notes ?? []).filter((path) => !folder || path.startsWith(`${folder}/`)) });
     setFormatting(true);
   };
+  const isTemplate = (path: string) => Boolean(folders.data?.templates) && path.startsWith(`${folders.data!.templates}/`);
   const here = shown ? folderOf(shown) : "";
-  const templates = route === "note" && folders.data?.templates ? (vault?.notes ?? []).filter((path) => path.startsWith(`${folders.data!.templates}/`)) : [];
+  const templates = (vault?.notes ?? []).filter(isTemplate);
   const paletteItems: PaletteItem[] = [
     ...(vault ? [{ id: "a-new", group: t("Actions"), title: t("New note"), icon: <FilePlus className="size-4" />, run: () => void newNote() }] : []),
     ...(route === "note" ? [{ id: "a-format", group: t("Actions"), title: t("Format note"), icon: <WandSparkles className="size-4" />, run: format }] : []),
     ...(here ? [{ id: "a-format-folder", group: t("Actions"), title: t("Format all notes in this folder"), subtitle: here, icon: <WandSparkles className="size-4" />, run: () => askFormat(here) }] : []),
     ...(vault?.notes.length ? [{ id: "a-format-all", group: t("Actions"), title: t("Format all notes"), icon: <WandSparkles className="size-4" />, run: () => askFormat("") }] : []),
     { id: "a-open", group: t("Actions"), title: vault ? t("Open another folder") : t("Open folder"), icon: <FolderOpen className="size-4" />, run: () => void openVault() },
-    ...templates.map((path) => ({ id: `t-${path}`, group: t("Insert template"), title: titleOf(path), icon: <LayoutTemplate className="size-4" />, run: () => void insertTemplate(path) })),
+    ...templates.map((path) => ({ id: `n-${path}`, group: t("Actions"), title: t("New note with {name}", { name: titleOf(path) }), icon: <FilePlus className="size-4" />, run: () => void newNote(null, path) })),
+    ...(route === "note" ? templates : []).map((path) => ({ id: `t-${path}`, group: t("Insert template"), title: titleOf(path), icon: <LayoutTemplate className="size-4" />, run: () => void insertTemplate(path) })),
     { id: "p-settings", group: t("Go to"), title: SETTINGS.label, icon: <SettingsIcon className="size-4" />, run: () => go("settings") },
   ];
 
@@ -361,7 +374,7 @@ export default function App() {
   };
   const shownSide = Boolean(vault) && !compact && docked === "open" && route !== "settings";
   const panel = vault && <Side key={vault.path} note={route === "note" && Boolean(shown)} slot={setSide} />;
-  const context: AppContextValue = { route, params, go, vault, places, tags, openVault, openPath, newNote, rename, trash, showEditor, side, settings, updateSettings };
+  const context: AppContextValue = { route, params, go, vault, places, tags, openVault, openPath, newNote, rename, trash, isTemplate, showEditor, side, settings, updateSettings };
   if (!settings.onboarded)
     return (
       <AppContext.Provider value={context}>

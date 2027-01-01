@@ -110,8 +110,10 @@ export const de: Record<string, string> = {
   "Complete while typing": "Beim Tippen vervollständigen",
   "General": "Allgemein",
   "Moved notes: {n}": "Verschobene Notizen: {n}",
+  "Title of new notes": "Titel neuer Notizen",
   "Folder tag": "Ordner-Tag",
   "Folder tag for {name}": "Ordner-Tag für {name}",
   "Formulas": "Formeln",
   "Short forms": "Kürzel",
+  "New note with {name}": "Neue Notiz mit {name}",
 };
