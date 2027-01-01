@@ -279,6 +279,28 @@ describe("Midmark", () => {
     expect(textOf(editor.state)).toBe("# A\n\ntext\n## B");
   });
 
+  it("formats the notes of a folder or all of them and keeps the text before", async () => {
+    start({ "Beds/North.md": "a\n\n\nb", "Beds/Deep/East.md": "a\r\n\r\n\r\nb\r\n", "Beds/Fine.md": "a\n", "Yard.md": "a\n\n\nb" });
+    await open("Beds");
+    await open("North");
+    const editor = await view("a\n\n\nb");
+    const run = async (name: string) => {
+      await act(async () => void fireEvent.keyDown(window, { key: "k", ctrlKey: !IS_MAC, metaKey: IS_MAC }));
+      await act(async () => fireEvent.click(await screen.findByText(name)));
+      await press("Format");
+    };
+    await run("Format all notes in this folder");
+    await waitFor(() => expect(backend.files.get("Beds/Deep/East.md")).toBe("a\r\n\r\nb\r\n"));
+    expect(textOf(editor.state)).toBe("a\n\nb\n");
+    expect(await screen.findByText("Formatted notes: 2")).toBeTruthy();
+    expect(backend.files.get("Yard.md")).toBe("a\n\n\nb");
+    expect(backend.versions.map((version) => version.text)).toContain("a\r\n\r\n\r\nb\r\n");
+    expect(backend.calls.some((call) => call.command === "save_note" && call.args.path === "Beds/Fine.md")).toBe(false);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Format" })).toBeNull());
+    await run("Format all notes");
+    await waitFor(() => expect(backend.files.get("Yard.md")).toBe("a\n\nb\n"));
+  });
+
   it("opens the open note in a second tab", async () => {
     start({ "Garden.md": "a", "Yard.md": "b" });
     await open("Garden");

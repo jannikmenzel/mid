@@ -46,6 +46,7 @@ import {
   type PaletteItem,
 } from "@mid/ui";
 import { FileTree } from "./components/FileTree";
+import { FormatDialog, type FormatScope } from "./components/FormatDialog";
 import { Side } from "./components/Side";
 import { api } from "./lib/api";
 import { AppContext, type AppContextValue, type Route } from "./lib/app";
@@ -99,6 +100,8 @@ export default function App() {
   const places = useMemo(() => new Places([...(vault?.notes ?? []), ...(vault?.files ?? [])]), [vault]);
   const tags = useMemo(() => (steadyTags ?? []).map((tag) => tag.name), [steadyTags]);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [scope, setScope] = useState<FormatScope>({ folder: "", paths: [] });
+  const [formatting, setFormatting] = useState(false);
   const [memory, setMemory] = useRemembered<string>(`midmark:tabs`, "");
   const tabs = useMemo(() => readTabs(memory), [memory]);
   const latest = useRef({ tabs, vault });
@@ -316,18 +319,29 @@ export default function App() {
       open.view.dispatch({ changes: { from: at.from, to: at.to, insert }, selection: { anchor: at.from + insert.length }, userEvent: "input" });
       open.view.focus();
     });
-  const format = async () => {
-    const view = editor.current?.view;
-    if (!view || (view.state.readOnly && view.state.facet(noteMode) !== "read")) return;
+  const formatOpen = async (within = "") => {
+    const open = editor.current;
+    if (!open?.path.startsWith(within) || (open.view.state.readOnly && open.view.state.facet(noteMode) !== "read")) return null;
     const { formatNote } = await import("./lib/format");
-    const changes = formatNote(view.state.doc.toString());
-    if (!changes.empty) view.dispatch({ changes, userEvent: "input.format" });
-    notice.current.success(changes.empty ? t("Already formatted") : t("Note formatted"));
+    const changes = formatNote(open.view.state.doc.toString());
+    if (!changes.empty) open.view.dispatch({ changes, userEvent: "input.format" });
+    return { path: open.path, changed: !changes.empty };
   };
+  const format = async () => {
+    const done = await formatOpen();
+    if (done) notice.current.success(done.changed ? t("Note formatted") : t("Already formatted"));
+  };
+  const askFormat = (folder: string) => {
+    setScope({ folder, paths: (vault?.notes ?? []).filter((path) => !folder || path.startsWith(`${folder}/`)) });
+    setFormatting(true);
+  };
+  const here = shown ? folderOf(shown) : "";
   const templates = route === "note" && folders.data?.templates ? (vault?.notes ?? []).filter((path) => path.startsWith(`${folders.data!.templates}/`)) : [];
   const paletteItems: PaletteItem[] = [
     ...(vault ? [{ id: "a-new", group: t("Actions"), title: t("New note"), icon: <FilePlus className="size-4" />, run: () => void newNote() }] : []),
     ...(route === "note" ? [{ id: "a-format", group: t("Actions"), title: t("Format note"), icon: <WandSparkles className="size-4" />, run: format }] : []),
+    ...(here ? [{ id: "a-format-folder", group: t("Actions"), title: t("Format all notes in this folder"), subtitle: here, icon: <WandSparkles className="size-4" />, run: () => askFormat(here) }] : []),
+    ...(vault?.notes.length ? [{ id: "a-format-all", group: t("Actions"), title: t("Format all notes"), icon: <WandSparkles className="size-4" />, run: () => askFormat("") }] : []),
     { id: "a-open", group: t("Actions"), title: vault ? t("Open another folder") : t("Open folder"), icon: <FolderOpen className="size-4" />, run: () => void openVault() },
     ...templates.map((path) => ({ id: `t-${path}`, group: t("Insert template"), title: titleOf(path), icon: <LayoutTemplate className="size-4" />, run: () => void insertTemplate(path) })),
     { id: "p-settings", group: t("Go to"), title: SETTINGS.label, icon: <SettingsIcon className="size-4" />, run: () => go("settings") },
@@ -454,6 +468,7 @@ export default function App() {
           </AppContext.Provider>
         </Sheet>
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} search={search} mask={false} placeholder={t("Search notes or run an action…")} />
+        <FormatDialog scope={scope} open={formatting} onClose={() => setFormatting(false)} formatOpen={() => formatOpen(scope.folder && `${scope.folder}/`)} />
         <SyncConflict onDownloaded={reloadSettings} />
         <SyncStatusDock />
       </ContextMenuProvider>
