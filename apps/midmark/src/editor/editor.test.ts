@@ -100,10 +100,11 @@ describe("the editor", () => {
     expect([...view.dom.querySelectorAll(".cm-line")].map((line) => line.textContent)).toContain("end");
   });
 
-  it("justifies only long paragraphs", () => {
+  it("justifies long paragraphs, also in quotes and callouts, but no lists", () => {
     const long = "Die Bohnen kommen erst nach den letzten kalten Nächten in die Erde und werden danach nicht mehr umgesetzt. ".repeat(3).trim();
-    const { view } = make(`${long}\n\nkurz\n\n- ${long}\n\n> ${long}\n`);
-    expect([...view.dom.querySelectorAll(".prose-line")].map((line) => [line.textContent, line.getAttribute("lang")])).toEqual([[long, "de"]]);
+    const justified = (text: string) => [...make(text).view.dom.querySelectorAll(".prose-line")].map((line) => [line.textContent?.trim(), line.getAttribute("lang")]);
+    for (const text of [`${long}\n\nkurz\n`, `> ${long}\n> kurz\n`, `> [!note] Titel\n> ${long}\n`]) expect(justified(text)).toEqual([[long, "de"]]);
+    for (const text of [`- ${long}\n`, `> - ${long}\n`]) expect(justified(text)).toEqual([]);
   });
 
   it("shows text after a list flush and signs as signs", () => {

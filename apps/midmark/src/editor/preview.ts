@@ -233,9 +233,11 @@ export function decorate(state: EditorState): DecorationSet {
           return;
         }
         case "Paragraph": {
-          if (ref.node.parent?.name === "Document")
+          let around = ref.node.parent;
+          while (around?.name === "Blockquote") around = around.parent;
+          if (around?.name === "Document")
             each(from, to, (at, end) => {
-              const prose = proseOf(doc.sliceString(at, end));
+              const prose = proseOf(doc.sliceString(at, end).replace(/^(?:[ \t]*>)+/, ""));
               if (!prose) return;
               look(at).classes.add("prose-line");
               look(at).lang = prose.lang;
