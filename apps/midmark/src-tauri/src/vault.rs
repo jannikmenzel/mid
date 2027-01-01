@@ -74,13 +74,13 @@ pub fn join(folder: &str, name: &str) -> String {
 pub fn root(conn: &Connection) -> AppResult<PathBuf> {
     settings::get(conn, KEY)?
         .map(PathBuf::from)
-        .ok_or_else(|| msg(tr!("No folder is open", "Es ist kein Ordner geöffnet")))
+        .ok_or_else(|| msg(tr!("No vault is open", "Es ist kein Vault geöffnet")))
 }
 
 fn outside() -> AppError {
     msg(tr!(
-        "This file is not in the open folder",
-        "Diese Datei liegt nicht im geöffneten Ordner"
+        "This file is not in the open vault",
+        "Diese Datei liegt nicht im geöffneten Vault"
     ))
 }
 

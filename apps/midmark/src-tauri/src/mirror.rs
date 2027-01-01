@@ -392,16 +392,16 @@ pub fn accept_missing(conn: &Connection) -> AppResult<Refresh> {
 
 fn many_missing(count: usize) -> mid_core::AppError {
     msg(tr!(
-        "{count} files are missing in the folder. Nothing is synced until you check this.",
-        "{count} Dateien fehlen im Ordner. Bis du das geprüft hast, wird nichts synchronisiert."
+        "{count} files are missing in the vault. Nothing is synced until you check this.",
+        "{count} Dateien fehlen im Vault. Bis du das geprüft hast, wird nichts synchronisiert."
     ))
 }
 
 fn not_written(failed: &[String]) -> mid_core::AppError {
     let (count, first) = (failed.len(), &failed[0]);
     msg(tr!(
-        "{count} files could not be written to the folder, among them {first}",
-        "{count} Dateien ließen sich nicht in den Ordner schreiben, darunter {first}"
+        "{count} files could not be written to the vault, among them {first}",
+        "{count} Dateien ließen sich nicht in den Vault schreiben, darunter {first}"
     ))
 }
 

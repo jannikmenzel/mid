@@ -411,7 +411,7 @@ describe("Midmark", () => {
     await press("Next");
     const done = await screen.findByRole<HTMLButtonElement>("button", { name: "Done" });
     expect(done.disabled).toBe(true);
-    await press("Open folder");
+    await press("Open vault");
     await waitFor(() => expect(done.disabled).toBe(false));
     await act(async () => fireEvent.click(done));
     await waitFor(() => expect(backend.settings().onboarded).toBe(true));

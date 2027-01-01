@@ -358,7 +358,7 @@ export default function App() {
     ...(route === "note" ? [{ id: "a-format", group: t("Actions"), title: t("Format note"), icon: <WandSparkles className="size-4" />, run: format }] : []),
     ...(here ? [{ id: "a-format-folder", group: t("Actions"), title: t("Format all notes in this folder"), subtitle: here, icon: <WandSparkles className="size-4" />, run: () => askFormat(here) }] : []),
     ...(vault?.notes.length ? [{ id: "a-format-all", group: t("Actions"), title: t("Format all notes"), icon: <WandSparkles className="size-4" />, run: () => askFormat("") }] : []),
-    { id: "a-open", group: t("Actions"), title: vault ? t("Open another folder") : t("Open folder"), icon: <FolderOpen className="size-4" />, run: () => void openVault() },
+    { id: "a-open", group: t("Actions"), title: vault ? t("Switch vault") : t("Open vault"), icon: <FolderOpen className="size-4" />, run: () => void openVault() },
     ...templates.map((path) => ({ id: `n-${path}`, group: t("Actions"), title: t("New note with {name}", { name: titleOf(path) }), icon: <FilePlus className="size-4" />, run: () => void newNote(null, path) })),
     ...(route === "note" ? templates : []).map((path) => ({ id: `t-${path}`, group: t("Insert template"), title: titleOf(path), icon: <LayoutTemplate className="size-4" />, run: () => void insertTemplate(path) })),
     { id: "p-settings", group: t("Go to"), title: SETTINGS.label, icon: <SettingsIcon className="size-4" />, run: () => go("settings") },
@@ -436,11 +436,11 @@ export default function App() {
           {vaults.error && (
             <div className="flex flex-col items-start gap-2 pb-4">
               <ErrorNote message={vaults.error} />
-              <Button onClick={() => void openVault()}>{t("Open another folder")}</Button>
+              <Button onClick={() => void openVault()}>{t("Switch vault")}</Button>
             </div>
           )}
           {missing > 0 && (
-            <WarnNote className="mb-4" message={t("{n} files are missing from the folder. The sync waits until they are back.", { n: missing })}>
+            <WarnNote className="mb-4" message={t("{n} files are missing from the vault. The sync waits until they are back.", { n: missing })}>
               <Button size="sm" onClick={() => void attempt(async () => (take(await api.acceptMissing()), dataChanged()))}>
                 {t("They were deleted")}
               </Button>

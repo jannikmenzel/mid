@@ -54,7 +54,7 @@ export default function Onboarding() {
       }
     >
       <Button className="w-full" icon={<FolderOpen className="size-3.5" />} onClick={() => void openVault()}>
-        <span className="truncate">{vault?.name ?? t("Open folder")}</span>
+        <span className="truncate">{vault?.name ?? t("Open vault")}</span>
       </Button>
     </OnboardingScreen>
   );

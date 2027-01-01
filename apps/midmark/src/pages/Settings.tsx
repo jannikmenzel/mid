@@ -9,7 +9,7 @@ export default function SettingsPage() {
   const [tab, setTab] = useState<"general" | "latex">("general");
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t("Settings")} subtitle={t("Folder, formulas, appearance, lock, sync and updates.")} />
+      <PageHeader title={t("Settings")} subtitle={t("Vault, formulas, appearance, lock, sync and updates.")} />
       <div className="overflow-x-auto">
         <Tabs
           items={[

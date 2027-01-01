@@ -92,8 +92,8 @@ fn repository(state: &AppState) -> AppResult<Option<PathBuf>> {
 fn needed(state: &AppState) -> AppResult<PathBuf> {
     repository(state)?.ok_or_else(|| {
         msg(tr!(
-            "This folder is not a Git repository",
-            "Dieser Ordner ist kein Git-Repository"
+            "This vault is not a Git repository",
+            "Dieser Vault ist kein Git-Repository"
         ))
     })
 }
@@ -121,8 +121,8 @@ fn checked(root: &Path) -> AppResult<()> {
         return Ok(());
     }
     Err(msg(tr!(
-        "The Git settings of this folder run their own programs. Midmark leaves it alone.",
-        "Die Git-Einstellungen dieses Ordners starten eigene Programme. Midmark lässt ihn in Ruhe."
+        "The Git settings of this vault run their own programs. Midmark leaves it alone.",
+        "Die Git-Einstellungen dieses Vaults starten eigene Programme. Midmark lässt ihn in Ruhe."
     )))
 }
 

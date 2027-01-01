@@ -147,7 +147,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
   return (
     <div data-narrow className="flex min-w-0 flex-col gap-4">
       {error && (
-        <WarnNote message={vault!.notes.includes(path) ? error : t("This note is no longer in the folder.")}>
+        <WarnNote message={vault!.notes.includes(path) ? error : t("This note is no longer in the vault.")}>
           {!vault!.notes.includes(path) && (
             <Button size="sm" onClick={() => void recreate()}>
               {t("Create it again")}

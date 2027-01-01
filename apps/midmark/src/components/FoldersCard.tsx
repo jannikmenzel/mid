@@ -1,4 +1,3 @@
-import { FolderOpen } from "lucide-react";
 import { Button, Card, CardBody, Field, PickSelect, t, useAttempt, useDataChanged, useQuery } from "@mid/ui";
 import { api, type Folders } from "../lib/api";
 import { useApp } from "../lib/app";
@@ -17,10 +16,10 @@ export function FoldersCard() {
   useDataChanged(reload);
   return (
     <Card
-      title={t("Folder")}
+      title={t("Vault")}
       actions={
-        <Button size="sm" icon={<FolderOpen className="size-3.5" />} onClick={() => void openVault()}>
-          {vault ? t("Open another folder") : t("Open folder")}
+        <Button size="sm" className="touch:h-8! touch:px-3!" onClick={() => void openVault()}>
+          {vault ? t("Switch vault") : t("Open vault")}
         </Button>
       }
     >
@@ -46,7 +45,7 @@ export function FoldersCard() {
             )}
           </>
         ) : (
-          <p className="text-body text-muted">{t("No folder open")}</p>
+          <p className="text-body text-muted">{t("No vault open")}</p>
         )}
       </CardBody>
     </Card>

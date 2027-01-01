@@ -17,10 +17,10 @@ export default function StartPage() {
   ) : (
     <Empty
       icon={<FolderOpen className="size-5" />}
-      title={t("No folder open")}
+      title={t("No vault open")}
       action={
         <Button variant="primary" onClick={() => void openVault()}>
-          {t("Open folder")}
+          {t("Open vault")}
         </Button>
       }
     />

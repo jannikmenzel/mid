@@ -57,7 +57,7 @@ function Name({ value, label, onSave }: { value: string; label: string; onSave: 
 
 function VaultMenu({ onFolder, onCollapse }: { onFolder: () => void; onCollapse: () => void }) {
   const { vault, openVault, newNote } = useApp();
-  const popover = useFloatingPanel(160, 224, t("Folder"));
+  const popover = useFloatingPanel(160, 224, t("Vault"));
   const done = (run: () => void) => () => {
     popover.hide();
     run();
@@ -66,7 +66,7 @@ function VaultMenu({ onFolder, onCollapse }: { onFolder: () => void; onCollapse:
     { id: "note", label: t("New note"), icon: <FilePlus className="size-3.5" />, run: done(() => void newNote()) },
     { id: "folder", label: t("New folder"), icon: <FolderPlus className="size-3.5" />, run: done(onFolder) },
     { id: "collapse", label: t("Collapse all folders"), icon: <ChevronsDownUp className="size-3.5" />, run: done(onCollapse) },
-    { id: "open", label: t("Open another folder"), icon: <FolderOpen className="size-3.5" />, run: done(() => void openVault()) },
+    { id: "open", label: t("Switch vault"), icon: <FolderOpen className="size-3.5" />, run: done(() => void openVault()) },
   ];
   return (
     <div ref={popover.anchor}>

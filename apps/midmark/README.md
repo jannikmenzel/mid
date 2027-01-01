@@ -55,7 +55,7 @@ Midmark offers new versions by itself. This can be turned off in **Settings / Ge
 
 ## Coming from Obsidian
 
-Open the vault with **Open folder**. Midmark leaves `.obsidian` and all other hidden folders alone, so Obsidian keeps working next to it.
+Open the vault with **Open vault**. Midmark leaves `.obsidian` and all other hidden folders alone, so Obsidian keeps working next to it.
 
 The rules of the plugin Auto Note Mover are taken over as folder tags.
 
