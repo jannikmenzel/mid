@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { type EditorView, WidgetType } from "@codemirror/view";
 import { t } from "@mid/ui";
 import { drawMermaid } from "@mid/ui/mermaid";
-import { FileView } from "../components/FileView";
+import { FileView, kindOf } from "../components/FileView";
 import { titleOf } from "../lib/places";
 import { noteContext } from "./context";
 import { drawTex } from "./tex";
@@ -105,9 +105,13 @@ export class FileWidget extends ReactWidget {
     readonly width: number | null,
   ) {
     super();
+    if (kindOf(path) === "image") this.className = "note-block note-image";
   }
   eq(other: FileWidget) {
     return other.path === this.path && other.page === this.page && other.width === this.width;
+  }
+  ignoreEvent(event?: Event) {
+    return event?.type !== "mousedown" || kindOf(this.path) !== "image";
   }
   get estimatedHeight() {
     return /\.pdf$/i.test(this.path) ? 640 : 240;

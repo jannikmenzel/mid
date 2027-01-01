@@ -1,7 +1,7 @@
 import { closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { forceParsing, HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
+import { forceParsing, HighlightStyle, indentUnit, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { Compartment, EditorState, Facet, Prec, Transaction, type Extension } from "@codemirror/state";
 import { drawSelection, dropCursor, EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
@@ -59,6 +59,22 @@ function endAbove(view: EditorView, target: HTMLElement): number | null {
   return at > 0 && block.nextElementSibling && view.posAtDOM(block.nextElementSibling) === at ? at - 1 : null;
 }
 
+function endOfPicture(view: EditorView, picture: HTMLElement): number {
+  const at = view.posAtDOM(picture);
+  const inline = picture.closest(".cm-line");
+  const end = inline ? at : (endAbove(view, picture) ?? at);
+  const line = view.state.doc.lineAt(end);
+  let found = end;
+  syntaxTree(view.state).iterate({
+    from: line.from,
+    to: line.to,
+    enter: ({ name, from, to }) => {
+      if ((name === "Embed" || name === "Image") && (to <= end || (inline && from === at))) found = to;
+    },
+  });
+  return found;
+}
+
 const pointer = EditorView.domEventHandlers({
   mousedown(event, view) {
     const place = (event.target as HTMLElement).closest?.(LINKS);
@@ -67,7 +83,9 @@ const pointer = EditorView.domEventHandlers({
       return true;
     }
     if (event.button !== 0) return false;
-    const above = endAbove(view, event.target as HTMLElement);
+    const picture = (event.target as HTMLElement).closest?.<HTMLElement>(".note-image");
+    if (picture && view.state.readOnly) return false;
+    const above = picture ? endOfPicture(view, picture) : endAbove(view, event.target as HTMLElement);
     if (above !== null) {
       event.preventDefault();
       view.focus();

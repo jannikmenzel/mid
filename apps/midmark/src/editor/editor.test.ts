@@ -64,6 +64,25 @@ describe("the editor", () => {
     expect(view.posAtDOM(drawn)).toBe(0);
   });
 
+  it("shows the Markdown of a picture on a click", () => {
+    const places = new Places(["Here.md", "a.png", "b.png"]);
+    const context = { places, readFile: async () => new ArrayBuffer(0) };
+    const click = (text: string, nth = 0, mode: Mode = "live") => {
+      const { view } = make(text, mode, context);
+      view.dispatch({ effects: setFocus.of(true) });
+      view.dom.querySelectorAll(".note-image")[nth].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      const { head } = view.state.selection.main;
+      return [text.slice(0, head), view.dom.textContent!.includes("![")];
+    };
+    expect(click("x\n\n![[a.png]]\n\ny")).toEqual(["x\n\n![[a.png]]", true]);
+    expect(click("x\n\n![a](a.png)")).toEqual(["x\n\n![a](a.png)", true]);
+    expect(click("x\n\n![[a.png]]\n![[b.png]]\ny")).toEqual(["x\n\n![[a.png]]", true]);
+    expect(click("x\n\n![[a.png]]\n![[b.png]]\ny", 1)).toEqual(["x\n\n![[a.png]]\n![[b.png]]", true]);
+    expect(click("x\n\nsee ![[a.png]] and ![[b.png]] here", 1)).toEqual(["x\n\nsee ![[a.png]] and ![[b.png]]", true]);
+    expect(click("x\n\n> ![[a.png]]\n> y")).toEqual(["x\n\n> ![[a.png]]", true]);
+    expect(click("x\n\n![[a.png]]\n\ny", 0, "read")[1]).toBe(false);
+  });
+
   it("edits a table inside a quote", () => {
     const { view } = make("> | a | b |\n> | --- | --- |\n> | 1 | 2 |\n");
     const cell = view.dom.querySelector<HTMLElement>("td")!;
