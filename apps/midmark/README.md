@@ -24,7 +24,7 @@ Midmark reads and writes the `.md` files in a folder you choose. It understands 
 | Formulas | Suggestions while typing: `al` becomes `\alpha`, `gt` becomes `\gt`, `a/b` a fraction, `\begin{` a whole block. Enter takes them, Esc closes them. Enter and Tab add rows and columns in a matrix, `align` or `cases`. The short forms are under **Settings / LaTeX** |
 | Links | `[[` links a note and suggests names. Renaming or moving a note updates the links to it. Every note shows what links to it |
 | Embeds | Other notes or a single section, pictures, sound, video and PDFs with `![[...]]` |
-| Tags | `#tag` and nested `#tag/part`, at least two characters and a letter first, also from the properties at the top of a note. All of them are in the sidebar |
+| Tags | `#tag` and nested `#tag/part`, at least two characters and a letter first, also from the properties at the top of a note. All of them are in the sidebar. Right-click a folder to give it a tag, then the notes with the tag move there |
 | Formatting | One click lines up tables, evens out lists and headings, puts embeds below each other and sets the empty lines between all of them. The words stay the same. The search bar also formats a folder or all notes at once |
 | Templates | Notes from a folder, with `{{title}}`, `{{date}}` and `{{time}}` |
 | Search | Titles and texts of all notes with ⌘K / Ctrl+K, the open note first |
@@ -56,6 +56,8 @@ Midmark offers new versions by itself. This can be turned off in **Settings / Ge
 ## Coming from Obsidian
 
 Open the vault with **Open folder**. Midmark leaves `.obsidian` and all other hidden folders alone, so Obsidian keeps working next to it.
+
+The rules of the plugin Auto Note Mover are taken over as folder tags.
 
 Not supported are plugins, Canvas, Bases, Dataview and the graph. Blocks of other plugins are shown as code. TikZ is drawn without a LaTeX installation, with the libraries that come with Midmark, `circuitikz`, `pgfplots`, `tikz-cd` and `chemfig` among them.
 

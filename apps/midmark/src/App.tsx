@@ -56,6 +56,7 @@ import { queries } from "./lib/queries";
 import { closeBelow, closeTab, movedPath, moveTabs, readTabs, showTab, type TabState } from "./lib/tabs";
 import { noteMode } from "./editor/context";
 import { fillTemplate } from "./lib/template";
+import { carryTags, forgetTags } from "./lib/folderTags";
 import { useFolderWatch } from "./lib/watch";
 import FilePage from "./pages/File";
 import Onboarding from "./pages/Onboarding";
@@ -203,6 +204,7 @@ export default function App() {
     if (!opened) return;
     if (before !== opened.path) {
       moves.current.clear();
+      forgetTags();
       setTabs({ open: [], active: -1 });
       if (before) go("start");
     }
@@ -243,6 +245,7 @@ export default function App() {
         moves.current.delete(next);
         moves.current.set(path, next);
       }
+      carryTags(from, moved);
       setTabs(moveTabs(latest.current.tabs, (path) => movedPath(path, from, moved)));
       await reloadVault();
       dataChanged();

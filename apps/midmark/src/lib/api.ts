@@ -58,6 +58,21 @@ export interface Folders {
   templates: string;
 }
 
+export interface FolderTag {
+  tag: string;
+  folder: string;
+}
+
+export interface Tagged {
+  tags: string[];
+  to: string | null;
+}
+
+export interface Stray {
+  from: string;
+  to: string;
+}
+
 export interface Formulas {
   on: boolean;
   shortcuts: string;
@@ -75,6 +90,10 @@ export const api = {
   acceptMissing: () => invoke<Refresh>("accept_missing"),
   getFolders: () => invoke<Folders>("get_folders"),
   saveFolders: (folders: Folders) => invoke<Folders>("save_folders", { folders }),
+  getFolderTags: () => invoke<FolderTag[]>("get_folder_tags"),
+  saveFolderTags: (rules: FolderTag[]) => invoke<FolderTag[]>("save_folder_tags", { rules }),
+  sortNote: (path: string, text: string, known: string[]) => invoke<Tagged>("sort_note", { path, text, known }),
+  strayNotes: () => invoke<Stray[]>("stray_notes"),
   getFormulas: () => invoke<Formulas>("get_formulas"),
   saveFormulas: (formulas: Formulas) => invoke<Formulas>("save_formulas", { formulas }),
   readNote: (path: string) => invoke<Note>("read_note", { path }),

@@ -1,4 +1,4 @@
-import type { Folders, Formulas, Git, Version } from "./lib/api";
+import type { Folders, FolderTag, Formulas, Git, Version } from "./lib/api";
 
 const hash = (text: string) => `v${[...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7)}`;
 
@@ -7,7 +7,13 @@ export function createBackend(notes: Record<string, string> = {}) {
   const calls: { command: string; args: Record<string, unknown> }[] = [];
   const versions: Version[] = [];
   let folders: Folders = { notes: "", media: "", templates: "Templates" };
+  let rules: FolderTag[] = [];
   let formulas: Formulas = { on: true, shortcuts: "" };
+  const wanted = (path: string, text: string, known: string[] = []) => {
+    const tags = [...text.matchAll(/#(\w+)/g)].map(([, tag]) => tag);
+    const rule = rules.find(({ tag }) => tags.includes(tag));
+    return { tags, to: rule && !known.includes(rule.tag) && !path.startsWith(`${rule.folder}/`) ? `${rule.folder}/${path.split("/").pop()}` : null };
+  };
   let settings = { language: "en", onboarded: true, check_updates: false };
   let open = true;
   let missing = 0;
@@ -34,6 +40,10 @@ export function createBackend(notes: Record<string, string> = {}) {
     accept_missing: () => ((missing = 0), { revision: hash([...files].join()), missing }),
     get_folders: () => folders,
     save_folders: ({ folders: next }: { folders: Folders }) => (folders = next),
+    get_folder_tags: () => rules,
+    save_folder_tags: ({ rules: next }: { rules: FolderTag[] }) => (rules = next),
+    sort_note: ({ path, text, known }: { path: string; text: string; known: string[] }) => wanted(path, text, known),
+    stray_notes: () => [...files].map(([from, text]) => ({ from, to: wanted(from, text).to })).filter(({ to }) => to),
     get_formulas: () => formulas,
     save_formulas: ({ formulas: next }: { formulas: Formulas }) => (formulas = next),
     git_status: () => git,
@@ -78,6 +88,7 @@ export function createBackend(notes: Record<string, string> = {}) {
     calls,
     versions,
     close: () => (open = false),
+    sortBy: (next: FolderTag[]) => (rules = next),
     track: (next: Git) => (git = next),
     lose: (count: number) => (missing = count),
     start: () => (settings = { ...settings, onboarded: false }),

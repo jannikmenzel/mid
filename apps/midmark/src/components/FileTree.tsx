@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus, FileText, FolderOpen, FolderPlus, Image, Paperclip, Pencil, SquareArrowOutUpRight, SquarePlus, Trash2 } from "lucide-react";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus, FileText, FolderOpen, FolderPlus, Hash, Image, Paperclip, Pencil, SquareArrowOutUpRight, SquarePlus, Trash2 } from "lucide-react";
 import { cx, IconButton, Input, PopList, t, useAttempt, useContextMenu, useFloatingPanel, useRemembered, type MenuItem, type PopItem } from "@mid/ui";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { folderOf, isNote, join, nameOf, titleOf } from "../lib/places";
+import { FolderTagDialog } from "./FolderTagDialog";
 import { kindOf } from "./FileView";
 
 const DRAG = "application/x-midmark-path";
@@ -112,6 +113,7 @@ export function FileTree() {
   const [opened, setOpened] = useRemembered<string>("midmark:folders", "");
   const [naming, setNaming] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
+  const [tagging, setTagging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const tree = useMemo(() => treeOf(vault!.folders, [...vault!.notes, ...vault!.files]), [vault]);
@@ -184,6 +186,7 @@ export function FileTree() {
       { id: "note", label: t("New note"), icon: <FilePlus className="size-3.5" />, run: () => void newNote(folder) },
       { id: "folder", label: t("New folder"), icon: <FolderPlus className="size-3.5" />, run: () => addFolder(folder) },
       { id: "rename", label: t("Rename"), icon: <Pencil className="size-3.5" />, run: () => setNaming(folder) },
+      { id: "tag", label: t("Folder tag"), icon: <Hash className="size-3.5" />, run: () => setTagging(folder) },
       { id: "reveal", label: t("Show in folder"), icon: <SquareArrowOutUpRight className="size-3.5" />, run: () => void attempt(() => api.revealFile(folder)) },
       { id: "trash", label: t("Move to trash"), icon: <Trash2 className="size-3.5" />, danger: true, confirm: true, run: () => void trash(folder) },
     ];
@@ -245,6 +248,7 @@ export function FileTree() {
       <ul ref={list} {...target("")} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-scroll md:-mr-2 md:-ml-1 md:pl-1 [&::-webkit-scrollbar]:w-2!" aria-label={t("Files")}>
         {rows("")}
       </ul>
+      {tagging && <FolderTagDialog key={tagging} folder={tagging} onClose={() => setTagging(null)} />}
     </>
   );
 }

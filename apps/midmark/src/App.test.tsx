@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dataChanged, IS_MAC, MomentProvider, saveAll, ToastProvider } from "@mid/ui";
 import App from "./App";
 import { textOf } from "./editor/create";
+import { forgetTags } from "./lib/folderTags";
 import { createBackend, type Backend } from "./test-backend";
 
 const held = vi.hoisted(() => ({ backend: null as unknown }));
@@ -29,6 +30,7 @@ const start = (notes: Record<string, string>) => {
 beforeEach(() => {
   window.history.replaceState(null, "");
   localStorage.clear();
+  forgetTags();
   Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect = () => new DOMRect();
 });
@@ -413,6 +415,65 @@ describe("Midmark", () => {
     await waitFor(() => expect(done.disabled).toBe(false));
     await act(async () => fireEvent.click(done));
     await waitFor(() => expect(backend.settings().onboarded).toBe(true));
+  });
+
+  const write = async (text: string) => {
+    const editor = await view();
+    await act(async () => editor.dispatch({ changes: { from: editor.state.doc.length, insert: text }, userEvent: "input.type" }));
+  };
+  const moves = () => backend.calls.filter(({ command }) => command === "move_path").length;
+
+  it("moves a note that gets the tag of a folder, and lets it go again", async () => {
+    start({ "Garden.md": "Seeds", "Talks/x.md": "" });
+    backend.sortBy([{ tag: "talk", folder: "Talks" }]);
+    await open("Garden");
+    await view("Seeds");
+    await write(" #talk");
+    await waitFor(() => expect(backend.files.get("Talks/Garden.md")).toBe("Seeds #talk"), { timeout: 3000 });
+    await view("Seeds #talk");
+    await act(async () => void (await rename("Yard")));
+    await waitFor(() => expect(backend.files.has("Talks/Yard.md")).toBe(true));
+    await view("Seeds #talk");
+    await write(" more");
+    await act(async () => void (await new Promise((done) => setTimeout(done, 1200))));
+    expect(moves()).toBe(2);
+  });
+
+  it("leaves a note where it is when it already had the tag", async () => {
+    start({ "Garden.md": "#talk", "Talks/x.md": "" });
+    backend.sortBy([{ tag: "talk", folder: "Talks" }]);
+    await open("Garden");
+    await view("#talk");
+    await write(" more");
+    await act(async () => void (await new Promise((done) => setTimeout(done, 1200))));
+    expect(moves()).toBe(0);
+    expect(backend.files.get("Garden.md")).toBe("#talk more");
+  });
+
+  it("still moves a note that is left right after the tag", async () => {
+    start({ "Garden.md": "Seeds", "Yard.md": "b", "Talks/x.md": "" });
+    backend.sortBy([{ tag: "talk", folder: "Talks" }]);
+    await open("Garden");
+    await view("Seeds");
+    await write(" #talk");
+    await open("Yard");
+    await waitFor(() => expect(backend.files.get("Talks/Garden.md")).toBe("Seeds #talk"), { timeout: 3000 });
+    expect(backend.files.size).toBe(3);
+  });
+
+  it("gives a folder its tag from the menu of the folder", async () => {
+    start({ "Talks/x.md": "", "Work/y.md": "", "Old.md": "a #talk", "Other.md": "#old" });
+    backend.sortBy([{ tag: "old", folder: "Work" }, { tag: "talk", folder: "Work" }]);
+    const folder = await within(await files()).findByRole("button", { name: "Talks" });
+    fireEvent.contextMenu(folder);
+    await act(async () => fireEvent.click(await screen.findByText("Folder tag")));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByPlaceholderText("Add tag…"), { target: { value: "#talk" } });
+    fireEvent.blur(dialog.getByPlaceholderText("Add tag…"));
+    await act(async () => fireEvent.click(dialog.getByText("Save")));
+    await waitFor(() => expect(backend.calls.find(({ command }) => command === "save_folder_tags")?.args).toEqual({ rules: [{ tag: "old", folder: "Work" }, { tag: "talk", folder: "Talks" }] }));
+    await waitFor(() => expect([...backend.files.keys()].sort()).toEqual(["Other.md", "Talks/Old.md", "Talks/x.md", "Work/y.md"]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("has an own tab for LaTeX in the settings", async () => {

@@ -12,7 +12,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::vault::{self, hash, id_of, is_note, Entry, Listing};
-use crate::{links, search};
+use crate::{folders, links, search};
 
 const MANY: usize = 10;
 const KEPT: &[&str] = &["path"];
@@ -590,6 +590,7 @@ pub fn relocate(conn: &Connection, root: &Path, from: &str, to: &str) -> AppResu
             put_note(&tx, &path, &next, &own, None)?;
             seen(&tx, &vault::look(root, &path)?, &hash(next.as_bytes()))?;
         }
+        folders::follow(&tx, from, to)?;
         search::refresh(&tx)
     })();
     tx.commit()?;

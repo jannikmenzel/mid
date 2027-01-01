@@ -1,6 +1,6 @@
 use mid_core::settings::{CoreSettings, McpAccess};
 
-use crate::folders::Folders;
+use crate::folders::{FolderTag, Folders, Stray, Tagged};
 use crate::formulas::Formulas;
 use crate::git::Git;
 use crate::mirror::Refresh;
@@ -16,6 +16,10 @@ mid_core::commands! {
     read folders::get_folders() -> Folders, "Returns the folders for new notes, for media and for templates. Empty means the top folder.";
     app folders::save_folders(folders: Folders) -> Folders, "Saves the folders.";
 
+    read folders::get_folder_tags() -> Vec<FolderTag>, "Lists which tag belongs to which folder. In the app a note that gets the tag moves there.";
+    app folders::save_folder_tags(rules: Vec<FolderTag>) -> Vec<FolderTag>, "Saves which tag belongs to which folder.";
+    app folders::sort_note(path: String, text: String, known: Vec<String>) -> Tagged, "Returns the tags of a text and where a new one sends the note.";
+    read folders::stray_notes() -> Vec<Stray>, "Lists the notes outside of the folder their tag belongs to, with the path they would get.";
     app formulas::get_formulas() -> Formulas, "Returns the settings for typing formulas.";
     app formulas::save_formulas(formulas: Formulas) -> Formulas, "Saves the settings for typing formulas.";
 

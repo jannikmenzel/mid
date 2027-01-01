@@ -17,6 +17,7 @@ import { useApp } from "../lib/app";
 import { useDocument } from "../lib/document";
 import { folderOf, join, titleOf } from "../lib/places";
 import { queries } from "../lib/queries";
+import { useFolderTags } from "../lib/folderTags";
 
 const MODES = [
   { mode: "live", label: () => t("Edit"), Icon: PenLine },
@@ -127,6 +128,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
   const typing = useQuery(queries.formulas());
   useDataChanged(typing.reload);
   const help = useMemo(() => (typing.data ? { on: typing.data.on, shortcuts: readShortcuts(typing.data.shortcuts) } : USUAL_HELP), [typing.data]);
+  useFolderTags(path, view);
 
   if (error && !ready) return <ErrorNote message={error} />;
   if (!ready) return <Skeleton />;

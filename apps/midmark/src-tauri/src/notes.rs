@@ -108,6 +108,7 @@ pub async fn open_vault(state: &AppState, path: String) -> AppResult<Option<Vaul
             let folder = obsidian(root, file, key).unwrap_or_default();
             settings::set(&tx, setting, &folder)?;
         }
+        settings::set(&tx, folders::TAGS, "")?;
         tx.commit()?;
         sync::forget_state(&state.dir)?;
     }
