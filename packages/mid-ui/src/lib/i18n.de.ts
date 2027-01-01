@@ -153,4 +153,6 @@ export const de: Record<string, string> = {
   "{pct} % vs. previous period": "{pct} % ggü. Vorperiode",
   "no comparison": "kein Vergleich",
   "new": "neu",
+  "Width of the navigation": "Breite der Navigation",
+  "Width of the sidebar": "Breite der Seitenleiste",
 };

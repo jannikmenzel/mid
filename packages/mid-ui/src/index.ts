@@ -58,7 +58,7 @@ export { BottomSheet, useBackClose, useEscape, useFocusTrap, useFrozen } from ".
 export { DeleteButton, DeleteIcon } from "./components/DeleteButton";
 
 export { AppShell, type NavItem } from "./components/AppShell";
-export { LoadError, useAppLock, useAppSettings, useAppShortcuts, useRoutes, useSplash } from "./components/Startup";
+export { LoadError, useAppLock, useAppSettings, useAppShortcuts, useRoutes, useHistorySteps, useSplash } from "./components/Startup";
 export { PopList, type PopItem } from "./components/PopList";
 export { ContextMenuProvider, useContextMenu, type MenuItem } from "./components/ContextMenu";
 export { useAttempt } from "./lib/attempt";
@@ -87,7 +87,7 @@ export * from "./lib/api";
 export { appName, setAppName } from "./lib/app";
 export { dataChanged, notifyUpdateChecked, UPDATE_EVENT, useDataChanged } from "./lib/events";
 export * from "./lib/format";
-export { afterBack, closeOverlay, keepInEntry, keptInEntry, openOverlay, type RouteParams } from "./lib/history";
+export { afterBack, closeOverlay, keepInEntry, keptInEntry, openOverlay, stepHistory, stepsBack, type RouteParams } from "./lib/history";
 export { prefetch, useAsync, useDebounced, useFileDrop, useQuery, useRemembered, useRetained, useTick, type Query } from "./lib/hooks";
 export { isLang, lang, LANGUAGES, locale, registerMessages, setLang, t, type Lang, type Messages } from "./lib/i18n";
 export { trackInsets, trackKeyboard } from "./lib/keyboard";

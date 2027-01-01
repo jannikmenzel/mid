@@ -13,9 +13,35 @@ const overlays: { token: number; close: () => void }[] = [];
 let seq = Date.now();
 let skip = 0;
 const waiting: (() => void)[] = [];
+let furthest = 0;
+const watchers = new Set<() => void>();
 
 const current = (): Entry => (window.history.state as Entry | null) ?? {};
 const isDead = (entry: Entry) => entry.overlay !== undefined && !overlays.some((o) => o.token === entry.overlay);
+
+const position = () => {
+  const { steps, depth = 0, overlay } = current();
+  return (steps ?? depth) - (overlay === undefined ? 0 : 1);
+};
+const moved = () => watchers.forEach((run) => run());
+
+function pushEntry(entry: Entry) {
+  window.history.pushState(entry, "");
+  furthest = position();
+  moved();
+}
+
+export function watchHistory(run: () => void) {
+  watchers.add(run);
+  return () => void watchers.delete(run);
+}
+
+export const stepsBack = () => Math.max(0, position());
+export const stepsForward = () => Math.max(0, furthest - position());
+
+export function stepHistory(by: 1 | -1) {
+  if (skip === 0 && !overlays.length && (by < 0 ? stepsBack() : stepsForward()) > 0) window.history.go(by);
+}
 
 function back(steps = 1) {
   skip++;
@@ -28,17 +54,20 @@ export function startHistory(start: string, onRoute: (route: string, params: Rou
   home = start;
   const { depth = 0, steps } = current();
   window.history.replaceState({ route: home, params: {}, depth, steps }, "");
+  furthest = position();
+  moved();
   const onPop = (e: PopStateEvent) => {
     if (skip > 0) {
       skip--;
       if (skip === 0) waiting.splice(0).forEach((run) => run());
-      return;
+      return moved();
     }
     const entry: Entry = e.state ?? {};
     const top = overlays.pop();
     if (top) top.close();
     else onRoute(entry.route ?? home, entry.params ?? {});
     if (isDead(entry)) back();
+    moved();
   };
   window.addEventListener("popstate", onPop);
   return () => window.removeEventListener("popstate", onPop);
@@ -55,7 +84,7 @@ export function navigateTo(route: string, params: RouteParams, deep = false): vo
   if (start && depth > 0 && entry.overlay === undefined) return back(entry.steps);
   const push = !start && (depth === 0 || deep);
   const next: Entry = { route, params, depth: push ? depth + 1 : depth, steps: (entry.steps ?? depth) + (push ? 1 : 0) };
-  if (push) window.history.pushState(next, "");
+  if (push) pushEntry(next);
   else window.history.replaceState(next, "");
 }
 
@@ -75,7 +104,7 @@ export function openOverlay(close: () => void): number {
   const token = ++seq;
   overlays.push({ token, close });
   const push = () => {
-    if (overlays.some((o) => o.token === token)) window.history.pushState({ ...current(), steps: (current().steps ?? current().depth ?? 0) + 1, overlay: token }, "");
+    if (overlays.some((o) => o.token === token)) pushEntry({ ...current(), steps: (current().steps ?? current().depth ?? 0) + 1, overlay: token });
   };
   if (skip > 0) waiting.push(push);
   else push();

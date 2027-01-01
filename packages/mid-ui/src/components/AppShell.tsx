@@ -3,6 +3,7 @@ import { Search, type LucideIcon } from "lucide-react";
 import { t } from "../lib/i18n";
 import { IS_MAC, keys } from "../lib/platform";
 import { useRubberBand } from "../lib/rubberBand";
+import { ResizeHandle, useSideWidth } from "./ResizeHandle";
 import { cx } from "./ui-base";
 
 export interface NavItem {
@@ -29,6 +30,9 @@ function NavButton({ active, onClick, icon, label, tour }: { active: boolean; on
   );
 }
 
+const RAIL = 224;
+const SIDE = 264;
+
 export function AppShell({
   route,
   onNavigate,
@@ -40,8 +44,12 @@ export function AppShell({
   onSearch,
   searchLabel = t("Search or run an action…"),
   searchQuery,
+  lead,
+  trail,
   actions,
   railFooter,
+  side,
+  resizable = false,
   dot,
   pageKey,
   inert = false,
@@ -57,8 +65,12 @@ export function AppShell({
   onSearch: () => void;
   searchLabel?: string;
   searchQuery?: string;
+  lead?: ReactNode;
+  trail?: ReactNode;
   actions?: ReactNode;
   railFooter?: ReactNode;
+  side?: { label: string; content: ReactNode } | null;
+  resizable?: boolean;
   dot?: string | null;
   pageKey?: string | number;
   inert?: boolean;
@@ -67,6 +79,8 @@ export function AppShell({
   const main = useRef<HTMLElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useRubberBand(main);
+  const railWidth = useSideWidth("rail-width", RAIL);
+  const sideWidth = useSideWidth("side-width", SIDE);
   const inRail = rail.some((n) => n.route === route);
   const railActive = (r: string) => (inRail ? route === r : tabFor(route) === r);
 
@@ -83,11 +97,13 @@ export function AppShell({
       <div className="sky" aria-hidden />
       <header
         className={cx(
-          "grid h-12 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 pr-2 md:grid-cols-[1fr_minmax(0,28rem)_1fr] md:gap-4 md:pl-0 touch:h-16 max-md:touch:pr-3",
+          "grid h-12 shrink-0 items-center gap-2 pr-2 md:grid-cols-[1fr_minmax(0,28rem)_1fr] md:gap-4 md:pl-0 touch:h-16 max-md:touch:pr-3",
+          lead ? "grid-cols-[auto_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]",
           IS_MAC ? "pl-24" : "pl-2 max-md:touch:pl-4",
         )}
         data-tauri-drag-region="deep"
       >
+        {lead && <div className="flex items-center justify-end gap-1 md:-mr-2">{lead}</div>}
         <button
           type="button"
           data-tour="search"
@@ -105,10 +121,13 @@ export function AppShell({
             </>
           )}
         </button>
-        <div className="flex items-center justify-end gap-1 md:pr-2">{actions}</div>
+        <div className="flex items-center gap-1 md:-ml-2 md:pr-2">
+          {trail}
+          <div className="ml-auto flex items-center gap-1">{actions}</div>
+        </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <aside className="rail mb-2 ml-2 hidden w-[224px] shrink-0 flex-col overflow-hidden rounded-[10px] border md:flex">
+        <aside style={resizable ? railWidth.style : { width: RAIL }} className="rail mb-2 ml-2 hidden shrink-0 flex-col overflow-hidden rounded-[10px] border md:flex">
           <nav className={cx("flex flex-1 flex-col gap-0.5 px-2 pt-2", nav !== undefined && "min-h-0 pb-2")} aria-label={t("Main navigation")}>
             {nav}
             {rail.map((n) => (
@@ -123,6 +142,7 @@ export function AppShell({
             </div>
           )}
         </aside>
+        {resizable && <ResizeHandle label={t("Width of the navigation")} side="left" size={railWidth} className="hidden md:block" />}
 
         <main
           ref={main}
@@ -133,6 +153,14 @@ export function AppShell({
             {children}
           </div>
         </main>
+        {side && (
+          <>
+            {resizable && <ResizeHandle label={t("Width of the sidebar")} side="right" size={sideWidth} />}
+            <aside aria-label={side.label} style={resizable ? sideWidth.style : { width: SIDE }} className="rail mr-2 mb-2 flex shrink-0 flex-col overflow-hidden rounded-[10px] border">
+              {side.content}
+            </aside>
+          </>
+        )}
       </div>
 
       {tabs.length > 0 && (

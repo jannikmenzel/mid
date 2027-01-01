@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, errorMessage, type CoreSettings } from "../lib/api";
-import { navigateTo, startHistory, type RouteParams } from "../lib/history";
+import { navigateTo, startHistory, stepsBack, stepsForward, watchHistory, type RouteParams } from "../lib/history";
 import { isLang, lang, setLang } from "../lib/i18n";
 import { isMasked, setMasked } from "../lib/privacy";
 import { dismissSplash } from "../lib/splash";
@@ -124,6 +124,8 @@ export function useRoutes<R extends string>(home: R, oneShot: readonly string[] 
 
   return { ...state, go };
 }
+
+export const useHistorySteps = () => ({ back: useSyncExternalStore(watchHistory, stepsBack), forward: useSyncExternalStore(watchHistory, stepsForward) });
 
 export function useSplash(ready: boolean): boolean {
   const [gone, setGone] = useState(false);

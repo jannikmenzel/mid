@@ -37,6 +37,27 @@ describe("history", () => {
     expect(shown).toEqual(["a"]);
   });
 
+  it("counts the steps back and forward", async () => {
+    const at = () => [history.stepsBack(), history.stepsForward()];
+    history.navigateTo("page", { id: "a" }, true);
+    history.navigateTo("page", { id: "b" }, true);
+    expect(at()).toEqual([2, 0]);
+    history.stepHistory(-1);
+    await settle();
+    expect(at()).toEqual([1, 1]);
+    history.stepHistory(1);
+    await settle();
+    expect(shown).toEqual(["a", "b"]);
+    history.stepHistory(-1);
+    await settle();
+    history.navigateTo("page", { id: "c" }, true);
+    expect(at()).toEqual([2, 0]);
+    history.stepHistory(1);
+    history.closeOverlay(history.openOverlay(() => {}));
+    await settle();
+    expect(at()).toEqual([2, 0]);
+  });
+
   it("keeps values with their entry", async () => {
     history.navigateTo("page", { id: "a" }, true);
     history.keepInEntry("view", "table");
