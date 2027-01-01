@@ -234,7 +234,7 @@ describe("Midmark", () => {
     await press("Sure?");
     await view("c");
     expect(backend.files.size).toBe(1);
-    expect(screen.queryByRole("button", { name: "Close tab" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Close / })).toBeNull();
   });
 
   it("opens tabs, closes them and the ones of a trashed note", async () => {
@@ -244,7 +244,14 @@ describe("Midmark", () => {
     const yard = await within(await files()).findByRole("button", { name: "Yard" });
     await act(async () => fireEvent.click(yard, { metaKey: true }));
     await view("b");
-    await press("Close tab");
+    await press("Close Garden");
+    await view("b");
+    expect(screen.queryByRole("button", { name: /^Close / })).toBeNull();
+    await act(async () => fireEvent.click(within(await files()).getByRole("button", { name: "Garden" }), { metaKey: true }));
+    await view("a");
+    await press("Close Garden");
+    await view("b");
+    await open("Garden");
     await view("a");
     await press("More");
     await press("Move to trash");
@@ -312,9 +319,9 @@ describe("Midmark", () => {
     expect(await screen.findAllByRole("button", { name: "Garden" })).toHaveLength(3);
     await open("Yard");
     await view("b");
-    await press("Close tab");
+    await press("Close Yard");
     await view("a");
-    expect(screen.queryByRole("button", { name: "Close tab" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Close / })).toBeNull();
   });
 
   it("warns about missing files before the sync takes them for deleted", async () => {

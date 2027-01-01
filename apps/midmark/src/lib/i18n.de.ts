@@ -3,7 +3,6 @@ export const de: Record<string, string> = {
   "Align left": "Linksbündig",
   "Align right": "Rechtsbündig",
   "Cell": "Zelle",
-  "Close tab": "Tab schließen",
   "Collapse all folders": "Alle Ordner zuklappen",
   "Column left": "Spalte links",
   "Column right": "Spalte rechts",

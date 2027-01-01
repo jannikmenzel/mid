@@ -8,6 +8,7 @@
 - `@mid/ui`: `SuggestInput` offers texts while typing and replaces `<datalist>`. It shares `useSuggestions` with `TagInput` and `AutocompleteInput`
 - `@mid/ui`: `Contents`, `Versions`, `TitleInput` and `guardDrops` moved here from Midashi and Midmark, `ColorPicker`, `FoldRow`, `MonthSteps` and `shiftMonth` from Midas, Midnight and Midashi. `WarnNote` is a warning with buttons
 - `@mid/ui`: `Meter` without a `label` is decoration, `aheadTone` colors the part ahead
+- `@mid/ui`: `Tabs` takes `onClose` for tabs that can be closed one by one
 - `@mid/ui`: `AppShell` takes a `side` for a second sidebar on the right. With `resizable` both can be dragged wider, `lead` goes in front of the search, `trail` behind it. `useHistorySteps` and `stepHistory` go back and forward
 - `@mid/ui`: The colors `ember`, `violet` and `teal` are tokens of the kit. Diagrams also read colors that the build shortened
 

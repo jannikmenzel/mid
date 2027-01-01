@@ -97,6 +97,7 @@ export const de: Record<string, string> = {
   "Installing update": "Update wird installiert",
   "Update installed": "Update installiert",
   "Close": "Schließen",
+  "Close {name}": "{name} schließen",
   "Update now": "Jetzt aktualisieren",
   "Later": "Später",
   "Previous month": "Vorheriger Monat",

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EditorView } from "@codemirror/view";
-import { ArrowLeft, ArrowRight, FilePlus, FileText, FolderOpen, FolderTree, LayoutTemplate, PanelRight, Plus, Settings as SettingsIcon, TextSearch, X, WandSparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, FilePlus, FileText, FolderOpen, FolderTree, LayoutTemplate, PanelRight, Plus, Settings as SettingsIcon, TextSearch, WandSparkles } from "lucide-react";
 import {
   afterBack,
   api as coreApi,
@@ -11,7 +11,6 @@ import {
   dataChanged,
   errorMessage,
   ErrorNote,
-  IconButton,
   IS_MAC,
   LoadError,
   LockScreen,
@@ -457,11 +456,7 @@ export default function App() {
                   setTabs({ ...latest.current.tabs, active: Number(at) });
                   openPath(latest.current.tabs.open[Number(at)]);
                 }}
-                actions={
-                  <IconButton size="sm" label={t("Close tab")} onClick={() => keepTabs(closeTab(latest.current.tabs, latest.current.tabs.active))}>
-                    <X className="size-3.5" />
-                  </IconButton>
-                }
+                onClose={(at) => keepTabs(closeTab(latest.current.tabs, Number(at)))}
               />
             </div>
           )}

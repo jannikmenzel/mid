@@ -504,12 +504,14 @@ export function Tabs<T extends string>({
   items,
   value,
   onChange,
+  onClose,
   lead,
   actions,
 }: {
   items: { value: T; label: string; count?: number }[];
   value: T;
   onChange: (v: T) => void;
+  onClose?: (v: T) => void;
   lead?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -518,18 +520,17 @@ export function Tabs<T extends string>({
     <div className="flex min-h-9 w-max min-w-full items-end gap-1 border-b border-line">
       {lead && <div className="flex shrink-0 items-center pr-1 pb-1">{lead}</div>}
       {items.map((it) => (
-        <button
-          key={it.value}
-          type="button"
-          onClick={() => onChange(it.value)}
-          className={cx(
-            "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 text-body touch:px-3.5 touch:py-3",
-            value === it.value ? "border-fg font-medium text-fg" : "border-transparent text-fg/70 hover:text-fg",
+        <div key={it.value} className={cx("-mb-px flex shrink-0 items-center border-b-2", value === it.value ? "border-fg font-medium text-fg" : "border-transparent text-fg/70 hover:text-fg")}>
+          <button type="button" onClick={() => onChange(it.value)} className={cx("flex items-center gap-1.5 py-2 pl-2.5 text-body touch:py-3 touch:pl-3.5", onClose ? "pr-1" : "pr-2.5 touch:pr-3.5")}>
+            {it.label}
+            {it.count !== undefined && it.count > 0 && <span className="rounded bg-subtle px-1 text-2xs text-muted">{it.count}</span>}
+          </button>
+          {onClose && (
+            <IconButton size="sm" label={t("Close {name}", { name: it.label })} className="mr-1" onClick={() => onClose(it.value)}>
+              <X className="size-3.5" />
+            </IconButton>
           )}
-        >
-          {it.label}
-          {it.count !== undefined && it.count > 0 && <span className="rounded bg-subtle px-1 text-2xs text-muted">{it.count}</span>}
-        </button>
+        </div>
       ))}
       {actions && <div className="ml-auto flex items-center gap-2 pb-1">{actions}</div>}
     </div>
