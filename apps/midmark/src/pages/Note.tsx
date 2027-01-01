@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditorView } from "@codemirror/view";
-import { BookOpen, Code, Ellipsis, List } from "lucide-react";
-import { Button, ErrorNote, IconButton, Skeleton, t, Textarea, useAttempt, useBeforeLeave, useRemembered, useToast } from "@mid/ui";
+import { BookOpen, Code, Ellipsis, List, PenLine } from "lucide-react";
+import { Button, ErrorNote, IconButton, Skeleton, t, Textarea, useAttempt, useBeforeLeave, useContextMenu, useRemembered, useToast } from "@mid/ui";
 import { Backlinks } from "../components/Backlinks";
 import { Contents } from "../components/Contents";
 import { Editor } from "../components/Editor";
@@ -17,6 +17,12 @@ import { useDocument } from "../lib/document";
 import { folderOf, join, titleOf } from "../lib/places";
 
 const same = (a: Heading[], b: Heading[]) => a.length === b.length && a.every((heading, i) => heading.pos === b[i].pos && heading.level === b[i].level && heading.text === b[i].text);
+
+const MODES = [
+  { mode: "live", label: () => t("Edit"), Icon: PenLine },
+  { mode: "read", label: () => t("Read"), Icon: BookOpen },
+  { mode: "source", label: () => t("Markdown"), Icon: Code },
+] as const;
 
 const readNote = async (path: string) => (await api.readNote(path)).text;
 
@@ -77,6 +83,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
   const [mode, setMode] = useRemembered<Mode>("midmark:mode", "live", [{ value: "live" }, { value: "read" }, { value: "source" }]);
   const [listed, setListed] = useRemembered<"" | "open">("midmark:contents", "");
   const menu = useFileMenu();
+  const openMenu = useContextMenu();
   const [view, setView] = useState<EditorView | null>(null);
   const [headings, setHeadings] = useState<Heading[]>([]);
   const notice = useRef(toast);
@@ -145,7 +152,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
   const restore = async (text: string) => {
     if (await replace(text)) toast.success(t("Version restored"));
   };
-  const choose = (next: Mode) => setMode(mode === next ? "live" : next);
+  const ModeIcon = MODES.find((one) => one.mode === mode)!.Icon;
 
   return (
     <div data-narrow className="flex min-w-0 flex-col gap-4">
@@ -170,7 +177,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
           </Button>
         </div>
       )}
-      <div className="flex items-start gap-1 max-md:flex-wrap max-md:items-center">
+      <div className="flex items-start gap-1 md:gap-5 max-md:flex-wrap max-md:items-center">
         <Title path={path} focus={fresh} onEnter={() => document.querySelector<HTMLElement>(".note > .cm-editor .cm-content")?.focus()} />
         <div className="ml-auto flex items-center gap-1">
           {headings.length > 1 && (
@@ -178,11 +185,19 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
               <List className="size-4 touch:size-5" />
             </IconButton>
           )}
-          <IconButton label={t("Read")} aria-pressed={mode === "read"} active={mode === "read"} onClick={() => choose("read")}>
-            <BookOpen className="size-4 touch:size-5" />
-          </IconButton>
-          <IconButton label={t("Markdown")} aria-pressed={mode === "source"} active={mode === "source"} onClick={() => choose("source")}>
-            <Code className="size-4 touch:size-5" />
+          <IconButton
+            label={t("View")}
+            aria-haspopup="menu"
+            active={mode !== "live"}
+            onClick={(e) =>
+              openMenu(
+                e,
+                t("View"),
+                MODES.map(({ mode: id, label, Icon }) => ({ id, label: label(), icon: <Icon className="size-4" />, checked: mode === id, run: () => setMode(id) })),
+              )
+            }
+          >
+            <ModeIcon className="size-4 touch:size-5" />
           </IconButton>
           <IconButton label={t("More")} aria-haspopup="menu" onClick={(e) => menu(e, path)}>
             <Ellipsis className="size-4 touch:size-5" />

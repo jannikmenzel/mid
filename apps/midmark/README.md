@@ -19,7 +19,7 @@ Midmark reads and writes the `.md` files in a folder you choose. It understands 
 | Area | What it covers |
 | --- | --- |
 | Files | A folder with `.md` files, pictures and PDFs. Nothing is converted, other editors can open the same files at the same time |
-| Editor | Markdown that looks finished while you write. The characters appear where the cursor is. Long paragraphs are justified and hyphenated. Reading view and plain Markdown are one click away |
+| Editor | Markdown that looks finished while you write. The characters appear where the cursor is. Long paragraphs are justified and hyphenated. Reading view and plain Markdown are in the menu next to the title |
 | Blocks | Tables edited cell by cell, callouts, tasks, code in color, LaTeX formulas, Mermaid and TikZ diagrams |
 | Links | `[[` links a note and suggests names. Renaming or moving a note updates the links to it. Every note shows what links to it |
 | Embeds | Other notes or a single section, pictures, sound, video and PDFs with `![[...]]` |
