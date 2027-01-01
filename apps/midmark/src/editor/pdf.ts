@@ -48,6 +48,7 @@ export function drawPdf(host: HTMLElement, read: () => Promise<ArrayBuffer>, pag
       return slot;
     });
     host.replaceChildren(...slots);
+    const shown = slots[Math.min(Math.max(page, 1), slots.length) - 1];
     const drawn = new Map<Element, () => void>();
     const draw = async (slot: HTMLElement) => {
       let live = true;
@@ -108,8 +109,16 @@ export function drawPdf(host: HTMLElement, read: () => Promise<ArrayBuffer>, pag
     });
     slots.forEach((slot) => watch.observe(slot));
     resize.observe(host);
-    const fit = new ResizeObserver(() => slots[0].clientHeight && (host.style.height = `${slots[0].getBoundingClientRect().height}px`));
-    if (host.classList.contains("pdf-framed") && first.width > first.height) fit.observe(slots[0]);
+    let height = 0;
+    const fit = new ResizeObserver(() => {
+      const next = shown.getBoundingClientRect().height;
+      if (!next || next === height) return;
+      const at = height ? host.scrollTop / height : slots.indexOf(shown);
+      height = next;
+      host.style.height = `${next + host.offsetHeight - host.clientHeight}px`;
+      host.scrollTop = at * next;
+    });
+    fit.observe(shown);
     stops.push(() => {
       clearTimeout(timer);
       watch.disconnect();
@@ -117,7 +126,6 @@ export function drawPdf(host: HTMLElement, read: () => Promise<ArrayBuffer>, pag
       fit.disconnect();
       drawn.forEach((stop) => stop());
     });
-    if (page > 1) requestAnimationFrame(() => slots[page - 1] && (host.scrollTop = slots[page - 1].offsetTop));
   };
 
   Promise.all([load(), read()])

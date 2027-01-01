@@ -16,7 +16,7 @@ export const kindOf = (path: string): "pdf" | "image" | "audio" | "video" | "oth
 function Pdf({ path, page, read, framed, onError }: { path: string; page: number; read: (path: string) => Promise<ArrayBuffer>; framed: boolean; onError: (message: string) => void }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => drawPdf(host.current!, () => read(path), page, (e) => onError(errorMessage(e))), [path, page]);
-  return <div ref={host} data-selectable className={cx("pdf", framed ? "pdf-framed" : "pdf-full")} tabIndex={0} aria-label={nameOf(path)} />;
+  return <div ref={host} data-selectable className={cx("pdf", !framed && "pdf-full")} tabIndex={0} aria-label={nameOf(path)} />;
 }
 
 function useAddress(path: string, read: (path: string) => Promise<ArrayBuffer>, onError: (message: string) => void) {
