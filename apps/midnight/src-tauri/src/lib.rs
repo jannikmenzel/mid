@@ -87,6 +87,8 @@ pub static CONFIG: Config = Config {
     hooks: Hooks {
         after_open: Some(db::after_open),
         after_restore: Some(db::after_restore),
+        before_sync: None,
+        after_sync: None,
         quit: Some(close_or_quit),
     },
 };

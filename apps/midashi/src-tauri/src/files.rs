@@ -295,6 +295,7 @@ fn list(conn: &Connection, filter: &str) -> AppResult<Vec<SyncFile>> {
             Ok(SyncFile {
                 id: r.get(0)?,
                 sha256: r.get(1)?,
+                path: None,
             })
         })?
         .collect::<Result<_, _>>()?)

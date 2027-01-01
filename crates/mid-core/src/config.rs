@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use rusqlite::Connection;
@@ -47,6 +47,7 @@ pub type FileList = fn(&Connection) -> AppResult<Vec<SyncFile>>;
 pub struct SyncFile {
     pub id: String,
     pub sha256: String,
+    pub path: Option<PathBuf>,
 }
 
 impl SyncKind {
@@ -124,6 +125,8 @@ pub struct UpdaterConfig {
 pub struct Hooks {
     pub after_open: Option<fn(&Connection) -> AppResult<()>>,
     pub after_restore: Option<fn(&Connection, &Path) -> AppResult<()>>,
+    pub before_sync: Option<fn(&AppState) -> AppResult<()>>,
+    pub after_sync: Option<fn(&AppState) -> AppResult<()>>,
     pub quit: Option<fn(&tauri::AppHandle)>,
 }
 

@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- `mid-core`: `Hooks` has `before_sync` and `after_sync` for apps with data outside the database. `path` of `SyncFile` names a file that is not in the `files` folder
 - `mid-core`: `leave` waits before closing until the app has saved what is open. It moved here from Midashi, like `useBeforeLeave`, `useAttempt`, `PopList`, `useContextMenu` and the Mermaid diagrams in `@mid/ui`
 - `@mid/ui`: `AppShell` takes a `side` for a second sidebar on the right. With `resizable` both can be dragged wider, `lead` goes in front of the search, `trail` behind it. `useHistorySteps` and `stepHistory` go back and forward
 - `@mid/ui`: The colors `ember`, `violet` and `teal` are tokens of the kit. Diagrams also read colors that the build shortened

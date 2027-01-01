@@ -1528,6 +1528,7 @@ fn listed_files(conn: &Connection) -> AppResult<Vec<SyncFile>> {
             Ok(SyncFile {
                 id: r.get(0)?,
                 sha256: r.get(1)?,
+                path: None,
             })
         })?
         .collect::<Result<_, _>>()?)
@@ -1582,6 +1583,41 @@ fn files_travel_once_and_leave_with_their_record() {
     assert_eq!(mac.file("f1"), None);
     phone.exchange(&nas).unwrap();
     assert_eq!(phone.file("f1"), None);
+}
+
+#[test]
+fn a_file_with_its_own_place_is_sent_from_there_and_not_fetched_again() {
+    fn listed(conn: &Connection) -> AppResult<Vec<SyncFile>> {
+        let place: String =
+            conn.query_row("SELECT title FROM notes WHERE id = 'place'", [], |r| {
+                r.get(0)
+            })?;
+        Ok(vec![SyncFile {
+            id: "f1".into(),
+            sha256: sha256_hex(b"pixels"),
+            path: Some(place.into()),
+        }])
+    }
+    let nas = Nas::default();
+    let mut mac = Device::new("mac");
+    let outside = TempDir::new("sync-outside");
+    let place = outside.path().join("picture.png");
+    std::fs::write(&place, b"pixels").unwrap();
+    mac.write("place", &place.display().to_string(), T1);
+    let app = mac.app.clone();
+    let local = RecordsWithFiles {
+        records: Records {
+            state: &app,
+            tables: TABLES,
+        },
+        list: listed,
+    };
+    sync(&local, &nas, &mut mac.state, Mode::Auto).unwrap();
+    assert!(nas.files.borrow().contains_key("file-f1"));
+    std::fs::remove_file(&place).unwrap();
+    sync(&local, &nas, &mut mac.state, Mode::Auto).unwrap();
+    assert!(!place.exists());
+    assert_eq!(mac.file("f1"), None);
 }
 
 #[test]

@@ -327,7 +327,8 @@ fn push_files(
         state.folder = Some(uuid::Uuid::new_v4().simple().to_string());
     }
     for file in files {
-        let (Some(name), Some(path)) = (remote_file(&file.id), local.file(&file.id)) else {
+        let path = file.path.clone().or_else(|| local.file(&file.id));
+        let (Some(name), Some(path)) = (remote_file(&file.id), path) else {
             continue;
         };
         if state.files.contains(&file.id) || !path.is_file() {
@@ -354,7 +355,7 @@ fn push_files(
 fn pull_files(local: &dyn Local, remote: &dyn Remote, state: &mut State) -> AppResult<bool> {
     let wanted = local.files()?;
     let mut arrived = false;
-    for file in &wanted {
+    for file in wanted.iter().filter(|file| file.path.is_none()) {
         let (Some(name), Some(path)) = (remote_file(&file.id), local.file(&file.id)) else {
             continue;
         };
@@ -676,7 +677,11 @@ pub fn run(state: &AppState, mode: Mode) -> AppResult<SyncReport> {
 #[cfg(desktop)]
 pub(crate) fn run_before_quit(state: &AppState) {
     let _running = pause();
-    if has_changes(state) {
+    let ready = crate::config::config()
+        .hooks
+        .before_sync
+        .is_none_or(|before| before(state).is_ok());
+    if ready && has_changes(state) {
         let _ = run_paused(state, Mode::Auto);
     }
 }
@@ -689,8 +694,15 @@ fn run_paused(state: &AppState, mode: Mode) -> AppResult<SyncReport> {
             return Err(not_set_up());
         }
         let remote = stored.config.open()?;
+        let hooks = &crate::config::config().hooks;
+        if let Some(before) = hooks.before_sync {
+            before(state)?;
+        }
         let outcome = sync(&*local(state), &remote, &mut stored.state, mode);
         store(dir, &stored)?;
+        if let Some(after) = hooks.after_sync {
+            after(state)?;
+        }
         let outcome = outcome?;
         Ok(SyncReport {
             outcome,
@@ -701,7 +713,7 @@ fn run_paused(state: &AppState, mode: Mode) -> AppResult<SyncReport> {
     result
 }
 
-pub(crate) fn is_ready(dir: &Path) -> bool {
+pub fn is_ready(dir: &Path) -> bool {
     load(dir).is_ok_and(|stored| stored.config.ready())
 }
 

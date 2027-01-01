@@ -35,6 +35,8 @@ pub static CONFIG: Config = Config {
     hooks: Hooks {
         after_open: None,
         after_restore: None,
+        before_sync: None,
+        after_sync: None,
         quit: None,
     },
 };

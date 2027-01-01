@@ -17,7 +17,7 @@ The Rust crate holds everything the apps build the same way:
 - Tauri setup: plugins, window size and position from the last time, window reveal after load, macOS app menu, sync before quitting
 - Shared domain helpers: recurring schedules in `schedule`, date and number parsers in `util`
 
-Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database`, `Archive` with skipped folders or `Records` with a list of tables and optionally files), MCP instructions, tools and hooks, updater URLs and hooks after open and restore. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.
+Each app hands over one static `Config` with `mid_core::init`: name, slug, identifier, version, migrations, sync kind (`Database`, `Archive` with skipped folders or `Records` with a list of tables and optionally files), MCP instructions, tools and hooks, updater URLs and hooks after open and restore and around every sync. The kit reads it wherever it needs app details, for example for the keyring service, the database file name or the MCP server name.
 
 `commands!` takes one line per command with an access level (`read`, `add`, `write`, `delete`, `app`). Without a flag the function gets `&Connection`, `#[state]` passes `&AppState` to an async function and `#[stateless]` passes nothing. The macro writes the Tauri commands, `TOOLS` for MCP, `dispatch` and `handler()`, which also registers the kit's own commands.
 
@@ -26,6 +26,8 @@ Tools that read-only access or the app's `hidden` hook block do not show up in t
 `full_writes` lists the MCP updates that must send the whole record. `FullWrite::new(tool, arg)` checks updates with an `id`, `.key(...)` names another key, `.always()` checks every call and `.optional(...)` lists fields that may be left out. `access_options` adds switches of the app's own to the MCP access, for example `private` in Midnight. The app reads them with `mid_core::mcp::access(state).is("private")`.
 
 `Hooks.quit` is for apps that keep running in the background. The kit then offers "Quit" and "Quit Completely" in the app menu and calls the hook when the main window closes.
+
+`Hooks.before_sync` and `Hooks.after_sync` are for apps whose data is also outside the database. Midmark takes in the files of its folder before and writes what arrived after. An error in the first one stops the sync.
 
 ### Sync kinds
 
@@ -58,7 +60,7 @@ The newer `updated_at` wins. On a tie the deletion wins. Before a merge changes 
 
 A snapshot is rejected as a whole if a value does not fit the column type or `NOT NULL` of the local table, if `updated_at` has another format or lies more than a day in the future, or if `deleted` is not 0 or 1. A damaged snapshot on the server blocks the sync. Removing `manifest.json` there fixes it, the next sync uploads again.
 
-`SyncKind::records(TABLES)` is the plain form. The field `files` adds files next to the database. It returns the id and SHA-256 of every file the database refers to. Each is stored once as `file-<id>` and never changes. Uploads send files before the snapshot, downloads check the SHA-256. A file that is missing on the server or damaged is left out and fetched by a later sync. A file the server refuses does not hold back the rest, the sync reports it at the end. A file that is no longer listed is deleted on the server and the device, so an app should keep listing it for a while, Midashi does for 30 days
+`SyncKind::records(TABLES)` is the plain form. The field `files` adds files next to the database. It returns the id and SHA-256 of every file the database refers to. Each is stored once as `file-<id>` and never changes. With `path` the file is read from there instead of the `files` folder. Uploads send files before the snapshot, downloads check the SHA-256. A file that is missing on the server or damaged is left out and fetched by a later sync. A file the server refuses does not hold back the rest, the sync reports it at the end. A file that is no longer listed is deleted on the server and the device, so an app should keep listing it for a while, Midashi does for 30 days
 
 ### Encryption
 
