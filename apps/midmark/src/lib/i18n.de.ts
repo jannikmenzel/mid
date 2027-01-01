@@ -2,9 +2,6 @@ export const de: Record<string, string> = {
   "Align center": "Zentriert",
   "Align left": "Linksbündig",
   "Align right": "Rechtsbündig",
-  "Another app": "Andere App",
-  "Another device": "Anderes Gerät",
-  "Assistant": "Assistent",
   "Cell": "Zelle",
   "Close tab": "Tab schließen",
   "Collapse all folders": "Alle Ordner zuklappen",
@@ -107,4 +104,5 @@ export const de: Record<string, string> = {
   "Note formatted": "Notiz formatiert",
   "Default message": "Standardnachricht",
   "With {{date}} and {{time}}, other formats like {{date:DD.MM.YYYY}}": "Mit {{date}} und {{time}}, andere Formate wie {{date:DD.MM.YYYY}}",
+  "Yesterday": "Gestern",
 };

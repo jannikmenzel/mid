@@ -7,12 +7,14 @@ export function Contents({ view, headings }: { view: EditorView; headings: Headi
   return (
     <nav aria-label={t("Contents")} className="flex flex-col border-y border-fg/12 py-2">
       {headings.map(({ pos, level, text }) => (
-        <button key={pos} type="button" onClick={() => jumpTo(view, pos)} className={cx("-mx-2 flex items-stretch rounded-md px-2 text-left text-body hover:bg-hover hover:text-fg", level ? "text-muted" : "font-medium")}>
+        <div key={pos} className={cx("-mr-2 flex items-stretch", !level && "-ml-2")}>
           {Array.from({ length: Math.min(level, 4) }, (_, step) => (
-            <span key={step} aria-hidden className="ml-1 w-4 shrink-0 border-l border-fg/12" />
+            <span key={step} aria-hidden className={cx("ml-1 shrink-0 border-l border-fg/12", step === Math.min(level, 4) - 1 ? "w-2" : "w-4")} />
           ))}
-          <span className="min-w-0 flex-1 py-1 wrap-anywhere touch:py-2">{text}</span>
-        </button>
+          <button type="button" onClick={() => jumpTo(view, pos)} className={cx("min-w-0 flex-1 rounded-md px-2 py-1 text-left text-body wrap-anywhere hover:bg-hover hover:text-fg touch:py-2", level ? "text-muted" : "font-medium")}>
+            {text}
+          </button>
+        </div>
       ))}
     </nav>
   );

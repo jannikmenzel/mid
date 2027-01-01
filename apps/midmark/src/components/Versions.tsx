@@ -1,9 +1,15 @@
 import { useState } from "react";
-import { Button, cx, ErrorNote, Meta, relativeTime, t, useDataChanged, useQuery } from "@mid/ui";
-import { ORIGINS } from "../lib/labels";
+import { Button, ErrorNote, isoDate, locale, t, useDataChanged, useQuery } from "@mid/ui";
 import { queries } from "../lib/queries";
 
 const SHOWN = 8;
+
+function dayOf(at: Date): string {
+  const now = new Date();
+  if (isoDate(at) === isoDate(now)) return t("Today");
+  if (isoDate(at) === isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return t("Yesterday");
+  return at.toLocaleDateString(locale(), { day: "numeric", month: "long", year: at.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
 
 export function Versions({ path, onRestore }: { path: string; onRestore: (text: string) => Promise<unknown> }) {
   const { data, error, reload } = useQuery(queries.versions(path));
@@ -21,23 +27,23 @@ export function Versions({ path, onRestore }: { path: string; onRestore: (text: 
     <section aria-label={t("History")} className="flex flex-col gap-1.5">
       {error && <ErrorNote message={error} />}
       {data?.length === 0 && <p className="text-xs text-muted">{t("No earlier versions yet")}</p>}
-      <ol>
-        {shown?.map((version, i) => {
+      <ol className="-mx-1.5 flex flex-col gap-0.5">
+        {shown?.map((version) => {
           const active = open === version.id;
+          const at = new Date(version.written_at);
           return (
-            <li key={version.id} className="relative pb-1 pl-5">
-              {i < shown.length - 1 && <span aria-hidden className="absolute top-4 -bottom-3 left-[3px] w-px bg-line touch:top-5.5 touch:-bottom-5.5" />}
-              <span aria-hidden className={cx("absolute top-[11px] left-0 size-[7px] rounded-full touch:top-[19px]", active ? "bg-fg" : "bg-muted")} />
+            <li key={version.id}>
               <button
                 type="button"
                 aria-expanded={active}
                 onClick={() => setOpen(active ? null : version.id)}
-                className="-ml-1.5 flex min-h-7 max-w-full items-center rounded-md px-1.5 text-left text-xs text-muted hover:bg-hover hover:text-fg aria-expanded:text-fg touch:min-h-11"
+                className="flex min-h-8 w-full items-center justify-between gap-3 rounded-md px-1.5 text-left text-body hover:bg-hover aria-expanded:bg-hover touch:min-h-11"
               >
-                <Meta parts={[relativeTime(version.written_at), version.origin !== "this_device" && ORIGINS[version.origin]]} />
+                <span className="truncate">{dayOf(at)}</span>
+                <span className="tabular shrink-0 text-xs text-muted">{at.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</span>
               </button>
               {active && (
-                <div className="flex flex-col items-start gap-2 pt-1 pb-3">
+                <div className="flex flex-col items-start gap-2 px-1.5 pt-2 pb-3">
                   <div data-selectable className="max-h-64 w-full overflow-auto font-mono text-xs whitespace-pre-wrap text-fg/70">
                     {version.text}
                   </div>
