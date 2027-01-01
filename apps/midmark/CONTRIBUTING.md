@@ -23,6 +23,7 @@ Paths below are relative to `apps/midmark`.
 - `versions` is filled by a trigger on `notes`. Saves of this device within 10 minutes share one entry, a text from elsewhere is always kept.
 - A note has to come back byte for byte, line ends included. The editor works with `\n`, `textOf` puts Windows line ends back. `src/editor/editor.test.ts` checks this.
 - `src/editor/syntax.ts` adds the syntax of Obsidian to the Markdown parser. `preview.ts` decides what is hidden or drawn, the drawn parts are in `widgets.tsx`, `tableWidget.ts` and `pdf.ts`.
+- `src/editor/tikzEngine.ts` runs TeX as WebAssembly in a worker. TeX, its packages and fonts come from `node-tikzjax`, nothing is loaded from the network. The CSP allows `wasm-unsafe-eval` for it.
 - Links are resolved twice, in `src/lib/places.ts` for the app and in Rust for backlinks and renames. Both need the same rules.
 - Tauri's CSP blocks injected styles without its nonce. `src/lib/nonce.ts` reads it for CodeMirror.
 - Formulas in the text are `inline-block`. WebKit draws inline ones in the wrong place once text before them wraps, Chrome does not.

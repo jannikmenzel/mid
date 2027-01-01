@@ -20,7 +20,7 @@ Midmark reads and writes the `.md` files in a folder you choose. It understands 
 | --- | --- |
 | Files | A folder with `.md` files, pictures and PDFs. Nothing is converted, other editors can open the same files at the same time |
 | Editor | Markdown that looks finished while you write. The characters appear where the cursor is. Long paragraphs are justified and hyphenated. Reading view and plain Markdown are one click away |
-| Blocks | Tables edited cell by cell, callouts, tasks, code in color, LaTeX formulas and Mermaid diagrams |
+| Blocks | Tables edited cell by cell, callouts, tasks, code in color, LaTeX formulas, Mermaid and TikZ diagrams |
 | Links | `[[` links a note and suggests names. Renaming or moving a note updates the links to it. Every note shows what links to it |
 | Embeds | Other notes or a single section, pictures, sound, video and PDFs with `![[...]]` |
 | Tags | `#tag` and nested `#tag/part`, at least two characters and a letter first, also from the properties at the top of a note. All of them are in the sidebar |
@@ -56,7 +56,7 @@ Midmark offers new versions by itself. This can be turned off in **Settings / Ge
 
 Open the vault with **Open folder**. Midmark leaves `.obsidian` and all other hidden folders alone, so Obsidian keeps working next to it.
 
-Not supported are plugins, Canvas, Bases, Dataview and the graph. TikZ and blocks of other plugins are shown as code.
+Not supported are plugins, Canvas, Bases, Dataview and the graph. Blocks of other plugins are shown as code. TikZ is drawn without a LaTeX installation, with the libraries that come with Midmark, `circuitikz`, `pgfplots`, `tikz-cd` and `chemfig` among them.
 
 ## Data
 

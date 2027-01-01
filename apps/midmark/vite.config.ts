@@ -7,6 +7,7 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), midUi()],
+  assetsInclude: ["**/*.gz"],
   clearScreen: false,
   cacheDir: "../../node_modules/.vite/midmark",
   server: {

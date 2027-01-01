@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - Notes as plain `.md` files in a folder of your choice, with folders, tabs, back and forward, tags, templates and links that follow when a note is renamed
-- Editor with tables, callouts, tasks, code, formulas, diagrams and embedded notes, pictures and PDFs. Long paragraphs are justified and hyphenated. Obsidian vaults open as they are
+- Editor with tables, callouts, tasks, code, formulas, Mermaid and TikZ diagrams and embedded notes, pictures and PDFs. Long paragraphs are justified and hyphenated. Obsidian vaults open as they are
 - One click formats a note: tables in line, even lists and headings, the same empty lines everywhere
 - Search in all notes and backlinks
 - Sidebar on the right with all tags, the history of the note and version control with Git: stage, compare, discard, commit, pull and push. Both sidebars can be dragged wider

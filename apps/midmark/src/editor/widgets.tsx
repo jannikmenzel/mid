@@ -7,6 +7,7 @@ import { FileView } from "../components/FileView";
 import { titleOf } from "../lib/places";
 import { noteContext } from "./context";
 import { drawTex } from "./tex";
+import { drawTikz } from "./tikz";
 
 const isDark = () => document.documentElement.classList.contains("dark");
 
@@ -174,36 +175,59 @@ export class NoteWidget extends WidgetType {
   }
 }
 
-export class MermaidWidget extends WidgetType {
+type Diagram = { url: string; width: number; height: number; error?: string };
+
+const PAUSE = 400;
+const wanted = new WeakMap<HTMLElement, DiagramWidget>();
+
+export class DiagramWidget extends WidgetType {
   constructor(
     readonly source: string,
+    readonly language: string,
     readonly dark = isDark(),
   ) {
     super();
   }
-  eq(other: MermaidWidget) {
-    return other.source === this.source && other.dark === this.dark;
+  eq(other: DiagramWidget) {
+    return other.source === this.source && other.language === this.language && other.dark === this.dark;
   }
   toDOM(view: EditorView) {
     const dom = document.createElement("div");
     dom.className = "note-block note-diagram";
-    drawMermaid(this.source, this.dark).then(
-      ({ url, width, height }) => {
+    this.drawInto(dom, view);
+    return dom;
+  }
+  updateDOM(dom: HTMLElement, view: EditorView) {
+    if (this.language === "tikz") setTimeout(() => wanted.get(dom) === this && this.drawInto(dom, view), PAUSE);
+    else this.drawInto(dom, view);
+    wanted.set(dom, this);
+    return true;
+  }
+  private drawInto(dom: HTMLElement, view: EditorView) {
+    wanted.set(dom, this);
+    const show = (parts: HTMLElement[], error?: string | true) => {
+      if (wanted.get(dom) !== this) return;
+      if (error) {
+        const note = document.createElement("div");
+        note.className = "note-diagram-error";
+        note.textContent = error === true ? t("This diagram has an error") : `${t("This diagram has an error")}: ${error}`;
+        parts.push(note);
+      }
+      dom.replaceChildren(...parts);
+      view.requestMeasure();
+    };
+    const drawing: Promise<Diagram> = this.language === "tikz" ? drawTikz(this.source, this.dark) : drawMermaid(this.source, this.dark);
+    drawing.then(
+      ({ url, width, height, error }) => {
         const image = document.createElement("img");
         image.src = url;
         image.width = width;
         image.height = height;
         image.alt = t("Diagram");
-        dom.replaceChildren(image);
-        view.requestMeasure();
+        show([image], error);
       },
-      () => {
-        dom.classList.add("is-broken");
-        dom.textContent = t("This diagram has an error");
-        view.requestMeasure();
-      },
+      (e) => show([], this.language === "tikz" && e instanceof Error ? e.message : true),
     );
-    return dom;
   }
   ignoreEvent() {
     return false;

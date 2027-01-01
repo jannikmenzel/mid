@@ -89,7 +89,7 @@
 .note .note-picture, .note-picture { max-width: 100%; max-height: 40rem; border: 1px solid var(--line); border-radius: 10px; }
 .note .note-diagram { text-align: center; cursor: pointer; }
 .note .note-diagram img { display: inline-block; max-width: 100%; height: auto; }
-.note .note-diagram.is-broken { color: var(--muted); font-size: 0.86em; }
+.note .note-diagram-error { color: var(--muted); font-size: 0.86em; }
 .note .note-embed { border: 1px solid var(--block-line); border-radius: 10px; background: var(--block); margin: 7px 0; padding: 0.75em 1em; }
 .note .note-embed > .note-link { display: block; color: var(--muted); font-size: 0.86em; }
 .note .note-embed .cm-content { min-height: 0; }

@@ -6,8 +6,9 @@ import { proseOf } from "../lib/prose";
 import { decodeEntity } from "./inline";
 import { focusField, noteContext, noteMode } from "./context";
 import { TableWidget } from "./tableWidget";
-import { CheckWidget, FileWidget, MermaidWidget, MissingWidget, NoteWidget, TexWidget, TextWidget } from "./widgets";
+import { CheckWidget, DiagramWidget, FileWidget, MissingWidget, NoteWidget, TexWidget, TextWidget } from "./widgets";
 
+const DIAGRAMS = new Set(["mermaid", "tikz"]);
 const STYLES: Record<string, string> = { StrongEmphasis: "strong", Emphasis: "em", Strikethrough: "strike", Highlight: "highlight", InlineCode: "code-inline" };
 const INNER = new Set(["EmphasisMark", "StrikethroughMark", "HighlightMark", "CodeMark"]);
 const CALLOUT = /^\s*\[!([\w-]+)\][+-]?[ \t]*/;
@@ -327,8 +328,8 @@ export function decorate(state: EditorState): DecorationSet {
           const first = doc.lineAt(from);
           const last = doc.lineAt(to);
           const open = active(first.from, last.to);
-          if (language === "mermaid" && text.length && last.number > first.number) {
-            block(from, to, new MermaidWidget(text.map((part) => doc.sliceString(part.from, part.to)).join("")));
+          if (DIAGRAMS.has(language) && text.length && last.number > first.number) {
+            block(from, to, new DiagramWidget(text.map((part) => doc.sliceString(part.from, part.to)).join(""), language));
             if (!open) return false;
           }
           const closed = ref.node.getChildren("CodeMark").length > 1;
