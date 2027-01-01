@@ -10,6 +10,7 @@ pub mod desktop;
 pub mod download;
 pub mod error;
 pub mod i18n;
+pub mod leave;
 pub mod lock;
 pub mod mcp;
 pub mod mcp_setup;

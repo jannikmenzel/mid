@@ -34,6 +34,9 @@
   --neg: #b5472f;
   --warn: #a3621a;
   --info: #3d5a99;
+  --ember: #b8492c;
+  --violet: #7450a8;
+  --teal: #21788a;
   --pos-soft: #62a58d;
   --neg-soft: #d68a76;
   --overlay: rgb(0 0 0 / 0.28);
@@ -73,6 +76,9 @@
   --neg: #e8836a;
   --warn: #e5a96b;
   --info: #8fa6e0;
+  --ember: #df7452;
+  --violet: #b99ae6;
+  --teal: #6bbccd;
   --pos-soft: #468f76;
   --neg-soft: #b05f4c;
   --overlay: rgb(0 0 0 / 0.55);

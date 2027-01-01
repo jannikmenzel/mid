@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { dataChanged, errorMessage, useDataChanged, useToast } from "@mid/ui";
+import { dataChanged, errorMessage, useDataChanged, useToast, useBeforeLeave } from "@mid/ui";
 import { prepare } from "../editor/prepare";
 import { api, type Page } from "./api";
-import { useBeforeLeave } from "./leave";
 
 const DELAY = 600;
 

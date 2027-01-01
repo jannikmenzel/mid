@@ -1,15 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import { Plus, SlidersHorizontal, WandSparkles } from "lucide-react";
-import { Button, dataChanged, ErrorNote, IconButton, Input, keepInEntry, keptInEntry, PickSelect, Skeleton, t, Tabs, useDataChanged, useQuery } from "@mid/ui";
+import { Button, dataChanged, ErrorNote, IconButton, Input, keepInEntry, keptInEntry, PickSelect, Skeleton, t, Tabs, useDataChanged, useQuery, useAttempt, useContextMenu } from "@mid/ui";
 import { api, type Filter, type PageType, type Value, type View, type ViewConfig } from "../lib/api";
 import { useApp, useTypes } from "../lib/app";
-import { useAttempt } from "../lib/attempt";
 import { EMPTY_CONFIG } from "../lib/labels";
 import { queries } from "../lib/queries";
 import { defaultsOf, nestProperty } from "../lib/rows";
 import { CalendarView } from "./CalendarView";
 import { ChartView } from "./ChartView";
-import { useContextMenu } from "./ContextMenu";
 import { MetricView } from "./MetricView";
 import { PageIcon } from "./PageIcon";
 import { TableView, tidyWidths } from "./TableView";

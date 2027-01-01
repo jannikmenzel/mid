@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Plus } from "lucide-react";
-import { cx, Input, isTouch, t } from "@mid/ui";
+import { t } from "../lib/i18n";
+import { isTouch } from "../lib/platform";
+import { cx, Input } from "./ui-base";
 
 export interface PopItem {
   id: string;

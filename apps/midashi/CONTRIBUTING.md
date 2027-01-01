@@ -20,7 +20,7 @@ Paths below are relative to `apps/midashi`.
 - Midashi syncs row by row with files and encryption. The rules are in [docs/architecture.md](../../docs/architecture.md#sync-kinds).
 - `save_body` gets the version the text is based on. If the page changed since then, nothing is saved and the app asks. `src/lib/document.ts` handles this for the editor.
 - `versions` is filled by a trigger on `bodies` and stays on the device. `search` and `links` are brought up to date right before they are read.
-- Before the app closes, `src-tauri/src/leave.rs` waits up to three seconds until `src/lib/leave.ts` has saved what is still open. A field that saves with a delay or on blur registers with `useBeforeLeave`.
+- Before the app closes, `leave` in `mid-core` waits up to three seconds until `lib/leave.ts` in the kit has saved what is still open. A field that saves with a delay or on blur registers with `useBeforeLeave`.
 - A file no page uses anymore is marked as deleted first and removed after 30 days. If another device linked it in the meantime, `for_sync` brings it back.
 - `src/editor/markdown.ts` converts between Markdown and the editor. What the editor does not know becomes a `raw` block and is written back word for word. A new block type needs an example in `markdown.test.ts` and a place in its random pages. `VITE_MARKDOWN_RUNS=9000` runs more of them.
 - Column widths of a simple table are a comment in front of it, `<!-- widths: 120 auto 200 -->`. The formulas below it are another one, `<!-- totals: ["","SUM([])"] -->`. `[]` is the own column.

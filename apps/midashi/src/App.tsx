@@ -30,10 +30,10 @@ import {
   type NavItem,
   type PaletteItem,
   keepInEntry,
-  keptInEntry, useRemembered } from "@mid/ui";
+  keptInEntry, useRemembered, ContextMenuProvider
+} from "@mid/ui";
 import { IconOf, PageIcon } from "./components/PageIcon";
 import { SpaceNav } from "./components/SpaceNav";
-import { ContextMenuProvider } from "./components/ContextMenu";
 import { PageView } from "./components/PageView";
 import { api, type NewPage } from "./lib/api";
 import { goTo, placesOf } from "./editor/find";

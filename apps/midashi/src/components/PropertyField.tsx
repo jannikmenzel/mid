@@ -1,13 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Download, ExternalLink, Plus, X } from "lucide-react";
-import { Checkbox, cx, DateInput, FIELD, IconButton, Input, PickSelect, t, TimeInput, useFloatingPanel } from "@mid/ui";
+import { Checkbox, cx, DateInput, FIELD, IconButton, Input, PickSelect, t, TimeInput, useFloatingPanel, useAttempt, useBeforeLeave, PopList, type PopItem } from "@mid/ui";
 import { api, type Property, type Value } from "../lib/api";
 import { useApp, usePages } from "../lib/app";
-import { useAttempt } from "../lib/attempt";
 import { editNumber, parseNumber, titleOf, TONES } from "../lib/labels";
-import { useBeforeLeave } from "../lib/leave";
 import { IconOf } from "./PageIcon";
-import { PopList, type PopItem } from "./PopList";
 import { ChoiceBadge, FileName, listOf, ValueText } from "./ValueText";
 
 export const THIS = "this";

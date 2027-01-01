@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, List, PanelRight, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
-import { Button, dataChanged, DeleteButton, errorMessage, ErrorNote, IconButton, Sheet, Skeleton, t, Textarea, useDataChanged, useQuery, useRemembered, useToast } from "@mid/ui";
+import { Button, dataChanged, DeleteButton, errorMessage, ErrorNote, IconButton, Sheet, Skeleton, t, Textarea, useDataChanged, useQuery, useRemembered, useToast, useBeforeLeave } from "@mid/ui";
 import type { Editor as LiveEditor } from "@tiptap/core";
 import { Editor } from "../editor/Editor";
 import { api, type Page, type PageChange, type Value } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useDocument } from "../lib/document";
-import { useBeforeLeave } from "../lib/leave";
 import { queries } from "../lib/queries";
 import { Contents, useHeadings } from "./Contents";
 import { IconPicker } from "./IconPicker";

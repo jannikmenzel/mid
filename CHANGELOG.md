@@ -1,5 +1,10 @@
 # Changelog
 
+## 2027-01-01
+
+- `mid-core`: `leave` waits before closing until the app has saved what is open. It moved here from Midashi, like `useBeforeLeave`, `useAttempt`, `PopList`, `useContextMenu` and the Mermaid diagrams in `@mid/ui`
+- `@mid/ui`: The colors `ember`, `violet` and `teal` are tokens of the kit
+
 ## 2026-12-31
 
 - `@mid/ui`: Floating panels such as the calendar of `DateInput` only close on scrolling when their field moves

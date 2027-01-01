@@ -5,7 +5,7 @@ import { functionAt, toIds, toNames } from "../lib/formula";
 import { outcome, presetsFor, type Outcome, type Sort } from "../lib/totals";
 import type { Columns } from "../lib/formula";
 import { FormulaField } from "./FormulaField";
-import type { PopItem } from "./PopList";
+import type { PopItem } from "@mid/ui";
 
 export interface TotalField {
   id: string;

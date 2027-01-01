@@ -2,7 +2,6 @@ mod checks;
 mod commands;
 mod files;
 mod formula;
-mod leave;
 mod migrations;
 mod pages;
 mod rows;
@@ -113,7 +112,7 @@ pub fn run() {
     init();
     let builder = mid_core::builder().plugin(tauri_plugin_dialog::init());
     #[cfg(desktop)]
-    let builder = builder.on_window_event(leave::on_window_event);
+    let builder = builder.on_window_event(mid_core::leave::on_window_event);
     #[cfg(target_os = "android")]
     let builder = builder.plugin(tauri_plugin_fs::init());
     #[cfg(all(desktop, not(debug_assertions)))]
@@ -137,7 +136,7 @@ pub fn run() {
         .expect("error while running Midashi")
         .run(|app, event| {
             #[cfg(desktop)]
-            if leave::on_event(app, &event) {
+            if mid_core::leave::on_event(app, &event) {
                 return;
             }
             mid_core::on_event(app, &event)

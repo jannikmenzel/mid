@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blend, themeOf } from "../editor/mermaid";
+import { blend, themeOf } from "@mid/ui/mermaid";
 import type { PageRow, Property, View } from "./api";
 import { barsOf, partsOf, spanOf, timeGroups, days, addDays } from "./chart";
 import { EMPTY_CONFIG } from "./labels";

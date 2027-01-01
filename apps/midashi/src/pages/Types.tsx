@@ -1,12 +1,10 @@
 import { useState } from "react";
 import { Pencil, Pin, Plus, SlidersHorizontal, Table2, Trash2 } from "lucide-react";
-import { Button, Card, Empty, ErrorNote, ListRow, PageHeader, Skeleton, t, useDataChanged } from "@mid/ui";
-import { useContextMenu } from "../components/ContextMenu";
+import { Button, Card, Empty, ErrorNote, ListRow, PageHeader, Skeleton, t, useDataChanged, useContextMenu, useAttempt } from "@mid/ui";
 import { PageIcon } from "../components/PageIcon";
 import { PropertiesSheet, TypeSheet } from "../components/TypeSheet";
 import { api, type PageType } from "../lib/api";
 import { useApp, useTypes } from "../lib/app";
-import { useAttempt } from "../lib/attempt";
 
 export default function TypesPage() {
   const { go } = useApp();

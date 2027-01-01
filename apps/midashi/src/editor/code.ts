@@ -3,7 +3,7 @@ import type { Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { t } from "../lib/text";
-import { drawMermaid } from "./mermaid";
+import { drawMermaid } from "@mid/ui/mermaid";
 
 export const LANGUAGES: { value: string; label: string }[] = [
   { value: "", label: t("Plain text") },

@@ -1,3 +1,4 @@
+import { CHART_TONES } from "@mid/ui/mermaid";
 import type { PageRow, Property, View } from "./api";
 import { calculate, FormulaError, numberOf } from "./formula";
 import { colorOf } from "./labels";
@@ -59,7 +60,6 @@ export function barsOf(properties: Property[], view: View, rows: PageRow[], page
   }
 }
 
-export const CHART_TONES = ["ember", "teal", "warn", "violet", "pos", "info"];
 const TONES = CHART_TONES.map((tone) => `var(--${tone})`);
 
 export function partsOf(bars: Bar[]): (Bar & { value: number; color: string })[] {

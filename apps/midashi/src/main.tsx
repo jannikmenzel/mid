@@ -1,11 +1,10 @@
 import "./lib/i18n";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { MomentProvider, ToastProvider, trackInsets, trackKeyboard } from "@mid/ui";
+import { MomentProvider, ToastProvider, trackInsets, trackKeyboard, trackLeaving } from "@mid/ui";
 import App from "./App";
 import { guardDrops } from "./lib/drop";
 import { loadIcons } from "./lib/icons";
-import { trackLeaving } from "./lib/leave";
 import { trackViewport } from "./lib/viewport";
 import "./styles.css";
 

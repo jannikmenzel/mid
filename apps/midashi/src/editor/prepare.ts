@@ -3,7 +3,7 @@ import type { View } from "../lib/api";
 import { queries } from "../lib/queries";
 import { loadColors } from "./code";
 import { measure } from "./files";
-import { drawMermaid } from "./mermaid";
+import { drawMermaid } from "@mid/ui/mermaid";
 import { DATABASE_LINK, FILE_LINK } from "./schema";
 import { loadTex } from "./tex";
 

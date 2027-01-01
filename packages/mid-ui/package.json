@@ -6,6 +6,7 @@
   "license": "AGPL-3.0-only",
   "exports": {
     ".": "./src/index.ts",
+    "./mermaid": "./src/lib/mermaid.ts",
     "./styles.css": "./src/styles.css",
     "./tokens.css": "./src/tokens.css",
     "./vite": {
@@ -23,7 +24,8 @@
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource/hedvig-letters-serif": "^5.3.1",
-    "lucide-react": "^0.460.0"
+    "lucide-react": "^0.460.0",
+    "mermaid": "^13.0.0"
   },
   "peerDependencies": {
     "@tauri-apps/api": "^2.2.0",

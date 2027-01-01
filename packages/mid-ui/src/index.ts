@@ -59,6 +59,10 @@ export { DeleteButton, DeleteIcon } from "./components/DeleteButton";
 
 export { AppShell, type NavItem } from "./components/AppShell";
 export { LoadError, useAppLock, useAppSettings, useAppShortcuts, useRoutes, useSplash } from "./components/Startup";
+export { PopList, type PopItem } from "./components/PopList";
+export { ContextMenuProvider, useContextMenu, type MenuItem } from "./components/ContextMenu";
+export { useAttempt } from "./lib/attempt";
+export { saveAll, trackLeaving, useBeforeLeave } from "./lib/leave";
 export { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 export { MomentProvider, MomentStroke, useMoment, type Moment, type MomentKind } from "./components/ActionMoment";
 export { OnboardingDone, OnboardingScreen, OnboardingWelcome, useSteps } from "./components/Onboarding";

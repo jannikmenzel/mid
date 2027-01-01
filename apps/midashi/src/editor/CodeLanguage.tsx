@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/core";
-import { t, useFloatingPanel } from "@mid/ui";
-import { PopList } from "../components/PopList";
+import { t, useFloatingPanel, PopList } from "@mid/ui";
 import { LANGUAGES, languageOf, setLanguage } from "./code";
 
 export function CodeLanguage({ editor }: { editor: Editor }) {

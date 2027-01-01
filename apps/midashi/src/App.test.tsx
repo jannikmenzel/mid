@@ -1,9 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dataChanged, IS_MAC, MomentProvider, ToastProvider, useToast } from "@mid/ui";
+import { dataChanged, IS_MAC, MomentProvider, ToastProvider, useToast, saveAll } from "@mid/ui";
 import App from "./App";
 import { parseNumber } from "./lib/labels";
-import { saveAll } from "./lib/leave";
 import { createBackend, type Backend } from "./test-backend";
 
 const held = vi.hoisted(() => ({ backend: null as unknown }));

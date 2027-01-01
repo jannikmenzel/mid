@@ -1,4 +1,4 @@
-import { CHART_TONES } from "../lib/chart";
+export const CHART_TONES = ["ember", "teal", "warn", "violet", "pos", "info"];
 
 let loading: Promise<typeof import("mermaid").default> | null = null;
 let count = 0;

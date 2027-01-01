@@ -59,7 +59,7 @@ mid_core::commands! {
         crate::files::add_file,
         crate::files::read_file,
         crate::files::missing_files,
-        crate::leave::leave,
+        mid_core::leave::leave,
         crate::files::open_link,
         crate::transfer::export_pages,
         crate::transfer::import_pages,
