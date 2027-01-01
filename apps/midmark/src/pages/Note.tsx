@@ -167,7 +167,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
       )}
       <div className="flex items-start gap-1 md:gap-5 max-md:flex-wrap max-md:items-center">
         <Title path={path} focus={fresh} onEnter={() => document.querySelector<HTMLElement>(".note > .cm-editor .cm-content")?.focus()} />
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1 md:h-[37px]">
           {headings.length > 1 && (
             <IconButton label={t("Contents")} aria-expanded={listed === "open"} active={listed === "open"} onClick={() => setListed(listed ? "" : "open")}>
               <List className="size-4 touch:size-5" />
