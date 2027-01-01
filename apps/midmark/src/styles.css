@@ -1,0 +1,6 @@
+@import "@mid/ui/styles.css";
+
+.tree-row {
+  content-visibility: auto;
+  contain-intrinsic-height: auto 2rem;
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ribbon" gradientUnits="userSpaceOnUse" x1="14" y1="4" x2="14" y2="14">
+      <stop offset="0" stop-color="#b3a4f7"/>
+      <stop offset="1" stop-color="#6a52cf"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="#111111"/>
+  <g transform="translate(116 116) scale(33)">
+    <path d="M7.1 4H16.9A2.6 2.6 0 0 1 19.5 6.6V17.4A2.6 2.6 0 0 1 16.9 20H7.1A2.6 2.6 0 0 1 4.5 17.4V6.6A2.6 2.6 0 0 1 7.1 4Z" fill="#f2f2f0"/>
+    <path d="M11.4 4H16.4V13.1A0.7 0.7 0 0 1 15.27 13.66L13.9 12.6L12.53 13.66A0.7 0.7 0 0 1 11.4 13.1Z" fill="url(#ribbon)"/>
+  </g>
+</svg>

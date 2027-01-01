@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/mid-core", "app/src-tauri", "apps/midas/src-tauri", "apps/midnight/src-tauri", "apps/midori/src-tauri", "apps/midashi/src-tauri"]
+members = ["crates/mid-core", "app/src-tauri", "apps/midas/src-tauri", "apps/midnight/src-tauri", "apps/midori/src-tauri", "apps/midashi/src-tauri", "apps/midmark/src-tauri"]
 
 [workspace.package]
 edition = "2021"
@@ -43,6 +43,9 @@ apple-native-keyring-store = { version = "1", features = ["keychain"] }
 windows-native-keyring-store = "1"
 android-native-keyring-store = "1"
 zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] }
+
+[profile.dev.package.sha2]
+opt-level = 3
 
 [profile.dev.package.argon2]
 opt-level = 3

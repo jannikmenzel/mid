@@ -1,0 +1,184 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { EditorSelection, EditorState } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { Places } from "../lib/places";
+import { wrapIn } from "./commands";
+import { EMPTY_CONTEXT, type Mode, type NoteContext, setFocus } from "./context";
+import { createEditor, freeze, sectionOf, setText, textOf } from "./create";
+import { findHeading, headingsOf, spotsOf } from "./outline";
+
+beforeAll(() => {
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+});
+
+const TEXT = `# One **two**
+
+Text with [[Other|link]], [web](https://example.com), #tag and $x$.
+
+| a | b |
+| --- | --: |
+| 1 | $y$ |
+
+- [ ] open
+    - deep
+
+> [!tip] Look
+> here
+
+\`\`\`rust
+# no heading
+\`\`\`
+
+## Three
+end
+`;
+
+function make(text: string, mode: Mode = "live", context: Partial<NoteContext> = {}): { view: EditorView; changes: string[] } {
+  const changes: string[] = [];
+  const parent = document.body.appendChild(document.createElement("div"));
+  const places = new Places(["Here.md", "Other.md"]);
+  const view = createEditor({ parent, text, mode, context: { ...EMPTY_CONTEXT, path: "Here.md", places, ...context }, label: "Text", names: () => ({ notes: [], files: [], tags: [] }), onChange: (next) => changes.push(next), onFiles: () => {} });
+  return { view, changes };
+}
+
+describe("the editor", () => {
+  it("keeps code, tables and deeper items inside their quote", () => {
+    const { view } = make("> a\n> - b\n>     - c\n> ```js\n> x\n> ```\n> d\n\n> | a | b |\n> | --- | --- |\n> | 1 | 2 |\n");
+    const lines = [...view.dom.querySelectorAll(".cm-line")];
+    expect(lines.slice(0, 7).every((line) => line.classList.contains("quote"))).toBe(true);
+    expect(lines.map((line) => line.classList.contains("is-last"))).toEqual([false, false, false, false, false, false, true, false, true, false]);
+    expect([lines[3].className, lines[5].className].map((name) => /code-first|code-last/.exec(name)?.[0])).toEqual(["code-first", "code-last"]);
+    expect(lines[2].textContent).toBe("- c");
+    expect([...view.dom.querySelectorAll(".quote .note-table td")].map((cell) => cell.textContent)).toEqual(["1", "2"]);
+  });
+
+  it("edits a table inside a quote", () => {
+    const { view } = make("> | a | b |\n> | --- | --- |\n> | 1 | 2 |\n");
+    const cell = view.dom.querySelector<HTMLElement>("td")!;
+    cell.click();
+    cell.textContent = "9";
+    cell.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    expect(textOf(view.state)).toBe("> | a | b |\n> | --- | --- |\n> | 9 | 2 |\n");
+  });
+
+  it("reads formulas that start behind text or touch a number", () => {
+    const { view } = make("Text $$\n\\begin{aligned}\na\n\\end{aligned}\n$$\nafter 28$\\times$28 and $5 and $10\n\n$$\nx\n$$  \nend\n");
+    expect(view.dom.querySelectorAll(".tex-block").length).toBe(2);
+    expect(view.dom.querySelectorAll(".tex").length).toBe(1);
+    expect(view.dom.textContent).toContain("and $5 and $10");
+    expect([...view.dom.querySelectorAll(".cm-line")].map((line) => line.textContent)).toContain("end");
+  });
+
+  it("justifies only long paragraphs", () => {
+    const long = "Die Bohnen kommen erst nach den letzten kalten Nächten in die Erde und werden danach nicht mehr umgesetzt. ".repeat(3).trim();
+    const { view } = make(`${long}\n\nkurz\n\n- ${long}\n\n> ${long}\n`);
+    expect([...view.dom.querySelectorAll(".prose-line")].map((line) => [line.textContent, line.getAttribute("lang")])).toEqual([[long, "de"]]);
+  });
+
+  it("shows text after a list flush and signs as signs", () => {
+    const { view } = make("-   wide\nflush &amp; <https://example.com>\n\ta\n\t- item\n");
+    const lines = [...view.dom.querySelectorAll(".cm-line")];
+    expect(lines.slice(0, 2).map((line) => line.textContent)).toEqual(["-wide", "flush & https://example.com"]);
+    expect(lines[1].className).not.toContain("item");
+    expect(lines[3].classList.contains("item")).toBe(true);
+  });
+
+  it("puts the cursor behind the marker of an empty list item", () => {
+    const { view } = make("- \n- full\n\n1. \n");
+    expect([...view.dom.querySelectorAll(".cm-line")].map((line) => line.querySelectorAll(".list-start").length)).toEqual([1, 0, 0, 1, 0]);
+    view.dispatch({ changes: { from: 2, insert: "a" }, selection: { anchor: 3 } });
+    expect(view.dom.querySelector(".cm-line .list-start")?.closest(".cm-line")?.textContent).toBe("1. ");
+  });
+
+  it("keeps every byte", () => {
+    for (const text of [TEXT, TEXT.replace(/\n/g, "\r\n"), "a\r\nb\nc", "", "\n\n", "no end"]) expect(textOf(make(text).view.state)).toBe(text);
+  });
+
+  it("keeps the preview of a formula inside its quote while editing", () => {
+    for (const text of ["> [!note] E\n> $$\n> x^2\n> $$\n> end", "> $$x^2$$", "> text\n> $$\n> x^2\n> $$"]) {
+      const { view } = make(text);
+      view.dispatch({ selection: EditorSelection.cursor(text.indexOf("x^2")), effects: setFocus.of(true) });
+      expect(view.contentDOM.querySelectorAll(".cm-line:is(.quote, .callout) .tex-block")).toHaveLength(1);
+      expect(view.contentDOM.textContent).toContain("x^2");
+      expect((view.contentDOM.textContent?.match(/>/g) ?? []).length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("closes the box of a quote that ends with a formula", () => {
+    const { view } = make("> text\n> $$\n> x^2\n> $$\n\nend");
+    expect(view.contentDOM.querySelector(".quote.is-last .tex-block")).toBeTruthy();
+  });
+
+  it("hides the marks until the cursor is there", () => {
+    const { view } = make(TEXT);
+    const shown = () => view.contentDOM.textContent ?? "";
+    expect(shown()).not.toContain("**");
+    expect(shown()).not.toContain("[[");
+    view.dispatch({ selection: EditorSelection.cursor(TEXT.indexOf("two")), effects: setFocus.of(true) });
+    expect(shown()).toContain("**two**");
+    expect(make(TEXT, "source").view.contentDOM.textContent).toContain("[[Other|link]]");
+  });
+
+  it("opens links, tags and addresses", () => {
+    const openNote = vi.fn();
+    const openTag = vi.fn();
+    const openLink = vi.fn();
+    const { view } = make(TEXT, "read", { openNote, openTag, openLink });
+    for (const name of ["note", "tag", "url"]) view.contentDOM.querySelector(`[data-${name}]`)!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(openNote).toHaveBeenCalledWith("Other", null);
+    expect(openTag).toHaveBeenCalledWith("tag");
+    expect(openLink).toHaveBeenCalledWith("https://example.com");
+  });
+
+  it("changes only the edited cell of a table", () => {
+    const { view, changes } = make(TEXT);
+    const cell = view.contentDOM.querySelectorAll<HTMLElement>("td")[0];
+    cell.click();
+    cell.textContent = "1|2";
+    cell.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(changes.pop()).toBe(TEXT.replace("| 1 |", "| 1\\|2 |"));
+  });
+
+  it("draws tables and inserts text in a note with Windows line ends", () => {
+    const { view, changes } = make("one\r\n\r\n| a | b |\r\n| --- | --- |\r\n| 1 | 2 |\r\n");
+    expect([...view.contentDOM.querySelectorAll("th, td")].map((cell) => cell.textContent)).toEqual(["a", "b", "1", "2"]);
+    view.dispatch({ changes: { from: 0, insert: view.state.toText("x\ny\n") } });
+    expect(changes.pop()).toBe("x\r\ny\r\none\r\n\r\n| a | b |\r\n| --- | --- |\r\n| 1 | 2 |\r\n");
+    setText(view, "x\ny\n");
+    expect(textOf(view.state)).toBe("x\ny\n");
+  });
+
+  it("takes no change while it is frozen", () => {
+    const { view, changes } = make(TEXT);
+    freeze(view, true);
+    view.contentDOM.querySelectorAll<HTMLElement>("td")[0].click();
+    expect(view.contentDOM.querySelector(".is-editing")).toBeNull();
+    expect(view.state.readOnly).toBe(true);
+    freeze(view, false);
+    expect(view.state.readOnly).toBe(false);
+    expect(changes).toEqual([]);
+  });
+
+  it("checks a task", () => {
+    const { view, changes } = make(TEXT);
+    view.contentDOM.querySelector<HTMLElement>('input[type="checkbox"]')!.click();
+    expect(changes.pop()).toBe(TEXT.replace("[ ]", "[x]"));
+  });
+
+  it("lists headings, finds them and cuts out a section", () => {
+    const { state } = make(TEXT).view;
+    expect(headingsOf(state).map(({ level, text }) => [level, text])).toEqual([[0, "One two"], [1, "Three"]]);
+    expect(findHeading(state, "one two")).toBe(0);
+    expect(sectionOf(TEXT, "Three")).toBe("## Three\nend\n");
+    expect(spotsOf(state, "end")).toMatchObject([{ heading: "Three", text: "end" }]);
+  });
+
+  it("wraps and unwraps a selection", () => {
+    let state = EditorState.create({ doc: "one two", selection: EditorSelection.range(4, 7) });
+    const run = () => wrapIn("**")({ state, dispatch: (tr) => void (state = tr.state) });
+    run();
+    expect(state.doc.toString()).toBe("one **two**");
+    run();
+    expect(state.doc.toString()).toBe("one two");
+  });
+});
