@@ -16,7 +16,7 @@ export const de: Record<string, string> = {
   "Edit": "Bearbeiten",
   "Files": "Dateien",
   "Folder": "Ordner",
-  "Folder, appearance, lock, sync and updates.": "Ordner, Darstellung, Sperre, Sync und Updates.",
+  "Folder, formulas, appearance, lock, sync and updates.": "Ordner, Formeln, Darstellung, Sperre, Sync und Updates.",
   "Go to": "Gehe zu",
   "In this note": "In dieser Notiz",
   "Insert template": "Vorlage einfügen",
@@ -107,4 +107,8 @@ export const de: Record<string, string> = {
   "Formatted notes: {n}": "Formatierte Notizen: {n}",
   "Not formatted: {names}": "Nicht formatiert: {names}",
   "Note formatted": "Notiz formatiert",
+  "Complete while typing": "Beim Tippen vervollständigen",
+  "General": "Allgemein",
+  "Formulas": "Formeln",
+  "Short forms": "Kürzel",
 };

@@ -3,6 +3,7 @@ import type { EditorView } from "@codemirror/view";
 
 import { fold, folderOf, isNote, nameOf, titleOf } from "../lib/places";
 import { noteContext } from "./context";
+import { suggestFormula } from "./formulas";
 import { headingsOf } from "./outline";
 
 export interface Names {
@@ -35,6 +36,8 @@ function closing(view: EditorView, from: number, to: number, text: string) {
 
 export function suggest(names: () => Names) {
   return (context: CompletionContext): CompletionResult | null => {
+    const formula = suggestFormula(context.state, context.pos);
+    if (formula !== undefined) return formula;
     const { path, places } = context.state.facet(noteContext);
     const link = context.matchBefore(/!?\[\[[^\]\n|]*$/);
     if (link) {
@@ -83,5 +86,5 @@ export function suggest(names: () => Names) {
   };
 }
 
-export const completion = (names: () => Names) => autocompletion({ override: [suggest(names)], icons: false, closeOnBlur: true, tooltipClass: () => "note-suggest floating", optionClass: () => "note-option", compareCompletions: () => 0, aboveCursor: false });
+export const completion = (names: () => Names) => autocompletion({ override: [suggest(names)], icons: false, closeOnBlur: true, tooltipClass: () => "note-suggest floating", optionClass: () => "note-option", compareCompletions: () => 0, aboveCursor: false, activateOnTypingDelay: 10, interactionDelay: 0 });
 

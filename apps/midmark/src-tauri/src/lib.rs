@@ -1,6 +1,7 @@
 mod commands;
 mod files;
 mod folders;
+mod formulas;
 mod git;
 mod links;
 mod mirror;

@@ -8,6 +8,7 @@ export const queries = {
   tags: () => ({ key: "tags", fn: () => api.listTags() }),
   tagged: (tag: string) => ({ key: `tagged:${tag}`, fn: () => api.notesWithTag(tag) }),
   folders: () => ({ key: "folders", fn: () => api.getFolders() }),
+  formulas: () => ({ key: "formulas", fn: () => api.getFormulas() }),
   backlinks: (path: string) => ({ key: `backlinks:${path}`, fn: () => api.backlinks(path) }),
   versions: (path: string) => ({ key: `versions:${path}`, fn: () => api.listVersions(path) }),
 } satisfies Record<string, (...args: never[]) => Query<unknown>>;

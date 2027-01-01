@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditorView } from "@codemirror/view";
 import { BookOpen, Code, Ellipsis, List, PenLine } from "lucide-react";
-import { Button, Contents, ErrorNote, IconButton, sameHeadings, Skeleton, t, TitleInput, useAttempt, useBeforeLeave, useContextMenu, useRemembered, useToast, WarnNote, type Heading } from "@mid/ui";
+import { Button, Contents, ErrorNote, IconButton, sameHeadings, Skeleton, t, TitleInput, useAttempt, useBeforeLeave, useContextMenu, useDataChanged, useQuery, useRemembered, useToast, WarnNote, type Heading } from "@mid/ui";
 import { Backlinks } from "../components/Backlinks";
 import { Editor } from "../components/Editor";
 import { useFileMenu } from "../components/FileTree";
@@ -10,10 +10,13 @@ import { NoteVersions } from "../components/NoteVersions";
 import type { Mode, NoteContext } from "../editor/context";
 import { jumpTo } from "../editor/create";
 import { findHeading, headingsOf } from "../editor/outline";
+import { USUAL_HELP } from "../editor/formulas";
+import { readShortcuts } from "../editor/shortcuts";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useDocument } from "../lib/document";
 import { folderOf, join, titleOf } from "../lib/places";
+import { queries } from "../lib/queries";
 
 const MODES = [
   { mode: "live", label: () => t("Edit"), Icon: PenLine },
@@ -121,6 +124,10 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
   );
   const names = useMemo(() => ({ notes: vault!.notes.filter((other) => other !== path), files: vault!.files, tags }), [vault, tags, path]);
 
+  const typing = useQuery(queries.formulas());
+  useDataChanged(typing.reload);
+  const help = useMemo(() => (typing.data ? { on: typing.data.on, shortcuts: readShortcuts(typing.data.shortcuts) } : USUAL_HELP), [typing.data]);
+
   if (error && !ready) return <ErrorNote message={error} />;
   if (!ready) return <Skeleton />;
 
@@ -183,7 +190,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
         </div>
       </div>
       {view && listed && headings.length > 1 && <Contents headings={headings} onJump={(pos) => jumpTo(view, pos)} />}
-      <Editor initial={initial} mode={mode} context={context} names={names} onChange={change} onReady={opened} />
+      <Editor initial={initial} mode={mode} context={context} names={names} help={help} onChange={change} onReady={opened} />
       <Backlinks path={path} />
       {side && createPortal(<NoteVersions path={path} onRestore={restore} />, side)}
     </div>

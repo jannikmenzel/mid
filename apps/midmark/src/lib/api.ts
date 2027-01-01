@@ -58,6 +58,11 @@ export interface Folders {
   templates: string;
 }
 
+export interface Formulas {
+  on: boolean;
+  shortcuts: string;
+}
+
 export interface Refresh {
   revision: string;
   missing: number;
@@ -70,6 +75,8 @@ export const api = {
   acceptMissing: () => invoke<Refresh>("accept_missing"),
   getFolders: () => invoke<Folders>("get_folders"),
   saveFolders: (folders: Folders) => invoke<Folders>("save_folders", { folders }),
+  getFormulas: () => invoke<Formulas>("get_formulas"),
+  saveFormulas: (formulas: Formulas) => invoke<Formulas>("save_formulas", { formulas }),
   readNote: (path: string) => invoke<Note>("read_note", { path }),
   saveNote: (path: string, text: string, base: string) => invoke<Saved>("save_note", { path, text, base }),
   createNote: (title: string, folder: string | null, text: string | null = null) => invoke<string>("create_note", { title, folder, text }),

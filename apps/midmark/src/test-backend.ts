@@ -1,4 +1,4 @@
-import type { Folders, Git, Version } from "./lib/api";
+import type { Folders, Formulas, Git, Version } from "./lib/api";
 
 const hash = (text: string) => `v${[...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7)}`;
 
@@ -7,6 +7,7 @@ export function createBackend(notes: Record<string, string> = {}) {
   const calls: { command: string; args: Record<string, unknown> }[] = [];
   const versions: Version[] = [];
   let folders: Folders = { notes: "", media: "", templates: "Templates" };
+  let formulas: Formulas = { on: true, shortcuts: "" };
   let settings = { language: "en", onboarded: true, check_updates: false };
   let open = true;
   let missing = 0;
@@ -33,6 +34,8 @@ export function createBackend(notes: Record<string, string> = {}) {
     accept_missing: () => ((missing = 0), { revision: hash([...files].join()), missing }),
     get_folders: () => folders,
     save_folders: ({ folders: next }: { folders: Folders }) => (folders = next),
+    get_formulas: () => formulas,
+    save_formulas: ({ formulas: next }: { formulas: Formulas }) => (formulas = next),
     git_status: () => git,
     git_stage: ({ paths }: { paths: string[] }) => {
       const moved = git!.changes.filter(({ path }) => !paths.length || paths.includes(path));

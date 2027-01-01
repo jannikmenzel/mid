@@ -1,6 +1,7 @@
 use mid_core::settings::{CoreSettings, McpAccess};
 
 use crate::folders::Folders;
+use crate::formulas::Formulas;
 use crate::git::Git;
 use crate::mirror::Refresh;
 use crate::notes::{Note, Saved, Vault, Version};
@@ -14,6 +15,9 @@ mid_core::commands! {
 
     read folders::get_folders() -> Folders, "Returns the folders for new notes, for media and for templates. Empty means the top folder.";
     app folders::save_folders(folders: Folders) -> Folders, "Saves the folders.";
+
+    app formulas::get_formulas() -> Formulas, "Returns the settings for typing formulas.";
+    app formulas::save_formulas(formulas: Formulas) -> Formulas, "Saves the settings for typing formulas.";
 
     app notes::get_vault() -> Option<Vault>, "Returns the open folder with its notes, files and folders.";
     #[state] app notes::open_vault(path: String) -> Option<Vault>, "Opens a folder.";

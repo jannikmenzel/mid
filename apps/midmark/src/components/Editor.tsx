@@ -8,6 +8,7 @@ import type { Names } from "../editor/complete";
 import type { Mode, NoteContext } from "../editor/context";
 import type { TableStep } from "../editor/table";
 import { tableMenu } from "../editor/tableWidget";
+import type { FormulaHelp } from "../editor/formulas";
 import { api } from "../lib/api";
 import { nameOf } from "../lib/places";
 import "../editor/editor.css";
@@ -24,13 +25,13 @@ const STEPS: { step: TableStep; label: string; icon: typeof AlignLeft }[] = [
   { step: "delete-column", label: t("Delete column"), icon: Trash2 },
 ];
 
-export function Editor({ initial, mode, context, names, onChange, onReady }: { initial: string; mode: Mode; context: NoteContext; names: Names; onChange: (text: string) => void; onReady: (view: EditorView | null) => void }) {
+export function Editor({ initial, mode, context, names, help, onChange, onReady }: { initial: string; mode: Mode; context: NoteContext; names: Names; help: FormulaHelp; onChange: (text: string) => void; onReady: (view: EditorView | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const toast = useToast();
   const menu = useContextMenu();
-  const latest = useRef({ names, onChange });
-  latest.current = { names, onChange };
+  const latest = useRef({ names, help, onChange });
+  latest.current = { names, help, onChange };
 
   useEffect(() => {
     const onFiles = async (files: File[], target: EditorView, spot: Spot) => {
@@ -51,6 +52,7 @@ export function Editor({ initial, mode, context, names, onChange, onReady }: { i
       context,
       label: t("Note text"),
       names: () => latest.current.names,
+      help: () => latest.current.help,
       onChange: (text) => latest.current.onChange(text),
       onFiles: (files, target, spot) => void onFiles(files, target, spot),
     });

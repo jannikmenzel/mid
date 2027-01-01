@@ -414,4 +414,18 @@ describe("Midmark", () => {
     await act(async () => fireEvent.click(done));
     await waitFor(() => expect(backend.settings().onboarded).toBe(true));
   });
+
+  it("has an own tab for LaTeX in the settings", async () => {
+    start({ "Garden.md": "Seeds" });
+    await press("Settings");
+    fireEvent.click(await screen.findByText("LaTeX"));
+    const field = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: /Short forms/ });
+    expect(field.value).toContain("al \\alpha");
+    fireEvent.change(field, { target: { value: "xx \\xi" } });
+    await act(async () => void fireEvent.blur(field));
+    await waitFor(() => expect(backend.calls.find(({ command }) => command === "save_formulas")?.args).toEqual({ formulas: { on: true, shortcuts: "xx \\xi" } }));
+    fireEvent.change(field, { target: { value: "" } });
+    await act(async () => void fireEvent.blur(field));
+    await waitFor(() => expect(field.value).toContain("al \\alpha"));
+  });
 });

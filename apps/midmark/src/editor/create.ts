@@ -7,6 +7,7 @@ import { drawSelection, dropCursor, EditorView, keymap } from "@codemirror/view"
 import { tags } from "@lezer/highlight";
 import { completion, type Names } from "./complete";
 import { noteKeys } from "./commands";
+import { formulas, USUAL_HELP, type FormulaHelp } from "./formulas";
 import { editTable } from "./tableWidget";
 import { focusField, noteContext, noteMode, setFocus, type Mode, type NoteContext } from "./context";
 import { colors, languageOf } from "./languages";
@@ -114,6 +115,7 @@ export interface Options {
   context: NoteContext;
   label: string;
   names: () => Names;
+  help?: () => FormulaHelp;
   onChange: (text: string) => void;
   onFiles: (files: File[], view: EditorView, spot: Spot) => void;
 }
@@ -140,7 +142,7 @@ function parsed(view: EditorView): EditorView {
   return view;
 }
 
-export function createEditor({ parent, text, mode, context, label, names, onChange, onFiles }: Options): EditorView {
+export function createEditor({ parent, text, mode, context, label, names, help = () => USUAL_HELP, onChange, onFiles }: Options): EditorView {
   const take = (data: DataTransfer | null) => [...(data?.files ?? [])];
   const spots = new Set<Spot>();
   const attach = (files: File[], view: EditorView, at: number) => {
@@ -164,6 +166,7 @@ export function createEditor({ parent, text, mode, context, label, names, onChan
             closeBrackets(),
             markdownLanguage.data.of({ closeBrackets: { brackets: ["(", "[", "{", "`", "$", '"'] } }),
             completion(names),
+            formulas(help),
             indentUnit.of("    "),
             EditorState.tabSize.of(4),
             EditorView.contentAttributes.of({ "aria-label": label, spellcheck: "true", autocapitalize: "sentences" }),
