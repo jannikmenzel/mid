@@ -11,6 +11,7 @@ body:
         - Midnight
         - Midori
         - Midashi
+        - Midmark
         - Template or kit
     validations:
       required: true

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Midas, Midnight, Midori and Midashi: Finance, bookkeeping, health and notes, all local",
+    "title": "Midas, Midnight, Midori, Midashi and Midmark: Finance, bookkeeping, health and notes, all local",
     "description": "Personal finance, freelance bookkeeping, a diary for nutrition, fitness and sleep, and linked notes. Local on your own devices, open source under the AGPL.",
     "imageAlt": "Midas, Midnight and Midori side by side: Midas with net worth and cash flow, Midnight with income and expenses, Midori with calories, macros and health over time"
   },
@@ -151,6 +151,31 @@
         "passphrase": { "q": "What happens if I forget the passphrase?", "a": "Your pages stay on your devices, but nobody can read the data in the WebDAV folder anymore. You then set up sync with an empty folder and a new passphrase." },
         "import": { "q": "Can I move from Notion or Anytype?", "a": "Yes, with an export as Markdown. Texts, links between pages and attached files are taken over. Databases and their properties are not." },
         "together": { "q": "Can several people write together?", "a": "No. Midashi is made for one person with several devices." }
+      }
+    },
+    "midmark": {
+      "tagline": "Markdown notes in your own folder.",
+      "title": "Midmark: Markdown notes, local and open source",
+      "description": "Midmark opens a folder of Markdown files, an Obsidian vault included. With formulas, diagrams, PDFs and encrypted sync, for macOS, Windows and Linux.",
+      "highlights": {
+        "editor": { "title": "Finished while you write", "text": "Code, formulas, tables and diagrams sit right in the text. In the file it all stays Markdown." },
+        "slides": { "title": "Slides in the note", "text": "A PDF from the lecture sits where you write about it." },
+        "search": { "title": "Find it again", "text": "Search starts in the open note and then goes through all others." }
+      },
+      "areas": {
+        "files": { "title": "Files", "text": "A folder of .md files that other programs can open too." },
+        "editor": { "title": "Editor", "text": "Tables, tasks, callouts and embedded notes." },
+        "links": { "title": "Links", "text": "They follow when you rename a note." },
+        "tags": { "title": "Tags", "text": "Nested too, right in the text." },
+        "history": { "title": "History and Git", "text": "Earlier texts of every note, plus commit, pull and push." },
+        "sync": { "title": "Encrypted sync", "text": "Through your WebDAV folder. The server sees no content." }
+      },
+      "platforms": "macOS, Windows and Linux",
+      "faq": {
+        "free": { "q": "What does Midmark cost?", "a": "Nothing. Midmark is open source under the AGPL-3.0. You need no account, and there is no subscription and no advertising." },
+        "obsidian": { "q": "Can I open my Obsidian vault?", "a": "Yes, as it is. Wikilinks, callouts, tags, formulas and embeds work. Plugins, Canvas and the graph do not." },
+        "data": { "q": "Where are my notes?", "a": "In Markdown files in the folder you choose. Without sync they never leave your device." },
+        "midashi": { "q": "How is it different from Midashi?", "a": "Midmark works with files, Midashi with a database. In return Midashi has properties, boards and calendars and runs on Android too." }
       }
     }
   },

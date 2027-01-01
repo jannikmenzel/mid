@@ -12,7 +12,7 @@
 
 </div>
 
-Four apps for your money, your health and your notes, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. **Midori** is a diary for nutrition, fitness and sleep. **Midashi** connects notes, tasks and projects as linked pages. All four keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
+Five apps for your money, your health and your notes, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. **Midori** is a diary for nutrition, fitness and sleep. **Midashi** connects notes, tasks and projects as linked pages. **Midmark** opens a folder of Markdown files and is still in development. All of them keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
 
 ## <img src="apps/midas/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midas
 
@@ -116,6 +116,14 @@ The calorie target, Health Connect, the product database and the data folder are
 
 Sync, the export and the data folder are described in the [Midashi README](apps/midashi/README.md).
 
+## <img src="apps/midmark/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midmark
+
+**Markdown notes in your own folder.** In development, there is no download yet.
+
+<img src="apps/midmark/docs/screenshots/overview.webp" alt="Midmark with the folder tree, four open tabs, a note with formulas and the sidebar with version control" />
+
+Notes stay plain `.md` files, and an Obsidian vault opens as it is. What it covers is in the [Midmark README](apps/midmark/README.md).
+
 ## In all apps
 
 - **App lock** with a PIN, plus Touch ID or the fingerprint on the phone
@@ -169,12 +177,13 @@ npm run midas
 npm run midnight
 npm run midori
 npm run midashi
+npm run midmark
 npm run site
 ```
 
 | Folder | What it holds |
 | --- | --- |
-| `apps/midas`, `apps/midnight`, `apps/midori`, `apps/midashi` | The apps with their own changelog, migrations and pages |
+| `apps/midas`, `apps/midnight`, `apps/midori`, `apps/midashi`, `apps/midmark` | The apps with their own changelog, migrations and pages |
 | `crates/mid-core` | Rust core: SQLite with migrations and backups, Tauri commands and MCP tools from one list, secrets, app lock, WebDAV sync, updater, i18n |
 | `packages/mid-ui` | React kit: design tokens, light and dark theme, app shell, fields, dialogs, charts, command palette, lock screen, onboarding |
 | `app` | Template for a new app |

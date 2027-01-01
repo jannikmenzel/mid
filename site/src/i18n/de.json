@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Midas, Midnight, Midori und Midashi: Finanzen, Buchhaltung, Gesundheit und Notizen, lokal",
+    "title": "Midas, Midnight, Midori, Midashi und Midmark: Finanzen, Buchhaltung, Gesundheit und Notizen, lokal",
     "description": "Private Finanzen, Buchhaltung für Selbstständige, ein Tagebuch für Ernährung, Fitness und Schlaf und verknüpfte Notizen. Lokal auf deinen eigenen Geräten, Open Source unter der AGPL.",
     "imageAlt": "Midas, Midnight und Midori nebeneinander: Midas mit Vermögen und Cashflow, Midnight mit Einnahmen und Ausgaben, Midori mit Kalorien, Makros und Gesundheitsverlauf"
   },
@@ -151,6 +151,31 @@
         "passphrase": { "q": "Was passiert, wenn ich die Passphrase vergesse?", "a": "Deine Seiten bleiben auf deinen Geräten. Die Daten im WebDAV-Ordner kann aber niemand mehr lesen. Du richtest den Sync dann mit einem leeren Ordner und einer neuen Passphrase ein." },
         "import": { "q": "Kann ich aus Notion oder Anytype umziehen?", "a": "Ja, mit einem Export als Markdown. Texte, Links zwischen den Seiten und angehängte Dateien werden übernommen. Datenbanken und ihre Eigenschaften nicht." },
         "together": { "q": "Können mehrere Personen zusammen schreiben?", "a": "Nein. Midashi ist für eine Person mit mehreren Geräten gedacht." }
+      }
+    },
+    "midmark": {
+      "tagline": "Markdown-Notizen in deinem eigenen Ordner.",
+      "title": "Midmark: Markdown-Notizen, lokal und Open Source",
+      "description": "Midmark öffnet einen Ordner mit Markdown-Dateien, auch einen Obsidian-Vault. Mit Formeln, Diagrammen, PDFs und verschlüsseltem Sync, für macOS, Windows und Linux.",
+      "highlights": {
+        "editor": { "title": "Fertig, während du schreibst", "text": "Code, Formeln, Tabellen und Diagramme stehen direkt im Text. In der Datei bleibt alles Markdown." },
+        "slides": { "title": "Folien in der Notiz", "text": "Ein PDF aus der Vorlesung steht dort, wo du darüber schreibst." },
+        "search": { "title": "Alles wiederfinden", "text": "Die Suche beginnt in der offenen Notiz und geht dann durch alle anderen." }
+      },
+      "areas": {
+        "files": { "title": "Dateien", "text": "Ein Ordner mit .md-Dateien, den auch andere Programme öffnen können." },
+        "editor": { "title": "Editor", "text": "Tabellen, Aufgaben, Callouts und eingebettete Notizen." },
+        "links": { "title": "Links", "text": "Sie ziehen mit, wenn du eine Notiz umbenennst." },
+        "tags": { "title": "Tags", "text": "Auch verschachtelt, direkt im Text." },
+        "history": { "title": "Verlauf und Git", "text": "Frühere Texte jeder Notiz, dazu Commit, Pull und Push." },
+        "sync": { "title": "Verschlüsselter Sync", "text": "Über deinen WebDAV-Ordner. Der Server sieht keine Inhalte." }
+      },
+      "platforms": "macOS, Windows und Linux",
+      "faq": {
+        "free": { "q": "Was kostet Midmark?", "a": "Nichts. Midmark ist Open Source unter der AGPL-3.0. Du brauchst kein Konto, und es gibt weder Abo noch Werbung." },
+        "obsidian": { "q": "Kann ich meinen Obsidian-Vault öffnen?", "a": "Ja, so wie er ist. Wikilinks, Callouts, Tags, Formeln und Einbettungen funktionieren. Plugins, Canvas und der Graph nicht." },
+        "data": { "q": "Wo liegen meine Notizen?", "a": "Als Markdown-Dateien in dem Ordner, den du auswählst. Ohne Sync verlassen sie dein Gerät nicht." },
+        "midashi": { "q": "Was ist der Unterschied zu Midashi?", "a": "Midmark arbeitet mit Dateien, Midashi mit einer Datenbank. Dafür hat Midashi Eigenschaften, Boards und Kalender und läuft auch auf Android." }
       }
     }
   },

@@ -132,7 +132,7 @@ describe("llms.txt", () => {
   const text = llmsTxt(SITE, [midas, midnight, midori]);
 
   it("starts with a title and a summary", () => {
-    expect(text.startsWith("# Midas, Midnight, Midori and Midashi\n\n> ")).toBe(true);
+    expect(text.startsWith("# Midas, Midnight, Midori, Midashi and Midmark\n\n> ")).toBe(true);
   });
 
   it("has a section per app with its pages and source", () => {

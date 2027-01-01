@@ -1,6 +1,6 @@
 # New app
 
-A new app lives in this repository under `apps/<slug>`, next to Midas, Midnight, Midori and Midashi. It is a copy of `app/` and joins the Cargo and npm workspaces, so it builds against the kit in the same checkout.
+A new app lives in this repository under `apps/<slug>`, next to Midas, Midnight, Midori, Midashi and Midmark. It is a copy of `app/` and joins the Cargo and npm workspaces, so it builds against the kit in the same checkout.
 
 ```
 mid/

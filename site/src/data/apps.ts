@@ -9,6 +9,7 @@ import {
   FileText,
   FileUp,
   FolderLock,
+  FolderOpen,
   History,
   KeyRound,
   Landmark,
@@ -42,11 +43,14 @@ import midnightSkyLight from "../../../apps/midnight/public/sky-light.webp";
 import midashiIcon from "../../../apps/midashi/src-tauri/icons/128x128@2x.png";
 import midashiSkyDark from "../../../apps/midashi/public/sky-dark.webp";
 import midashiSkyLight from "../../../apps/midashi/public/sky-light.webp";
+import midmarkIcon from "../../../apps/midmark/src-tauri/icons/128x128@2x.png";
+import midmarkSkyDark from "../../../apps/midmark/public/sky-dark.webp";
+import midmarkSkyLight from "../../../apps/midmark/public/sky-light.webp";
 import midoriIcon from "../../../apps/midori/src-tauri/icons/128x128@2x.png";
 import midoriSkyDark from "../../../apps/midori/public/sky-dark.webp";
 import midoriSkyLight from "../../../apps/midori/public/sky-light.webp";
 
-export type Slug = "midas" | "midnight" | "midori" | "midashi";
+export type Slug = "midas" | "midnight" | "midori" | "midashi" | "midmark";
 
 type Icon = typeof LayoutDashboard;
 
@@ -190,6 +194,30 @@ export const apps: Record<Slug, App> = {
       ["windows", ["setup", "msi"]],
       ["linux", ["appimage", "deb", "rpm"]],
       ["android", ["apk"]],
+    ],
+  },
+  midmark: {
+    slug: "midmark",
+    name: "Midmark",
+    category: "ProductivityApplication",
+    released: false,
+    icon: midmarkIcon,
+    sky: { light: midmarkSkyLight, dark: midmarkSkyDark },
+    overview: screenshot("midmark", "overview"),
+    highlights: highlights("midmark", ["editor", "slides", "search"]),
+    areas: [
+      { id: "files", icon: FolderOpen },
+      { id: "editor", icon: FileText },
+      { id: "links", icon: Link },
+      { id: "tags", icon: Tags },
+      { id: "history", icon: History },
+      { id: "sync", icon: KeyRound },
+    ],
+    faq: ["free", "obsidian", "data", "midashi"],
+    downloads: [
+      ["macos", ["apple", "intel"]],
+      ["windows", ["setup", "msi"]],
+      ["linux", ["appimage", "deb", "rpm"]],
     ],
   },
 };
