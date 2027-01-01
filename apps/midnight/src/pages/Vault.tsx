@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Archive, Building2, ExternalLink, FileText, FolderLock, Hash, Link2, Upload, X } from "lucide-react";
-import { errorMessage, date, fileSize, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Badge, Button, Card, CardSearch, DateInput, DeleteButton, Empty, Field, Input, MultiSelect, PageHeader, PickSelect, Select, Sheet, Skeleton, Tabs, TagInput, cx, useToast, locale, t, maskName, Meta, ListGroup, ListRow } from "@mid/ui";
+import { errorMessage, date, fileSize, useQuery, dataChanged, useDataChanged, useDebounced, useFileDrop, Badge, Button, Card, CardSearch, DateInput, DeleteButton, Empty, Field, Input, MultiSelect, PageHeader, PickSelect, Select, Sheet, Skeleton, SuggestInput, Tabs, TagInput, cx, useToast, locale, t, maskName, Meta, ListGroup, ListRow } from "@mid/ui";
 import { api, type Customer, type DocumentItem } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -130,12 +130,7 @@ function DocumentSheet({
               </Select>
             </Field>
             <Field label={t("Document type")}>
-              <Input list="vault-doc-types" value={docType} onChange={(e) => setDocType(e.target.value)} />
-              <datalist id="vault-doc-types">
-                {typeSuggestions.map((t) => (
-                  <option key={t} value={t} />
-                ))}
-              </datalist>
+              <SuggestInput value={docType} onChange={setDocType} options={typeSuggestions} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">

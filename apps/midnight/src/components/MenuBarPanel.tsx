@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { AppWindow, Play, Power, Search, Square } from "lucide-react";
-import { errorMessage, clock, duration, todayIso, useTick, t, cx, IconButton, maskName, useDarkMode, usePrivacy } from "@mid/ui";
+import { errorMessage, clock, duration, todayIso, useTick, t, cx, IconButton, Input, maskName, useDarkMode, usePrivacy } from "@mid/ui";
 import { api, type Entry, type Project, type WeeklyHours } from "../lib/api";
 import { PastWeeksBanner, WeeklyLimitBar } from "./WeeklyLimit";
 
@@ -133,15 +133,10 @@ export default function MenuBarPanel() {
       )}
 
       <div className="flex flex-col gap-2 border-b border-line p-3">
-        <input
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder={t("What are you working on?")}
-          className="field h-8 rounded-md border border-line px-2.5 text-body outline-none placeholder:text-muted focus:border-muted"
-        />
-        <label className="field flex h-8 items-center gap-2 rounded-md border border-line px-2.5 focus-within:border-muted">
-          <Search className="size-3.5 text-muted" />
-          <input
+        <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("What are you working on?")} />
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted" />
+          <Input
             ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -149,9 +144,9 @@ export default function MenuBarPanel() {
               if (e.key === "Enter" && visible[0]) start(visible[0]);
             }}
             placeholder={t("Search project…")}
-            className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted"
+            className="pl-8"
           />
-        </label>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto py-1">

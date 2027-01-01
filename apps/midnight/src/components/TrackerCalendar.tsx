@@ -1,6 +1,6 @@
 import { Fragment, useMemo, type Dispatch, type SetStateAction } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, House, Plus } from "lucide-react";
-import { date, duration, isoDate, todayIso, Button, Card, Empty, IconButton, Segmented, ToolButton, cx, locale, t, Sep, TABLE_HEAD, useRemembered } from "@mid/ui";
+import { AlertTriangle, House, Plus } from "lucide-react";
+import { date, duration, isoDate, todayIso, Button, Card, Empty, Segmented, ToolButton, cx, locale, t, Sep, TABLE_HEAD, useRemembered, MonthSteps, shiftMonth } from "@mid/ui";
 import { type Entry } from "../lib/api";
 
 type View = "calendar" | "list";
@@ -68,11 +68,6 @@ export function calendarRange(month: string, mondayFirst = true): { from: string
   return { from: days[0], to: days[days.length - 1], days };
 }
 
-function shiftMonth(month: string, by: number): string {
-  const [y, m] = month.split("-").map(Number);
-  return isoDate(new Date(y, m - 1 + by, 1, 12)).slice(0, 7);
-}
-
 export function TrackerCalendar({
   month,
   onMonth,
@@ -128,22 +123,13 @@ export function TrackerCalendar({
           <Sep />
           <span className="tabular">{duration(monthTotal)}</span>
         </span>
-        <IconButton label={t("Previous month")} onClick={() => onMonth((m) => shiftMonth(m, -1))}>
-          <ChevronLeft className="size-3.5" />
-        </IconButton>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
+        <MonthSteps
+          onStep={(by) => onMonth((m) => shiftMonth(m, by).slice(0, 7))}
+          onToday={() => {
             onMonth(today.slice(0, 7));
             onSelect(today);
           }}
-        >
-          {t("Today")}
-        </Button>
-        <IconButton label={t("Next month")} onClick={() => onMonth((m) => shiftMonth(m, 1))}>
-          <ChevronRight className="size-3.5" />
-        </IconButton>
+        />
       </div>
     </div>
   );

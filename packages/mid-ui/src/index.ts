@@ -1,7 +1,7 @@
 import "@fontsource/hedvig-letters-serif/400.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 
-export { cx, fieldWidth, FIELD, FIGURE, FIGURE_LG, TABLE_HEAD } from "./components/ui-base";
+export { cx, fieldWidth, FIELD, FIGURE, FIGURE_LG, PAGE_TITLE, TABLE_HEAD } from "./components/ui-base";
 export {
   ActionMenu,
   Amount,
@@ -15,6 +15,7 @@ export {
   CategoryBadge,
   CategoryDot,
   Checkbox,
+  ColorPicker,
   CurrencySelect,
   DateInput,
   DateTimeInput,
@@ -26,6 +27,7 @@ export {
   InfoDialog,
   Input,
   Kpi,
+  MonthSteps,
   MultiSelect,
   NOTICE,
   PageHeader,
@@ -39,6 +41,7 @@ export {
   Select,
   Sheet,
   Skeleton,
+  SuggestInput,
   Tabs,
   TagInput,
   Textarea,
@@ -48,7 +51,9 @@ export {
   ToolButton,
   useFloatingPanel,
   usePresence,
+  useSuggestions,
   useToast,
+  WarnNote,
   type PickOption,
   type PresenceState,
   type PrimaryAction,
@@ -71,7 +76,8 @@ export { ThemePicker } from "./components/ThemePicker";
 export * from "./components/chart";
 export { TrendArea, TrendLine } from "./components/TrendLine";
 export { CashflowChart, type MonthRow } from "./components/Cashflow";
-export { Disclosure, Fact, Meta, Meter, Sep, Trend } from "./components/display";
+export { Disclosure, Fact, FoldRow, Meta, Meter, Sep, Trend } from "./components/display";
+export { Contents, sameHeadings, TitleInput, Versions, type EarlierVersion, type Heading } from "./components/document";
 export { ListGroup, ListRow } from "./components/list";
 export { StackBar } from "./components/StackBar";
 export { RangeBar, Stat, StatRow } from "./components/Stats";
@@ -90,6 +96,7 @@ export * from "./lib/format";
 export { afterBack, closeOverlay, keepInEntry, keptInEntry, openOverlay, stepHistory, stepsBack, type RouteParams } from "./lib/history";
 export { prefetch, useAsync, useDebounced, useFileDrop, useQuery, useRemembered, useRetained, useTick, type Query } from "./lib/hooks";
 export { isLang, lang, LANGUAGES, locale, registerMessages, setLang, t, type Lang, type Messages } from "./lib/i18n";
+export { guardDrops } from "./lib/drop";
 export { trackInsets, trackKeyboard } from "./lib/keyboard";
 export * from "./lib/platform";
 export { isMasked, MASK, maskMoney, maskName, maskText, setMasked, setMaskedNames, usePrivacy } from "./lib/privacy";

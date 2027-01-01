@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Plus, Wand2 } from "lucide-react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { errorMessage, centsToInput, isoDate, money, parseMoney, relativeTime, useQuery, type Query, useDesktop, t, dataChanged, useDataChanged, DeleteButton, DeleteIcon, SyncCard, AppearanceCard, AppLockCard, McpCard, UpdatesCard, Amount, Badge, Button, Card, CardSearch, CategoryDot, Dialog, Empty, Field, Input, PageHeader, PickSelect, Section, Tabs, Toggle, useToast, Meta } from "@mid/ui";
+import { errorMessage, centsToInput, isoDate, money, parseMoney, relativeTime, useQuery, type Query, useDesktop, t, dataChanged, useDataChanged, DeleteButton, DeleteIcon, SyncCard, AppearanceCard, AppLockCard, McpCard, UpdatesCard, Amount, Badge, Button, Card, CardSearch, CategoryDot, Dialog, Empty, Field, Input, PageHeader, PickSelect, Section, Tabs, Toggle, useToast, Meta, ColorPicker } from "@mid/ui";
 import { allTransactions, saveCsv, transactionsCsv } from "../lib/export";
 import { iban } from "../lib/iban";
 import { IbanInput } from "../components/IbanInput";
 import { api, type Account, type AccountKind, type Category, type CategoryInput, type CategoryKind, type ImportLogEntry, type Rule, type RuleInput } from "../lib/api";
 import { IMPORTS_PAGE_SIZE, queries } from "../lib/queries";
-import { ACCOUNT_KINDS, categoryName, categoryOptions, DEFAULT_COLOR, KIND_ORDER } from "../lib/labels";
+import { COLORS, ACCOUNT_KINDS, categoryName, categoryOptions, DEFAULT_COLOR, KIND_ORDER } from "../lib/labels";
 import { useApp } from "../lib/nav";
-import { AccountSheet, ColorPicker, type AccountTarget } from "../components/AccountSheet";
+import { AccountSheet, type AccountTarget } from "../components/AccountSheet";
 import { BankAutoToggle } from "../components/BankSync";
 import { WealthfolioCard } from "../components/Wealthfolio";
 import { PaypalCard } from "../components/PayPal";
@@ -320,7 +320,7 @@ function CategoryDialog({ target, categories, onClose }: { target: CategoryInput
         />
       </Field>
       <Field label={t("Color")}>
-        <ColorPicker value={form.color} onChange={(c) => setForm({ ...form, color: c })} />
+        <ColorPicker colors={COLORS} value={form.color} onChange={(c) => setForm({ ...form, color: c })} />
       </Field>
     </Dialog>
   );

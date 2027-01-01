@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { CalendarDays, Repeat } from "lucide-react";
-import { isoDate, money, monthLabel, useQuery, t, useDataChanged, CashflowChart, type MonthRow, Button, Card, CategoryDot, Dialog, Empty, Field, Kpi, PageHeader, Placeholder, Select, Skeleton, StackBar, ErrorNote, useRemembered } from "@mid/ui";
+import { isoDate, money, monthLabel, useQuery, t, useDataChanged, CashflowChart, type MonthRow, Button, Card, CategoryDot, Dialog, Empty, Field, Kpi, Meter, PageHeader, Placeholder, Select, Skeleton, StackBar, ErrorNote, useRemembered } from "@mid/ui";
 import { type CounterpartyFlow } from "../lib/api";
 import { queries } from "../lib/queries";
 import { translated } from "../lib/labels";
@@ -152,12 +152,7 @@ function CategoryCard({ title, items, side, onOpen }: { title: string; items: Ca
                   <span className="tabular ml-auto shrink-0 pl-2 text-right">{cents(i.avg)}</span>
                 </span>
                 <span className="flex items-center gap-3">
-                  <span className="track relative h-1.5 flex-1 rounded-full bg-line">
-                    <span
-                      className="grain-fill absolute inset-y-0 left-0 rounded-full"
-                      style={{ width: `${(i.avg / max) * 100}%`, minWidth: 6, backgroundColor: i.color ?? "var(--muted)" }}
-                    />
-                  </span>
+                  <Meter value={i.avg} max={max} color={i.color ?? "var(--muted)"} className="flex-1" />
                   <span className="tabular min-w-24 shrink-0 text-right text-xs whitespace-nowrap text-muted">± {cents(i.stdev)}</span>
                 </span>
               </button>

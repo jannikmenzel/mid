@@ -44,6 +44,7 @@ import {
   useUpdate,
   type NavItem,
   type PaletteItem,
+  WarnNote,
 } from "@mid/ui";
 import { FileTree } from "./components/FileTree";
 import { FormatDialog, type FormatScope } from "./components/FormatDialog";
@@ -423,12 +424,11 @@ export default function App() {
             </div>
           )}
           {missing > 0 && (
-            <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-warn/40 bg-warn/8 px-3 py-2 text-body">
-              <span className="min-w-0 flex-1">{t("{n} files are missing from the folder. The sync waits until they are back.", { n: missing })}</span>
+            <WarnNote className="mb-4" message={t("{n} files are missing from the folder. The sync waits until they are back.", { n: missing })}>
               <Button size="sm" onClick={() => void attempt(async () => (take(await api.acceptMissing()), dataChanged()))}>
                 {t("They were deleted")}
               </Button>
-            </div>
+            </WarnNote>
           )}
           {shown && tabs.open.length > 1 && (
             <div className="pb-4">

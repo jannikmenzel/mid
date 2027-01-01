@@ -2,7 +2,7 @@ import { todayIso } from "@mid/ui";
 import { expect, it } from "vitest";
 import type { Filter, PageRow, Property, Value, View } from "./api";
 import { EMPTY_CONFIG } from "./labels";
-import { defaultsOf, groupsOf, monthOf, nestProperty, ordered, regroup, sectionsOf, shiftMonth, treeOf, visible } from "./rows";
+import { defaultsOf, groupsOf, monthOf, nestProperty, ordered, regroup, sectionsOf, treeOf, visible } from "./rows";
 
 const property = (id: string, kind: Property["kind"]): Property => ({ id, name: id, kind, target: null, options: kind.includes("select") ? [{ id: "a", name: "A", color: "" }, { id: "b", name: "B", color: "" }] : [] });
 const row = (id: string, values: Record<string, Value>): PageRow => ({ id, title: id, icon: null, type_id: "t", space_id: "s", created_at: "", changed_at: "", trashed_at: null, unlisted: false, narrow: false, values });
@@ -50,7 +50,6 @@ it("keeps the order of columns and puts new ones last", () => {
 it("lays out months from Monday to Sunday", () => {
   const march = monthOf("2026-03-15");
   expect([march.length, march[0], march[march.length - 1]]).toEqual([42, "2026-02-23", "2026-04-05"]);
-  expect([shiftMonth("2026-01-31", -1), shiftMonth("2026-12-01", 1)]).toEqual(["2025-12-01", "2027-01-01"]);
 });
 
 const part: Property = { ...property("part", "relation"), target: "t" };

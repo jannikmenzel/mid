@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus, RotateCcw, Unlink } from "lucide-react";
-import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Amount, Button, cx, DateInput, Dialog, Field, IconButton, Input, PickSelect, Sheet, Textarea, Toggle, useToast, DeleteButton } from "@mid/ui";
+import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Amount, Button, cx, DateInput, Dialog, Field, IconButton, Input, PickSelect, Sheet, Textarea, Toggle, useToast, DeleteButton, SuggestInput } from "@mid/ui";
 import { api, canResetTransaction, type Account, type Category, type Contract, type Transaction, type TransactionInput } from "../lib/api";
 import { categoryOptions } from "../lib/labels";
 import { useApp } from "../lib/nav";
@@ -142,7 +142,6 @@ export function TransactionSheet({
 }) {
   const toast = useToast();
   const { go } = useApp();
-  const listId = useId();
   const [base, setBase] = useState<Transaction | null>(null);
   const [peer, setPeer] = useState<Transaction | null>(null);
   const [candidates, setCandidates] = useState<Transaction[]>([]);
@@ -390,12 +389,7 @@ export function TransactionSheet({
               {form.kind === "transfer" && <Field label={t("To account")}>{targetPicker}</Field>}
             </div>
             <Field label={form.kind === "income" ? t("From") : t("Recipient")}>
-              <Input list={listId} value={form.counterparty} onChange={(e) => set("counterparty", e.target.value)} />
-              <datalist id={listId}>
-                {names.map((n) => (
-                  <option key={n} value={n} />
-                ))}
-              </datalist>
+              <SuggestInput value={form.counterparty} onChange={(counterparty) => set("counterparty", counterparty)} options={names} />
             </Field>
           </>
         )}

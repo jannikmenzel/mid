@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { CalendarClock, ChevronDown } from "lucide-react";
-import { date, money, periodLabel, todayIso, t, locale, useDataChanged, useQuery, Amount, Card, CHART_TIP, cx, Empty, ErrorNote, Skeleton, Swatch, TipRow, Stat, StatRow } from "@mid/ui";
+import { CalendarClock } from "lucide-react";
+import { date, money, periodLabel, todayIso, t, locale, useDataChanged, useQuery, Amount, Card, CHART_TIP, cx, Empty, ErrorNote, FoldRow, Skeleton, Swatch, TipRow, Stat, StatRow } from "@mid/ui";
 import type { DividendItem, DividendMonth, DividendStatus } from "../lib/api";
 import { queries } from "../lib/queries";
 import { percent, price, quantity } from "../lib/units";
@@ -131,7 +131,6 @@ function ItemRow({ item }: { item: DividendItem }) {
 
 export function Dividends() {
   const calendar = useQuery(queries.dividends(12));
-  const [showReceived, setShowReceived] = useState(false);
   useDataChanged(calendar.reload);
   const c = calendar.data;
   if (!c)
@@ -178,19 +177,13 @@ export function Dividends() {
           </ul>
         )}
         {received.length > 0 && (
-          <div className="border-t border-line">
-            <button type="button" onClick={() => setShowReceived(!showReceived)} aria-expanded={showReceived} className="flex w-full items-center gap-2 px-4 py-2 text-xs text-muted hover:text-fg">
-              <ChevronDown className={cx("size-3.5 transition-transform", showReceived && "rotate-180")} />
-              {t("Received ({n})", { n: received.length })}
-            </button>
-            {showReceived && (
-              <ul className="divide-y divide-line">
-                {received.map((i, n) => (
-                  <ItemRow key={`${i.security_id}-${i.date}-${n}`} item={i} />
-                ))}
-              </ul>
-            )}
-          </div>
+          <FoldRow title={t("Received ({n})", { n: received.length })}>
+            <ul className="divide-y divide-line">
+              {received.map((i, n) => (
+                <ItemRow key={`${i.security_id}-${i.date}-${n}`} item={i} />
+              ))}
+            </ul>
+          </FoldRow>
         )}
       </Card>
     </div>

@@ -769,7 +769,7 @@ describe("Midashi", () => {
     expect(await screen.findByRole("dialog", { name: "New view" })).toBeTruthy();
     await press("Cancel");
     await press("Edit view");
-    const line = await screen.findByRole("textbox", { name: /^Line below/ });
+    const line = await screen.findByRole("combobox", { name: /^Line below/ });
     fireEvent.change(line, { target: { value: "{su" } });
     expect(screen.getAllByRole("option").map((option) => option.textContent)).toContain("SUM(column)");
     fireEvent.keyDown(line, { key: "Escape" });

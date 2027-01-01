@@ -1,12 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
+import type { Heading } from "@mid/ui";
 import { fold } from "../lib/places";
-
-export interface Heading {
-  pos: number;
-  level: number;
-  text: string;
-}
 
 export function headingsOf(state: EditorState): Heading[] {
   const tree = ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state);

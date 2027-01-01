@@ -100,14 +100,7 @@ function Periods({ values, color }: { values: MonthValue[]; color: string | null
         {rows.map((r) => (
           <li key={r.month} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3 text-body">
             <span className="truncate text-xs text-muted">{periodLabel(r.month)}</span>
-            <span className="track relative h-1.5 rounded-full bg-line">
-              {r.cents > 0 && (
-                <span
-                  className="grain-fill absolute inset-y-0 left-0 rounded-full"
-                  style={{ width: `${(r.cents / max) * 100}%`, minWidth: 6, backgroundColor: color ?? "var(--muted)" }}
-                />
-              )}
-            </span>
+            <Meter value={r.cents} max={max} color={color ?? "var(--muted)"} />
             <span className="tabular min-w-20 text-right">{money(r.cents)}</span>
           </li>
         ))}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
-import { errorMessage, useQuery, dataChanged, useDataChanged, Button, Card, CategoryDot, DeleteButton, Dialog, Empty, Field, Input, PageHeader, Skeleton, Tabs, useToast, t } from "@mid/ui";
+import { errorMessage, useQuery, dataChanged, useDataChanged, Button, Card, CategoryDot, ColorPicker, DeleteButton, Dialog, Empty, Field, Input, PageHeader, Skeleton, Tabs, useToast, t } from "@mid/ui";
 import { api, type Category, type CategoryKind } from "../lib/api";
 import { useApp } from "../lib/nav";
 import { queries } from "../lib/queries";
@@ -139,18 +139,7 @@ export default function Categories() {
               <Input value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
             </Field>
             <Field label={t("Colour")}>
-              <div className="flex flex-wrap gap-1.5">
-                {((editing?.kind ?? kind) === "income" ? GREENS : PALETTE).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-label={t("Colour {color}", { color: c })}
-                    onClick={() => setDraft({ ...draft, color: c })}
-                    className="size-6 rounded-full border-2"
-                    style={{ background: c, borderColor: draft.color === c ? "var(--fg)" : "transparent" }}
-                  />
-                ))}
-              </div>
+              <ColorPicker colors={(editing?.kind ?? kind) === "income" ? GREENS : PALETTE} value={draft.color} onChange={(color) => setDraft({ ...draft, color })} />
             </Field>
           </>
         )}

@@ -2,21 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditorView } from "@codemirror/view";
 import { BookOpen, Code, Ellipsis, List, PenLine } from "lucide-react";
-import { Button, ErrorNote, IconButton, Skeleton, t, Textarea, useAttempt, useBeforeLeave, useContextMenu, useRemembered, useToast } from "@mid/ui";
+import { Button, Contents, ErrorNote, IconButton, sameHeadings, Skeleton, t, TitleInput, useAttempt, useBeforeLeave, useContextMenu, useRemembered, useToast, WarnNote, type Heading } from "@mid/ui";
 import { Backlinks } from "../components/Backlinks";
-import { Contents } from "../components/Contents";
 import { Editor } from "../components/Editor";
 import { useFileMenu } from "../components/FileTree";
-import { Versions } from "../components/Versions";
+import { NoteVersions } from "../components/NoteVersions";
 import type { Mode, NoteContext } from "../editor/context";
 import { jumpTo } from "../editor/create";
-import { findHeading, headingsOf, type Heading } from "../editor/outline";
+import { findHeading, headingsOf } from "../editor/outline";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useDocument } from "../lib/document";
 import { folderOf, join, titleOf } from "../lib/places";
-
-const same = (a: Heading[], b: Heading[]) => a.length === b.length && a.every((heading, i) => heading.pos === b[i].pos && heading.level === b[i].level && heading.text === b[i].text);
 
 const MODES = [
   { mode: "live", label: () => t("Edit"), Icon: PenLine },
@@ -33,7 +30,6 @@ function Title({ path, focus, onEnter }: { path: string; focus: boolean; onEnter
   const latest = useRef(draft);
   latest.current = draft;
   const busy = useRef(false);
-  const area = useRef<HTMLDivElement>(null);
   const commit = async () => {
     const next = latest.current.trim().replace(/\s+/g, " ");
     if (busy.current || next === title) return;
@@ -43,35 +39,19 @@ function Title({ path, focus, onEnter }: { path: string; focus: boolean; onEnter
     busy.current = false;
     if (!moved) setDraft(title);
   };
-  useEffect(() => {
-    if (!focus) return;
-    const field = area.current?.querySelector("textarea");
-    field?.focus();
-    field?.select();
-  }, []);
   useBeforeLeave(commit);
   return (
-    <div ref={area} className="min-w-0 flex-1 max-md:order-last max-md:basis-full">
-      <Textarea
-        rows={1}
-        value={draft}
-        aria-label={t("Title")}
-        onChange={(e) => setDraft(e.target.value.replace(/\n/g, " "))}
-        onBlur={() => void commit()}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          if (e.key === "Escape") {
-            latest.current = title;
-            setDraft(title);
-            e.currentTarget.blur();
-          }
-          if (e.key !== "Enter") return;
-          e.preventDefault();
-          void commit().then(onEnter);
-        }}
-        className="border-transparent! bg-transparent! px-0! py-0! font-serif text-[28px] leading-tight! tracking-tight shadow-none! max-md:text-[32px]"
-      />
-    </div>
+    <TitleInput
+      value={draft}
+      focus={focus ? "select" : undefined}
+      onChange={setDraft}
+      onCommit={commit}
+      onEnter={onEnter}
+      onCancel={() => {
+        latest.current = title;
+        setDraft(title);
+      }}
+    />
   );
 }
 
@@ -91,7 +71,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
 
   const readHeadings = useCallback((from: EditorView) => {
     const next = headingsOf(from.state);
-    setHeadings((before) => (same(before, next) ? before : next));
+    setHeadings((before) => (sameHeadings(before, next) ? before : next));
   }, []);
   const opened = useCallback(
     (next: EditorView | null) => {
@@ -157,25 +137,23 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
   return (
     <div data-narrow className="flex min-w-0 flex-col gap-4">
       {error && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-warn/40 bg-warn/8 px-3 py-2 text-body">
-          <span className="min-w-0 flex-1">{vault!.notes.includes(path) ? error : t("This note is no longer in the folder.")}</span>
+        <WarnNote message={vault!.notes.includes(path) ? error : t("This note is no longer in the folder.")}>
           {!vault!.notes.includes(path) && (
             <Button size="sm" onClick={() => void recreate()}>
               {t("Create it again")}
             </Button>
           )}
-        </div>
+        </WarnNote>
       )}
       {conflict && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-warn/40 bg-warn/8 px-3 py-2 text-body">
-          <span className="min-w-0 flex-1">{t("This note was changed somewhere else. The other text goes to the history.")}</span>
+        <WarnNote message={t("This note was changed somewhere else. The other text goes to the history.")}>
           <Button size="sm" onClick={() => resolve("theirs")}>
             {t("Load the change")}
           </Button>
           <Button size="sm" onClick={() => resolve("mine")}>
             {t("Keep my text")}
           </Button>
-        </div>
+        </WarnNote>
       )}
       <div className="flex items-start gap-1 md:gap-5 max-md:flex-wrap max-md:items-center">
         <Title path={path} focus={fresh} onEnter={() => document.querySelector<HTMLElement>(".note > .cm-editor .cm-content")?.focus()} />
@@ -204,10 +182,10 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
           </IconButton>
         </div>
       </div>
-      {view && listed && headings.length > 1 && <Contents view={view} headings={headings} />}
+      {view && listed && headings.length > 1 && <Contents headings={headings} onJump={(pos) => jumpTo(view, pos)} />}
       <Editor initial={initial} mode={mode} context={context} names={names} onChange={change} onReady={opened} />
       <Backlinks path={path} />
-      {side && createPortal(<Versions path={path} onRestore={restore} />, side)}
+      {side && createPortal(<NoteVersions path={path} onRestore={restore} />, side)}
     </div>
   );
 }

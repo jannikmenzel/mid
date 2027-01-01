@@ -133,8 +133,3 @@ export function monthOf(iso: string): string[] {
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   return Array.from({ length: Math.ceil((offset + days) / 7) * 7 }, (_, i) => new Date(Date.UTC(year, month - 1, 1 - offset + i)).toISOString().slice(0, 10));
 }
-
-export function shiftMonth(iso: string, step: number): string {
-  const [year, month] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1 + step, 1)).toISOString().slice(0, 10);
-}

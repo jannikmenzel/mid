@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, List, PanelRight, Pin, PinOff, Trash2, Undo2 } from "lucide-react";
-import { Button, dataChanged, DeleteButton, errorMessage, ErrorNote, IconButton, Sheet, Skeleton, t, Textarea, useDataChanged, useQuery, useRemembered, useToast, useBeforeLeave } from "@mid/ui";
+import { Button, Contents, dataChanged, DeleteButton, errorMessage, ErrorNote, IconButton, Sheet, Skeleton, t, Textarea, TitleInput, useDataChanged, useQuery, useRemembered, useToast, useBeforeLeave, WarnNote } from "@mid/ui";
 import type { Editor as LiveEditor } from "@tiptap/core";
 import { Editor } from "../editor/Editor";
 import { api, type Page, type PageChange, type Value } from "../lib/api";
 import { useApp } from "../lib/app";
 import { useDocument } from "../lib/document";
 import { queries } from "../lib/queries";
-import { Contents, useHeadings } from "./Contents";
+import { jumpTo } from "../editor/contents";
+import { useHeadings } from "../lib/headings";
 import { IconPicker } from "./IconPicker";
 import { PagePanel } from "./PagePanel";
-import { Versions } from "./Versions";
+import { PageVersions } from "./PageVersions";
 
 const LONG = 400_000;
 const TITLE_DELAY = 600;
@@ -22,7 +23,6 @@ function Title({ page, onSave, onEnter, focus }: { page: Page; onSave: (title: s
   const saved = useRef(page.title);
   const latest = useRef({ draft, onSave });
   latest.current = { draft, onSave };
-  const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const { draft: title } = latest.current;
     if (title === saved.current && plainTitle(title) !== page.title) setDraft(page.title);
@@ -39,29 +39,10 @@ function Title({ page, onSave, onEnter, focus }: { page: Page; onSave: (title: s
     return () => clearTimeout(timer);
   }, [draft]);
   useEffect(() => {
-    if (focus) area.current?.querySelector("textarea")?.focus();
     return () => void commit();
   }, []);
   useBeforeLeave(commit);
-  return (
-    <div ref={area} className="min-w-0 flex-1 max-md:order-last max-md:basis-full max-md:pl-1.5">
-      <Textarea
-        rows={1}
-        value={draft}
-        aria-label={t("Title")}
-        placeholder={t("Untitled")}
-        onChange={(e) => setDraft(e.target.value.replace(/\n/g, " "))}
-        onBlur={() => void commit()}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-          e.preventDefault();
-          void commit();
-          onEnter();
-        }}
-        className="border-transparent! bg-transparent! px-0! py-0! font-serif text-[28px] leading-tight! tracking-tight shadow-none! max-md:text-[32px]"
-      />
-    </div>
-  );
+  return <TitleInput value={draft} placeholder={t("Untitled")} focus={focus ? "start" : undefined} onChange={setDraft} onCommit={() => void commit()} onEnter={onEnter} className="max-md:pl-1.5" />;
 }
 
 export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: boolean }) {
@@ -138,15 +119,14 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
         </div>
       )}
       {conflict && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md border border-warn/40 bg-warn/8 px-3 py-2 text-body">
-          <span className="min-w-0 flex-1">{t("This page was changed somewhere else. The other text goes to the history.")}</span>
+        <WarnNote message={t("This page was changed somewhere else. The other text goes to the history.")}>
           <Button size="sm" onClick={() => resolve("theirs")}>
             {t("Load the change")}
           </Button>
           <Button size="sm" onClick={() => resolve("mine")}>
             {t("Keep my text")}
           </Button>
-        </div>
+        </WarnNote>
       )}
       <div className="-ml-1.5 flex items-start gap-1 max-md:flex-wrap max-md:items-center">
         <IconPicker size="lg" icon={page.icon} fallback={types?.find((type) => type.id === page.type_id)?.icon} onChange={(icon) => change({ icon })} />
@@ -162,7 +142,7 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
           </IconButton>
         </div>
       </div>
-      {live && listed && headings.length > 1 && <Contents editor={live} headings={headings} />}
+      {live && listed && headings.length > 1 && <Contents headings={headings} onJump={(pos) => jumpTo(live, pos)} />}
       <div ref={body}>
         {long ? (
           <div className="flex flex-col gap-2">
@@ -207,7 +187,7 @@ export function PageView({ id, focusTitle = false }: { id: string; focusTitle?: 
       >
         <div className="flex flex-col gap-4">
           <PagePanel page={page} onChange={change} onValue={setValue} />
-          <Versions id={id} onRestore={restore} />
+          <PageVersions id={id} onRestore={restore} />
         </div>
       </Sheet>
     </div>

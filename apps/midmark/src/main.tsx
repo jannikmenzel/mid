@@ -1,15 +1,14 @@
 import "./lib/i18n";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { MomentProvider, ToastProvider, trackInsets, trackKeyboard, trackLeaving } from "@mid/ui";
+import { guardDrops, MomentProvider, ToastProvider, trackInsets, trackKeyboard, trackLeaving } from "@mid/ui";
 import App from "./App";
-import { guardDrops } from "./lib/drop";
 import "./lib/nonce";
 import "./styles.css";
 
 trackKeyboard();
 trackInsets();
-guardDrops();
+guardDrops(".cm-editor");
 trackLeaving();
 
 const render = () =>

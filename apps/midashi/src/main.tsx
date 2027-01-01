@@ -1,9 +1,8 @@
 import "./lib/i18n";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { MomentProvider, ToastProvider, trackInsets, trackKeyboard, trackLeaving } from "@mid/ui";
+import { guardDrops, MomentProvider, ToastProvider, trackInsets, trackKeyboard, trackLeaving } from "@mid/ui";
 import App from "./App";
-import { guardDrops } from "./lib/drop";
 import { loadIcons } from "./lib/icons";
 import { trackViewport } from "./lib/viewport";
 import "./styles.css";
@@ -11,7 +10,7 @@ import "./styles.css";
 trackKeyboard();
 trackInsets();
 trackViewport();
-guardDrops();
+guardDrops(".ProseMirror");
 trackLeaving();
 
 const render = () =>

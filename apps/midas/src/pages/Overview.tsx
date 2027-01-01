@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { ArrowRight, Plus, RefreshCw, Wallet } from "lucide-react";
-import { errorMessage, date, money, useQuery, locale, t, useDataChanged, CashflowChart, type MonthRow, Amount, AnimatedMoney, Button, Card, CategoryBadge, CategoryDot, cx, Empty, Kpi, PageHeader, Placeholder, Skeleton, useToast, Trend } from "@mid/ui";
+import { errorMessage, date, money, useQuery, locale, t, useDataChanged, CashflowChart, type MonthRow, Amount, AnimatedMoney, Button, Card, CategoryBadge, CategoryDot, cx, Empty, Kpi, Meter, PageHeader, Placeholder, Skeleton, useToast, Trend } from "@mid/ui";
 import { cashflowStart, queries, recentRange } from "../lib/queries";
 import { translated } from "../lib/labels";
 import { useApp } from "../lib/nav";
@@ -53,12 +53,7 @@ function SpendingCard() {
                   <span className="tabular shrink-0 text-xs text-muted">{Math.round((i.cents / Math.max(1, total)) * 100)} %</span>
                   <span className="tabular ml-auto shrink-0 pl-2 text-right">{money(i.cents)}</span>
                 </span>
-                <span className="track relative h-1.5 rounded-full bg-line">
-                  <span
-                    className="grain-fill absolute inset-y-0 left-0 rounded-full"
-                    style={{ width: `${(i.cents / max) * 100}%`, minWidth: 6, backgroundColor: i.color ?? "var(--muted)" }}
-                  />
-                </span>
+                <Meter value={i.cents} max={max} color={i.color ?? "var(--muted)"} />
               </button>
             </li>
           ))}

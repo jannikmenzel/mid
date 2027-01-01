@@ -152,6 +152,11 @@ export function periodRange(key: PeriodKey): { from: string; to: string } {
 
 export const MONTHS_SHORT = [t("Jan"), t("Feb"), t("Mar"), t("Apr"), t("May"), t("Jun"), t("Jul"), t("Aug"), t("Sep"), t("Oct"), t("Nov"), t("Dec")];
 
+export function shiftMonth(iso: string, by: number): string {
+  const [year, month] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + by, 1)).toISOString().slice(0, 10);
+}
+
 export function monthLabel(yyyyMm: string): string {
   const [y, m] = yyyyMm.split("-");
   return `${MONTHS_SHORT[Number(m) - 1]} ${y.slice(2)}`;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addDays, clock, duration, fileSize, parseMoney, periodLabel } from "./format";
+import { addDays, clock, duration, fileSize, parseMoney, periodLabel, shiftMonth } from "./format";
 
 describe("periodLabel", () => {
   test("names quarters and years", () => {
@@ -33,4 +33,8 @@ describe("time and size", () => {
     expect(addDays("2026-01-30", 3)).toBe("2026-02-02");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
   });
+});
+
+test("steps from month to month", () => {
+  expect([shiftMonth("2026-01-31", -1), shiftMonth("2026-12", 1)]).toEqual(["2025-12-01", "2027-01-01"]);
 });

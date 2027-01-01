@@ -1,4 +1,4 @@
-import { money, useQuery, locale, t, useDataChanged, Card, cx, Skeleton, FIGURE_LG, Meta, ErrorNote } from "@mid/ui";
+import { money, useQuery, locale, t, useDataChanged, Card, cx, Skeleton, FIGURE_LG, Meta, Meter, ErrorNote } from "@mid/ui";
 import { type Reserve } from "../lib/api";
 import { queries } from "../lib/queries";
 
@@ -10,10 +10,10 @@ export function reserveStatus(r: Reserve): ReserveStatus | null {
   return r.liquid_cents >= r.target_cents / 2 ? "partly" : "low";
 }
 
-const STATUS: Record<ReserveStatus, { label: string; tone: string; bar: string }> = {
-  reached: { label: t("Reached"), tone: "text-pos", bar: "bg-pos" },
-  partly: { label: t("Partly covered"), tone: "text-warn", bar: "bg-warn" },
-  low: { label: t("Too low"), tone: "text-neg", bar: "bg-neg" },
+const STATUS: Record<ReserveStatus, { label: string; tone: string; meter: "pos" | "warn" | "neg" }> = {
+  reached: { label: t("Reached"), tone: "text-pos", meter: "pos" },
+  partly: { label: t("Partly covered"), tone: "text-warn", meter: "warn" },
+  low: { label: t("Too low"), tone: "text-neg", meter: "neg" },
 };
 
 export function months(n: number): string {
@@ -50,9 +50,7 @@ export function EmergencyFund() {
         <div className={FIGURE_LG}>{money(r.liquid_cents)}</div>
         {s ? (
           <>
-            <div className="h-2 overflow-hidden rounded-full bg-subtle" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t("Emergency fund")}>
-              <div className={cx("h-full rounded-full", s.bar)} style={{ width: `${share * 100}%` }} />
-            </div>
+            <Meter value={share * 100} tone={s.meter} label={t("Emergency fund")} />
             <Meta className="tabular text-xs text-muted" parts={[lasts, goal]} />
           </>
         ) : (

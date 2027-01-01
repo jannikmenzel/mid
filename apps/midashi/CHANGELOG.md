@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The history of a page shows the day and time of each version
+
 ### Fixed
 
 - The calendar of a date in a table no longer closes right after opening when the column is narrow or cut off

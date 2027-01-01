@@ -62,6 +62,8 @@ export function fieldWidth(className?: string) {
   return /(^|\s)w-/.test(className ?? "") ? "" : "w-full";
 }
 
+export const PAGE_TITLE = "font-serif text-[28px] leading-tight font-normal tracking-tight max-md:text-[32px]";
+
 export const FIGURE = "tabular text-xl leading-7 font-semibold tracking-tight";
 
 export const FIGURE_LG = `${FIGURE} sm:text-2xl sm:leading-8`;

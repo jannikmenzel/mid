@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Button, cx, DateInput, Field, Input, PickSelect, Sheet, Toggle, useToast, DeleteButton, DeleteIcon } from "@mid/ui";
+import { errorMessage, centsToInput, date, money, parseMoney, todayIso, t, dataChanged, Button, ColorPicker, DateInput, Field, Input, PickSelect, Sheet, Toggle, useToast, DeleteButton, DeleteIcon } from "@mid/ui";
 import { IbanInput } from "./IbanInput";
 import { MoneyInput } from "./MoneyInput";
 import { api, type Account, type AccountInput, type AccountKind, type Valuation } from "../lib/api";
@@ -12,24 +12,6 @@ export type AccountTarget = Account | { kind: AccountKind } | null;
 
 function empty(kind: AccountKind): AccountInput {
   return { name: "", kind, institution: null, iban: null, currency: "EUR", opening_balance_cents: 0, color: DEFAULT_COLOR, in_net_worth: true, archived: false, business: false };
-}
-
-export function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1.5 touch:gap-2.5">
-      {COLORS.map((c) => (
-        <button
-          key={c}
-          type="button"
-          aria-label={c}
-          aria-pressed={value === c}
-          onClick={() => onChange(c)}
-          className={cx("size-6 rounded-full border-2 touch:size-9", value === c ? "border-fg" : "border-transparent")}
-          style={{ background: c }}
-        />
-      ))}
-    </div>
-  );
 }
 
 function Valuations({ account }: { account: Account }) {
@@ -186,7 +168,7 @@ export function AccountSheet({ target, onClose, onSaved }: { target: AccountTarg
           </Field>
         )}
         <Field label={t("Color")}>
-          <ColorPicker value={form.color} onChange={(c) => set("color", c)} />
+          <ColorPicker colors={COLORS} value={form.color} onChange={(c) => set("color", c)} />
         </Field>
         <Toggle checked={form.in_net_worth} onChange={(v) => set("in_net_worth", v)} label={t("Count towards net worth")} />
         {!handValued && form.kind !== "depot" && form.kind !== "crypto" && (

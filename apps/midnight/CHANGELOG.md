@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- Suggestions for tags and document types look like the other lists of the app
+
 ## [1.3.0] - 2026-12-29
 
 ### Changed

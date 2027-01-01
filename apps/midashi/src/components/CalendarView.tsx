@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { Button, cx, Empty, IconButton, isTouch, t, todayIso, useCompact } from "@mid/ui";
+import { Plus } from "lucide-react";
+import { cx, Empty, IconButton, isTouch, t, todayIso, useCompact, MonthSteps, shiftMonth } from "@mid/ui";
 import type { PageRow } from "../lib/api";
 import { useApp } from "../lib/app";
 import { titleOf } from "../lib/labels";
-import { dateProperty, monthOf, shiftMonth } from "../lib/rows";
+import { dateProperty, monthOf } from "../lib/rows";
 import { formatDay } from "../lib/text";
 import { usePageMenu } from "./ContextMenu";
 import { PageIcon } from "./PageIcon";
@@ -58,15 +58,7 @@ export function CalendarView({ type, view, rows, onSet, onNew }: ViewProps) {
     <div className="flex flex-col gap-2 pt-2">
       <header className="flex items-center gap-1">
         <h3 className="min-w-0 flex-1 truncate text-body font-medium">{formatDay(month, { month: "long", year: "numeric" })}</h3>
-        <IconButton label={t("Previous month")} onClick={() => setMonth(shiftMonth(month, -1))}>
-          <ChevronLeft className="size-3.5" />
-        </IconButton>
-        <Button size="sm" variant="ghost" onClick={() => (setMonth(today), setPicked(today))}>
-          {t("Today")}
-        </Button>
-        <IconButton label={t("Next month")} onClick={() => setMonth(shiftMonth(month, 1))}>
-          <ChevronRight className="size-3.5" />
-        </IconButton>
+        <MonthSteps onStep={(by) => setMonth(shiftMonth(month, by))} onToday={() => (setMonth(today), setPicked(today))} />
       </header>
       <div className="pane grid grid-cols-7 overflow-hidden rounded-lg border border-line [&>*]:border-line">
         {days.slice(0, 7).map((day) => (

@@ -1,4 +1,4 @@
-import { money, cx, t, FIGURE } from "@mid/ui";
+import { money, cx, t, FIGURE, Meter } from "@mid/ui";
 import { type SmallBusiness } from "../lib/api";
 
 export function SmallBusinessCard({ data, currency, className, projectedCents, bare }: { data: SmallBusiness; currency: string; className?: string; projectedCents?: number | null; bare?: boolean }) {
@@ -6,7 +6,7 @@ export function SmallBusinessCard({ data, currency, className, projectedCents, b
   const over = data.revenue_cents > data.limit_cents;
   const overUpper = data.revenue_cents > data.upper_limit_cents;
   const previousOver = data.previous_year_revenue_cents > data.limit_cents;
-  const bar = overUpper || over || previousOver ? "bg-neg" : pct >= 80 ? "bg-warn" : "bg-pos";
+  const tone = overUpper || over || previousOver ? "neg" : pct >= 80 ? "warn" : "pos";
   const projected = projectedCents && projectedCents > data.revenue_cents ? projectedCents : null;
   const projectedPct = projected && data.limit_cents > 0 ? Math.min(100, (projected / data.limit_cents) * 100) : 0;
   const projectedOver = projected !== null && projected > data.limit_cents && !over;
@@ -27,12 +27,7 @@ export function SmallBusinessCard({ data, currency, className, projectedCents, b
       <div className={FIGURE}>
         {money(data.revenue_cents, currency)} <span className="text-body font-normal text-muted">{t("of")} {money(data.limit_cents, currency)}</span>
       </div>
-      <div className="track relative h-1.5 w-full rounded-full bg-line" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-        {projected !== null && (
-          <div className={cx("grain-fill absolute inset-y-0 left-0 rounded-full opacity-30", projectedOver ? "bg-warn" : bar)} style={{ width: `${projectedPct}%` }} />
-        )}
-        <div className={cx("grain-fill relative h-1.5 rounded-full", bar)} style={{ width: `${Math.min(100, pct)}%` }} />
-      </div>
+      <Meter value={pct} ahead={projected === null ? undefined : projectedPct} tone={tone} aheadTone={projectedOver ? "warn" : tone} label={t("Small business limit {year}", { year: data.year })} />
       {over || previousOver || overUpper ? (
         <span className="text-xs text-neg">{note}</span>
       ) : projectedOver ? (

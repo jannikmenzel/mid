@@ -3,7 +3,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useId,
   useRef,
   useState,
   type CSSProperties,
@@ -11,7 +10,7 @@ import {
   useMemo,
 } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Check, CheckCircle2, Eye, EyeOff, Info, MoreHorizontal, X } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronLeft, ChevronRight, Eye, EyeOff, Info, MoreHorizontal, X } from "lucide-react";
 import { errorMessage } from "../lib/api";
 import { money } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -20,11 +19,12 @@ import { COMPACT_QUERY, IS_MAC, isTouch, keys, useCompact } from "../lib/platfor
 import { usePrivacy } from "../lib/privacy";
 
 import { BottomSheet, useBackClose, useEscape, useFocusTrap, useFrozen, usePresence } from "./overlay";
-import { Button, cx, FIGURE, IconButton, Input, ToolButton } from "./ui-base";
+import { Button, cx, FIGURE, IconButton, Input, PAGE_TITLE, ToolButton } from "./ui-base";
 import { useFloatingPanel } from "./ui-fields";
 
 export { Button, CategoryDot, cx, IconButton, Input, ToolButton } from "./ui-base";
-export { AutocompleteInput, CardSearch, CurrencySelect, DateInput, DateTimeInput, PickSelect, Select, Textarea, TimeInput, useFloatingPanel, type PickOption, type Suggestion } from "./ui-fields";
+export { AutocompleteInput, SuggestInput, TagInput, useSuggestions, type Suggestion } from "./Suggestions";
+export { CardSearch, CurrencySelect, DateInput, DateTimeInput, PickSelect, Select, Textarea, TimeInput, useFloatingPanel, type PickOption } from "./ui-fields";
 export { usePresence, type PresenceState } from "./overlay";
 
 export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
@@ -394,7 +394,7 @@ export function PageHeader({ title, subtitle, actions, primary }: { title: strin
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 pb-4 md:flex md:flex-wrap md:items-end md:justify-between md:gap-3">
       <div className="contents md:block">
-        <h1 className="font-serif text-[28px] leading-tight font-normal tracking-tight max-md:text-[32px]">{title}</h1>
+        <h1 className={PAGE_TITLE}>{title}</h1>
         <p className="col-span-2 row-start-2 mt-0.5 text-body text-fg/70">{subtitle}</p>
       </div>
       {(actions || primary) && (
@@ -428,6 +428,49 @@ export function ErrorNote({ message }: { message: string }) {
       <AlertCircle className="size-4 shrink-0" />
       <span data-selectable className="min-w-0 wrap-anywhere">{message}</span>
     </div>
+  );
+}
+
+export function WarnNote({ message, children, className }: { message: string; children?: ReactNode; className?: string }) {
+  return (
+    <div role="alert" className={cx("flex flex-wrap items-center gap-2 rounded-md border border-warn/40 bg-warn/8 px-3 py-2 text-body", className)}>
+      <span className="min-w-0 flex-1">{message}</span>
+      {children}
+    </div>
+  );
+}
+
+export function ColorPicker({ colors, value, onChange }: { colors: readonly string[]; value: string | null; onChange: (color: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5 touch:gap-2.5">
+      {colors.map((color) => (
+        <button
+          key={color}
+          type="button"
+          aria-label={t("Colour {color}", { color })}
+          aria-pressed={value === color}
+          onClick={() => onChange(color)}
+          className={cx("size-6 rounded-full border-2 touch:size-9", value === color ? "border-fg" : "border-transparent")}
+          style={{ background: color }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function MonthSteps({ onStep, onToday }: { onStep: (by: number) => void; onToday: () => void }) {
+  return (
+    <>
+      <IconButton label={t("Previous month")} onClick={() => onStep(-1)}>
+        <ChevronLeft className="size-3.5" />
+      </IconButton>
+      <Button size="sm" variant="ghost" onClick={onToday}>
+        {t("Today")}
+      </Button>
+      <IconButton label={t("Next month")} onClick={() => onStep(1)}>
+        <ChevronRight className="size-3.5" />
+      </IconButton>
+    </>
   );
 }
 
@@ -510,50 +553,6 @@ export function Segmented<T extends string>({ items, value, onChange }: { items:
     </div>
   );
 }
-
-export function TagInput({ value, onChange, suggestions = [], placeholder = t("Add tag…") }: { value: string[]; onChange: (v: string[]) => void; suggestions?: string[]; placeholder?: string }) {
-  const [draft, setDraft] = useState("");
-  const add = (raw: string) => {
-    const tag = raw.trim().replace(/,$/, "");
-    if (tag && !value.some((v) => v.toLowerCase() === tag.toLowerCase())) onChange([...value, tag]);
-    setDraft("");
-  };
-  const listId = useId();
-  return (
-    <div className="field flex min-h-8 flex-wrap items-center gap-1 rounded-md border border-line px-1.5 py-1">
-      {value.map((tag) => (
-        <span key={tag} className="inline-flex items-center gap-1 rounded bg-subtle px-1.5 py-0.5 text-xs">
-          {tag}
-          <button type="button" aria-label={t("Remove {tag}", { tag })} onClick={() => onChange(value.filter((v) => v !== tag))} className="text-muted hover:text-fg">
-            <X className="size-3" />
-          </button>
-        </span>
-      ))}
-      <input
-        list={listId}
-        value={draft}
-        placeholder={value.length ? "" : placeholder}
-        onChange={(e) => (e.target.value.endsWith(",") ? add(e.target.value) : setDraft(e.target.value))}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            add(draft);
-          } else if (e.key === "Backspace" && !draft && value.length) {
-            onChange(value.slice(0, -1));
-          }
-        }}
-        onBlur={() => draft && add(draft)}
-        className="min-w-[90px] flex-1 bg-transparent px-1 text-body outline-none placeholder:text-muted"
-      />
-      <datalist id={listId}>
-        {suggestions.filter((s) => !value.includes(s)).map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
-    </div>
-  );
-}
-
 
 export function Sheet({
   open,

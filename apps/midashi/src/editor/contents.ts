@@ -1,12 +1,7 @@
 import type { Editor } from "@tiptap/core";
+import type { Heading } from "@mid/ui";
 import type { Node, ResolvedPos } from "@tiptap/pm/model";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
-
-export interface Heading {
-  pos: number;
-  level: number;
-  text: string;
-}
 
 export function headingsOf(doc: Node): Heading[] {
   const list: Heading[] = [];

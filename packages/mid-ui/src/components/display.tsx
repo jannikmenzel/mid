@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { pctChange } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -13,6 +13,7 @@ export function Meter({
   max = 100,
   ahead,
   tone = "fg",
+  aheadTone = tone,
   color,
   label,
   className,
@@ -21,31 +22,28 @@ export function Meter({
   max?: number;
   ahead?: number;
   tone?: MeterTone;
+  aheadTone?: MeterTone;
   color?: string;
-  label: string;
+  label?: string;
   className?: string;
 }) {
   const width = (v: number) => `${Math.max(0, Math.min(100, (v / (max || 1)) * 100))}%`;
   const fill = color ? undefined : FILLS[tone];
   return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={max}
-      aria-valuenow={Math.round(value)}
-      className={cx("track relative h-1.5 w-full overflow-hidden rounded-full bg-line", className)}
+    <span
+      {...(label === undefined ? { "aria-hidden": true } : { role: "progressbar", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": max, "aria-valuenow": Math.round(value) })}
+      className={cx("track relative block h-1.5 w-full overflow-hidden rounded-full bg-line", className)}
     >
       {ahead !== undefined && ahead > value && (
-        <div className={cx("grain-fill absolute inset-y-0 left-0 rounded-full opacity-30", fill)} style={{ width: width(ahead), backgroundColor: color }} />
+        <span className={cx("grain-fill absolute inset-y-0 left-0 rounded-full opacity-30", color ? undefined : FILLS[aheadTone])} style={{ width: width(ahead), backgroundColor: color }} />
       )}
       {value > 0 && (
-        <div
+        <span
           className={cx("grain-fill absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]", fill)}
           style={{ width: width(value), minWidth: 6, backgroundColor: color }}
         />
       )}
-    </div>
+    </span>
   );
 }
 
@@ -123,5 +121,18 @@ export function Disclosure({ title, parts, action, open, onToggle, row, children
       </div>
       {open && <div className="flex flex-col gap-3 px-3.5 pt-1 pb-3.5">{children}</div>}
     </section>
+  );
+}
+
+export function FoldRow({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-t border-line">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-4 py-2 text-xs text-muted hover:text-fg">
+        <ChevronDown className={cx("size-3.5 transition-transform", open && "rotate-180")} />
+        {title}
+      </button>
+      {open && children}
+    </div>
   );
 }

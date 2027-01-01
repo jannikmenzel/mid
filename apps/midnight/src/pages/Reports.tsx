@@ -214,8 +214,8 @@ function CategoryList({ data, currency, onOpen }: { data: Analysis; currency: st
                     </span>
                   )}
                 </div>
-                <div className="track relative h-1.5 w-full rounded-full bg-line">
-                  {r.total_cents > 0 && <div className="grain-fill h-1.5 rounded-full" style={{ width: `${(r.total_cents / top) * 100}%`, minWidth: 4, backgroundColor: r.color }} />}
+                <div className="relative w-full">
+                  <Meter value={r.total_cents} max={top} color={r.color} />
                   {r.prev_cents > 0 && (
                     <div className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-fg" style={{ left: `calc(${(r.prev_cents / top) * 100}% - 1px)` }} />
                   )}
@@ -265,9 +265,7 @@ function ProjectList({ data, onOpen }: { data: Analysis; onOpen: (id: string) =>
                     <span className="tabular">{duration(r.tracked_secs)}</span>
                     <span className="tabular w-10 text-right text-xs text-muted">{percent(r.tracked_secs / totalSecs)}</span>
                   </div>
-                  <div className="track h-1.5 w-full rounded-full bg-line">
-                    <div className="grain-fill h-1.5 rounded-full" style={{ width: `${(r.tracked_secs / top) * 100}%`, minWidth: 4, backgroundColor: r.other ? "var(--muted)" : r.billable ? "var(--info)" : "var(--dusk)" }} />
-                  </div>
+                  <Meter value={r.tracked_secs} max={top} color={r.other ? "var(--muted)" : r.billable ? "var(--info)" : "var(--dusk)"} />
                 </button>
               </li>
             ))}

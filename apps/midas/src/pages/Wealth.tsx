@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, LineChart, Plus, RefreshCw } from "lucide-react";
-import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, ErrorNote, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG, Meta, TABLE_HEAD, RangeBar, StackBar } from "@mid/ui";
+import { ArrowDown, ArrowLeftRight, ArrowUp, LineChart, Plus, RefreshCw } from "lucide-react";
+import { errorMessage, date, money, relativeTime, useQuery, t, dataChanged, useDataChanged, Amount, AnimatedMoney, Button, Card, cx, Empty, ErrorNote, FoldRow, PageHeader, PickSelect, Segmented, Skeleton, Tabs, useToast, FIGURE_LG, Meta, TABLE_HEAD, RangeBar, StackBar } from "@mid/ui";
 import { api, type Holding, type Point, type Range, type Security, type Trade } from "../lib/api";
 import { queries } from "../lib/queries";
 import { SECURITY_KINDS, TRADE_KINDS } from "../lib/labels";
@@ -94,7 +94,6 @@ function Positions({ range, onSecurity, onTrade }: { range: Range; onSecurity: (
   const { settings, reloadSettings } = useApp();
   const portfolio = useQuery(queries.portfolio());
   const securities = useQuery(queries.securities());
-  const [showClosed, setShowClosed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   useDataChanged(() => {
     portfolio.reload();
@@ -186,24 +185,18 @@ function Positions({ range, onSecurity, onTrade }: { range: Range; onSecurity: (
           </>
         )}
         {p.closed.length > 0 && (
-          <div className="border-t border-line">
-            <button type="button" onClick={() => setShowClosed(!showClosed)} className="flex w-full items-center gap-2 px-4 py-2 text-xs text-muted hover:text-fg">
-              <ChevronDown className={cx("size-3.5 transition-transform", showClosed && "rotate-180")} />
-              {t("Closed positions ({n})", { n: p.closed.length })}
-            </button>
-            {showClosed && (
-              <ul className="divide-y divide-line">
-                {p.closed.map((h) => (
-                  <li key={`${h.account_id}-${h.security_id}`}>
-                    <button type="button" onClick={() => open(h)} className="group flex w-full items-center gap-3 px-4 py-2 text-left text-body hover:bg-subtle">
-                      <span className="min-w-0 flex-1 truncate">{h.name}</span>
-                      <Change cents={h.realized_cents + h.dividends_cents} pct={null} className="text-right" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <FoldRow title={t("Closed positions ({n})", { n: p.closed.length })}>
+            <ul className="divide-y divide-line">
+              {p.closed.map((h) => (
+                <li key={`${h.account_id}-${h.security_id}`}>
+                  <button type="button" onClick={() => open(h)} className="group flex w-full items-center gap-3 px-4 py-2 text-left text-body hover:bg-subtle">
+                    <span className="min-w-0 flex-1 truncate">{h.name}</span>
+                    <Change cents={h.realized_cents + h.dividends_cents} pct={null} className="text-right" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </FoldRow>
         )}
       </Card>
     </div>
