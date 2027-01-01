@@ -84,8 +84,8 @@ pub async fn open_vault(state: &AppState, path: String) -> AppResult<Option<Vaul
     if settings::get(&conn, vault::KEY)?.as_deref() != Some(path.as_str()) {
         if sync::is_ready(&state.dir) {
             return Err(msg(tr!(
-                "Turn off the sync before you open another vault",
-                "Schalte den Sync aus, bevor du einen anderen Vault öffnest"
+                "Disconnect the sync before you switch the vault",
+                "Trenne den Sync, bevor du den Vault wechselst"
             )));
         }
         let root = Path::new(&path);

@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Sync can be disconnected in the settings
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

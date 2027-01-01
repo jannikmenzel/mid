@@ -17,6 +17,7 @@ import {
   LockScreen,
   saveAll,
   Sheet,
+  loadSyncInfo,
   Skeleton,
   SyncConflict,
   SyncStatusDock,
@@ -194,6 +195,7 @@ export default function App() {
     return () => void (open.view.dom.isConnected && freeze(open.view, false));
   }, []);
   const openVault = useCallback(async () => {
+    if (latest.current.vault && (await loadSyncInfo())?.configured) return notice.current.error(t("Disconnect the sync before you switch the vault"));
     const path = await attempt(() => api.pickFolder());
     if (!path) return;
     const release = await hold();

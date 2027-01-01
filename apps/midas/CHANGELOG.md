@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Sync can be disconnected in the settings
+
 ### Changed
 
 - Suggestions for recipients and the bar of the emergency fund look like the rest of the app

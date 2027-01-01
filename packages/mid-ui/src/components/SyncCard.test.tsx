@@ -30,3 +30,31 @@ it("shows the passphrase on request", () => {
   fireEvent.click(screen.getByRole("button", { name: "Show passphrase" }));
   expect(field.getAttribute("type")).toBe("text");
 });
+
+it("disconnects the sync after a question", async () => {
+  const off = { ...old, url: "", user: "", has_password: false };
+  vi.mocked(invoke).mockResolvedValue(off);
+  expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
+  act(() => setSyncInfo(ready));
+  fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+  expect(invoke).not.toHaveBeenCalledWith("save_sync_settings", expect.anything());
+  const buttons = screen.getAllByRole("button", { name: "Disconnect" });
+  fireEvent.click(buttons[buttons.length - 1]);
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull());
+  expect(invoke).toHaveBeenCalledWith("save_sync_settings", { input: { url: "", user: "", password: null, passphrase: null } });
+  expect((screen.getByLabelText("User") as HTMLInputElement).value).toBe("");
+});
+
+it("asks before an empty address disconnects the sync", () => {
+  act(() => setSyncInfo(ready));
+  fireEvent.change(screen.getByLabelText("Folder address"), { target: { value: " " } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(screen.getByText("Disconnect the sync?")).toBeTruthy();
+  expect(invoke).not.toHaveBeenCalledWith("save_sync_settings", expect.anything());
+});
+
+it("does not save without an address", () => {
+  act(() => setSyncInfo({ ...old, url: "", user: "", has_password: false }));
+  fireEvent.change(screen.getByLabelText("User"), { target: { value: "demo" } });
+  expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+});

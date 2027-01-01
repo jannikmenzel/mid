@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Sync can be disconnected in the settings
+
 ### Changed
 
 - The history of a page shows the day and time of each version

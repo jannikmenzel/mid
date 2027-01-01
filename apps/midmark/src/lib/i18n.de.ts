@@ -41,6 +41,7 @@ export const de: Record<string, string> = {
   "Note text": "Text der Notiz",
   "Notes": "Notizen",
   "Open": "Öffnen",
+  "Disconnect the sync before you switch the vault": "Trenne den Sync, bevor du den Vault wechselst",
   "Switch vault": "Vault wechseln",
   "Open vault": "Vault öffnen",
   "Open in new tab": "In neuem Tab öffnen",

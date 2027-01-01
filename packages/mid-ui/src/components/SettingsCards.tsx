@@ -195,7 +195,6 @@ export function McpCard({ options = [] }: { options?: McpOption[] }) {
                 </Button>
                 {s.desktop_configured ? <Badge tone="pos">{t("Configured")}</Badge> : <Badge>{t("Not configured")}</Badge>}
               </div>
-              <p className="text-xs text-muted">{t("Or add this to the configuration file yourself:")}</p>
               {s.desktop_config_path && (
                 <code className="block text-xs text-muted" data-selectable>
                   {s.desktop_config_path}

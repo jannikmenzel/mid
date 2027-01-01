@@ -595,9 +595,13 @@ fn save(dir: &Path, input: SyncInput) -> AppResult<SyncInfo> {
     let _running = pause();
     let mut stored = load(dir)?;
     let url = input.url.trim().trim_end_matches('/').to_string();
-    if !url.is_empty() {
-        check_url(&url)?;
+    if url.is_empty() {
+        let off = Stored::default();
+        keep_credentials(dir, &off.config)?;
+        store(dir, &off)?;
+        return Ok(info(&off));
     }
+    check_url(&url)?;
     if url != stored.config.url || input.user.trim() != stored.config.user {
         stored.state = State::default();
     }

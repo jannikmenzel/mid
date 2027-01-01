@@ -729,6 +729,33 @@ fn saving_another_folder_starts_over() {
     assert!(!file.contains("secret") && !file.contains("\"user\""));
 }
 
+#[test]
+fn an_empty_address_turns_the_sync_off() {
+    testing::init();
+    let temp = TempDir::new("sync-off");
+    let dir = temp.path().to_path_buf();
+    let mut stored = Stored::default();
+    stored.config.url = "http://nas:5005/app-sync/demo".into();
+    stored.config.user = "sync".into();
+    stored.config.password = "secret".into();
+    stored.config.key = Some(SealKey::new("three green pears").unwrap());
+    stored.state.version = 4;
+    keep_credentials(&dir, &stored.config).unwrap();
+    store(&dir, &stored).unwrap();
+    assert!(is_ready(&dir));
+
+    let off = SyncInput {
+        url: String::new(),
+        user: "sync".into(),
+        password: None,
+        passphrase: None,
+    };
+    let info = save(&dir, off).unwrap();
+    assert!(!info.configured && !info.has_password && !info.has_passphrase);
+    assert!(info.user.is_empty() && !is_ready(&dir));
+    assert_eq!(load(&dir).unwrap().state.version, 0);
+}
+
 const TABLES: &[&str] = &["notes", "marks"];
 
 fn records_sync(app: &AppState, remote: &dyn Remote, state: &mut State) -> AppResult<Outcome> {

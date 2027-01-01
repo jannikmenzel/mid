@@ -5,7 +5,7 @@ import { appName } from "../lib/app";
 import { t } from "../lib/i18n";
 import { doneMessage, loadSyncInfo, setSyncInfo, syncNow, useSyncStatus } from "../lib/sync";
 import { PassphraseInput } from "./PassphraseInput";
-import { Badge, Button, Card, ErrorNote, Field, Input, useToast } from "./ui";
+import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, useToast } from "./ui";
 
 export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
   const toast = useToast();
@@ -15,6 +15,7 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
   const [password, setPassword] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [saving, setSaving] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (!info) loadSyncInfo();
@@ -38,6 +39,7 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
 
   const save = async () => {
     if (saving || !dirty) return;
+    if (!url.trim()) return info.configured ? setLeaving(true) : undefined;
     setSaving(true);
     try {
       const saved = await api.saveSyncSettings({ url, user, password: password || null, passphrase: passphrase || null });
@@ -46,6 +48,21 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
       setPassphrase("");
       toast.success(t("Saved"));
       if (passphrase && saved.configured) void run("auto");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const disconnect = async () => {
+    setSaving(true);
+    try {
+      setSyncInfo(await api.saveSyncSettings({ url: "", user: "", password: null, passphrase: null }));
+      setPassword("");
+      setPassphrase("");
+      setLeaving(false);
+      toast.success(t("Sync disconnected"));
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -94,16 +111,38 @@ export function SyncCard({ onDownloaded }: { onDownloaded?: () => void }) {
           </Field>
         </div>
         {error && <ErrorNote message={error} />}
-        {dirty ? (
-          <Button variant="primary" className="w-full sm:w-auto sm:self-start" loading={saving} onClick={save}>
-            {t("Save")}
-          </Button>
-        ) : (
-          <Button className="w-full sm:w-auto sm:self-start" loading={running} disabled={!info.configured} onClick={() => run("auto")}>
-            {t("Sync now")}
-          </Button>
-        )}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {dirty ? (
+            <Button variant="primary" className="w-full sm:w-auto" disabled={!url.trim() && !info.configured} loading={saving && !leaving} onClick={save}>
+              {t("Save")}
+            </Button>
+          ) : (
+            <Button variant="primary" className="w-full sm:w-auto" loading={running} disabled={!info.configured} onClick={() => run("auto")}>
+              {t("Sync now")}
+            </Button>
+          )}
+          {info.configured && (
+            <Button className="w-full sm:w-auto" onClick={() => setLeaving(true)}>
+              {t("Disconnect")}
+            </Button>
+          )}
+        </div>
       </div>
+      <Dialog
+        open={leaving}
+        onClose={() => setLeaving(false)}
+        title={t("Disconnect the sync?")}
+        footer={
+          <>
+            <Button onClick={() => setLeaving(false)}>{t("Cancel")}</Button>
+            <Button loading={saving} onClick={() => void disconnect()}>
+              {t("Disconnect")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-body text-muted">{t("Your data stays on this device and on the server. To connect again you need the address, the password and the passphrase.")}</p>
+      </Dialog>
     </Card>
   );
 }

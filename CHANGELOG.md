@@ -4,6 +4,7 @@
 
 - `mid-core`: `Hooks` has `before_sync` and `after_sync` for apps with data outside the database. `path` of `SyncFile` names a file that is not in the `files` folder
 - `mid-core`: `leave` waits before closing until the app has saved what is open. It moved here from Midashi, like `useBeforeLeave`, `useAttempt`, `PopList`, `useContextMenu` and the Mermaid diagrams in `@mid/ui`
+- `mid-core`, `@mid/ui`: The sync can be disconnected in its card. An empty address forgets the password and the passphrase
 - `@mid/ui`: `SuggestInput` offers texts while typing and replaces `<datalist>`. It shares `useSuggestions` with `TagInput` and `AutocompleteInput`
 - `@mid/ui`: `Contents`, `Versions`, `TitleInput` and `guardDrops` moved here from Midashi and Midmark, `ColorPicker`, `FoldRow`, `MonthSteps` and `shiftMonth` from Midas, Midnight and Midashi. `WarnNote` is a warning with buttons
 - `@mid/ui`: `Meter` without a `label` is decoration, `aheadTone` colors the part ahead
