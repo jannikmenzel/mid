@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 - The calendar of a date in a table no longer closes right after opening when the column is narrow or cut off
 - Diagrams have their own colors in the light theme too
+- The sidebar keeps its width when it scrolls
 
 ## [0.2.0] - 2026-12-31
 

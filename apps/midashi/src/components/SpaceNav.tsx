@@ -277,7 +277,7 @@ export function SpaceNav() {
   return (
     <>
       <SpaceSwitcher />
-      <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto md:-mx-1 md:px-1" aria-label={t("Navigation of the space")}>
+      <ul className="flex min-h-0 flex-col gap-0.5 overflow-y-auto md:-mr-2 md:-ml-1 md:overflow-y-scroll md:pl-1 md:touch:pr-2 md:[&::-webkit-scrollbar]:w-2!" aria-label={t("Navigation of the space")}>
         {childrenOf(entries, null).map(row)}
         {naming === "new" && <GroupName name="" onSave={(name) => saveGroup(null, name)} />}
         <li>
