@@ -149,18 +149,21 @@ export class NoteWidget extends WidgetType {
   toDOM(view: EditorView) {
     const context = view.state.facet(noteContext);
     const dom = document.createElement("div");
-    dom.className = "note-block note-embed";
+    dom.className = "note-block";
+    const card = document.createElement("div");
+    card.className = "note-embed";
+    dom.append(card);
     const title = document.createElement("a");
     title.className = "note-link";
     title.textContent = this.heading ? `${titleOf(this.path)} › ${this.heading}` : titleOf(this.path);
     title.addEventListener("click", () => context.openNote(this.path, this.heading));
-    dom.append(title);
+    card.append(title);
     if (context.depth < 2)
       Promise.all([context.readNote(this.path), import("./create")])
         .then(([text, { createReader, sectionOf }]) => {
           if (!dom.isConnected) return;
           const inner = createReader(sectionOf(text, this.heading), { ...context, path: this.path, depth: context.depth + 1 });
-          dom.append(inner.dom);
+          card.append(inner.dom);
           (dom as HTMLElement & { leave?: () => void }).leave = () => inner.destroy();
           view.requestMeasure();
         })

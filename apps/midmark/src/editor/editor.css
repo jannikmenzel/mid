@@ -35,7 +35,7 @@
 .note .note-link.is-missing, .note .note-missing { color: var(--muted); }
 .note .note-tag { cursor: pointer; padding: 0.15em 0.5em; border-radius: 4px; background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--muted); font-size: 0.85em; font-weight: 500; }
 .note .note-tag:hover { color: var(--fg); }
-.note .rule { height: 1px; margin: 1.6em 0; background: var(--line); overflow: hidden; }
+.note .rule { box-sizing: content-box; height: 1px; padding: 1.6em 0; background: var(--line) content-box; overflow: hidden; }
 .note .line-end { white-space: pre; }
 
 .note .item, .note .item-more { padding-left: calc(var(--level) * var(--indent)) !important; }
@@ -90,7 +90,7 @@
 .note .note-diagram { text-align: center; cursor: pointer; }
 .note .note-diagram img { display: inline-block; max-width: 100%; height: auto; }
 .note .note-diagram-error { color: var(--muted); font-size: 0.86em; }
-.note .note-embed { border: 1px solid var(--block-line); border-radius: 10px; background: var(--block); margin: 7px 0; padding: 0.75em 1em; }
+.note .note-embed { border: 1px solid var(--block-line); border-radius: 10px; background: var(--block); padding: 0.75em 1em; }
 .note .note-embed > .note-link { display: block; color: var(--muted); font-size: 0.86em; }
 .note .note-embed .cm-content { min-height: 0; }
 
