@@ -6,7 +6,8 @@ let queue: Promise<unknown> = Promise.resolve();
 const drawn = new Map<string, Picture>();
 
 const read = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
-const channels = (color: string) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
+const long = (color: string) => (color.length === 4 ? color.replace(/[^#]/g, "$&$&") : color);
+const channels = (color: string) => [1, 3, 5].map((at) => parseInt(long(color).slice(at, at + 2), 16));
 
 export function blend(color: string, ground: string, share: number): string {
   const below = channels(ground);
