@@ -90,10 +90,43 @@ function fontData(name: string): Promise<string> {
 
 const NAMES: Record<string, string> = { black: "#000000", white: "#ffffff" };
 
-function mirrored(color: string): string {
-  const channels = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
-  const shift = 255 - Math.max(...channels) - Math.min(...channels);
-  return `#${channels.map((value) => (value + shift).toString(16).padStart(2, "0")).join("")}`;
+const DARKEST = 0.16;
+const LIGHTEST = 0.93;
+const VIVID = 0.72;
+const TINTED = 0.33;
+
+function oklab(color: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+
+function channels(light: number, a: number, b: number) {
+  const l = (light + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (light - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (light - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+}
+
+export function onDark(color: string): string {
+  const [light, a, b] = oklab(color);
+  const chroma = Math.hypot(a, b);
+  const vivid = Math.min(1, Math.max(0, (chroma - 0.08) / 0.1));
+  const turned = Math.max(DARKEST + (LIGHTEST - DARKEST) * Math.max(0, 1 - light) ** 0.55, TINTED * Math.min(1, chroma / 0.03));
+  const next = Math.max(turned, turned + (VIVID - turned) * vivid);
+  let scale = chroma < 0.001 ? 0 : Math.min(1.7, 0.17 / chroma);
+  let rgb = channels(next, a * scale, b * scale);
+  while (scale > 0.01 && rgb.some((value) => value < -0.001 || value > 1.001)) {
+    scale *= 0.95;
+    rgb = channels(next, a * scale, b * scale);
+  }
+  const hex = (value: number) => {
+    const part = Math.min(1, Math.max(0, value));
+    return Math.round(255 * (part <= 0.0031308 ? part * 12.92 : 1.055 * part ** (1 / 2.4) - 0.055)).toString(16).padStart(2, "0");
+  };
+  return `#${rgb.map(hex).join("")}`;
 }
 
 export function recolor(svg: Element, ink: string, ground: string, dark: boolean) {
@@ -102,7 +135,7 @@ export function recolor(svg: Element, ink: string, ground: string, dark: boolean
       const given = element.getAttribute(name)?.trim().toLowerCase() ?? "";
       const color = NAMES[given] ?? given.replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3");
       if (!/^#[\da-f]{6}$/.test(color)) continue;
-      element.setAttribute(name, color === NAMES.black ? ink : color === NAMES.white ? ground : dark ? mirrored(color) : color);
+      element.setAttribute(name, color === NAMES.black ? ink : color === NAMES.white ? ground : dark ? onDark(color) : color);
     }
   if (!svg.hasAttribute("fill")) svg.setAttribute("fill", ink);
 }

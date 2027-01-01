@@ -178,8 +178,10 @@ const firstError = (log: string) => /^! (.+)$/m.exec(log)?.[1].trim();
 
 const escapeText = (html: string) => html.replace(/(<text [^>]*>)([^]*?)(?=<\/text>)/g, (_, tag, text) => tag + text.replace(/&(?!#\d+;)/g, "&amp;").replace(/</g, "&lt;"));
 
+const RGB = "\\ifdefined\\selectcolormodel\\selectcolormodel{rgb}\\fi";
+
 export async function renderTikz(engine: Engine, source: string): Promise<{ html: string; error?: string }> {
-  const { dvi, log } = runTex(engine, documentOf(source));
+  const { dvi, log } = runTex(engine, documentOf(source).replace("\\begin{document}", () => `${RGB}\\begin{document}`));
   const error = firstError(log);
   let html = "";
   if (dvi.length) {

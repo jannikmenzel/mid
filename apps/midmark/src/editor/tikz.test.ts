@@ -2,7 +2,7 @@ import core from "node-tikzjax/tex/core.dump.gz?inline";
 import files from "node-tikzjax/tex/tex_files.tar.gz?inline";
 import program from "node-tikzjax/tex/tex.wasm.gz?inline";
 import { beforeAll, expect, it } from "vitest";
-import { recolor } from "./tikz";
+import { onDark, recolor } from "./tikz";
 import { documentOf, renderTikz, startEngine, type Engine } from "./tikzEngine";
 
 let engine: Engine;
@@ -49,5 +49,22 @@ it("takes black and white from the theme and darkens light areas", () => {
   recolor(svg, "#eee", "#111", true);
   expect(svg.getAttribute("fill")).toBe("#eee");
   const [first, second, third] = svg.querySelectorAll("path");
-  expect([first.getAttribute("stroke"), first.getAttribute("fill"), second.getAttribute("fill"), third.getAttribute("fill")]).toEqual(["#eee", "#111", "#ff0000", "#00004c"]);
+  expect([first.getAttribute("stroke"), first.getAttribute("fill"), second.getAttribute("fill"), third.getAttribute("fill")]).toEqual(["#eee", "#111", onDark("#ff0000"), onDark("#b3b3ff")]);
+});
+
+it("keeps colors readable on a dark page", () => {
+  const light = (color: string) =>
+    [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).reduce((sum, value, i) => sum + [0.2126, 0.7152, 0.0722][i] * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4), 0);
+  const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  for (const strong of ["#ff0000", "#0000ff", "#00ff00", "#ff8000", "#ffff00", "#bf0040", "#008080"]) expect(contrast(onDark(strong), "#0d0d0d"), strong).toBeGreaterThan(5);
+  for (const tint of ["#ffd9d9", "#ffe6cc", "#d9d9ff", "#d9ffd9", "#ffffe6", "#e6ffff", "#e6e6e6"]) {
+    expect(contrast(onDark(tint), "#0d0d0d"), tint).toBeGreaterThan(1.35);
+    expect(contrast(onDark(tint), "#eeeeee"), tint).toBeGreaterThan(4.5);
+  }
+});
+
+it("keeps the color of text that is mixed from print colors", async () => {
+  const { html, error } = await renderTikz(engine, "\\begin{tikzpicture}\\node[cyan] {a};\\node[yellow!50] at (1,0) {b};\\node[red] at (2,0) {c};\\end{tikzpicture}");
+  expect(error).toBeUndefined();
+  expect([...svgOf(html).querySelectorAll("text")].map((text) => text.getAttribute("fill"))).toEqual(["#00ffff", "#ffff80", "#ff0000"]);
 });
