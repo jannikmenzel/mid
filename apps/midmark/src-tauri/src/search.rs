@@ -4,11 +4,13 @@ use mid_core::AppResult;
 use rusqlite::{params, Connection};
 use schemars::JsonSchema;
 use serde::Serialize;
+use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 use crate::links::{self, Places};
 use crate::vault::{self, title_of};
 
-const LIMIT: i64 = 40;
+const LIMIT: usize = 40;
+const MISSING: usize = 100;
 const INDEX_VERSION: u32 = 3;
 
 #[derive(Debug, Serialize, JsonSchema, PartialEq)]
@@ -74,13 +76,61 @@ pub fn refresh(conn: &Connection) -> AppResult<()> {
     Ok(())
 }
 
-fn words(query: &str) -> String {
-    query
-        .split(|c: char| !c.is_alphanumeric())
+fn plain(text: &str) -> String {
+    text.nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .collect::<String>()
+        .to_lowercase()
+}
+
+fn words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric() && !is_combining_mark(c))
         .filter(|word| !word.is_empty())
-        .map(|word| format!("\"{word}\"*"))
-        .collect::<Vec<_>>()
-        .join(" ")
+        .map(plain)
+        .collect()
+}
+
+fn number(word: &str) -> Option<&str> {
+    let digits = word.chars().all(|c| c.is_ascii_digit());
+    Some(word.trim_start_matches('0')).filter(|rest| digits && !rest.is_empty())
+}
+
+fn pattern(words: &[String]) -> String {
+    let one = |word: &String| match number(word) {
+        Some(short) => format!("(\"{word}\"* OR \"{short}\"* OR \"0{short}\"*)"),
+        None => format!("\"{word}\"*"),
+    };
+    words.iter().map(one).collect::<Vec<_>>().join(" AND ")
+}
+
+fn distance(wanted: &[String], title: &str) -> usize {
+    let own = words(title);
+    let far = |word: &String| {
+        let short = number(word);
+        if own
+            .iter()
+            .any(|w| w == word || short.is_some() && number(w) == short)
+        {
+            return 0;
+        }
+        let starts =
+            |w: &String| w.starts_with(word.as_str()) || short.is_some_and(|n| w.starts_with(n));
+        match own.iter().any(starts) {
+            true => 1,
+            false => MISSING,
+        }
+    };
+    wanted.iter().map(far).sum()
+}
+
+fn by_title(mut hits: Vec<(String, String)>, wanted: &[String]) -> Vec<(String, String)> {
+    hits.sort_by_cached_key(|(_, path)| {
+        let title = title_of(path);
+        let distance = distance(wanted, title);
+        let named = (distance < MISSING).then(|| (title.chars().count(), vault::fold(path)));
+        (distance, named)
+    });
+    hits
 }
 
 pub fn search_notes(conn: &Connection, query: String) -> AppResult<Vec<Hit>> {
@@ -100,45 +150,27 @@ pub fn search_notes(conn: &Connection, query: String) -> AppResult<Vec<Hit>> {
     if wanted.is_empty() && tags.is_empty() && folders.is_empty() {
         return Ok(Vec::new());
     }
-    let limit = match tags.is_empty() && folders.is_empty() {
-        true => LIMIT,
-        false => i64::MAX,
-    };
-    let hits: Vec<(String, Hit)> = match wanted.is_empty() {
+    let pairs = |r: &rusqlite::Row| Ok((r.get(0)?, r.get(1)?));
+    let hits: Vec<(String, String)> = match wanted.is_empty() {
         true => conn
             .prepare("SELECT id, path FROM notes WHERE deleted = 0 ORDER BY updated_at DESC")?
-            .query_map([], |r| {
-                Ok((
-                    r.get(0)?,
-                    Hit {
-                        path: r.get(1)?,
-                        snippet: String::new(),
-                    },
-                ))
-            })?
+            .query_map([], pairs)?
             .collect::<Result<_, _>>()?,
-        false => conn
-            .prepare(
-                "SELECT n.id, n.path, snippet(search, 1, '', '', '...', 14)
+        false => by_title(
+            conn.prepare(
+                "SELECT n.id, n.path
                  FROM search JOIN indexed i ON i.id = search.rowid JOIN notes n ON n.id = i.note_id
-                 WHERE search MATCH ?1 ORDER BY bm25(search, 12.0, 1.0) LIMIT ?2",
+                 WHERE search MATCH ?1 ORDER BY bm25(search, 12.0, 1.0)",
             )?
-            .query_map(params![wanted, limit], |r| {
-                let snippet: String = r.get(2)?;
-                Ok((
-                    r.get(0)?,
-                    Hit {
-                        path: r.get(1)?,
-                        snippet: snippet.split_whitespace().collect::<Vec<_>>().join(" "),
-                    },
-                ))
-            })?
+            .query_map([pattern(&wanted)], pairs)?
             .collect::<Result<_, _>>()?,
+            &wanted,
+        ),
     };
     let mut found = Vec::new();
-    for (id, hit) in hits {
-        let path = vault::fold(&hit.path);
-        if !folders.iter().all(|folder| path.contains(folder)) {
+    for (id, path) in hits {
+        let place = vault::fold(&path);
+        if !folders.iter().all(|folder| place.contains(folder)) {
             continue;
         }
         let own = tags_of(conn, &id)?;
@@ -147,13 +179,29 @@ pub fn search_notes(conn: &Connection, query: String) -> AppResult<Vec<Hit>> {
                 .any(|t| t == tag || t.starts_with(&format!("{tag}/")))
         };
         if tags.iter().all(has) {
-            found.push(hit);
+            found.push(Hit {
+                path,
+                snippet: snippet(conn, &wanted, &id)?,
+            });
         }
-        if found.len() as i64 == LIMIT {
+        if found.len() == LIMIT {
             break;
         }
     }
     Ok(found)
+}
+
+fn snippet(conn: &Connection, wanted: &[String], id: &str) -> AppResult<String> {
+    if wanted.is_empty() {
+        return Ok(String::new());
+    }
+    let text: String = conn
+        .prepare_cached(
+            "SELECT snippet(search, 1, '', '', '...', 14) FROM search
+             WHERE search MATCH ?1 AND rowid = (SELECT id FROM indexed WHERE note_id = ?2)",
+        )?
+        .query_row([&pattern(wanted), id], |r| r.get(0))?;
+    Ok(text.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 fn tags_of(conn: &Connection, id: &str) -> AppResult<Vec<String>> {
@@ -251,6 +299,45 @@ mod tests {
         assert_eq!(find("path:uni"), ["Uni/Graphs.md"]);
         assert!(find("\"").is_empty());
         assert!(find("").is_empty());
+    }
+
+    #[test]
+    fn a_name_counts_more_than_the_text() {
+        let folder = Folder::new();
+        for i in 1..=24 {
+            let text = match i {
+                13 => "nothing ".repeat(3000),
+                16 | 22 | 23 => "TIL TIL TIL 13 13 13".into(),
+                _ => String::new(),
+            };
+            folder.put(&format!("Talks/Talk TIL - {i:02}.md"), &text);
+        }
+        folder.put("Work/Übung TIL - 13.md", "a long text about something else");
+        folder.put("Plan.md", "TIL 13");
+        for i in 0..50 {
+            folder.put(&format!("Notes/{i}.md"), "TIL 3 and TIL 13");
+        }
+        let conn = folder.open();
+        let find = |query: &str| paths(search_notes(&conn, query.into()).unwrap());
+        let found = find("TIL 13");
+        assert_eq!(
+            found[..2],
+            ["Talks/Talk TIL - 13.md", "Work/Übung TIL - 13.md"]
+        );
+        assert_eq!(found.len(), LIMIT);
+        assert_eq!(find("ubung til 13")[0], "Work/Übung TIL - 13.md");
+        assert_eq!(find("til 3")[0], "Talks/Talk TIL - 03.md");
+        assert_eq!(find("til 003")[0], "Talks/Talk TIL - 03.md");
+        assert_eq!(
+            find("talk til 1")[..3],
+            [
+                "Talks/Talk TIL - 01.md",
+                "Talks/Talk TIL - 10.md",
+                "Talks/Talk TIL - 11.md"
+            ]
+        );
+        let hits = search_notes(&conn, "something else".into()).unwrap();
+        assert_eq!(hits[0].snippet, "a long text about something else");
     }
 
     #[test]
