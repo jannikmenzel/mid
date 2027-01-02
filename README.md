@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/hero.webp" alt="Midas, Midnight, Midori and Midashi side by side: Midas with net worth, Midnight with income, Midori with health over time, Midashi with open tasks and books" />
+<img src="docs/hero.webp" alt="Mid: Midas, Midnight, Midori, Midashi and Midmark side by side, in front a Midmark note with formulas" />
 
-# Midas | Midnight | Midori | Midashi
+# Mid
 
 **Personal finance, freelance bookkeeping, health and notes. Local, private, on your own devices.**
 
@@ -122,7 +122,23 @@ Sync, the export and the data folder are described in the [Midashi README](apps/
 
 <img src="apps/midmark/docs/screenshots/overview.webp" alt="Midmark with the folder tree, four open tabs, a note with formulas and the sidebar with version control" />
 
-Notes stay plain `.md` files, and an Obsidian vault opens as it is. What it covers is in the [Midmark README](apps/midmark/README.md).
+| Area | What it covers |
+| --- | --- |
+| Files | A folder with plain `.md` files, pictures and PDFs. An Obsidian vault opens as it is |
+| Editor | Markdown that looks finished while you write, with tables, callouts, tasks, code, Mermaid and TikZ diagrams and embedded PDFs |
+| Formulas | LaTeX with suggestions for short forms, commands, fractions and matrices |
+| Links and tags | Links that follow when a note is renamed, backlinks, nested tags, folders that collect the notes with their tag |
+| Templates | New notes from a template, with the date as title if you want |
+| History | Earlier texts of every note and version control with Git |
+
+| | |
+| --- | --- |
+| ![Code and diagrams](apps/midmark/docs/screenshots/editor.webp) | ![Formulas](apps/midmark/docs/screenshots/formulas.webp) |
+| **Code and diagrams** - written as Markdown | **Formulas** - suggestions while typing, the result right below |
+| ![Slides](apps/midmark/docs/screenshots/slides.webp) | ![Search](apps/midmark/docs/screenshots/search.webp) |
+| **Slides** - a PDF inside a note | **Search** - the open note first, then all others |
+
+Formatting, folder tags and the data folder are described in the [Midmark README](apps/midmark/README.md).
 
 ## In all apps
 

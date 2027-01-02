@@ -20,7 +20,7 @@ Midmark reads and writes the `.md` files in a folder you choose. It understands 
 | --- | --- |
 | Files | A folder with `.md` files, pictures and PDFs. Nothing is converted, other editors can open the same files at the same time |
 | Editor | Markdown that looks finished while you write. The characters appear where the cursor is. Long paragraphs are justified and hyphenated. Reading view and plain Markdown are in the menu next to the title |
-| Blocks | Tables edited cell by cell, callouts, tasks, checkboxes inside a line (`[ ] a`), options of which one counts (`[ ] a | [x] b`), code in color, LaTeX formulas, Mermaid and TikZ diagrams |
+| Blocks | Tables edited cell by cell, callouts, tasks, checkboxes inside a line (`[ ] a`), options of which one counts (`[ ] a \| [x] b`), code in color, LaTeX formulas, Mermaid and TikZ diagrams |
 | Formulas | Suggestions while typing: `al` becomes `\alpha`, `gt` becomes `\gt`, `a/b` a fraction, `\begin{` a whole block. Enter takes them, Esc closes them. Enter and Tab add rows and columns in a matrix, `align` or `cases`. The short forms are under **Settings / LaTeX** |
 | Links | `[[` links a note and suggests names. Renaming or moving a note updates the links to it. Every note shows what links to it |
 | Embeds | Other notes or a single section, pictures, sound, video and PDFs with `![[...]]` |
@@ -36,10 +36,10 @@ Midmark reads and writes the `.md` files in a folder you choose. It understands 
 
 | | |
 | --- | --- |
-| ![Code and diagrams](docs/screenshots/editor.webp) | ![Slides](docs/screenshots/slides.webp) |
-| **Code and diagrams** - written as Markdown | **Slides** - a PDF inside a note |
-| ![Search](docs/screenshots/search.webp) | |
-| **Search** - the open note first, then all others | |
+| ![Code and diagrams](docs/screenshots/editor.webp) | ![Formulas](docs/screenshots/formulas.webp) |
+| **Code and diagrams** - written as Markdown | **Formulas** - suggestions while typing, the result right below |
+| ![Slides](docs/screenshots/slides.webp) | ![Search](docs/screenshots/search.webp) |
+| **Slides** - a PDF inside a note | **Search** - the open note first, then all others |
 
 All screenshots show fictional demo data.
 

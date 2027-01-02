@@ -204,7 +204,7 @@ export const apps: Record<Slug, App> = {
     icon: midmarkIcon,
     sky: { light: midmarkSkyLight, dark: midmarkSkyDark },
     overview: screenshot("midmark", "overview"),
-    highlights: highlights("midmark", ["editor", "slides", "search"]),
+    highlights: highlights("midmark", ["editor", "formulas", "slides", "search"]),
     areas: [
       { id: "files", icon: FolderOpen },
       { id: "editor", icon: FileText },

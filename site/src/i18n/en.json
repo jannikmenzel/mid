@@ -2,7 +2,7 @@
   "meta": {
     "title": "Midas, Midnight, Midori, Midashi and Midmark: Finance, bookkeeping, health and notes, all local",
     "description": "Personal finance, freelance bookkeeping, a diary for nutrition, fitness and sleep, and linked notes. Local on your own devices, open source under the AGPL.",
-    "imageAlt": "Midas, Midnight and Midori side by side: Midas with net worth and cash flow, Midnight with income and expenses, Midori with calories, macros and health over time"
+    "imageAlt": "Mid: Midas, Midnight, Midori, Midashi and Midmark side by side, in front a Midmark note with formulas"
   },
   "nav": {
     "apps": "Apps",
@@ -159,6 +159,7 @@
       "description": "Midmark opens a folder of Markdown files, an Obsidian vault included. With formulas, diagrams, PDFs and encrypted sync, for macOS, Windows and Linux.",
       "highlights": {
         "editor": { "title": "Finished while you write", "text": "Code, formulas, tables and diagrams sit right in the text. In the file it all stays Markdown." },
+        "formulas": { "title": "Formulas without detours", "text": "la becomes \\lambda, a/b becomes a fraction. Suggestions appear while you type, with the result right below." },
         "slides": { "title": "Slides in the note", "text": "A PDF from the lecture sits where you write about it." },
         "search": { "title": "Find it again", "text": "Search starts in the open note and then goes through all others." }
       },

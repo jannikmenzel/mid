@@ -2,7 +2,7 @@
   "meta": {
     "title": "Midas, Midnight, Midori, Midashi und Midmark: Finanzen, Buchhaltung, Gesundheit und Notizen, lokal",
     "description": "Private Finanzen, Buchhaltung für Selbstständige, ein Tagebuch für Ernährung, Fitness und Schlaf und verknüpfte Notizen. Lokal auf deinen eigenen Geräten, Open Source unter der AGPL.",
-    "imageAlt": "Midas, Midnight und Midori nebeneinander: Midas mit Vermögen und Cashflow, Midnight mit Einnahmen und Ausgaben, Midori mit Kalorien, Makros und Gesundheitsverlauf"
+    "imageAlt": "Mid: Midas, Midnight, Midori, Midashi und Midmark nebeneinander, vorne eine Notiz mit Formeln in Midmark"
   },
   "nav": {
     "apps": "Apps",
@@ -159,6 +159,7 @@
       "description": "Midmark öffnet einen Ordner mit Markdown-Dateien, auch einen Obsidian-Vault. Mit Formeln, Diagrammen, PDFs und verschlüsseltem Sync, für macOS, Windows und Linux.",
       "highlights": {
         "editor": { "title": "Fertig, während du schreibst", "text": "Code, Formeln, Tabellen und Diagramme stehen direkt im Text. In der Datei bleibt alles Markdown." },
+        "formulas": { "title": "Formeln ohne Umwege", "text": "Aus la wird \\lambda, aus a/b ein Bruch. Vorschläge kommen beim Tippen, das Ergebnis steht gleich darunter." },
         "slides": { "title": "Folien in der Notiz", "text": "Ein PDF aus der Vorlesung steht dort, wo du darüber schreibst." },
         "search": { "title": "Alles wiederfinden", "text": "Die Suche beginnt in der offenen Notiz und geht dann durch alle anderen." }
       },

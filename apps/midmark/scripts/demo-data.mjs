@@ -89,7 +89,29 @@ Many coupled [[Oscillations]] make a wave. Slides of the lecture:
 
 ![[Waves.pdf]]
 `,
-  "Physics/Problem sheet 4.md": "#physics\n\nResonance, see [[Oscillations#Three kinds of damping]].\n",
+  "Physics/Problem sheet 4.md": `#physics
+
+## Driven oscillator
+
+A motor pulls at the spring from [[Oscillations]]. After a while only its frequency is left:
+
+$$
+\\begin{aligned}
+m\\ddot{x} + b\\dot{x} + kx &= F_0 \\cos(\\Omega t) \\\\
+A(\\Omega) &= \\frac{F_0/m}{\\sqrt{(\\omega_0^2 - \\Omega^2)^2 + (2\\delta\\Omega)^2}}
+\\end{aligned}
+$$
+
+## Coupled pendulums
+
+Two equal pendulums joined by a spring swing in step or against each other:
+
+$$
+\\omega_1 = \\omega_0
+$$
+
+How was it? [ ] easy | [x] fine | [ ] hard
+`,
   "Computing/Binary search.md": `#computing/algorithms
 
 Halves a ==sorted== list with every step, so it needs $\\mathcal{O}(\\log n)$ steps.
