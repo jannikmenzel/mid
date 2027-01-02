@@ -89,7 +89,7 @@ Contributions are welcome. Setup, checks and releases are described in [CONTRIBU
 
 ## License
 
-Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
+Copyright (c) 2027 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
 
 - **Postal codes:** the offline postcode and town suggestions use data from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (see `src-tauri/data/README.md`).
 - **Interface fonts:** Hedvig Letters Serif and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).

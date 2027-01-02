@@ -220,7 +220,7 @@ Bug reports, ideas and pull requests are welcome. Branches, commit messages, che
 
 ## License
 
-Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
+Copyright (c) 2027 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
 
 - **Interface fonts:** Hedvig Letters Serif and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 - **Midnight's invoice fonts:** Inter, Poppins and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).

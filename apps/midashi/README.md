@@ -101,4 +101,4 @@ More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Copyright (c) 2026 Jannik Menzel. Licensed under [AGPL-3.0](../../LICENSE).
+Copyright (c) 2027 Jannik Menzel. Licensed under [AGPL-3.0](../../LICENSE).

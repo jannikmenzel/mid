@@ -127,7 +127,7 @@ Contributions are welcome. Setup, checks and the Android build are described in 
 
 ## License
 
-Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
+Copyright (c) 2027 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
 
 - **Food data:** Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0. Karlsruhe. [DOI 10.25826/Data20251217-134202-0](https://doi.org/10.25826/Data20251217-134202-0), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed for Midori, see [`src-tauri/data/`](src-tauri/data/README.md).
 - **Product data:** contains data from [Open Food Facts](https://world.openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The [file Midori downloads](https://github.com/jannikmenzel/mid/releases/tag/midori-products) is a changed extract under the same license, built by [`scripts/products.py`](scripts/products.py).

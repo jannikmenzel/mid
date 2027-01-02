@@ -101,7 +101,7 @@ Contributions are welcome. Setup, checks, releases and the Android build are des
 
 ## License
 
-Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
+Copyright (c) 2027 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
 
 - **Interface fonts:** Hedvig Letters Serif and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 - **Libraries:** all Rust crates and npm packages shipped with the app are listed with their licenses in `THIRD_PARTY_NOTICES.txt`, which is bundled with the app.

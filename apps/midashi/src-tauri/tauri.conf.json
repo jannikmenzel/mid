@@ -45,7 +45,7 @@
     "targets": "all",
     "category": "Productivity",
     "shortDescription": "Pages, types and links in one local app",
-    "copyright": "Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0.",
+    "copyright": "Copyright (c) 2027 Jannik Menzel. Licensed under AGPL-3.0.",
     "homepage": "https://github.com/jannikmenzel/mid/tree/main/apps/midashi",
     "icon": [
       "icons/32x32.png",
