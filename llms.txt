@@ -1,6 +1,6 @@
-# Midas, Midnight, Midori and Midashi
+# Midas, Midnight, Midori, Midashi and Midmark
 
-> Four local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany, Midori is a diary for nutrition, fitness and sleep, Midashi is for notes, tasks and projects as linked pages.
+> Five local-first, open source apps by Jannik Menzel. Midas is personal finance for phone and desktop, Midnight is bookkeeping for freelancers in Germany, Midori is a diary for nutrition, fitness and sleep, Midashi is for notes, tasks and projects as linked pages, Midmark is for Markdown notes in a folder.
 
 None of the apps has an account, a server or tracking. The data stays on your own devices. They only go online for updates, an optional sync through a WebDAV folder you choose, bank sync, Wealthfolio, PayPal receipts from your mailbox, prices and inflation in Midas and the product database in Midori. All are licensed under AGPL-3.0.
 
@@ -163,4 +163,41 @@ Yes, with an export as Markdown. Texts, links between pages and attached files a
 ### Can several people write together?
 
 No. Midashi is made for one person with several devices.
+
+## Midmark
+
+Midmark opens a folder of Markdown files, an Obsidian vault included. With formulas, diagrams, PDFs and encrypted sync, for macOS, Windows and Linux.
+
+Platforms: macOS, Windows and Linux
+
+Status: in development, there is no download yet.
+
+- [Midmark](https://mid.jannikmenzel.me/en/midmark/): features
+- [Midmark auf Deutsch](https://mid.jannikmenzel.me/midmark/)
+- [Source code and README](https://github.com/jannikmenzel/mid/tree/main/apps/midmark)
+
+- Files: A folder of .md files that other programs can open too.
+- Editor: Tables, tasks, callouts and embedded notes.
+- Links: They follow when you rename a note.
+- Tags: Nested too, right in the text.
+- Templates: New notes with a ready structure, title and date.
+- Formatting: One click lines up tables, lists and empty lines.
+- History and Git: Earlier texts of every note, plus commit, pull and push.
+- Encrypted sync: Through your WebDAV folder. The server sees no content.
+
+### What does Midmark cost?
+
+Nothing. Midmark is open source under the AGPL-3.0. You need no account, and there is no subscription and no advertising.
+
+### Can I open my Obsidian vault?
+
+Yes, as it is. Wikilinks, callouts, tags, formulas and embeds work. Plugins, Canvas and the graph do not.
+
+### Where are my notes?
+
+In Markdown files in the folder you choose. Without sync they never leave your device.
+
+### How is it different from Midashi?
+
+Midmark works with files, Midashi with a database. In return Midashi has properties, boards and calendars and runs on Android too.
 

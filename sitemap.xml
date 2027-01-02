@@ -60,4 +60,16 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midashi/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midashi/"/>
   </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/midmark/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midmark/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midmark/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midmark/"/>
+  </url>
+  <url>
+    <loc>https://mid.jannikmenzel.me/en/midmark/</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://mid.jannikmenzel.me/midmark/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mid.jannikmenzel.me/en/midmark/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mid.jannikmenzel.me/midmark/"/>
+  </url>
 </urlset>
