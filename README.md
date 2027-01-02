@@ -6,13 +6,13 @@
 
 **Personal finance, freelance bookkeeping, health and notes. Local, private, on your own devices.**
 
-[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Midas](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midas-v*&label=Midas)](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) [![Midnight](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midnight-v*&label=Midnight)](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) [![Midori](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midori-v*&label=Midori)](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true) [![Midashi](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midashi-v*&label=Midashi)](https://github.com/jannikmenzel/mid/releases?q=midashi&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jannikmenzel)
+[![CI](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml/badge.svg)](https://github.com/jannikmenzel/mid/actions/workflows/ci.yml) [![Midas](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midas-v*&label=Midas)](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true) [![Midnight](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midnight-v*&label=Midnight)](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true) [![Midori](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midori-v*&label=Midori)](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true) [![Midashi](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midashi-v*&label=Midashi)](https://github.com/jannikmenzel/mid/releases?q=midashi&expanded=true) [![Midmark](https://img.shields.io/github/v/release/jannikmenzel/mid?include_prereleases&sort=semver&filter=midmark-v*&label=Midmark)](https://github.com/jannikmenzel/mid/releases?q=midmark&expanded=true) [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/jannikmenzel)
 <br />
 [![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB.svg?logo=tauri&logoColor=white)](https://tauri.app) [![Rust](https://img.shields.io/badge/Rust-1.95-000000.svg?logo=rust)](https://www.rust-lang.org) [![React 18](https://img.shields.io/badge/React-18-61DAFB.svg?logo=react&logoColor=black)](https://react.dev) [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4.svg?logo=tailwindcss&logoColor=white)](https://tailwindcss.com) [![SQLite](https://img.shields.io/badge/SQLite-local-003B57.svg?logo=sqlite&logoColor=white)](https://www.sqlite.org) [![MCP](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](#mcp-servers)
 
 </div>
 
-Five apps for your money, your health and your notes, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. **Midori** is a diary for nutrition, fitness and sleep. **Midashi** connects notes, tasks and projects as linked pages. **Midmark** opens a folder of Markdown files and is still in development. All of them keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
+Five apps for your money, your health and your notes, without a cloud account. **Midas** keeps track of accounts, spending, contracts and investments. **Midnight** handles invoices, expenses, time tracking and the tax estimate for freelancers in Germany. **Midori** is a diary for nutrition, fitness and sleep. **Midashi** connects notes, tasks and projects as linked pages. **Midmark** opens a folder of Markdown files. All of them keep your data on your devices, sync through your own WebDAV folder if you want, and let Claude and other AI assistants work with it through an MCP server.
 
 ## <img src="apps/midas/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midas
 
@@ -118,7 +118,7 @@ Sync, the export and the data folder are described in the [Midashi README](apps/
 
 ## <img src="apps/midmark/src-tauri/icons/icon.png" alt="" width="32" align="top" /> Midmark
 
-**Markdown notes in your own folder.** In development, there is no download yet.
+**Markdown notes in your own folder.**
 
 <img src="apps/midmark/docs/screenshots/overview.webp" alt="Midmark with the folder tree, four open tabs, a note with formulas and the sidebar with version control" />
 
@@ -152,7 +152,7 @@ All screenshots show fictional demo data.
 
 ## Installation
 
-Downloads are on [Releases](https://github.com/jannikmenzel/mid/releases), filtered for [Midas](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true), [Midnight](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true), [Midori](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true) or [Midashi](https://github.com/jannikmenzel/mid/releases?q=midashi&expanded=true). Older versions are in the former repositories of [Midas](https://github.com/jannikmenzel/midas/releases) and [Midnight](https://github.com/jannikmenzel/midnight/releases).
+Downloads are on [Releases](https://github.com/jannikmenzel/mid/releases), filtered for [Midas](https://github.com/jannikmenzel/mid/releases?q=midas&expanded=true), [Midnight](https://github.com/jannikmenzel/mid/releases?q=midnight&expanded=true), [Midori](https://github.com/jannikmenzel/mid/releases?q=midori&expanded=true), [Midashi](https://github.com/jannikmenzel/mid/releases?q=midashi&expanded=true) or [Midmark](https://github.com/jannikmenzel/mid/releases?q=midmark&expanded=true). Older versions are in the former repositories of [Midas](https://github.com/jannikmenzel/midas/releases) and [Midnight](https://github.com/jannikmenzel/midnight/releases).
 
 - **macOS:** open the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag the app into **Applications**. The apps are not notarized, so allow them once under **System Settings / Privacy & Security / Open Anyway**.
 - **Windows:** run the `x64-setup.exe`. The installer is not signed, so click **More info / Run anyway** if SmartScreen warns.
@@ -181,6 +181,7 @@ claude mcp add midas -- /Applications/Midas.app/Contents/MacOS/midas-mcp
 claude mcp add midnight -- /Applications/Midnight.app/Contents/MacOS/midnight-mcp
 claude mcp add midori -- /Applications/Midori.app/Contents/MacOS/midori-mcp
 claude mcp add midashi -- /Applications/Midashi.app/Contents/MacOS/midashi-mcp
+claude mcp add midmark -- /Applications/Midmark.app/Contents/MacOS/midmark-mcp
 ```
 
 ## Development
