@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/hero.webp" alt="Mid: Midas, Midnight, Midori, Midashi and Midmark side by side, in front a Midmark note with formulas" />
+<img src="docs/hero.webp" alt="Mid in large letters, continued by the endings of Midas, Midnight, Midori, Midashi and Midmark, next to the stacked windows of the five apps" />
 
 # Mid
 
