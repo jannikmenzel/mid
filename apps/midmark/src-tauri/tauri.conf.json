@@ -34,7 +34,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "REPLACE_WITH_UPDATER_PUBLIC_KEY",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZDN0JBQzY5NEMzQzMxMUEKUldRYU1UeE1hYXg3YklaVUdJV2p1NzVrMXJJVEYzSVd5QWJra2hjSEdTNlg2OU9iZHVzQWs3YU4K",
       "endpoints": [
         "https://mid.jannikmenzel.me/midmark/latest.json"
       ]
