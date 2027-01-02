@@ -15,6 +15,7 @@ import {
   Landmark,
   LayoutDashboard,
   LayoutGrid,
+  LayoutTemplate,
   Link,
   ListChecks,
   Moon,
@@ -29,6 +30,7 @@ import {
   TrendingUp,
   Users,
   Utensils,
+  WandSparkles,
 } from "@lucide/astro";
 import type { Os, Variant } from "../lib/downloads";
 export { REPO } from "../lib/downloads";
@@ -210,6 +212,8 @@ export const apps: Record<Slug, App> = {
       { id: "editor", icon: FileText },
       { id: "links", icon: Link },
       { id: "tags", icon: Tags },
+      { id: "templates", icon: LayoutTemplate },
+      { id: "formatting", icon: WandSparkles },
       { id: "history", icon: History },
       { id: "sync", icon: KeyRound },
     ],

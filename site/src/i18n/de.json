@@ -173,6 +173,8 @@
         "editor": { "title": "Editor", "text": "Tabellen, Aufgaben, Callouts und eingebettete Notizen." },
         "links": { "title": "Links", "text": "Sie ziehen mit, wenn du eine Notiz umbenennst." },
         "tags": { "title": "Tags", "text": "Auch verschachtelt, direkt im Text." },
+        "templates": { "title": "Vorlagen", "text": "Neue Notizen mit fertigem Aufbau, Titel und Datum." },
+        "formatting": { "title": "Formatieren", "text": "Ein Klick richtet Tabellen, Listen und Leerzeilen aus." },
         "history": { "title": "Verlauf und Git", "text": "Frühere Texte jeder Notiz, dazu Commit, Pull und Push." },
         "sync": { "title": "Verschlüsselter Sync", "text": "Über deinen WebDAV-Ordner. Der Server sieht keine Inhalte." }
       },

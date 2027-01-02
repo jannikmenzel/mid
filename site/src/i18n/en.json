@@ -173,6 +173,8 @@
         "editor": { "title": "Editor", "text": "Tables, tasks, callouts and embedded notes." },
         "links": { "title": "Links", "text": "They follow when you rename a note." },
         "tags": { "title": "Tags", "text": "Nested too, right in the text." },
+        "templates": { "title": "Templates", "text": "New notes with a ready structure, title and date." },
+        "formatting": { "title": "Formatting", "text": "One click lines up tables, lists and empty lines." },
         "history": { "title": "History and Git", "text": "Earlier texts of every note, plus commit, pull and push." },
         "sync": { "title": "Encrypted sync", "text": "Through your WebDAV folder. The server sees no content." }
       },

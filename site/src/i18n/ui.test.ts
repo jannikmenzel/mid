@@ -22,6 +22,10 @@ describe("translations", () => {
     }
   });
 
+  it.each(Object.entries(de.apps))("have eight areas for %s", (_, app) => {
+    expect(Object.keys(app.areas)).toHaveLength(8);
+  });
+
   it("throws on a missing key", () => {
     expect(() => t("de", "nope.missing")).toThrow('Missing translation "nope.missing" for "de"');
   });
