@@ -9,7 +9,7 @@ use crate::links::{self, Places};
 use crate::vault::{self, title_of};
 
 const LIMIT: i64 = 40;
-const INDEX_VERSION: u32 = 2;
+const INDEX_VERSION: u32 = 3;
 
 #[derive(Debug, Serialize, JsonSchema, PartialEq)]
 pub struct Hit {

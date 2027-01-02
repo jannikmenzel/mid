@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 
 use mid_core::{msg, tr, AppError, AppResult, AppState};
 use schemars::JsonSchema;
@@ -9,6 +9,7 @@ use serde::Serialize;
 use crate::{mirror, vault};
 
 const COMMITS: &str = "10";
+const ONLINE: &[&str] = &["pull", "push", "restore"];
 const OWN_COMMANDS: &str = r"^filter\..*\.(clean|smudge|process)$";
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -44,7 +45,7 @@ fn search_path() -> Option<OsString> {
     std::env::join_paths(dirs).ok()
 }
 
-fn git(root: &Path, args: &[&str]) -> AppResult<String> {
+fn run(root: &Path, args: &[&str]) -> AppResult<Output> {
     let mut command = Command::new("git");
     command
         .args([
@@ -52,6 +53,8 @@ fn git(root: &Path, args: &[&str]) -> AppResult<String> {
             "core.fsmonitor=false",
             "-c",
             "core.quotepath=false",
+            "-c",
+            "log.showSignature=false",
             "--literal-pathspecs",
             "-C",
         ])
@@ -61,23 +64,34 @@ fn git(root: &Path, args: &[&str]) -> AppResult<String> {
         .env("GIT_CEILING_DIRECTORIES", root.parent().unwrap_or(root))
         .env("GIT_OPTIONAL_LOCKS", "0")
         .stdin(Stdio::null());
+    if !args.first().is_some_and(|name| ONLINE.contains(name)) {
+        command.env("GIT_NO_LAZY_FETCH", "1");
+    }
     if let Some(path) = search_path() {
         command.env("PATH", path);
     }
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
-    let done = command
+    command
         .output()
-        .map_err(|_| msg(tr!("Git is not installed", "Git ist nicht installiert")))?;
-    if done.status.success() {
-        return Ok(String::from_utf8_lossy(&done.stdout).into_owned());
-    }
+        .map_err(|_| msg(tr!("Git is not installed", "Git ist nicht installiert")))
+}
+
+fn said(done: &Output) -> AppError {
     let said = [&done.stderr, &done.stdout]
         .map(|text| String::from_utf8_lossy(text).trim().to_string())
         .into_iter()
         .find(|text| !text.is_empty())
         .unwrap_or_else(|| "git".into());
-    Err(msg(said))
+    msg(said)
+}
+
+fn git(root: &Path, args: &[&str]) -> AppResult<String> {
+    let done = run(root, args)?;
+    match done.status.success() {
+        true => Ok(String::from_utf8_lossy(&done.stdout).into_owned()),
+        false => Err(said(&done)),
+    }
 }
 
 fn repository(state: &AppState) -> AppResult<Option<PathBuf>> {
@@ -98,8 +112,8 @@ fn needed(state: &AppState) -> AppResult<PathBuf> {
     })
 }
 
-fn is_trusted(root: &Path) -> bool {
-    git(
+fn is_trusted(root: &Path) -> AppResult<bool> {
+    let found = run(
         root,
         &[
             "config",
@@ -108,16 +122,18 @@ fn is_trusted(root: &Path) -> bool {
             "--get-regexp",
             OWN_COMMANDS,
         ],
-    )
-    .map_or(true, |found| {
-        !found
+    )?;
+    match found.status.code() {
+        Some(0) => Ok(!String::from_utf8_lossy(&found.stdout)
             .lines()
-            .any(|line| line.starts_with("local") || line.starts_with("worktree"))
-    })
+            .any(|line| line.starts_with("local") || line.starts_with("worktree"))),
+        Some(1) => Ok(true),
+        _ => Err(said(&found)),
+    }
 }
 
 fn checked(root: &Path) -> AppResult<()> {
-    if is_trusted(root) {
+    if is_trusted(root)? {
         return Ok(());
     }
     Err(msg(tr!(
@@ -308,7 +324,11 @@ pub async fn git_unstage(state: &AppState, paths: Vec<String>) -> AppResult<()> 
 
 pub async fn git_discard(state: &AppState, path: String) -> AppResult<()> {
     let root = needed(state)?;
-    mirror::refresh(&*state.conn()?)?;
+    {
+        let conn = state.conn()?;
+        mirror::refresh(&conn)?;
+        mirror::keep_current(&conn, &path)?;
+    }
     take_back(&root, &path)
 }
 
@@ -447,6 +467,82 @@ mod tests {
         mac.put("a.md", "two\n");
         assert!(status(&mac.0).is_err());
         assert!(mac.text("ran").is_none());
+    }
+
+    #[cfg(unix)]
+    fn program(folder: &Folder) -> (String, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let (script, ran) = (folder.0.join("run.sh"), folder.0.join("ran"));
+        folder.put("run.sh", &format!("#!/bin/sh\ntouch '{}'\n", ran.display()));
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        (script.to_str().unwrap().to_string(), ran)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_signed_commit_runs_no_program_on_opening() {
+        let ((_server, mac, _), tools) = (pair(), Folder::new());
+        let (script, ran) = program(&tools);
+        let head = git(&mac.0, &["cat-file", "commit", "HEAD"]).unwrap();
+        let signed = head.replacen(
+            "\n\n",
+            "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\n",
+            1,
+        );
+        mac.put("signed", &signed);
+        let id = git(
+            &mac.0,
+            &["hash-object", "-t", "commit", "-w", "--literally", "signed"],
+        )
+        .unwrap();
+        git(&mac.0, &["update-ref", "HEAD", id.trim()]).unwrap();
+        git(&mac.0, &["config", "log.showSignature", "true"]).unwrap();
+        git(&mac.0, &["config", "gpg.program", &script]).unwrap();
+        assert_eq!(status(&mac.0).unwrap().commits.len(), 1);
+        assert!(!ran.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn opening_fetches_nothing_that_is_missing() {
+        let ((_server, mac, _), tools) = (pair(), Folder::new());
+        let (script, ran) = program(&tools);
+        let tree = git(&mac.0, &["rev-parse", "HEAD^{tree}"]).unwrap();
+        for (key, value) in [
+            ("core.repositoryformatversion", "1"),
+            ("extensions.partialClone", "origin"),
+            ("remote.origin.promisor", "true"),
+            ("remote.origin.uploadpack", script.as_str()),
+        ] {
+            git(&mac.0, &["config", key, value]).unwrap();
+        }
+        let (folder, name) = tree.trim().split_at(2);
+        std::fs::remove_file(mac.0.join(".git/objects").join(folder).join(name)).unwrap();
+        let _ = status(&mac.0);
+        assert!(!ran.exists());
+    }
+
+    #[test]
+    fn settings_that_cannot_be_read_are_not_trusted() {
+        let (_server, mac, _) = pair();
+        assert!(is_trusted(&mac.0).unwrap());
+        mac.put(".git/config", "[broken");
+        assert!(is_trusted(&mac.0).is_err());
+    }
+
+    #[test]
+    fn a_change_taken_back_right_after_another_is_kept_too() {
+        let (_server, mac, _) = pair();
+        let state = mac.state();
+        for text in ["two\n", "three\n"] {
+            mac.put("a.md", text);
+            tauri::async_runtime::block_on(git_discard(&state, "a.md".into())).unwrap();
+            assert_eq!(mac.text("a.md").unwrap(), "one\n");
+        }
+        let kept = crate::notes::list_versions(&state.conn().unwrap(), "a.md".into()).unwrap();
+        for text in ["two\n", "three\n"] {
+            assert!(kept.iter().any(|version| version.text == text), "{text}");
+        }
     }
 
     #[test]

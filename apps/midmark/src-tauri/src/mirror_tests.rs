@@ -64,6 +64,34 @@ fn many_missing_files_are_not_taken_for_deleted() {
     assert_eq!(list_notes(&state.conn().unwrap()).unwrap(), ["a.md"]);
 }
 
+#[test]
+fn many_missing_attachments_can_be_accepted() {
+    let folder = Folder::new();
+    for i in 0..20 {
+        folder.put(&format!("m/{i}.png"), &format!("pixels {i}"));
+    }
+    folder.put("a.md", "a");
+    let state = folder.state();
+    before_sync(&state).unwrap();
+    std::fs::rename(folder.0.join("m"), folder.0.join(".away")).unwrap();
+    assert!(before_sync(&state).is_err());
+    assert_eq!(refresh(&state.conn().unwrap()).unwrap().missing, 20);
+    folder.put("a.md", "still taken in");
+    refresh(&state.conn().unwrap()).unwrap();
+    assert_ne!(
+        row(&state.conn().unwrap(), "notes", &id_of("a.md"))
+            .unwrap()
+            .unwrap()
+            .sha256,
+        hash(b"a")
+    );
+    assert_eq!(for_sync(&state.conn().unwrap()).unwrap().len(), 20);
+    assert_eq!(accept_missing(&state.conn().unwrap()).unwrap().missing, 0);
+    before_sync(&state).unwrap();
+    assert!(for_sync(&state.conn().unwrap()).unwrap().is_empty());
+    assert_eq!(list_notes(&state.conn().unwrap()).unwrap(), ["a.md"]);
+}
+
 fn backdate(path: &Path) {
     let file = std::fs::File::options().write(true).open(path).unwrap();
     file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000))

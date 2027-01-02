@@ -1,3 +1,4 @@
+import type { Input } from "@lezer/common";
 import type { BlockContext, Element, InlineContext, Line, MarkdownConfig } from "@lezer/markdown";
 import { styleTags, tags } from "@lezer/highlight";
 
@@ -6,6 +7,9 @@ const BACKSLASH = 92;
 const SPACE = /\s/;
 const LETTER = /^\p{L}/u;
 const WORD = /[\p{L}\p{N}_/-]/u;
+
+export const FRONT_OPEN = /^\uFEFF?---\s*$/;
+const FRONT_KEY = /^[\p{L}\p{N}_ ."'-]+:/u;
 
 const HighlightDelimiter = { resolve: "Highlight", mark: "HighlightMark" };
 
@@ -89,9 +93,12 @@ function parseBlockMath(cx: BlockContext, line: Line): boolean {
 }
 
 function parseFront(cx: BlockContext, line: Line): boolean {
-  if (cx.lineStart !== 0 || !/^---\s*$/.test(line.text) || !/^[\w -]+:/.test(cx.peekLine())) return false;
+  if (cx.lineStart !== 0 || !FRONT_OPEN.test(line.text) || !FRONT_KEY.test(cx.peekLine())) return false;
+  const { input } = cx as unknown as { input: Input };
+  const closed = /\n---[^\S\n]*(?:\n|$)/.test(input.read(0, input.length));
   let to = line.text.length;
   while (cx.nextLine()) {
+    if (!closed && !line.text.trim()) break;
     to = cx.lineStart + line.text.length;
     if (!/^---\s*$/.test(line.text)) continue;
     cx.nextLine();

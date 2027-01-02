@@ -41,4 +41,9 @@ describe("the syntax of notes", () => {
     expect(found("---\ntags: a\n---\ntext", "FrontMatter", "Paragraph")).toEqual(["FrontMatter: ---\ntags: a\n---", "Paragraph: text"]);
     expect(found("a\n\n---\ntags: a\n---", "FrontMatter")).toEqual([]);
   });
+
+  it("reads front matter with any names and never takes the note for it", () => {
+    for (const head of ["---\nÜbung: a\n---", "---\n\"a b\": 1\n\nc.d: 2\n---", "\uFEFF---\na: 1\n---"]) expect(found(`${head}\ntext`, "FrontMatter", "Paragraph")).toEqual([`FrontMatter: ${head}`, "Paragraph: text"]);
+    expect(found("---\nNote: a\n\ntext\n\n# H", "FrontMatter", "Paragraph", "ATXHeading1")).toEqual(["FrontMatter: ---\nNote: a", "Paragraph: text", "ATXHeading1: # H"]);
+  });
 });

@@ -548,4 +548,16 @@ describe("Midmark", () => {
     await act(async () => void fireEvent.blur(field));
     await waitFor(() => expect(field.value).toContain("al \\alpha"));
   });
+
+  it("keeps the text before formatting in the history", async () => {
+    start({ "Garden.md": "a\n\n\nb" });
+    await open("Garden");
+    await view("a\n\n\nb");
+    await press("Format note");
+    await view("a\n\nb\n");
+    expect(backend.versions.map((version) => version.text)).toContain("a\n\n\nb");
+    await press("Format note");
+    expect(await screen.findByText("Already formatted")).toBeTruthy();
+    expect(backend.versions).toHaveLength(1);
+  });
 });

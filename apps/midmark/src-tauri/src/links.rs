@@ -17,24 +17,57 @@ pub struct Link {
     pub kind: Kind,
 }
 
+fn behind_marker(line: &str) -> Option<&str> {
+    let digits = line.bytes().take_while(u8::is_ascii_digit).count();
+    let marks: &[char] = match digits {
+        0 => &['-', '*', '+'],
+        1..=9 => &['.', ')'],
+        _ => return None,
+    };
+    line[digits..]
+        .strip_prefix(marks)
+        .filter(|rest| rest.starts_with([' ', '\t']))
+}
+
+fn body_of(line: &str, in_code: bool) -> &str {
+    let mut body = line.trim_start_matches([' ', '\t', '>']);
+    while let Some(rest) = behind_marker(body).filter(|_| !in_code) {
+        body = rest.trim_start_matches([' ', '\t', '>']);
+    }
+    body
+}
+
+fn width(line: &str, body: &str) -> usize {
+    line[..line.len() - body.len()]
+        .chars()
+        .fold(0, |at, c| if c == '\t' { at / 4 * 4 + 4 } else { at + 1 })
+}
+
 pub fn prose(text: &str) -> Vec<Range<usize>> {
     let mut found = Vec::new();
-    let mut fence: Option<(char, usize)> = None;
+    let mut fence: Option<(char, usize, usize)> = None;
     let mut at = 0;
     for line in text.split_inclusive('\n') {
         let start = at;
         at += line.len();
-        let body = line.trim_start_matches([' ', '\t', '>']);
+        let inner = body_of(line, true);
+        if fence
+            .is_some_and(|(_, _, indent)| !inner.trim().is_empty() && width(line, inner) < indent)
+        {
+            fence = None;
+        }
+        let body = body_of(line, fence.is_some());
         let mark = body.chars().next().filter(|c| matches!(c, '`' | '~'));
         let run = mark.map_or(0, |c| body.chars().take_while(|x| *x == c).count());
-        if let Some((open, length)) = fence {
+        if let Some((open, length, _)) = fence {
             if mark == Some(open) && run >= length && body[run..].trim().is_empty() {
                 fence = None;
             }
             continue;
         }
         if let Some(mark) = mark.filter(|c| run >= 3 && !(*c == '`' && body[run..].contains('`'))) {
-            fence = Some((mark, run));
+            let listed = body.len() < inner.len();
+            fence = Some((mark, run, if listed { width(line, body) } else { 0 }));
             continue;
         }
         let mut from = 0;
@@ -263,6 +296,24 @@ impl Places {
     }
 }
 
+fn way(source: &str, target: &str) -> String {
+    let own: Vec<&str> = folder_of(source)
+        .split('/')
+        .filter(|p| !p.is_empty())
+        .collect();
+    let other: Vec<&str> = target.split('/').collect();
+    let shared = own
+        .iter()
+        .zip(&other[..other.len() - 1])
+        .take_while(|(a, b)| a == b)
+        .count();
+    format!(
+        "{}{}",
+        "../".repeat(own.len() - shared),
+        other[shared..].join("/")
+    )
+}
+
 fn written(places: &Places, source: &str, target: &str, kind: Kind) -> String {
     let plain = |path: &str| match is_note(path) {
         true => path[..path.len() - 3].to_string(),
@@ -270,26 +321,14 @@ fn written(places: &Places, source: &str, target: &str, kind: Kind) -> String {
     };
     match kind {
         Kind::Wiki => {
-            let short = plain(name_of(target));
-            if places.resolve(source, &short) == Some(target) {
-                short
-            } else {
-                plain(target)
-            }
+            let whole = plain(target);
+            let found = [name_of(&whole), &whole]
+                .into_iter()
+                .find(|name| places.resolve(source, name) == Some(target));
+            found.map_or_else(|| way(source, &whole), str::to_string)
         }
         Kind::Markdown | Kind::Angled => {
-            let own: Vec<&str> = folder_of(source)
-                .split('/')
-                .filter(|p| !p.is_empty())
-                .collect();
-            let other: Vec<&str> = target.split('/').collect();
-            let shared = own
-                .iter()
-                .zip(&other[..other.len() - 1])
-                .take_while(|(a, b)| a == b)
-                .count();
-            let up = "../".repeat(own.len() - shared);
-            let path = encode(&format!("{up}{}", other[shared..].join("/")));
+            let path = encode(&way(source, target));
             match kind {
                 Kind::Angled => path.replace("%20", " "),
                 _ => path,
@@ -353,6 +392,28 @@ mod tests {
             names(text),
             ["A", "b.pdf", "C", "D", "Sub/E F.md", "G", "H"]
         );
+    }
+
+    #[test]
+    fn code_that_starts_behind_a_list_marker_is_code() {
+        let text = "- ```\n  [[no]]\n  ```\n[[A]]\n> 1. ~~~\n>    [[no]]\n>    ~~~\n[[B]]\n- [ ] ``` [[C]]\n-```\n[[D]]";
+        assert_eq!(names(text), ["A", "B", "C", "D"]);
+    }
+
+    #[test]
+    fn code_in_a_list_ends_with_its_item() {
+        let text = "- ```\n  [[no]]\n\nlater [[A]]\n1. ```\n\t[[no]]\n   ```\n   [[B]]\n> - ```\n>   [[no]]\n> [[C]]";
+        assert_eq!(names(text), ["A", "B", "C"]);
+    }
+
+    #[test]
+    fn a_note_in_the_top_folder_is_not_mistaken_for_its_namesake() {
+        let paths = ["Old.md", "A/Note.md", "A/Other.md"];
+        let written = rename("[[Old]]", "A/Other.md", &paths, "Old.md", "Note.md");
+        assert_eq!(written, Some("[[../Note]]".into()));
+        let paths = ["Note.md", "X/A/Note.md", "A/Old.md", "X/o.md"];
+        let written = rename("[[Old]]", "X/o.md", &paths, "A/Old.md", "A/Note.md");
+        assert_eq!(written, Some("[[../A/Note]]".into()));
     }
 
     #[test]

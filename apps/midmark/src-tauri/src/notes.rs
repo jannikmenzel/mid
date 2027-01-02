@@ -79,6 +79,20 @@ fn obsidian(root: &Path, file: &str, key: &str) -> Option<String> {
     (vault::is_plain(&folder) && root.join(&folder).is_dir()).then_some(folder)
 }
 
+fn adopt(conn: &Connection, root: &Path) -> AppResult<()> {
+    let own = [
+        (folders::NOTES, "app.json", "newFileFolderPath"),
+        (folders::MEDIA, "app.json", "attachmentFolderPath"),
+        (folders::TEMPLATES, "templates.json", "folder"),
+    ];
+    for (setting, file, key) in own {
+        let folder = obsidian(root, file, key).unwrap_or_default();
+        settings::set(conn, setting, &folder)?;
+    }
+    settings::set(conn, folders::TAGS, "")?;
+    settings::set(conn, folders::TITLES, "")
+}
+
 pub async fn open_vault(state: &AppState, path: String) -> AppResult<Option<Vault>> {
     let conn = state.conn()?;
     if settings::get(&conn, vault::KEY)?.as_deref() != Some(path.as_str()) {
@@ -97,19 +111,9 @@ pub async fn open_vault(state: &AppState, path: String) -> AppResult<Option<Vaul
         let tx = begin(&conn)?;
         if !same {
             mirror::forget(&tx)?;
+            adopt(&tx, root)?;
         }
         settings::set(&tx, vault::KEY, &path)?;
-        let own = [
-            (folders::NOTES, "app.json", "newFileFolderPath"),
-            (folders::MEDIA, "app.json", "attachmentFolderPath"),
-            (folders::TEMPLATES, "templates.json", "folder"),
-        ];
-        for (setting, file, key) in own {
-            let folder = obsidian(root, file, key).unwrap_or_default();
-            settings::set(&tx, setting, &folder)?;
-        }
-        settings::set(&tx, folders::TAGS, "")?;
-        settings::set(&tx, folders::TITLES, "")?;
         tx.commit()?;
         sync::forget_state(&state.dir)?;
     }
@@ -485,11 +489,23 @@ mod tests {
         let state = first.state();
         let base = hash(b"one");
         save_note(&state.conn().unwrap(), "a.md".into(), "two".into(), base).unwrap();
+        let chosen = [
+            (folders::NOTES, "In"),
+            (folders::MEDIA, "Media"),
+            (folders::TAGS, "[]"),
+            (folders::TITLES, "[]"),
+        ];
+        for (key, value) in chosen {
+            settings::set(&state.conn().unwrap(), key, value).unwrap();
+        }
         block(open_vault(&state, second.0.to_str().unwrap().to_string())).unwrap();
         let conn = state.conn().unwrap();
         let kept = list_versions(&conn, "a.md".into()).unwrap();
         assert_eq!(kept[0].text, "one");
         assert_eq!(list_notes(&conn).unwrap(), ["a.md"]);
+        for (key, value) in chosen {
+            assert_eq!(folders::get(&conn, key).unwrap(), value);
+        }
     }
 
     #[test]

@@ -2,7 +2,7 @@ import { markdownLanguage } from "@codemirror/lang-markdown";
 import { ChangeSet, Text } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 import type { MarkdownParser } from "@lezer/markdown";
-import { notesSyntax } from "../editor/syntax";
+import { FRONT_OPEN, notesSyntax } from "../editor/syntax";
 import { type Align, gridOf, readCells } from "../editor/table";
 
 interface TextEdit {
@@ -25,7 +25,8 @@ interface Gap {
   insert: string;
 }
 
-const SOLID = new Set(["FencedCode", "CodeBlock", "FrontMatter", "HTMLBlock", "CommentBlock"]);
+const SOLID = new Set(["FencedCode", "CodeBlock", "FrontMatter", "HTMLBlock", "CommentBlock", "ProcessingInstructionBlock"]);
+const RAW = new Set(["HTMLBlock", "CommentBlock", "ProcessingInstructionBlock"]);
 const EMBED = /!\[\[[^\][\n]+\]\]/g;
 const LIST = /^\s*(?:[-*+]|\d+[.)])(?:\s|$)/;
 
@@ -37,6 +38,7 @@ const isHeading = (line: string) => /^#{1,6}(\s|$)/.test(line);
 const isRule = (line: string) => /^(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(line);
 const isTable = (lines: string[], at: number) => lines[at].includes("|") && /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[at + 1] ?? "") && lines[at + 1].includes("|");
 const isEmbed = (line: string) => line.includes("![[") && blank(line.replace(EMBED, ""));
+const opensComment = (line: string) => /^\s*%%/.test(line) && line.split("%%").length % 2 === 0;
 const opensMath = (line: string) => line.replace(/`[^`]*`/g, "").split("$$").length % 2 === 0;
 
 function paddedTable(cells: string[][], aligns: Align[], prefix: string): string {
@@ -144,6 +146,13 @@ function closingFence(lines: string[], at: number): number {
   return fence ? closing(lines, at, (line) => line.trim().startsWith(fence) && !line.trim().replaceAll(fence[0], "")) : -1;
 }
 
+function rawBlocks(text: string): Map<number, number> {
+  const doc = Text.of(text.split("\n"));
+  const found = new Map<number, number>();
+  parser.parse(text).iterate({ enter: ({ name, from, to }) => void (RAW.has(name) && found.set(doc.lineAt(from).number - 1, doc.lineAt(to).number - 1)) });
+  return found;
+}
+
 function lastOf(kind: Kind, lines: string[], at: number, end: number): number {
   const fence = closingFence(lines, at);
   if (kind === "code") return fence < 0 ? end : fence;
@@ -152,7 +161,7 @@ function lastOf(kind: Kind, lines: string[], at: number, end: number): number {
     while (last < end && lines[last + 1].includes("|")) last++;
     return last;
   }
-  return kind === "text" ? Math.max(at, fence, opensMath(lines[at]) ? closing(lines, at, (line) => line.includes("$$")) : -1) : at;
+  return kind === "text" ? Math.max(at, fence, opensMath(lines[at]) ? closing(lines, at, (line) => line.includes("$$")) : -1, opensComment(lines[at]) ? closing(lines, at, (line) => line.includes("%%")) : -1) : at;
 }
 
 function breaksList(lines: string[], at: number): boolean {
@@ -161,13 +170,13 @@ function breaksList(lines: string[], at: number): boolean {
   return /^\s*(?!1[.)])\d+[.)]\s/.test(lines[next] ?? "") || /^[ \t]+\S/.test(lines[at + 1] ?? "");
 }
 
-function partsOf(lines: string[]): { parts: Part[]; gaps: Gap[] } {
+function partsOf(lines: string[], raw: Map<number, number>): { parts: Part[]; gaps: Gap[] } {
   const parts: Part[] = [];
   const gaps: Gap[] = [];
   let listed = false;
   let end = lines.length - 1;
   while (end > 0 && blank(lines[end])) end--;
-  const front = lines[0] === "---" ? closing(lines, 0, (line) => line === "---") : -1;
+  const front = FRONT_OPEN.test(lines[0]) ? closing(lines, 0, (line) => /^---\s*$/.test(line)) : -1;
   if (front > 0) parts.push({ kind: "front", first: 0, last: front });
   for (let at = front + 1; at < lines.length; at++) {
     if (blank(lines[at])) continue;
@@ -176,7 +185,7 @@ function partsOf(lines: string[]): { parts: Part[]; gaps: Gap[] } {
     const apart = before ? at - before.last - 1 : 0;
     const flush = !/^[ \t]/.test(line);
     const kind: Kind = fenceOf(line) ? "code" : isHeading(line) ? "heading" : line.startsWith(">") ? "quote" : flush && isTable(lines, at) ? "table" : isRule(line) ? "rule" : "text";
-    const last = lastOf(kind, lines, at, end);
+    const last = Math.max(lastOf(kind, lines, at, end), raw.get(at) ?? -1);
     const joins = before && ((kind === "text" && before.kind === "text") || (apart === 0 && before.kind === "quote" && (kind === "quote" || kind === "text")));
     const item = LIST.test(line);
     if (joins) {
@@ -201,7 +210,7 @@ function space(text: string): ChangeSet {
     starts.push(length);
     length += line.length + 1;
   }
-  const { parts, gaps } = partsOf(lines);
+  const { parts, gaps } = partsOf(lines, rawBlocks(text));
   const edits: TextEdit[] = [];
   const put = (from: number, to: number, insert: string) => text.slice(from, to) !== insert && edits.push({ from, to, insert });
   const endOf = (line: number) => starts[line] + lines[line].length;

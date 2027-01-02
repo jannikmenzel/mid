@@ -337,11 +337,16 @@ export default function App() {
     });
   const formatOpen = async (within = "") => {
     const open = editor.current;
-    if (!open?.path.startsWith(within) || (open.view.state.readOnly && open.view.state.facet(noteMode) !== "read")) return null;
+    const writable = () => editor.current?.view === open?.view && (!open?.view.state.readOnly || open.view.state.facet(noteMode) === "read");
+    if (!open?.path.startsWith(within) || !writable()) return null;
     const { formatNote } = await import("./lib/format");
-    const changes = formatNote(open.view.state.doc.toString());
-    if (!changes.empty) open.view.dispatch({ changes, userEvent: "input.format" });
-    return { path: open.path, changed: !changes.empty };
+    const read = () => formatNote(open.view.state.doc.toString());
+    if (read().empty) return { path: open.path, changed: false };
+    const { textOf } = await import("./editor/create");
+    const kept = await attempt(async () => (await api.keepVersion(open.path, textOf(open.view.state)), true));
+    if (!kept || !writable()) return null;
+    open.view.dispatch({ changes: read(), userEvent: "input.format" });
+    return { path: open.path, changed: true };
   };
   const format = async () => {
     const done = await formatOpen();

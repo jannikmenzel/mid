@@ -45,3 +45,11 @@ it("sets code and tables in a quote apart", () => {
   expect(format("> a\n> ```\n> * x  \n> ```\n> b\n")).toBe("> a\n>\n> ```\n> * x  \n> ```\n>\n> b\n");
   expect(format("> [!tip] T\n> |a|\n> |-|\n> |1|\n")).toBe("> [!tip] T\n> | a   |\n> | --- |\n> | 1   |\n");
 });
+
+it("leaves HTML and comments alone", () => {
+  for (const text of ["<pre>\n# a\n\n\n\nb\n</pre>\n", "<!--\n# a\n\n\n\nb\n-->\n", "text\n\n%%\n# a\n\n\n\nb\n%%\n\nmore\n", "<div>\n# a\n</div>\n"]) expect(format(text)).toBe(text);
+});
+
+it("reads the front matter like the editor", () => {
+  for (const text of ["--- \na: 1\nb:\n  - c\n---  \n\ntext\n", "\uFEFF---\na: 1\n---\n\ntext\n"]) expect(format(text)).toBe(text);
+});

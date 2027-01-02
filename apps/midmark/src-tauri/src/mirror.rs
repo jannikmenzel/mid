@@ -148,6 +148,18 @@ pub fn keep(conn: &Connection, id: &str, text: &str, origin: &str) -> AppResult<
     Ok(())
 }
 
+pub fn keep_current(conn: &Connection, path: &str) -> AppResult<()> {
+    let id = id_of(path);
+    let current: Option<(String, String)> = conn
+        .query_row(
+            "SELECT text, origin FROM notes WHERE id = ?1 AND deleted = 0",
+            [&id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    current.map_or(Ok(()), |(text, origin)| keep(conn, &id, &text, &origin))
+}
+
 pub fn put_note(
     conn: &Connection,
     path: &str,
@@ -322,13 +334,21 @@ fn settle(conn: &Connection, accept: bool) -> AppResult<Refresh> {
     };
     let root = Path::new(&root);
     let listing = vault::list(root)?;
-    let known = known(&tx, true)?;
-    let notes: Vec<Entry> = listing
+    let (notes, others): (Vec<Entry>, Vec<Entry>) = listing
         .files
         .iter()
-        .filter(|file| is_note(&file.path))
         .cloned()
-        .collect();
+        .partition(|file| is_note(&file.path));
+    let attached = known(&tx, false)?;
+    let lost = gone(&others, &attached);
+    let held = match !accept && too_many(lost.len(), attached.len()) {
+        true => lost.len(),
+        false => 0,
+    };
+    if accept {
+        drop_missing(&tx, "attachments", lost)?;
+    }
+    let known = known(&tx, true)?;
     let mut taken = HashSet::new();
     for file in &notes {
         let id = id_of(&file.path);
@@ -344,7 +364,7 @@ fn settle(conn: &Connection, accept: bool) -> AppResult<Refresh> {
         tx.commit()?;
         return Ok(Refresh {
             revision: revision(&listing),
-            missing: count,
+            missing: count + held,
             failed: Vec::new(),
         });
     }
@@ -358,7 +378,7 @@ fn settle(conn: &Connection, accept: bool) -> AppResult<Refresh> {
     tx.commit()?;
     Ok(Refresh {
         revision: revision(&vault::list(root)?),
-        missing: 0,
+        missing: held,
         failed,
     })
 }

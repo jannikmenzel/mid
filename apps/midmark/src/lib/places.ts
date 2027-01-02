@@ -17,6 +17,14 @@ function relative(source: string, name: string): string {
   return parts.join("/");
 }
 
+function way(source: string, path: string): string {
+  const own = folderOf(source).split("/").filter(Boolean);
+  const other = path.split("/");
+  let shared = 0;
+  while (shared < own.length && shared < other.length - 1 && own[shared] === other[shared]) shared++;
+  return "../".repeat(own.length - shared) + other.slice(shared).join("/");
+}
+
 export interface Target {
   name: string;
   heading: string | null;
@@ -54,10 +62,14 @@ export class Places {
   }
 
   shortest(source: string, path: string): string {
-    const plain = isNote(path) ? titleOf(path) : nameOf(path);
-    return this.resolve(source, plain) === path ? plain : path.replace(/\.md$/i, "");
+    const whole = path.replace(/\.md$/i, "");
+    return [nameOf(whole), whole].find((name) => this.resolve(source, name) === path) ?? way(source, whole);
   }
 }
+
+export const isAddress = (text: string) => /^[a-z][\w+.-]*:/i.test(text);
+export const addressOf = (text: string) => (isAddress(text) ? text : (/^[^/\s]+@[^/\s]+$/.test(text) ? "mailto:" : "https://") + text);
+export const headingOf = (url: string) => /#(.*)$/.exec(url)?.[1] || null;
 
 export function decodeTarget(url: string): string {
   const plain = url.replace(/^<|>$/g, "").replace(/[#?].*$/, "");

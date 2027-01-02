@@ -220,7 +220,14 @@ pub fn write(path: &Path, bytes: &[u8]) -> AppResult<()> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     let draft = path.with_file_name(format!(".{}.midmark", &hash(name.as_bytes())[..16]));
     let result = (|| -> std::io::Result<()> {
-        let mut file = std::fs::File::create(&draft)?;
+        match std::fs::remove_file(&draft) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        let mut file = std::fs::File::options()
+            .write(true)
+            .create_new(true)
+            .open(&draft)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         if let Ok(meta) = std::fs::metadata(path) {
@@ -309,6 +316,20 @@ mod tests {
     fn an_id_ignores_case_and_the_unicode_form() {
         assert_eq!(id_of("Notes/Ärger.md"), id_of("notes/A\u{308}RGER.md"));
         assert_ne!(id_of("a.md"), id_of("b.md"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn writing_does_not_follow_a_planted_link() {
+        let (folder, other) = (Folder::new(), Folder::new());
+        other.put("secret", "untouched");
+        let draft = format!(".{}.midmark", &hash(b"a.md")[..16]);
+        std::os::unix::fs::symlink(other.0.join("secret"), folder.0.join(&draft)).unwrap();
+        write(&folder.0.join("a.md"), b"text").unwrap();
+        assert_eq!(folder.text("a.md").unwrap(), "text");
+        assert!(!folder.0.join("a.md").is_symlink());
+        assert!(!folder.0.join(&draft).exists());
+        assert_eq!(other.text("secret").unwrap(), "untouched");
     }
 
     #[test]
