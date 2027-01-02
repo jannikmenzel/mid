@@ -170,11 +170,10 @@ Midmark opens a folder of Markdown files, an Obsidian vault included. With formu
 
 Platforms: macOS, Windows and Linux
 
-Status: in development, there is no download yet.
-
-- [Midmark](https://mid.jannikmenzel.me/en/midmark/): features
+- [Midmark](https://mid.jannikmenzel.me/en/midmark/): features and download
 - [Midmark auf Deutsch](https://mid.jannikmenzel.me/midmark/)
 - [Source code and README](https://github.com/jannikmenzel/mid/tree/main/apps/midmark)
+- [Releases](https://github.com/jannikmenzel/mid/releases?q=midmark&expanded=true)
 
 - Files: A folder of .md files that other programs can open too.
 - Editor: Tables, tasks, callouts and embedded notes.
