@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-02
+
 - Notes as plain `.md` files in a folder of your choice, with folders, tabs, back and forward, tags, templates and links that follow when a note is renamed
 - Editor with tables, callouts, tasks, checkboxes, options to pick from, code, formulas, Mermaid and TikZ diagrams and embedded notes, pictures and PDFs. Long paragraphs are justified and hyphenated. Obsidian vaults open as they are
 - Exercises: `> [!exercise]` sets off a task and its parts a), b), c), also in the answers below
