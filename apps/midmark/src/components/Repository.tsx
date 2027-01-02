@@ -91,7 +91,7 @@ export function Repository({ git, error, reload }: { git: Git | null; error: str
   const usual = usualMessage();
   const text = message?.trim() || usual;
   const commit = () => run("commit", () => api.gitCommit(text).then(() => setMessage(null)));
-  const { staged, changes, upstream, ahead, behind } = git;
+  const { staged, changes, upstream, ahead } = git;
   const dirty = staged.length + changes.length > 0;
   const files = new Set([...vault!.notes, ...vault!.files]);
   const actions = [
@@ -165,7 +165,6 @@ export function Repository({ git, error, reload }: { git: Git | null; error: str
           </IconButton>
         ))}
       </div>
-      {ahead + behind > 0 && <Meta className="text-xs text-muted" parts={[ahead > 0 && `${ahead} ↑`, behind > 0 && `${behind} ↓`]} />}
       {(failed ?? error) && <ErrorNote message={(failed ?? error)!} />}
       <div className="flex flex-col gap-1">
         <Section id="staged" title={t("Staged changes")} count={staged.length}>
