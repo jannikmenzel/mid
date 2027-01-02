@@ -158,9 +158,9 @@ export function Repository({ git, error, reload }: { git: Git | null; error: str
           if (dirty) void commit();
         }}
       />
-      <div role="toolbar" aria-label={t("Version control")} className="-mx-1 flex flex-wrap justify-between gap-y-0.5">
+      <div role="toolbar" aria-label={t("Version control")} className="flex gap-1">
         {actions.map(({ id, label, icon: Icon, off, run: start }) => (
-          <IconButton key={id} label={label} disabled={off || busy !== null} className="disabled:opacity-40" onClick={() => void start()}>
+          <IconButton key={id} label={label} disabled={off || busy !== null} className="flex-1 disabled:opacity-40" onClick={() => void start()}>
             <Icon className={cx("size-4 touch:size-5", busy === id && "animate-pulse")} />
           </IconButton>
         ))}
