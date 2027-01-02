@@ -8,46 +8,48 @@ import Screenshot from "./Screenshot.astro";
 
 type Props = { lang: Lang };
 const { lang } = Astro.props;
-const active = slugs.map((slug) => `.home-hero:has([value="${slug}"]:checked) [data-shot="${slug}"]`).join(",");
+const active = slugs.map((slug) => `.home-hero:has([value="${slug}"]:checked) [data-show="${slug}"]`).join(",");
 ---
 
 <style is:inline set:html={`${active}{visibility:visible;opacity:1}`}></style>
 
-<section class="home-hero relative isolate">
+<section class="home-hero relative isolate overflow-x-clip">
   <div class="sky sky-app" style={skyStyle({ sky: homeSky })} aria-hidden="true"></div>
-  <div class="reveal mx-auto grid max-w-6xl gap-10 px-4 pt-24 sm:px-6 md:grid-cols-[1fr_auto] md:items-end md:gap-16 md:pt-32">
-    <div>
+  <div class="mx-auto grid max-w-6xl px-4 pt-24 pb-8 sm:px-6 md:pt-32 md:pb-12 lg:grid-cols-[1fr_auto] lg:items-center lg:gap-x-12">
+    <div class="reveal">
       <h1 class="max-w-3xl font-serif text-5xl leading-[1.1] font-normal tracking-[-0.02em] text-balance md:text-7xl">{t(lang, "home.title")}</h1>
       <p class="mt-6 max-w-xl text-lg text-pretty text-fg/75">{t(lang, "home.lead")}</p>
       <div class="mt-9 flex flex-wrap gap-3">
-        <a href="#apps" class="primary inline-flex h-11 items-center gap-2 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
+        <a href="#apps" class="primary inline-flex h-11 items-center justify-center gap-2 max-lg:flex-1 rounded-lg px-5 font-medium text-accent-fg hover:opacity-90">
           <ArrowDown class="size-4" aria-hidden="true" />
           {t(lang, "home.apps")}
         </a>
-        <a href={REPO} class="raised inline-flex h-11 items-center gap-2 rounded-lg border border-line bg-panel px-5 hover:bg-subtle hover:bg-none">
+        <a href={REPO} class="raised inline-flex h-11 items-center justify-center gap-2 max-lg:flex-1 rounded-lg border border-line bg-panel px-5 hover:bg-subtle hover:bg-none">
           <GitHubIcon class="size-4" />
           {t(lang, "nav.source")}
         </a>
       </div>
     </div>
-    <fieldset class="hero-tiles grid grid-cols-4 gap-2 sm:gap-3 md:grid-cols-2">
-      <legend class="sr-only">{t(lang, "home.preview")}</legend>
+    <div class="relative max-lg:order-last max-lg:mt-6">
+      {slugs.map((slug) => <div data-show={slug} class="hero-glow sky-app max-lg:hidden" style={skyStyle(apps[slug])} aria-hidden="true" />)}
+      <fieldset class="rail flex flex-wrap gap-1 rounded-2xl border p-1.5 lg:w-80 lg:flex-col lg:rounded-3xl lg:p-2">
+        <legend class="sr-only">{t(lang, "home.preview")}</legend>
+        {
+          slugs.map((slug, index) => (
+            <label class="hero-tile">
+              <input type="radio" name="preview" value={slug} checked={index === 0} class="sr-only" />
+              <Image src={apps[slug].icon} alt="" width={44} height={44} loading="eager" class="size-10 lg:size-11" />
+              <span class="lg:font-serif lg:text-xl">{apps[slug].name}</span>
+              <span class="ml-auto hidden text-xs opacity-65 lg:block">{t(lang, `apps.${slug}.topic`)}</span>
+            </label>
+          ))
+        }
+      </fieldset>
+    </div>
+    <div class="hero-shots reveal mt-10 grid lg:col-span-2 lg:mt-14" style="animation-delay: 120ms">
       {
         slugs.map((slug, index) => (
-          <label class="hero-tile">
-            <input type="radio" name="preview" value={slug} checked={index === 0} class="sr-only" />
-            <Image src={apps[slug].icon} alt="" width={56} height={56} loading="eager" class="size-10 md:size-14" />
-            <span>{apps[slug].name}</span>
-          </label>
-        ))
-      }
-    </fieldset>
-  </div>
-  <div class="reveal mx-auto max-w-6xl px-4 pt-10 pb-8 sm:px-6 md:pt-14 md:pb-12" style="animation-delay: 120ms">
-    <div class="hero-shots grid">
-      {
-        slugs.map((slug, index) => (
-          <div data-shot={slug}>
+          <div data-show={slug}>
             <Screenshot image={apps[slug].overview} alt={`${apps[slug].name}: ${t(lang, `apps.${slug}.tagline`)}`} eager={index === 0} />
           </div>
         ))
@@ -55,3 +57,20 @@ const active = slugs.map((slug) => `.home-hero:has([value="${slug}"]:checked) [d
     </div>
   </div>
 </section>
+
+<script>
+  const choices = document.querySelector<HTMLFieldSetElement>(".home-hero fieldset")!;
+  const radios = [...choices.querySelectorAll<HTMLInputElement>("input")];
+  const shots = document.querySelector(".hero-shots")!;
+  let visible = false;
+  new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(shots);
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const timer = setInterval(() => {
+      if (!visible || document.hidden || choices.matches(":hover, :focus-within")) return;
+      const next = radios.findIndex((radio) => radio.checked) + 1;
+      radios[next % radios.length].checked = true;
+    }, 5000);
+    choices.addEventListener("change", () => clearInterval(timer), { once: true });
+  }
+</script>

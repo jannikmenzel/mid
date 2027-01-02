@@ -38,6 +38,7 @@
   },
   "apps": {
     "midas": {
+      "topic": "Finanzen",
       "tagline": "Private Finanzen, lokal auf Handy und Desktop.",
       "title": "Midas: Haushaltsbuch und Finanzen, lokal und Open Source",
       "description": "Midas verwaltet Konten, Ausgaben, Verträge und Depot ohne Cloud-Konto. Bank-Sync über FinTS und CSV-Import, für macOS, Windows, Linux und Android.",
@@ -67,6 +68,7 @@
       }
     },
     "midnight": {
+      "topic": "Buchhaltung",
       "tagline": "Lokale Buchhaltung für Selbstständige in Deutschland.",
       "title": "Midnight: Buchhaltung für Selbstständige, lokal und Open Source",
       "description": "Midnight schreibt Rechnungen und E-Rechnungen, erfasst Zeiten und Ausgaben und schätzt deine Einkommensteuer. Ohne Cloud-Konto, für macOS, Windows und Linux.",
@@ -96,6 +98,7 @@
       }
     },
     "midori": {
+      "topic": "Gesundheit",
       "tagline": "Ernährung, Fitness und Schlaf, lokal auf Handy und Desktop.",
       "title": "Midori: Ernährung, Fitness und Schlaf, lokal und Open Source",
       "description": "Midori führt dein Ernährungstagebuch und zeigt es neben Gewicht, Schritten, Trainings und Schlaf. Ohne Cloud-Konto, für macOS, Windows, Linux und Android.",
@@ -125,6 +128,7 @@
       }
     },
     "midashi": {
+      "topic": "Seiten und Aufgaben",
       "tagline": "Notizen, Aufgaben und Projekte als verknüpfte Seiten, lokal auf Handy und Desktop.",
       "title": "Midashi: Seiten, Typen und Links, lokal und Open Source",
       "description": "Midashi verbindet Notizen, Aufgaben und Projekte als Seiten mit Eigenschaften und Links. Ohne Cloud-Konto, mit verschlüsseltem Sync, für macOS, Windows, Linux und Android.",
@@ -154,6 +158,7 @@
       }
     },
     "midmark": {
+      "topic": "Markdown-Notizen",
       "tagline": "Markdown-Notizen in deinem eigenen Ordner.",
       "title": "Midmark: Markdown-Notizen, lokal und Open Source",
       "description": "Midmark öffnet einen Ordner mit Markdown-Dateien, auch einen Obsidian-Vault. Mit Formeln, Diagrammen, PDFs und verschlüsseltem Sync, für macOS, Windows und Linux.",

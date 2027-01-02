@@ -38,6 +38,7 @@
   },
   "apps": {
     "midas": {
+      "topic": "Finance",
       "tagline": "Local personal finance for phone and desktop.",
       "title": "Midas: Budgeting and personal finance, local and open source",
       "description": "Midas keeps track of accounts, spending, contracts and investments without a cloud account. Bank sync over FinTS and CSV import, for macOS, Windows, Linux and Android.",
@@ -67,6 +68,7 @@
       }
     },
     "midnight": {
+      "topic": "Bookkeeping",
       "tagline": "Local bookkeeping for freelancers in Germany.",
       "title": "Midnight: Bookkeeping for freelancers, local and open source",
       "description": "Midnight writes invoices and e-invoices, tracks time and expenses and estimates your income tax in Germany. No cloud account, for macOS, Windows and Linux.",
@@ -96,6 +98,7 @@
       }
     },
     "midori": {
+      "topic": "Health",
       "tagline": "Nutrition, fitness and sleep, local on phone and desktop.",
       "title": "Midori: Nutrition, fitness and sleep, local and open source",
       "description": "Midori keeps your food diary and shows it next to weight, steps, workouts and sleep. No cloud account, for macOS, Windows, Linux and Android.",
@@ -125,6 +128,7 @@
       }
     },
     "midashi": {
+      "topic": "Pages and tasks",
       "tagline": "Notes, tasks and projects as linked pages, local on phone and desktop.",
       "title": "Midashi: Pages, types and links, local and open source",
       "description": "Midashi connects notes, tasks and projects as pages with properties and links. No cloud account, encrypted sync, for macOS, Windows, Linux and Android.",
@@ -154,6 +158,7 @@
       }
     },
     "midmark": {
+      "topic": "Markdown notes",
       "tagline": "Markdown notes in your own folder.",
       "title": "Midmark: Markdown notes, local and open source",
       "description": "Midmark opens a folder of Markdown files, an Obsidian vault included. With formulas, diagrams, PDFs and encrypted sync, for macOS, Windows and Linux.",
