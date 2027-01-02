@@ -6,7 +6,7 @@ import { drawMermaid } from "@mid/ui/mermaid";
 import { FileView, kindOf } from "../components/FileView";
 import { titleOf } from "../lib/places";
 import { press } from "./boxes";
-import { noteContext } from "./context";
+import { isFrozen, noteContext } from "./context";
 import { drawTex } from "./tex";
 import { drawTikz } from "./tikz";
 
@@ -69,11 +69,12 @@ export class CheckWidget extends WidgetType {
     const box = document.createElement("input");
     box.type = this.radio ? "radio" : "checkbox";
     box.checked = this.checked;
+    box.disabled = view.state.facet(noteContext).depth > 0;
     box.setAttribute("aria-label", this.label || t("Done"));
     box.addEventListener("mousedown", (e) => e.preventDefault());
     box.addEventListener("click", (e) => {
       e.preventDefault();
-      view.dispatch({ changes: press(view.state, view.posAtDOM(box)), userEvent: "input" });
+      if (!view.state.facet(isFrozen)) view.dispatch({ changes: press(view.state, view.posAtDOM(box)), userEvent: "input" });
     });
     return box;
   }

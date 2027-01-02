@@ -116,5 +116,6 @@ export const de: Record<string, string> = {
   "Formulas": "Formeln",
   "Short forms": "Kürzel",
   "Exercise": "Aufgabe",
+  "A name cannot contain a slash": "Ein Name kann keinen Schrägstrich enthalten",
   "New note with {name}": "Neue Notiz mit {name}",
 };

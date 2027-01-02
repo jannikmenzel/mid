@@ -32,6 +32,8 @@ export const EMPTY_CONTEXT: NoteContext = {
 export const noteContext = Facet.define<NoteContext, NoteContext>({ combine: (values) => values[0] ?? EMPTY_CONTEXT });
 export const noteMode = Facet.define<Mode, Mode>({ combine: (values) => values[0] ?? "live" });
 
+export const isFrozen = Facet.define<boolean, boolean>({ combine: (values) => values[0] ?? false });
+
 export const setFocus = StateEffect.define<boolean>();
 export const focusField = StateField.define<boolean>({
   create: () => false,

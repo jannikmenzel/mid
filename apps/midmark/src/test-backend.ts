@@ -18,11 +18,13 @@ export function createBackend(notes: Record<string, string> = {}) {
   let settings = { language: "en", onboarded: true, check_updates: false };
   let open = true;
   let missing = 0;
+  let pin = false;
   let git: Git | null = null;
+  const made: string[] = [];
   const parents = (path: string) => path.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"));
   const vault = () => {
     const paths = [...files.keys()];
-    return open ? { path: "/notes", name: "notes", notes: paths.filter((path) => path.endsWith(".md")), files: paths.filter((path) => !path.endsWith(".md")), folders: [...new Set(paths.flatMap(parents))] } : null;
+    return open ? { path: "/notes", name: "notes", notes: paths.filter((path) => path.endsWith(".md")), files: paths.filter((path) => !path.endsWith(".md")), folders: [...new Set([...paths.flatMap(parents), ...made])] } : null;
   };
   const need = (path: string) => {
     const text = files.get(path);
@@ -32,7 +34,7 @@ export function createBackend(notes: Record<string, string> = {}) {
   const commands: Record<string, (args: never) => unknown> = {
     get_settings: () => settings,
     save_settings: ({ settings: next }: { settings: typeof settings }) => (settings = next),
-    pin_enabled: () => false,
+    pin_enabled: () => pin,
     biometrics_status: () => null,
     sync_settings: () => ({ url: "", user: "", has_password: false, configured: false, has_passphrase: false, synced_at: null }),
     get_vault: vault,
@@ -69,6 +71,12 @@ export function createBackend(notes: Record<string, string> = {}) {
       files.set(path, text ?? "");
       return path;
     },
+    duplicate_note: ({ path }: { path: string }) => {
+      const copy = path.replace(/\.md$/, " 2.md");
+      files.set(copy, need(path));
+      return copy;
+    },
+    create_folder: ({ path }: { path: string }) => (made.push(path), path),
     move_path: ({ from, to }: { from: string; to: string }) => {
       if (files.has(to)) throw new Error("exists");
       for (const [path, text] of [...files]) {
@@ -91,6 +99,7 @@ export function createBackend(notes: Record<string, string> = {}) {
     calls,
     versions,
     close: () => (open = false),
+    lock: () => void (pin = true),
     sortBy: (next: FolderTag[]) => (rules = next),
     nameBy: (next: TemplateTitle[]) => void (titles = next),
     track: (next: Git) => (git = next),

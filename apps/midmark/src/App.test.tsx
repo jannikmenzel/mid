@@ -560,4 +560,89 @@ describe("Midmark", () => {
     expect(await screen.findByText("Already formatted")).toBeTruthy();
     expect(backend.versions).toHaveLength(1);
   });
+
+  it("does not take a slash in a name for a folder", async () => {
+    start({ "Garden.md": "a" });
+    await open("Garden");
+    await view("a");
+    await rename("Beds/Garden");
+    expect(await screen.findByText("A name cannot contain a slash")).toBeTruthy();
+    await waitFor(async () => expect((await title()).value).toBe("Garden"));
+    await inTree("Garden", "Rename", "Beds/Garden");
+    expect([...backend.files.keys()]).toEqual(["Garden.md"]);
+    expect(moves()).toBe(0);
+  });
+
+  const inTree = async (name: string, item: string, value?: string) => {
+    fireEvent.contextMenu((await within(await files()).findByRole("button", { name })).parentElement!);
+    await act(async () => fireEvent.click(await screen.findByText(item)));
+    if (value === undefined) return null;
+    const field = await within(await files()).findByRole<HTMLInputElement>("textbox");
+    const selected = field.value.slice(field.selectionStart!, field.selectionEnd!);
+    fireEvent.change(field, { target: { value } });
+    await act(async () => void fireEvent.blur(field));
+    return selected;
+  };
+
+  it("keeps the ending of a renamed file", async () => {
+    start({ "Garden.md": "a", "plan.v2.pdf": "x" });
+    expect(await inTree("plan.v2.pdf", "Rename", "Beds 1.2")).toBe("plan.v2");
+    await waitFor(() => expect(backend.files.has("Beds 1.2.pdf")).toBe(true));
+    await inTree("Beds 1.2.pdf", "Rename", "Beds.png");
+    await waitFor(() => expect(backend.files.has("Beds.png")).toBe(true));
+  });
+
+  it("shows a copy, a new folder and a note made from a link right away", async () => {
+    start({ "Garden.md": "[[Yard]]" });
+    const reloads = (command: string, before: string) => {
+      const after = backend.calls.slice(backend.calls.findIndex((call) => call.command === command) + 1).map((call) => call.command);
+      expect(after).toContain("get_vault");
+      if (after.includes(before)) expect(after.indexOf("get_vault")).toBeLessThan(after.indexOf(before));
+    };
+    await inTree("Garden", "Duplicate");
+    await within(await files()).findByRole("button", { name: "Garden 2" });
+    await waitFor(async () => expect((await title()).value).toBe("Garden 2"));
+    reloads("duplicate_note", "read_note");
+    await press("notes");
+    await act(async () => fireEvent.click(await screen.findByText("New folder")));
+    const field = await within(await files()).findByRole("textbox");
+    fireEvent.change(field, { target: { value: "Beds" } });
+    await act(async () => void fireEvent.blur(field));
+    await within(await files()).findByRole("button", { name: "Beds" });
+    reloads("create_folder", "refresh_vault");
+    await open("Garden");
+    const editor = await view("[[Yard]]");
+    await act(async () => void editor.contentDOM.querySelector("[data-note]")!.dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: true })));
+    await within(await files()).findByRole("button", { name: "Yard" });
+    await waitFor(async () => expect((await title()).value).toBe("Yard"));
+    reloads("create_note", "read_note");
+    expect(screen.queryByText("This note is no longer in the vault.")).toBeNull();
+  });
+
+  it("hears no keys while it is locked or not set up", async () => {
+    const show = (prepare: () => void) => {
+      backend = createBackend({ "Garden.md": "a" });
+      held.backend = backend;
+      prepare();
+      return render(
+        <ToastProvider>
+          <MomentProvider>
+            <App />
+          </MomentProvider>
+        </ToastProvider>,
+      );
+    };
+    const keys = async () => {
+      for (const key of ["n", "f", "k"]) await act(async () => void fireEvent.keyDown(window, { key, ctrlKey: !IS_MAC, metaKey: IS_MAC }));
+      expect(backend.files.size).toBe(1);
+      expect(screen.queryByPlaceholderText("Search notes or run an action…")).toBeNull();
+    };
+    const first = show(() => backend.start());
+    await screen.findByText("Let's go");
+    await keys();
+    first.unmount();
+    show(() => backend.lock());
+    await waitFor(() => expect(document.querySelector("input")).not.toBeNull());
+    await keys();
+  });
 });

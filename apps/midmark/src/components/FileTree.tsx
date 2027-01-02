@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FilePlus, FileText, FolderOpen, FolderPlus, Hash, Image, Paperclip, Pencil, SquareArrowOutUpRight, SquarePlus, Trash2 } from "lucide-react";
-import { cx, IconButton, Input, PopList, t, useAttempt, useContextMenu, useFloatingPanel, useRemembered, type MenuItem, type PopItem } from "@mid/ui";
+import { cx, IconButton, Input, PopList, t, useAttempt, useContextMenu, useFloatingPanel, useRemembered, useToast, type MenuItem, type PopItem } from "@mid/ui";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { folderOf, isNote, join, nameOf, titleOf } from "../lib/places";
@@ -31,7 +31,9 @@ export function treeOf(folders: readonly string[], files: readonly string[]): Ma
 
 const iconOf = (path: string) => (isNote(path) ? null : kindOf(path) === "image" ? Image : Paperclip);
 
-function Name({ value, label, onSave }: { value: string; label: string; onSave: (name: string | null) => void }) {
+const endingOf = (path: string) => (isNote(path) ? "" : (/(?<=.)\.[a-z][a-z0-9]*$/i.exec(nameOf(path))?.[0] ?? ""));
+
+function Name({ value, ending = "", label, onSave }: { value: string; ending?: string; label: string; onSave: (name: string | null) => void }) {
   const [draft, setDraft] = useState(value);
   const done = useRef(false);
   const save = (name: string | null) => {
@@ -44,7 +46,7 @@ function Name({ value, label, onSave }: { value: string; label: string; onSave: 
       autoFocus
       value={draft}
       aria-label={label}
-      onFocus={(e) => e.target.select()}
+      onFocus={(e) => e.target.setSelectionRange(0, value.length - ending.length)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => save(draft.trim() || null)}
       onKeyDown={(e) => {
@@ -88,7 +90,7 @@ function VaultMenu({ onFolder, onCollapse }: { onFolder: () => void; onCollapse:
 }
 
 export function useFileMenu() {
-  const { openPath, trash } = useApp();
+  const { openPath, openMade, trash } = useApp();
   const attempt = useAttempt();
   const menu = useContextMenu();
   return (event: MouseEvent, path: string, rename?: () => void) => {
@@ -97,7 +99,7 @@ export function useFileMenu() {
       { id: "open", label: t("Open"), icon: <FileText className="size-3.5" />, run: () => openPath(path) },
       note && { id: "tab", label: t("Open in new tab"), icon: <SquarePlus className="size-3.5" />, run: () => openPath(path, { tab: true }) },
       rename !== undefined && { id: "rename", label: t("Rename"), icon: <Pencil className="size-3.5" />, run: rename },
-      note && { id: "duplicate", label: t("Duplicate"), icon: <Copy className="size-3.5" />, run: () => void attempt(() => api.duplicateNote(path)).then((copy) => copy && openPath(copy)) },
+      note && { id: "duplicate", label: t("Duplicate"), icon: <Copy className="size-3.5" />, run: () => void attempt(() => api.duplicateNote(path)).then((copy) => (copy ? openMade(copy) : undefined)) },
       { id: "reveal", label: t("Show in folder"), icon: <SquareArrowOutUpRight className="size-3.5" />, run: () => void attempt(() => api.revealFile(path)) },
       { id: "trash", label: t("Move to trash"), icon: <Trash2 className="size-3.5" />, danger: true, run: () => void trash(path) },
     ];
@@ -108,6 +110,7 @@ export function useFileMenu() {
 export function FileTree() {
   const { vault, route, params, openPath, newNote, rename, trash } = useApp();
   const attempt = useAttempt();
+  const toast = useToast();
   const menu = useContextMenu();
   const fileMenu = useFileMenu();
   const [opened, setOpened] = useRemembered<string>("midmark:folders", "");
@@ -168,9 +171,10 @@ export function FileTree() {
     setAdding(null);
     if (name) void attempt(() => api.createFolder(join(parent, name)));
   };
-  const saveName = (path: string, name: string | null) => {
+  const saveName = (path: string, name: string | null, ending = "") => {
     setNaming(null);
-    const next = name && join(folderOf(path), isNote(path) ? `${name}.md` : name);
+    if (name?.includes("/")) return toast.error(t("A name cannot contain a slash"));
+    const next = name && join(folderOf(path), isNote(path) ? `${name}.md` : endingOf(name) ? name : name + ending);
     if (next && next !== path) void rename(path, next);
   };
 
@@ -211,7 +215,7 @@ export function FileTree() {
     if (naming === path)
       return (
         <li key={path}>
-          <Name value={titleOf(path)} label={t("Name of the file")} onSave={(name) => saveName(path, name)} />
+          <Name value={titleOf(path)} ending={endingOf(path)} label={t("Name of the file")} onSave={(name) => saveName(path, name, endingOf(path))} />
         </li>
       );
     const Icon = iconOf(path);

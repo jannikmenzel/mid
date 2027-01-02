@@ -1,8 +1,12 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
+import { CompletionContext } from "@codemirror/autocomplete";
+import { type EditorView, runScopeHandlers } from "@codemirror/view";
+import { waitFor } from "@testing-library/react";
+import { IS_MAC } from "@mid/ui";
 import { Places } from "../lib/places";
 import { wrapIn } from "./commands";
+import { suggest } from "./complete";
 import { EMPTY_CONTEXT, type Mode, type NoteContext, setFocus } from "./context";
 import { createEditor, freeze, sectionOf, setText, textOf } from "./create";
 import { findHeading, headingsOf, spotsOf } from "./outline";
@@ -249,5 +253,92 @@ describe("the editor", () => {
     expect(state.doc.toString()).toBe("one **two**");
     run();
     expect(state.doc.toString()).toBe("one two");
+  });
+
+  it("tells bold and italic apart", () => {
+    const run = (mark: string, doc: string, from: number, to = from) => {
+      let state = EditorState.create({ doc, selection: EditorSelection.range(from, to) });
+      wrapIn(mark)({ state, dispatch: (tr) => void (state = tr.state) });
+      return state.doc.toString();
+    };
+    expect(run("*", "**two**", 2, 5)).toBe("***two***");
+    expect(run("*", "**two**", 0, 7)).toBe("***two***");
+    expect(run("*", "***two***", 3, 6)).toBe("**two**");
+    expect(run("*", "***two***", 0, 9)).toBe("**two**");
+    expect(run("*", "*two*", 2)).toBe("two");
+    expect(run("**", "***two***", 3, 6)).toBe("*two*");
+  });
+
+  const at = (doc: string, anchor: number, key: string, more: KeyboardEventInit = {}) => {
+    const { view } = make(doc);
+    view.dispatch({ selection: { anchor } });
+    runScopeHandlers(view, new KeyboardEvent("keydown", { key, ctrlKey: !IS_MAC, metaKey: IS_MAC, ...more }), "editor");
+    const { head } = view.state.selection.main;
+    const text = view.state.doc.toString();
+    return `${text.slice(0, head)}|${text.slice(head)}`;
+  };
+  it("puts the cursor behind a new box or heading", () => {
+    expect(at("", 0, "Enter")).toBe("- [ ] |");
+    expect(at("text", 0, "Enter")).toBe("- [ ] |text");
+    expect(at("- [ ]", 5, "Enter")).toBe("- [x] |");
+    expect(at("", 0, "2", { altKey: true })).toBe("## |");
+  });
+
+  it("links addresses in tables like in the text", () => {
+    const [openLink, openNote] = [vi.fn(), vi.fn()];
+    const cells = ["https://a.b", "www.a.b/@me", "me@a.b", "<https://c.d>", "[o](Other.md#h)", "[n](<Other.md>)", "[https://x.y](https://z.z)"];
+    const { view } = make(`| ${cells.join(" | ")} |\n|${" --- |".repeat(cells.length)}\n`, "live", { openLink, openNote });
+    const links = [...view.contentDOM.querySelectorAll<HTMLElement>("th a")];
+    expect(links.map((link) => link.textContent)).toEqual(["https://a.b", "www.a.b/@me", "me@a.b", "https://c.d", "o", "n", "https://x.y"]);
+    links.forEach((link) => link.click());
+    expect(openLink.mock.calls.flat()).toEqual(["https://a.b", "https://www.a.b/@me", "mailto:me@a.b", "https://c.d", "https://z.z"]);
+    expect(openNote.mock.calls).toEqual([["Other.md", "h"], ["Other.md", null]]);
+    const text = make("www.a.b/@me and me@a.b and [https://x.y](https://z.z)").view;
+    expect([...text.contentDOM.querySelectorAll<HTMLElement>("[data-url]")].map((link) => link.dataset.url)).toEqual(["https://www.a.b/@me", "mailto:me@a.b", "https://z.z"]);
+  });
+
+  it("offers boxes only where a tick is saved", async () => {
+    const { view } = make("- [ ] own\n\n![[Other]]\n", "live", { readNote: async () => "- [ ] theirs\n" });
+    await waitFor(() => expect(view.contentDOM.querySelector(".note-embed input")).not.toBeNull());
+    const [own, theirs] = view.contentDOM.querySelectorAll("input");
+    expect([own.disabled, theirs.disabled]).toEqual([false, true]);
+    freeze(view, true);
+    own.click();
+    expect(view.state.doc.toString()).toContain("- [ ] own");
+    freeze(view, false);
+    own.click();
+    expect(view.state.doc.toString()).toContain("- [x] own");
+  });
+
+  it("leaves the keys of the app alone in a cell and takes a change back", () => {
+    const { view } = make(TEXT);
+    const heard = vi.fn();
+    window.addEventListener("keydown", heard);
+    const cell = () => view.contentDOM.querySelectorAll<HTMLElement>("td")[0];
+    const key = (name: string, more: KeyboardEventInit = {}) => cell().dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more }));
+    cell().click();
+    key("k", { metaKey: true });
+    expect(heard).toHaveBeenCalledTimes(1);
+    key("k");
+    expect(heard).toHaveBeenCalledTimes(1);
+    cell().textContent = "new";
+    cell().dispatchEvent(new Event("input", { bubbles: true }));
+    expect(view.state.doc.toString()).toContain("| new |");
+    key("z", { metaKey: true });
+    expect(view.state.doc.toString()).toBe(TEXT);
+    cell().click();
+    key("z", { metaKey: true, shiftKey: true });
+    expect(view.state.doc.toString()).toContain("| new |");
+    window.removeEventListener("keydown", heard);
+  });
+
+  it("suggests nothing inside code", () => {
+    const offers = (text: string, pos = text.length) => suggest(() => ({ notes: ["Other.md"], files: [], tags: ["tag"] }))(new CompletionContext(make(text).view.state, pos, false));
+    expect(offers("[[Oth")?.options).toHaveLength(1);
+    expect(offers("#ta")?.options).toHaveLength(1);
+    expect(offers("```\n[[Oth\n```", 9)).toBeNull();
+    expect(offers("```\n#ta\n```", 7)).toBeNull();
+    expect(offers("`[[Oth`", 6)).toBeNull();
+    expect(offers('---\nup: "[[Oth"\n---\n', 14)?.options).toHaveLength(1);
   });
 });

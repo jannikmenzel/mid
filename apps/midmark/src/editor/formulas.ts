@@ -21,8 +21,8 @@ interface Formula {
 
 type Node = ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]>;
 
-function inCode(state: EditorState, pos: number): boolean {
-  for (let node: Node | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) if (/Code|FrontMatter/.test(node.name)) return true;
+export function inCode(state: EditorState, pos: number, names = /Code/): boolean {
+  for (let node: Node | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) if (names.test(node.name)) return true;
   return false;
 }
 
@@ -303,7 +303,7 @@ const dollars = EditorView.inputHandler.of((view, from, to, text) => {
   const before = state.sliceDoc(Math.max(0, from - 2), from);
   const after = state.sliceDoc(from, from + 2);
   if (before === "$$" && after === "$$") return jump(view, from + 2);
-  if (!before.endsWith("$") || before.length > 1 && /[$\\]/.test(before[0]) || !after.startsWith("$") || after === "$$" || inCode(state, from)) return false;
+  if (!before.endsWith("$") || before.length > 1 && /[$\\]/.test(before[0]) || !after.startsWith("$") || after === "$$" || inCode(state, from, /Code|FrontMatter/)) return false;
   return put(view, from, from, "$$", 1);
 });
 

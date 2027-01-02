@@ -3,7 +3,7 @@ import type { EditorView } from "@codemirror/view";
 
 import { fold, folderOf, isNote, nameOf, titleOf } from "../lib/places";
 import { noteContext } from "./context";
-import { suggestFormula } from "./formulas";
+import { inCode, suggestFormula } from "./formulas";
 import { headingsOf } from "./outline";
 
 export interface Names {
@@ -38,6 +38,7 @@ export function suggest(names: () => Names) {
   return (context: CompletionContext): CompletionResult | null => {
     const formula = suggestFormula(context.state, context.pos);
     if (formula !== undefined) return formula;
+    if (inCode(context.state, context.pos)) return null;
     const { path, places } = context.state.facet(noteContext);
     const link = context.matchBefore(/!?\[\[[^\]\n|]*$/);
     if (link) {

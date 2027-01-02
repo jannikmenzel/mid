@@ -48,6 +48,7 @@
 .note input:is([type="checkbox"], [type="radio"]) { position: relative; top: 0.15em; width: 1.05em; height: 1.05em; margin: 0 0.2em 0 0; appearance: none; cursor: pointer; border: 1px solid color-mix(in srgb, var(--fg) 30%, transparent); border-radius: 4px; background: var(--panel); }
 .note input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--accent); background: var(--accent); }
 .note input[type="checkbox"]:checked::after { content: ""; position: absolute; top: 12%; left: 33%; width: 28%; height: 54%; border: solid var(--accent-fg); border-width: 0 2px 2px 0; rotate: 45deg; }
+.note input:disabled { cursor: default; }
 .note input[type="radio"] { border-radius: 50%; }
 .note input[type="radio"]:checked::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; background: var(--accent-fg); }
 .note .option-gap { display: inline-block; width: 1.25em; }

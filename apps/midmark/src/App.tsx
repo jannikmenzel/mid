@@ -127,12 +127,14 @@ export default function App() {
   const update = useUpdate();
   useInstalledNotice(update.current, splashGone && locked === false);
   useDarkMode();
-  useAppShortcuts(() => setPaletteOpen((o) => !o), { mask: false });
+  const usable = useRef(false);
+  usable.current = locked === false && settings?.onboarded === true;
+  useAppShortcuts(() => usable.current && setPaletteOpen((o) => !o), { mask: false });
   useAutoSync(reloadSettings, SYNC_DELAY);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || !e.altKey || e.shiftKey || !(IS_MAC ? e.metaKey : e.ctrlKey)) return;
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || !e.altKey || e.shiftKey || !(IS_MAC ? e.metaKey : e.ctrlKey) || !usable.current) return;
       e.preventDefault();
       e.stopPropagation();
       step(e.key === "ArrowLeft" ? -1 : 1);
@@ -211,6 +213,14 @@ export default function App() {
     }
     dataChanged();
   }, [attempt, go, hold, setTabs]);
+  const openMade = useCallback<AppContextValue["openMade"]>(
+    async (path, fresh = false) => {
+      await reloadVault();
+      openPath(path, { fresh });
+      dataChanged();
+    },
+    [openPath, reloadVault],
+  );
   const newNote = useCallback<AppContextValue["newNote"]>(
     async (folder = null, template) => {
       let named = false;
@@ -229,12 +239,9 @@ export default function App() {
         for (let n = 2; taken.has(title.toLowerCase()); n++) title = `${base} ${n}`;
         return api.createNote(title, into, text && fillTemplate(text, title));
       });
-      if (!path) return;
-      await reloadVault();
-      openPath(path, { fresh: !named });
-      dataChanged();
+      if (path) await openMade(path, !named);
     },
-    [attempt, openPath, reloadVault],
+    [attempt, openMade],
   );
   const rename = useCallback<AppContextValue["rename"]>(
     async (from, to) => {
@@ -299,7 +306,7 @@ export default function App() {
       const key = e.key.toLowerCase();
       if (key !== "f" && key !== "n") return;
       e.preventDefault();
-      if (document.querySelector('[aria-modal="true"]') || !latest.current.vault) return;
+      if (document.querySelector('[aria-modal="true"]') || !usable.current || !latest.current.vault) return;
       if (key === "f") setPaletteOpen(true);
       else if (!e.repeat) void newNote();
     };
@@ -380,7 +387,7 @@ export default function App() {
   };
   const shownSide = Boolean(vault) && !compact && docked === "open" && route !== "settings";
   const panel = vault && <Side key={vault.path} note={route === "note" && Boolean(shown)} slot={setSide} />;
-  const context: AppContextValue = { route, params, go, vault, places, tags, openVault, openPath, newNote, rename, trash, isTemplate, showEditor, side, settings, updateSettings };
+  const context: AppContextValue = { route, params, go, vault, places, tags, openVault, openPath, openMade, newNote, rename, trash, isTemplate, showEditor, side, settings, updateSettings };
   if (!settings.onboarded)
     return (
       <AppContext.Provider value={context}>

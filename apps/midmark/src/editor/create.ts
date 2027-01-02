@@ -9,7 +9,7 @@ import { completion, type Names } from "./complete";
 import { noteKeys } from "./commands";
 import { formulas, USUAL_HELP, type FormulaHelp } from "./formulas";
 import { editTable } from "./tableWidget";
-import { focusField, noteContext, noteMode, setFocus, type Mode, type NoteContext } from "./context";
+import { isFrozen, focusField, noteContext, noteMode, setFocus, type Mode, type NoteContext } from "./context";
 import { colors, languageOf } from "./languages";
 import { findHeading, headingsOf } from "./outline";
 import { preview, setPressed } from "./preview";
@@ -232,7 +232,7 @@ export function setText(view: EditorView, text: string, undoable = false) {
 
 export function freeze(view: EditorView, on: boolean) {
   if (on && view.dom.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-  view.dispatch({ effects: frozen.reconfigure(on ? Prec.highest([EditorState.readOnly.of(true), EditorView.editable.of(false)]) : []) });
+  view.dispatch({ effects: frozen.reconfigure(on ? Prec.highest([isFrozen.of(true), EditorState.readOnly.of(true), EditorView.editable.of(false)]) : []) });
 }
 
 export const setMode = (view: EditorView, mode: Mode) => view.dispatch({ effects: modes.reconfigure(look(mode)) });

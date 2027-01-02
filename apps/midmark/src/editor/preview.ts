@@ -3,11 +3,11 @@ import type { SyntaxNode } from "@lezer/common";
 import { type EditorState, type Range, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, type WidgetType } from "@codemirror/view";
 import { t } from "@mid/ui";
-import { decodeTarget, isNote, readTarget } from "../lib/places";
+import { addressOf, decodeTarget, headingOf, isAddress, isNote, readTarget } from "../lib/places";
 import { proseOf } from "../lib/prose";
 import { boxesAt } from "./boxes";
 import { partOf } from "./exercise";
-import { decodeEntity, SAFE } from "./inline";
+import { addressIn, decodeEntity, SAFE } from "./inline";
 import { focusField, noteContext, noteMode } from "./context";
 import { TableWidget } from "./tableWidget";
 import { CheckWidget, DiagramWidget, FileWidget, MissingWidget, NoteWidget, TexWidget, TextWidget } from "./widgets";
@@ -214,23 +214,22 @@ export function decorate(state: EditorState): DecorationSet {
           return false;
         }
         case "Image": {
-          const url = ref.node.getChild("URL");
+          const url = addressIn(ref.node);
           const address = url ? doc.sliceString(url.from, url.to) : "";
-          if (/^[a-z][\w+.-]*:/i.test(address)) {
+          if (isAddress(address)) {
             style(from, to, "note-link", { "data-url": address });
             return false;
           }
           const label = /\|(\d{2,4})\]/.exec(doc.sliceString(from, to))?.[1] ?? null;
-          if (address) embed(from, to, decodeTarget(address), /#(.*)$/.exec(address)?.[1] ?? null, label);
+          if (address) embed(from, to, decodeTarget(address), headingOf(address), label);
           return false;
         }
         case "Link": {
-          const url = ref.node.getChild("URL");
+          const url = addressIn(ref.node);
           const marks = ref.node.getChildren("LinkMark");
           if (!url || marks.length < 2) return;
           const address = doc.sliceString(url.from, url.to).replace(/^<|>$/g, "");
-          const web = /^[a-z][\w+.-]*:/i.test(address);
-          const attributes: Record<string, string> = web ? { "data-url": address } : { "data-note": decodeTarget(address), "data-heading": /#(.*)$/.exec(address)?.[1] ?? "" };
+          const attributes: Record<string, string> = isAddress(address) ? { "data-url": address } : { "data-note": decodeTarget(address), "data-heading": headingOf(address) ?? "" };
           const open = active(from, to) || marks[1].from === marks[0].to;
           style(from, to, open ? "note-link is-open" : "note-link", attributes);
           if (!open) {
@@ -240,7 +239,7 @@ export function decorate(state: EditorState): DecorationSet {
           return;
         }
         case "URL":
-          if (ref.node.parent?.name !== "Link" && ref.node.parent?.name !== "Image") style(from, to, "note-link", { "data-url": doc.sliceString(from, to).replace(/^(?![a-z][\w+.-]*:)/i, (_, __, all: string) => (all.includes("@") ? "mailto:" : "https://")) });
+          if (ref.node.parent?.name !== "Link" && ref.node.parent?.name !== "Image") style(from, to, "note-link", { "data-url": addressOf(doc.sliceString(from, to)) });
           return;
         case "Tag":
           style(from, to, "note-tag", { "data-tag": doc.sliceString(from + 1, to) });

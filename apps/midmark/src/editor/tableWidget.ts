@@ -1,4 +1,5 @@
 import { syntaxTree } from "@codemirror/language";
+import { redo, undo } from "@codemirror/commands";
 import { type EditorView, WidgetType } from "@codemirror/view";
 import { t } from "@mid/ui";
 import { noteContext, noteMode } from "./context";
@@ -222,7 +223,7 @@ export class TableWidget extends WidgetType {
     dom.addEventListener("keydown", (e) => {
       const cell = cellOf(e);
       if (!cell?.classList.contains("is-editing") || e.isComposing) return;
-      e.stopPropagation();
+      if (!e.metaKey && !e.ctrlKey) e.stopPropagation();
       const all = cells();
       const at = all.indexOf(cell);
       const width = (cell.parentElement as HTMLTableRowElement).cells.length;
@@ -250,6 +251,7 @@ export class TableWidget extends WidgetType {
         e.preventDefault();
         cell.blur();
         view.focus();
+        (e.shiftKey ? redo : undo)(view);
       }
     });
     dom.addEventListener("contextmenu", (e) => {

@@ -30,6 +30,7 @@ const readNote = async (path: string) => (await api.readNote(path)).text;
 
 function Title({ path, focus, onEnter }: { path: string; focus: boolean; onEnter: () => void }) {
   const { rename } = useApp();
+  const toast = useToast();
   const title = titleOf(path);
   const [draft, setDraft] = useState(title);
   const latest = useRef(draft);
@@ -39,6 +40,10 @@ function Title({ path, focus, onEnter }: { path: string; focus: boolean; onEnter
     const next = latest.current.trim().replace(/\s+/g, " ");
     if (busy.current || next === title) return;
     if (!next) return setDraft(title);
+    if (next.includes("/")) {
+      toast.error(t("A name cannot contain a slash"));
+      return setDraft(title);
+    }
     busy.current = true;
     const moved = await rename(path, join(folderOf(path), `${next}.md`));
     busy.current = false;
@@ -61,7 +66,7 @@ function Title({ path, focus, onEnter }: { path: string; focus: boolean; onEnter
 }
 
 export default function NotePage({ path, heading, fresh }: { path: string; heading?: string; fresh: boolean }) {
-  const { vault, places, tags, openPath, go, showEditor, side, isTemplate } = useApp();
+  const { vault, places, tags, openPath, openMade, go, showEditor, side, isTemplate } = useApp();
   const { ready, error, conflict, resolve, edit, replace, recreate, attach, initial } = useDocument(path);
   const attempt = useAttempt();
   const toast = useToast();
@@ -114,7 +119,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
         const target = name ? places.resolve(path, name) : path;
         if (target === path) return section ? show(section) : undefined;
         if (target) return openPath(target, { heading: section });
-        void attempt(() => api.createNote(titleOf(name), folderOf(name) || null)).then((made) => made && openPath(made));
+        void attempt(() => api.createNote(titleOf(name), folderOf(name) || null)).then((made) => (made ? openMade(made) : undefined));
       },
       openPath: (target) => openPath(target),
       openTag: (tag) => go("tags", { tag }),
@@ -122,7 +127,7 @@ export default function NotePage({ path, heading, fresh }: { path: string; headi
       readFile: api.readFile,
       readNote,
     }),
-    [path, places, openPath, go, show, attempt],
+    [path, places, openPath, openMade, go, show, attempt],
   );
   const names = useMemo(() => ({ notes: vault!.notes.filter((other) => other !== path), files: vault!.files, tags }), [vault, tags, path]);
 

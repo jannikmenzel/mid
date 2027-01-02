@@ -1,5 +1,14 @@
-import { EditorSelection, type ChangeSpec, type StateCommand } from "@codemirror/state";
+import { EditorSelection, type ChangeSpec, type EditorState, type StateCommand } from "@codemirror/state";
 import type { KeyBinding } from "@codemirror/view";
+
+function leading(text: string, char: string): number {
+  let count = 0;
+  while (text[count] === char) count++;
+  return count;
+}
+
+const trailing = (text: string, char: string) => leading([...text].reverse().join(""), char);
+const isMarked = (mark: string, size: number) => (mark === "*" ? size % 2 === 1 : size >= mark.length);
 
 export const wrapIn =
   (mark: string): StateCommand =>
@@ -8,8 +17,10 @@ export const wrapIn =
     const change = state.changeByRange((range) => {
       const word = range.empty ? state.wordAt(range.head) : null;
       const { from, to } = word ?? range;
-      const inside = state.sliceDoc(from, from + size) === mark && state.sliceDoc(to - size, to) === mark && to - from >= 2 * size;
-      const outside = state.sliceDoc(Math.max(0, from - size), from) === mark && state.sliceDoc(to, to + size) === mark;
+      const text = state.sliceDoc(from, to);
+      const [char] = mark;
+      const inside = isMarked(mark, Math.min(leading(text, char), trailing(text, char), Math.floor(text.length / 2)));
+      const outside = isMarked(mark, Math.min(trailing(state.sliceDoc(Math.max(0, from - 3), from), char), leading(state.sliceDoc(to, to + 3), char)));
       if (inside)
         return {
           changes: [{ from, to: from + size }, { from: to - size, to }],
@@ -42,6 +53,8 @@ const link: StateCommand = ({ state, dispatch }) => {
   return true;
 };
 
+const behind = (state: EditorState, changes: ChangeSpec) => ({ changes, selection: state.selection.map(state.changes(changes), 1), userEvent: "input" });
+
 const task: StateCommand = ({ state, dispatch }) => {
   const changes: ChangeSpec[] = [];
   const seen = new Set<number>();
@@ -51,11 +64,11 @@ const task: StateCommand = ({ state, dispatch }) => {
       at = line.to + 1;
       if (seen.has(line.number)) continue;
       seen.add(line.number);
-      const found = /^(\s*(?:>\s*)*)(?:([-*+]|\d+[.)])\s+)?(?:\[([ xX])\]\s)?/.exec(line.text)!;
+      const found = /^(\s*(?:>\s*)*)(?:([-*+]|\d+[.)])\s+)?(?:\[([ xX])\](?:\s|$))?/.exec(line.text)!;
       const [all, lead, mark = "-", check] = found;
       changes.push({ from: line.from + lead.length, to: line.from + all.length, insert: check === undefined ? `${mark} [ ] ` : `${mark} [${check === " " ? "x" : " "}] ` });
     }
-  dispatch(state.update({ changes, userEvent: "input" }));
+  dispatch(state.update(behind(state, changes)));
   return true;
 };
 
@@ -65,7 +78,7 @@ const heading =
     const line = state.doc.lineAt(state.selection.main.head);
     const old = /^#{1,6}\s+/.exec(line.text)?.[0] ?? "";
     const mark = level ? `${"#".repeat(level)} ` : "";
-    dispatch(state.update({ changes: { from: line.from, to: line.from + old.length, insert: old === mark ? "" : mark }, userEvent: "input" }));
+    dispatch(state.update(behind(state, { from: line.from, to: line.from + old.length, insert: old === mark ? "" : mark })));
     return true;
   };
 

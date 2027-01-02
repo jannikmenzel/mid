@@ -1,10 +1,10 @@
 import type { SyntaxNode } from "@lezer/common";
-import { readTarget, titleOf, nameOf } from "../lib/places";
+import { addressOf, decodeTarget, headingOf, isAddress, readTarget, titleOf, nameOf } from "../lib/places";
 import type { NoteContext } from "./context";
 import { drawTex } from "./tex";
 
 const WRAPS: Record<string, string> = { StrongEmphasis: "strong", Emphasis: "em", Strikethrough: "s", Highlight: "mark" };
-const MARKS = new Set(["EmphasisMark", "StrikethroughMark", "HighlightMark", "CodeMark", "LinkMark", "URL", "LinkTitle", "Aside", "QuoteMark"]);
+const MARKS = new Set(["EmphasisMark", "StrikethroughMark", "HighlightMark", "CodeMark", "LinkMark", "LinkTitle", "Aside", "QuoteMark"]);
 export const SAFE = new Set(["b", "strong", "i", "em", "u", "s", "sub", "sup", "kbd", "small", "mark"]);
 
 export const decodeEntity = (source: string) => new DOMParser().parseFromString(source, "text/html").body.textContent || source;
@@ -23,6 +23,17 @@ export function linkElement(label: string, open: () => void, missing = false): H
   link.addEventListener("click", follow);
   link.addEventListener("keydown", (e) => e.key === "Enter" && follow(e));
   return link;
+}
+
+export function addressIn(link: SyntaxNode): SyntaxNode | null {
+  const end = link.getChildren("LinkMark")[1]?.to ?? link.to;
+  return link.getChildren("URL").find((url) => url.from >= end) ?? null;
+}
+
+function openAddress(address: string, context: NoteContext) {
+  if (isAddress(address)) return { open: () => context.openLink(address), missing: false };
+  const name = decodeTarget(address);
+  return { open: () => context.openNote(name, headingOf(address)), missing: name !== "" && !context.places.resolve(context.path, name) };
 }
 
 export function renderInline(target: HTMLElement, text: string, parent: SyntaxNode, from: number, to: number, base: number, context: NoteContext) {
@@ -60,13 +71,18 @@ export function renderInline(target: HTMLElement, text: string, parent: SyntaxNo
       const path = link.name ? context.places.resolve(context.path, link.name) : context.path;
       host.append(linkElement(label, () => context.openNote(link.name, link.heading), !path));
     } else if (node.name === "Link" || node.name === "Image") {
-      const url = node.getChild("URL");
-      const address = url ? read(url.from, url.to) : "";
-      const link = linkElement("", () => context.openLink(address));
+      const url = addressIn(node);
+      const address = url ? read(url.from, url.to).replace(/^<|>$/g, "") : "";
+      const { open: follow, missing } = openAddress(address, context);
+      const link = linkElement("", follow, missing);
       const marks = node.getChildren("LinkMark");
       if (marks.length > 1) renderInline(link, text, node, marks[0].to, marks[1].from, base, context);
       if (!link.textContent) link.textContent = address || titleOf(nameOf(source));
       host.append(link);
+    } else if (node.name === "Autolink") {
+      renderInline(host, text, node, node.from, node.to, base, context);
+    } else if (node.name === "URL" && parent.name !== "Link" && parent.name !== "Image") {
+      host.append(linkElement(source, () => context.openLink(addressOf(source))));
     } else if (node.name === "Tag") {
       const tag = linkElement(source, () => context.openTag(source.slice(1)));
       tag.className = "note-tag";

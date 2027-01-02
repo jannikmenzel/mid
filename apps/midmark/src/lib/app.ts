@@ -16,6 +16,7 @@ export interface AppContextValue {
   openVault: () => Promise<void>;
   openPath: (path: string, options?: { heading?: string | null; tab?: boolean; fresh?: boolean }) => void;
   newNote: (folder?: string | null, template?: string) => Promise<void>;
+  openMade: (path: string, fresh?: boolean) => Promise<void>;
   rename: (from: string, to: string) => Promise<string | undefined>;
   isTemplate: (path: string) => boolean;
   trash: (path: string) => Promise<void>;
