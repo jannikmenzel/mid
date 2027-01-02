@@ -6,6 +6,8 @@ const PATIENCE = 20_000;
 const REST = 60_000;
 const KEPT = 60;
 const POINT = 4 / 3;
+const SHIFT = 0.27;
+const EDGE = 1;
 
 export interface TikzPicture {
   url: string;
@@ -140,6 +142,11 @@ export function recolor(svg: Element, ink: string, ground: string, dark: boolean
   if (!svg.hasAttribute("fill")) svg.setAttribute("fill", ink);
 }
 
+export function frameOf(svg: Element): [number, number, number, number] | null {
+  const [x, y, width, height] = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
+  return width > 0 && height > 0 ? [x - SHIFT - EDGE, y - SHIFT - EDGE, width + 2 * EDGE, height + 2 * EDGE] : null;
+}
+
 async function draw(source: string, dark: boolean): Promise<TikzPicture> {
   const { html, error } = await compile(source);
   const svg = new DOMParser().parseFromString(html, "text/html").querySelector("svg");
@@ -150,8 +157,10 @@ async function draw(source: string, dark: boolean): Promise<TikzPicture> {
   const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
   style.textContent = (await Promise.all([...names].map(fontData))).join("");
   svg.prepend(style);
-  const [, , width, height] = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/).map((part) => Number(part) * POINT);
-  if (!(width > 0 && height > 0)) throw new Error("No picture");
+  const frame = frameOf(svg);
+  if (!frame) throw new Error("No picture");
+  const [width, height] = [frame[2] * POINT, frame[3] * POINT];
+  svg.setAttribute("viewBox", frame.join(" "));
   svg.setAttribute("width", String(width));
   svg.setAttribute("height", String(height));
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }));

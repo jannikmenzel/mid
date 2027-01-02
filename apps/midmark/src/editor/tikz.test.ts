@@ -2,7 +2,7 @@ import core from "node-tikzjax/tex/core.dump.gz?inline";
 import files from "node-tikzjax/tex/tex_files.tar.gz?inline";
 import program from "node-tikzjax/tex/tex.wasm.gz?inline";
 import { beforeAll, expect, it } from "vitest";
-import { onDark, recolor } from "./tikz";
+import { frameOf, onDark, recolor } from "./tikz";
 import { documentOf, renderTikz, startEngine, type Engine } from "./tikzEngine";
 
 let engine: Engine;
@@ -67,4 +67,19 @@ it("keeps the color of text that is mixed from print colors", async () => {
   const { html, error } = await renderTikz(engine, "\\begin{tikzpicture}\\node[cyan] {a};\\node[yellow!50] at (1,0) {b};\\node[red] at (2,0) {c};\\end{tikzpicture}");
   expect(error).toBeUndefined();
   expect([...svgOf(html).querySelectorAll("text")].map((text) => text.getAttribute("fill"))).toEqual(["#00ffff", "#ffff80", "#ff0000"]);
+});
+
+it("leaves room for the lines at the edge", async () => {
+  for (const line of [0.4, 4]) {
+    const { html } = await renderTikz(engine, `\\begin{tikzpicture}\\draw[line width=${line}pt] (0,0) rectangle (2,1);\\end{tikzpicture}`);
+    const svg = svgOf(html);
+    const [x, y, width, height] = frameOf(svg)!;
+    const [left, bottom] = /translate\(([^)]+)\)/.exec(svg.querySelector("g")!.getAttribute("transform")!)![1].split(",").map(Number);
+    const points = [...svg.querySelector("path")!.getAttribute("d")!.matchAll(/([\d.]+) ([\d.]+)/g)].map(([, a, b]) => [left + Number(a), bottom - Number(b)]);
+    const [across, down] = [0, 1].map((at) => points.map((point) => point[at]));
+    for (const [start, size, values] of [[x, width, across], [y, height, down]] as const) {
+      expect(Math.min(...values) - line / 2 - start).toBeCloseTo(1, 1);
+      expect(start + size - Math.max(...values) - line / 2).toBeCloseTo(1, 1);
+    }
+  }
 });
