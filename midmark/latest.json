@@ -1,0 +1,51 @@
+{
+  "version": "0.1.0",
+  "notes": "- Notes as plain `.md` files in a folder of your choice, with folders, tabs, back and forward, tags, templates and links that follow when a note is renamed\n- Editor with tables, callouts, tasks, checkboxes, options to pick from, code, formulas, Mermaid and TikZ diagrams and embedded notes, pictures and PDFs. Long paragraphs are justified and hyphenated. Obsidian vaults open as they are\n- Exercises: `> [!exercise]` sets off a task and its parts a), b), c), also in the answers below\n- Help with formulas: suggestions for short forms, commands, fractions, brackets and blocks such as matrices\n- Folder tags: notes with a tag move to the folder that belongs to it\n- Templates can set the title of a new note, for example to the date\n- One click formats a note, a folder or all notes: tables in line, even lists and headings, the same empty lines everywhere\n- Search in all notes and backlinks\n- Sidebar on the right with all tags, the history of the note and version control with Git: stage, compare, discard, commit, pull and push. Both sidebars can be dragged wider\n- Encrypted sync over WebDAV, app lock and MCP server",
+  "pub_date": "2027-01-02T02:04:04.542Z",
+  "platforms": {
+    "darwin-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkN1VzF3SFdhY3BPVnhVZy9nN015VW04QVQ1Z1psS1JPNGI3UTl4amdCOUdwTTMvVHhTNm5MeGlzWlI4UmVBVE9oejRUYUY0VnVwQnppTzRld3Q4TlE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1MjE4CWZpbGU6TWlkbWFyay5hcHAudGFyLmd6CXZlcnNpb246MC4xLjAKU3ljUHo2WmRsN2dmbE5McU0wTnIwZ3BYTGxRMG43QUJaZDFOZW1KTFlzQitZVm1mYU5acm1kOGdjY0FwcnVnZUx0Yyt5QXhDTkhTM0Y2SWU5aU5jREE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_x64.app.tar.gz"
+    },
+    "darwin-x86_64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkN1VzF3SFdhY3BPVnhVZy9nN015VW04QVQ1Z1psS1JPNGI3UTl4amdCOUdwTTMvVHhTNm5MeGlzWlI4UmVBVE9oejRUYUY0VnVwQnppTzRld3Q4TlE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1MjE4CWZpbGU6TWlkbWFyay5hcHAudGFyLmd6CXZlcnNpb246MC4xLjAKU3ljUHo2WmRsN2dmbE5McU0wTnIwZ3BYTGxRMG43QUJaZDFOZW1KTFlzQitZVm1mYU5acm1kOGdjY0FwcnVnZUx0Yyt5QXhDTkhTM0Y2SWU5aU5jREE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_x64.app.tar.gz"
+    },
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkNsZUhGbmo2STB6SGV3ZzFEOEFGV3hvZEhuZXEzcVp2TG1FUlZ2OG5LMVl1dUxJVU8xVm1VZlhVUVhra1Izbk82TkNzTDdpa1R3TGpyUFdnNVd4R1FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1MjkzCWZpbGU6TWlkbWFyay5hcHAudGFyLmd6CXZlcnNpb246MC4xLjAKQkpPbkV0SW0xVWRGQlpxY0xFM093L3IyZkcyTXhUR1hMRVJYWVgwRENlMzAwZVdycmJpMGcwVW1kbnh1cC9BeGJKdGRFbktLUnJ1Q3pCL3cxM3BDRFE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_aarch64.app.tar.gz"
+    },
+    "darwin-aarch64-app": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkNsZUhGbmo2STB6SGV3ZzFEOEFGV3hvZEhuZXEzcVp2TG1FUlZ2OG5LMVl1dUxJVU8xVm1VZlhVUVhra1Izbk82TkNzTDdpa1R3TGpyUFdnNVd4R1FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1MjkzCWZpbGU6TWlkbWFyay5hcHAudGFyLmd6CXZlcnNpb246MC4xLjAKQkpPbkV0SW0xVWRGQlpxY0xFM093L3IyZkcyTXhUR1hMRVJYWVgwRENlMzAwZVdycmJpMGcwVW1kbnh1cC9BeGJKdGRFbktLUnJ1Q3pCL3cxM3BDRFE9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_aarch64.app.tar.gz"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkIvR3IzZkYzaVJhNHBheldrWWl1MXFMcmxOWWtVZ2h5T251czRZVndmSktGTEo1VmZIUG9xMU1aVlZOYlVKVjJhTVBxdnZ6RmhGRjZvdGtZS2lPWWdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1Mjk4CWZpbGU6TWlkbWFya18wLjEuMF9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4wCnpPVXZUS1FpZUZhT1p0YUFVTU9Zck1JOUFndXRzVWl1KzkvdE5HRE0zQi9tOW9mSlVyQVo0VmJPUk50V3A2T0NXWDgzWmV3S2t3NmU0b2VaOS9UVkJRPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_0.1.0_amd64.AppImage"
+    },
+    "linux-x86_64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkIvR3IzZkYzaVJhNHBheldrWWl1MXFMcmxOWWtVZ2h5T251czRZVndmSktGTEo1VmZIUG9xMU1aVlZOYlVKVjJhTVBxdnZ6RmhGRjZvdGtZS2lPWWdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1Mjk4CWZpbGU6TWlkbWFya18wLjEuMF9hbWQ2NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4wCnpPVXZUS1FpZUZhT1p0YUFVTU9Zck1JOUFndXRzVWl1KzkvdE5HRE0zQi9tOW9mSlVyQVo0VmJPUk50V3A2T0NXWDgzWmV3S2t3NmU0b2VaOS9UVkJRPT0K",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_0.1.0_amd64.AppImage"
+    },
+    "linux-x86_64-deb": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkZINlFDSGhsRzlSek1ycStnQXd3TjI4dm5ZVlUwcXV1eGxOcVRPR0JuVGxXdFAxM3dwTmdibFpxOUdNZXFWeTJrVzN6OWlKaWtQTWVlVlNZcGJpMEFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1Mjk4CWZpbGU6TWlkbWFya18wLjEuMF9hbWQ2NC5kZWIJdmVyc2lvbjowLjEuMApibVdTSjFlRTZFdVZqOXZPRlpubTE2OC81YkhxeUUrQzBUblh3QlVPU3lIenhPUVoxZ21YdlR6dEhJMzFZYVZpSXZlSkdmVVREUFVMMU43aVF0WmFCQT09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_0.1.0_amd64.deb"
+    },
+    "linux-x86_64-rpm": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkR4NEQvb1VlS1NuSEZyeTBWdy9mZmtBaFZOM1d0QVhXaUJpNG5tYlFsYUVxZFcrelNzNGFPK3pDT3FCWUx3eGF4Y1U0WXkxUXJ6TDJHUEhPYzNjZWdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1Mjk4CWZpbGU6TWlkbWFyay0wLjEuMC0xLng4Nl82NC5ycG0JdmVyc2lvbjowLjEuMApBOEgxVlgrOUJ1SFFucHJEQS9XOXl5TmxzdW5FbXRxdjc2cFB5M1RmYml0clN2R21zNGJ1U1NTcG5WS0xDL01UZTBxWEd3RVE0MDErZWwxdFRYL3ZDZz09Cg==",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark-0.1.0-1.x86_64.rpm"
+    },
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkhiOE5ZU1haUEE4UldsdkhQZmpkT3VMQmFjVkJwV1hzQzVmR3NFa3dWZ25rWG1PYnB3Y2lNSTlHakdaWkFSVzNGYnNsUXlETFpWcUVIR1NYMXZncWdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1NDI4CWZpbGU6TWlkbWFya18wLjEuMF94NjRfZW4tVVMubXNpCXZlcnNpb246MC4xLjAKRXVMZ0FTSG9ObERhc2RJMTk5WWRjZHhReGZCb2JodnNNYW1MZzRIdmtiRnlzQWo5L3pXNXJ0UzFxc0dyU1llWFFTVm1LcjI4UlFUKzREdkFwSHJZQWc9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_0.1.0_x64_en-US.msi"
+    },
+    "windows-x86_64-msi": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkhiOE5ZU1haUEE4UldsdkhQZmpkT3VMQmFjVkJwV1hzQzVmR3NFa3dWZ25rWG1PYnB3Y2lNSTlHakdaWkFSVzNGYnNsUXlETFpWcUVIR1NYMXZncWdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1NDI4CWZpbGU6TWlkbWFya18wLjEuMF94NjRfZW4tVVMubXNpCXZlcnNpb246MC4xLjAKRXVMZ0FTSG9ObERhc2RJMTk5WWRjZHhReGZCb2JodnNNYW1MZzRIdmtiRnlzQWo5L3pXNXJ0UzFxc0dyU1llWFFTVm1LcjI4UlFUKzREdkFwSHJZQWc9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_0.1.0_x64_en-US.msi"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYU1UeE1hYXg3YkFkR1kwaU52WnVtRms1eGJVZjhhVVp5MFpFdG51NW1CUE1Nci9RNThVaHZZR0pHNWZXem81NWNzVGpHckp6RmZyT2dISU9aaEtBSFRucEpZZlRSM3c0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4ODU1NDI4CWZpbGU6TWlkbWFya18wLjEuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4xLjAKTGpLOU83dnROYlhVNWgxN1VCY1NKUmg4aENXbG95YTBkNnc0dnVSTmxFTWRFUnNFdiswS2FQTUZhWS9malBndThsOU90eGFRQ0ZnNzNwYjBoZHhVRHc9PQo=",
+      "url": "https://github.com/jannikmenzel/mid/releases/download/midmark-v0.1.0/Midmark_0.1.0_x64-setup.exe"
+    }
+  }
+}
