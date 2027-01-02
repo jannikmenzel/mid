@@ -74,7 +74,7 @@ export function suggest(names: () => Names) {
     if (callout) {
       const from = callout.from + callout.text.indexOf("!") + 1;
       const query = context.state.sliceDoc(from, context.pos).toLowerCase();
-      const options = ["note", "tip", "info", "warning", "caution", "example", "question", "abstract", "quote"]
+      const options = ["note", "tip", "info", "warning", "caution", "example", "exercise", "question", "abstract", "quote"]
         .filter((kind) => kind.startsWith(query))
         .map((kind): Completion => ({ label: kind, apply: (view, _, start, to) => {
           const end = view.state.sliceDoc(to, to + 1) === "]" ? to + 1 : to;

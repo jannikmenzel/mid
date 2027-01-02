@@ -9,5 +9,6 @@ it("finds long paragraphs and their language", () => {
   expect(proseOf(`**Note:** ${ENGLISH.repeat(3)}`)).toEqual({ lang: "en" });
   expect(proseOf(GERMAN)).toBeNull();
   expect(proseOf(`a ${"$x + y$ ".repeat(60)}`)).toBeNull();
+  expect(proseOf(`${GERMAN.repeat(3)}$$a + b$$`)).toBeNull();
   expect(proseOf("12 | 34 | 56 | ".repeat(30))).toBeNull();
 });

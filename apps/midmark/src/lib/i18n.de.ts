@@ -115,5 +115,6 @@ export const de: Record<string, string> = {
   "Folder tag for {name}": "Ordner-Tag für {name}",
   "Formulas": "Formeln",
   "Short forms": "Kürzel",
+  "Exercise": "Aufgabe",
   "New note with {name}": "Neue Notiz mit {name}",
 };

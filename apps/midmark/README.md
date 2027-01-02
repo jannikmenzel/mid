@@ -22,6 +22,7 @@ Midmark reads and writes the `.md` files in a folder you choose. It understands 
 | Editor | Markdown that looks finished while you write. The characters appear where the cursor is. Long paragraphs are justified and hyphenated. Reading view and plain Markdown are in the menu next to the title |
 | Blocks | Tables edited cell by cell, callouts, tasks, checkboxes inside a line (`[ ] a`), options of which one counts (`[ ] a \| [x] b`), code in color, LaTeX formulas, Mermaid and TikZ diagrams |
 | Formulas | Suggestions while typing: `al` becomes `\alpha`, `gt` becomes `\gt`, `a/b` a fraction, `\begin{` a whole block. Enter takes them, Esc closes them. Enter and Tab add rows and columns in a matrix, `align` or `cases`. The short forms are under **Settings / LaTeX** |
+| Exercises | `> [!exercise]` sets off a task. Lines that start with `a)`, `b)` and so on become its parts, and the answers below get the same letters up to the next heading of the same level |
 | Links | `[[` links a note and suggests names. Renaming or moving a note updates the links to it. Every note shows what links to it |
 | Embeds | Other notes or a single section, pictures, sound, video and PDFs with `![[...]]` |
 | Tags | `#tag` and nested `#tag/part`, at least two characters and a letter first, also from the properties at the top of a note. All of them are in the sidebar. Right-click a folder to give it a tag, then the notes with the tag move there |

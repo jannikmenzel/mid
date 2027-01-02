@@ -1,16 +1,20 @@
 import { syntaxTree } from "@codemirror/language";
+import type { SyntaxNode } from "@lezer/common";
 import { type EditorState, type Range, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, type WidgetType } from "@codemirror/view";
+import { t } from "@mid/ui";
 import { decodeTarget, isNote, readTarget } from "../lib/places";
 import { proseOf } from "../lib/prose";
 import { boxesAt } from "./boxes";
-import { decodeEntity } from "./inline";
+import { partOf } from "./exercise";
+import { decodeEntity, SAFE } from "./inline";
 import { focusField, noteContext, noteMode } from "./context";
 import { TableWidget } from "./tableWidget";
 import { CheckWidget, DiagramWidget, FileWidget, MissingWidget, NoteWidget, TexWidget, TextWidget } from "./widgets";
 
 const DIAGRAMS = new Set(["mermaid", "tikz"]);
 const STYLES: Record<string, string> = { StrongEmphasis: "strong", Emphasis: "em", Strikethrough: "strike", Highlight: "highlight", InlineCode: "code-inline" };
+const HTML_TAG = /^<(\/?)([a-z]+)[^>]*>$/i;
 const INNER = new Set(["EmphasisMark", "StrikethroughMark", "HighlightMark", "CodeMark"]);
 const CALLOUT = /^\s*\[!([\w-]+)\][+-]?[ \t]*/;
 const TONES: Record<string, string> = {
@@ -19,12 +23,28 @@ const TONES: Record<string, string> = {
   warning: "warn", attention: "warn", question: "warn", help: "warn", faq: "warn",
   caution: "neg", danger: "neg", error: "neg", bug: "neg", failure: "neg", fail: "neg", missing: "neg",
   example: "violet",
+  exercise: "exercise",
 };
 
 export const toneOf = (kind: string) => TONES[kind.toLowerCase()] ?? "muted";
 
 const hide = Decoration.replace({});
 const afterMark = Decoration.widget({ widget: new TextWidget("", "list-start"), side: -1 });
+
+function closingTag(state: EditorState, start: SyntaxNode): { from: number; to: number; tag: string } | null {
+  const read = (node: SyntaxNode) => HTML_TAG.exec(state.doc.sliceString(node.from, node.to));
+  const [, closing, name] = read(start) ?? [];
+  const tag = name?.toLowerCase();
+  if (!tag || closing || !SAFE.has(tag)) return null;
+  let depth = 1;
+  for (let node = start.nextSibling; node; node = node.nextSibling) {
+    const other = node.name === "HTMLTag" ? read(node) : null;
+    if (other?.[2].toLowerCase() !== tag) continue;
+    depth += other[1] ? -1 : 1;
+    if (!depth) return { from: node.from, to: node.to, tag };
+  }
+  return null;
+}
 
 interface LineLook {
   classes: Set<string>;
@@ -41,6 +61,11 @@ export function decorate(state: EditorState): DecorationSet {
   const lines = new Map<number, LineLook>();
   const indents = new Map<number, { depth: number; from: number; to: number; code: number }>();
   const fences = new Map<number, number>();
+  const asked = new Set<string>();
+  const paired = new Set<number>();
+  let exerciseEnd = -1;
+  let exerciseLevel = 6;
+  let headingLevel = 6;
   const watching = mode === "live" && state.field(focusField);
   const active = (from: number, to: number) => watching && state.selection.ranges.some((r) => r.from <= to && r.to >= from);
   const look = (at: number) => {
@@ -117,6 +142,10 @@ export function decorate(state: EditorState): DecorationSet {
       const { name, from, to } = ref;
       const heading = /^(?:ATX|Setext)Heading(\d)$/.exec(name);
       if (heading) {
+        if (ref.node.parent?.name === "Document") {
+          headingLevel = Number(heading[1]);
+          if (headingLevel <= exerciseLevel) asked.clear();
+        }
         each(from, to, (at) => look(at).classes.add(`h${heading[1]}`));
         return;
       }
@@ -220,10 +249,21 @@ export function decorate(state: EditorState): DecorationSet {
           if (mode === "read") conceal(from, to);
           else style(from, to, "syntax");
           return false;
-        case "HTMLTag":
-          if (/^<br\s*\/?>$/i.test(doc.sliceString(from, to)) && !active(from, to)) swap(from, to, new TextWidget("\n", "line-end"));
+        case "HTMLTag": {
+          if (paired.has(from)) return false;
+          const end = closingTag(state, ref.node);
+          if (end) {
+            paired.add(end.from);
+            const open = active(from, end.to);
+            for (const tag of [{ from, to }, end]) {
+              if (open) style(tag.from, tag.to, "syntax");
+              else conceal(tag.from, tag.to);
+            }
+            if (end.from > to) ranges.push(Decoration.mark({ tagName: end.tag }).range(to, end.from));
+          } else if (/^<br\s*\/?>$/i.test(doc.sliceString(from, to)) && !active(from, to)) swap(from, to, new TextWidget("\n", "line-end"));
           else style(from, to, "syntax");
           return false;
+        }
         case "Entity":
           if (!active(from, to)) swap(from, to, new TextWidget(decodeEntity(doc.sliceString(from, to)), ""));
           return false;
@@ -235,6 +275,15 @@ export function decorate(state: EditorState): DecorationSet {
         case "Paragraph": {
           let around = ref.node.parent;
           while (around?.name === "Blockquote") around = around.parent;
+          const inExercise = from < exerciseEnd;
+          if (inExercise || ref.node.parent?.name !== "Blockquote")
+            each(from, to, (at, end) => {
+              const part = partOf(doc.sliceString(at, end));
+              if (!part || (!inExercise && (part.from || !asked.has(part.letter)))) return;
+              asked.add(inExercise ? part.letter : String.fromCharCode(part.letter.charCodeAt(0) + 1));
+              look(at).classes.add("part");
+              style(at + part.from, at + part.to, "part-mark");
+            });
           if (around?.name === "Document")
             each(from, to, (at, end) => {
               const prose = proseOf(doc.sliceString(at, end).replace(/^(?:[ \t]*>)+/, ""));
@@ -271,6 +320,12 @@ export function decorate(state: EditorState): DecorationSet {
           const first = doc.lineAt(from);
           const callout = CALLOUT.exec(doc.sliceString(from, first.to).replace(/^>[ \t]?/, ""));
           const outer = ref.node.parent?.name === "Blockquote";
+          const exercise = callout?.[1].toLowerCase() === "exercise";
+          if (exercise && !outer) {
+            exerciseEnd = to;
+            if (!asked.size) asked.add("a");
+            exerciseLevel = headingLevel;
+          }
           each(from, to, (at, _, isFirst, isLast) => {
             const { classes } = look(at);
             if (outer) return void classes.add("quote-deep");
@@ -284,7 +339,7 @@ export function decorate(state: EditorState): DecorationSet {
             const start = from + (/^>[ \t]?/.exec(doc.sliceString(from, first.to))?.[0].length ?? 0);
             if (!active(first.from, first.to)) {
               const end = start + callout[0].length;
-              const kind = callout[1].charAt(0).toUpperCase() + callout[1].slice(1).toLowerCase();
+              const kind = exercise ? t("Exercise") : callout[1].charAt(0).toUpperCase() + callout[1].slice(1).toLowerCase();
               if (end >= first.to) swap(start, end, new TextWidget(kind, "callout-kind"));
               else conceal(start, end);
             }

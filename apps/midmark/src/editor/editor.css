@@ -63,14 +63,20 @@
 .note .tone-warn { --tone: var(--warn); }
 .note .tone-neg { --tone: var(--neg); }
 .note .tone-violet { --tone: var(--violet); }
+.note .tone-exercise { --tone: var(--teal); }
 .note .callout-title { font-weight: 600; }
+.note .tone-exercise.callout-title { color: var(--tone); }
+.note .cm-line.part { --hang: 1.9em; padding-top: 0.4em; padding-left: var(--hang); text-indent: calc(var(--hang) * -1); }
+.note .cm-line.part.callout { padding-left: calc(1em + var(--hang)); }
+.note .part > * { text-indent: 0; }
+.note .part-mark { display: inline-block; min-width: var(--hang); color: var(--teal); font-weight: 600; }
 .note .cm-line.quote-deep { --deep: 1em; --bar: color-mix(in srgb, var(--fg) 20%, transparent); background-image: linear-gradient(var(--bar), var(--bar)); background-size: 2px 100%; background-position: 1em 0; background-repeat: no-repeat; }
 .note .cm-line.code { font-family: var(--font-mono); font-size: 0.86em; }
 .note .cm-line.code-edge { min-height: 0.9em; line-height: 1.2; padding-top: 0; padding-bottom: 0; }
 .note .cm-line.code-edge.code-first { padding-top: 0.35em; }
 .note .cm-line.code { position: relative; }
 .note .cm-line:is(.quote, .callout).code { --deep: 1.3em; padding-right: 2.3em; isolation: isolate; }
-.note .cm-line:is(.quote, .callout).code::before { content: ""; position: absolute; z-index: -1; inset: 0 1.15em; border: solid var(--block-line); border-width: 0 1px; background: var(--block); }
+.note .cm-line:is(.quote, .callout).code::before { content: ""; position: absolute; z-index: -1; inset: 0 1.15em; border: solid var(--block-line); border-width: 0 1px; background: linear-gradient(var(--block), var(--block)) var(--bg); }
 .note .cm-line:is(.quote, .callout).code-first::before { border-top-width: 1px; border-top-left-radius: 8px; border-top-right-radius: 8px; }
 .note .cm-line:is(.quote, .callout).code-last::before { border-bottom-width: 1px; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
 .note .cm-line.code.is-first::before { top: 0.7em; }
@@ -81,8 +87,9 @@
 
 .note .note-block { padding: 7px 0; white-space: normal; }
 .note .cm-line .note-block { display: inline-block; max-width: 100%; vertical-align: top; }
-.note .cm-line .note-table { width: 100%; }
+.note .cm-line :is(.note-table, .note-diagram) { width: 100%; }
 .note .tex { display: inline-block; max-width: 100%; text-indent: 0; }
+.note .part > .tex { display: inline; }
 .note .tex-block { padding: 0.5em 0; text-align: center; overflow: auto hidden; cursor: text; }
 .note .tex-block .katex-display { margin: 0; }
 .note .tex-block .katex-html { margin: 0 2px; }
@@ -99,6 +106,7 @@
 
 .note .note-table { overflow-x: auto; }
 .note .note-table table { min-width: 100%; border: 1px solid var(--block-line); border-radius: 10px; border-spacing: 0; border-collapse: separate; background: var(--block); overflow: hidden; }
+.note :is(.quote, .callout) .note-table table { background: linear-gradient(var(--block), var(--block)) var(--bg); }
 .note .note-table :is(th, td) { min-width: 4em; padding: 0.45em 0.75em; border: solid var(--block-line); border-width: 0 1px 1px 0; vertical-align: top; white-space: pre-wrap; line-height: 1.5; outline: none; }
 .note .note-table table.is-full { width: max-content; min-width: 0; }
 .note .note-table .is-full :is(th, td) { white-space: pre; }

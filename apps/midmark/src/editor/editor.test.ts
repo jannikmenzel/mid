@@ -151,6 +151,16 @@ describe("the editor", () => {
     expect(make(TEXT, "source").view.contentDOM.textContent).toContain("[[Other|link]]");
   });
 
+  it("shows simple HTML tags as formatting until the cursor is there", () => {
+    const text = "- Bed: <u>BedNo</u>, H<sub>2</sub>O, <u>open, <x>odd</x>\n\nend";
+    const { view } = make(text);
+    expect([...view.dom.querySelectorAll(".cm-line u, .cm-line sub")].map((tag) => tag.outerHTML)).toEqual(["<u>BedNo</u>", "<sub>2</sub>"]);
+    expect(view.dom.querySelector(".cm-line")!.textContent).toContain("Bed: BedNo, H2O, <u>open, <x>odd</x>");
+    expect(textOf(view.state)).toBe(text);
+    view.dispatch({ selection: { anchor: text.indexOf("BedNo") }, effects: setFocus.of(true) });
+    expect(view.dom.querySelector(".cm-line")!.textContent).toContain("<u>BedNo</u>, H2O");
+  });
+
   it("opens links, tags and addresses", () => {
     const openNote = vi.fn();
     const openTag = vi.fn();

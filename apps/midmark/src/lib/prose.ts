@@ -3,6 +3,7 @@ const GERMAN = new Set(["der", "die", "das", "und", "ist", "nicht", "ein", "eine
 const ENGLISH = new Set(["the", "and", "is", "of", "to", "a", "that", "for", "with", "are", "this", "be", "or", "as", "it", "by", "from", "on", "not", "which", "can"]);
 
 export function proseOf(line: string): { lang: string | null } | null {
+  if (line.includes("$$")) return null;
   const text = line
     .replace(/`[^`]*`|\$[^$]*\$|https?:\/\/\S+/g, " ")
     .replace(/!?\[\[(?:[^\]|]*\|)?([^\]]*)\]\]|\[([^\]]*)\]\([^)]*\)/g, "$1$2")

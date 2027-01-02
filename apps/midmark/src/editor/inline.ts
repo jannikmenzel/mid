@@ -5,7 +5,7 @@ import { drawTex } from "./tex";
 
 const WRAPS: Record<string, string> = { StrongEmphasis: "strong", Emphasis: "em", Strikethrough: "s", Highlight: "mark" };
 const MARKS = new Set(["EmphasisMark", "StrikethroughMark", "HighlightMark", "CodeMark", "LinkMark", "URL", "LinkTitle", "Aside", "QuoteMark"]);
-const SAFE = new Set(["b", "strong", "i", "em", "u", "s", "sub", "sup", "kbd", "small", "mark"]);
+export const SAFE = new Set(["b", "strong", "i", "em", "u", "s", "sub", "sup", "kbd", "small", "mark"]);
 
 export const decodeEntity = (source: string) => new DOMParser().parseFromString(source, "text/html").body.textContent || source;
 

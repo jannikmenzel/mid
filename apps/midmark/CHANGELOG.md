@@ -4,6 +4,7 @@
 
 - Notes as plain `.md` files in a folder of your choice, with folders, tabs, back and forward, tags, templates and links that follow when a note is renamed
 - Editor with tables, callouts, tasks, checkboxes, options to pick from, code, formulas, Mermaid and TikZ diagrams and embedded notes, pictures and PDFs. Long paragraphs are justified and hyphenated. Obsidian vaults open as they are
+- Exercises: `> [!exercise]` sets off a task and its parts a), b), c), also in the answers below
 - Help with formulas: suggestions for short forms, commands, fractions, brackets and blocks such as matrices
 - Folder tags: notes with a tag move to the folder that belongs to it
 - Templates can set the title of a new note, for example to the date
